@@ -115,12 +115,12 @@ func TestPreparationWarningKeepsNestedRuntimeDiagnostics(t *testing.T) {
 	if cause == nil {
 		t.Fatal("missing state directory unexpectedly accepted")
 	}
-	values := []error{i18n.Errorf("runtime.errorPrepareOptionalAddons", cause)}
-	handler, err := dashboard.NewWithOptions(nil, dashboard.Options{WarningErrors: values})
+	values := []i18n.Notice{i18n.ErrorNotice(i18n.Errorf("runtime.errorPrepareOptionalAddons", cause))}
+	handler, err := dashboard.NewWithOptions(nil, dashboard.Options{Warnings: values})
 	if err != nil {
 		t.Fatal(err)
 	}
-	values[0] = nil // Handler publication must own the containing collection.
+	values[0] = i18n.Notice{} // Handler publication must own the containing collection.
 	for _, language := range []string{"bn", "en", "bn"} {
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://beacon.test/_beacon/api/status?lang="+language, nil)
 		response := httptest.NewRecorder()

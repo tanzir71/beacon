@@ -51,8 +51,18 @@ func (descriptor Copy) Clone() Copy {
 
 // Notice carries an English fallback alongside optional localized copy.
 type Notice struct {
-	Message string `json:"message"`
-	Copy    Copy   `json:"copy,omitzero"`
+	Message    string `json:"message"`
+	Copy       Copy   `json:"copy,omitzero"`
+	diagnostic error  // Live error chain; serialization retains only its fallback.
+}
+
+// ErrorNotice carries a live diagnostic through warning publication. Serializing
+// it intentionally retains the English fallback without encoding private causes.
+func ErrorNotice(diagnostic error) Notice {
+	if diagnostic == nil {
+		return Notice{}
+	}
+	return Notice{Message: diagnostic.Error(), diagnostic: diagnostic}
 }
 
 // NewNotice captures arguments before the producer's caller can mutate them.
@@ -62,8 +72,13 @@ func NewNotice(key string, arguments ...string) Notice {
 }
 
 // Localize renders a notice at its user-facing language boundary.
-func (notice Notice) Localize(locale string) string { return notice.Copy.Text(locale, notice.Message) }
-func (notice Notice) String() string                { return notice.Message }
+func (notice Notice) Localize(locale string) string {
+	if notice.diagnostic != nil {
+		return ErrorText(locale, notice.diagnostic)
+	}
+	return notice.Copy.Text(locale, notice.Message)
+}
+func (notice Notice) String() string { return notice.Message }
 
 // CloneNotices gives a consumer exclusive ownership of every mutable argument.
 func CloneNotices(source []Notice) []Notice {

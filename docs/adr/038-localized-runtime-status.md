@@ -2,6 +2,7 @@
 
 Status: accepted, 2026-11-26. Advances U1/B1 interface acceptance. Other owned
 inspection/configuration diagnostics and milestone/field proofs remain open.
+The live WarningErrors carrier is superseded by ErrorNotice in ADR-039.
 
 ## Decision
 

@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/pelletier/go-toml/v2"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 func TestPeopleLanguageValidationAndRoundTrip(t *testing.T) {
@@ -83,6 +85,9 @@ func TestWatchKeepsLastGoodConfigAcrossMalformedEdit(t *testing.T) {
 	case err := <-invalid:
 		if err == nil {
 			t.Fatal("malformed edit reported nil error")
+		}
+		if translated := i18n.ErrorText("bn", err); !strings.Contains(translated, "Config") || !strings.Contains(translated, "bujhe pora jayni") || !strings.Contains(translated, "config.toml") {
+			t.Fatalf("watch callback flattened its diagnostic: %q", translated)
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("config watcher did not report malformed edit")

@@ -5,7 +5,6 @@ package identity
 import (
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -15,6 +14,8 @@ import (
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 	"github.com/libp2p/go-libp2p/core/crypto"
 	"github.com/libp2p/go-libp2p/core/peer"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // Identity holds library-backed signing capabilities, not display names.
@@ -50,7 +51,7 @@ func Load(path string) (*Identity, error) { return load(path) }
 // request or untrusted path fragment; this API does not sandbox a caller's path.
 func Open(path string) (*Identity, error) {
 	if path == "" {
-		return nil, errors.New("identity key path is empty")
+		return nil, i18n.Errorf("platform.errorIdentityKeyPathIsEmpty")
 	}
 	id, err := load(path)
 	if err == nil || !errors.Is(err, os.ErrNotExist) {
@@ -58,7 +59,7 @@ func Open(path string) (*Identity, error) {
 	}
 	// #nosec G703 -- Callers are local startup/state owners (peer_runtime and firstrun), not HTTP handlers; see Open's trust contract.
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return nil, fmt.Errorf("create identity directory: %w", err)
+		return nil, i18n.Errorf("platform.errorCreateIdentityDirectory", err)
 	}
 	sk := nostr.Generate()
 	if err := validateScalar(sk); err != nil {
@@ -66,7 +67,7 @@ func Open(path string) (*Identity, error) {
 	}
 	f, err := createPrivateTemp(filepath.Dir(path))
 	if err != nil {
-		return nil, fmt.Errorf("create temporary identity: %w", err)
+		return nil, i18n.Errorf("platform.errorCreateTemporaryIdentity", err)
 	}
 	defer func() {
 		_ = os.Remove(f.Name()) // #nosec G703 -- only the owner-only temporary file created above in the local state directory.
@@ -74,21 +75,21 @@ func Open(path string) (*Identity, error) {
 	defer func() { _ = f.Close() }() // Success closes explicitly below; preserve earlier failures.
 	// In particular on Windows, remove inherited grants before writing a secret.
 	if err := protectPrivateFile(f); err != nil {
-		return nil, fmt.Errorf("protect identity: %w", err)
+		return nil, i18n.Errorf("platform.errorProtectIdentity", err)
 	}
 	if _, err := io.WriteString(f, sk.Hex()); err != nil {
-		return nil, fmt.Errorf("write identity: %w", err)
+		return nil, i18n.Errorf("platform.errorWriteIdentity", err)
 	}
 	if err := f.Sync(); err != nil {
-		return nil, fmt.Errorf("sync identity: %w", err)
+		return nil, i18n.Errorf("platform.errorSyncIdentity", err)
 	}
 	if err := f.Close(); err != nil {
-		return nil, fmt.Errorf("close identity: %w", err)
+		return nil, i18n.Errorf("platform.errorCloseIdentity", err)
 	}
 	// A hard link publishes a complete, protected file atomically without ever
 	// replacing a competing creator's key. No rename/overwrite fallback is safe.
 	if err := os.Link(f.Name(), path); err != nil && !errors.Is(err, os.ErrExist) {
-		return nil, fmt.Errorf("publish identity without replacement: %w", err)
+		return nil, i18n.Errorf("platform.errorPublishIdentityWithoutReplacement", err)
 	}
 	return load(path)
 }
@@ -97,48 +98,48 @@ func load(path string) (*Identity, error) {
 	// #nosec G703 -- Open/Load supply this trusted local state key path; Lstat intentionally rejects a final-component symlink.
 	info, err := os.Lstat(path)
 	if err != nil {
-		return nil, fmt.Errorf("inspect identity: %w", err)
+		return nil, i18n.Errorf("platform.errorInspectIdentity", err)
 	}
 	if !info.Mode().IsRegular() {
-		return nil, errors.New("identity must be a regular file, not a link or directory")
+		return nil, i18n.Errorf("platform.errorIdentityMustBeARegularFileNotALinkOrDirectory")
 	}
 	// #nosec G304 G703 -- Open/Load callers supply a trusted local state key path, not a request path; identity and permissions are checked on this handle.
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, fmt.Errorf("open identity: %w", err)
+		return nil, i18n.Errorf("platform.errorOpenIdentity", err)
 	}
 	defer func() { _ = f.Close() }() // Read-only handle; no buffered writes to flush.
 	opened, err := f.Stat()
 	if err != nil {
-		return nil, fmt.Errorf("stat identity: %w", err)
+		return nil, i18n.Errorf("platform.errorStatIdentity", err)
 	}
 	if !os.SameFile(info, opened) || !opened.Mode().IsRegular() {
-		return nil, errors.New("identity file changed while opening")
+		return nil, i18n.Errorf("platform.errorIdentityFileChangedWhileOpening")
 	}
 	if err := checkPrivateFile(f); err != nil {
-		return nil, fmt.Errorf("insecure identity file: %w", err)
+		return nil, i18n.Errorf("platform.errorInsecureIdentityFile", err)
 	}
 	encoded, err := io.ReadAll(io.LimitReader(f, 65))
 	if err != nil {
-		return nil, fmt.Errorf("read identity: %w", err)
+		return nil, i18n.Errorf("platform.errorReadIdentity", err)
 	}
 	if len(encoded) != 64 {
-		return nil, errors.New("identity must contain exactly 64 hex characters")
+		return nil, i18n.Errorf("platform.errorIdentityMustContainExactly64HexCharacters")
 	}
 	var sk nostr.SecretKey
 	if _, err := hex.Decode(sk[:], encoded); err != nil {
-		return nil, errors.New("identity is not a hex scalar")
+		return nil, i18n.Errorf("platform.errorIdentityIsNotAHexScalar")
 	}
 	if err := validateScalar(sk); err != nil {
 		return nil, err
 	}
 	key, err := crypto.UnmarshalSecp256k1PrivateKey(sk[:])
 	if err != nil {
-		return nil, fmt.Errorf("import libp2p identity: %w", err)
+		return nil, i18n.Errorf("platform.errorImportLibp2pIdentity", err)
 	}
 	peerID, err := peer.IDFromPrivateKey(key)
 	if err != nil {
-		return nil, fmt.Errorf("derive peer identity: %w", err)
+		return nil, i18n.Errorf("platform.errorDerivePeerIdentity", err)
 	}
 	return &Identity{pub: sk.Public(), peerID: peerID, key: key, signer: keyer.NewPlainKeySigner(sk)}, nil
 }
@@ -147,7 +148,7 @@ func validateScalar(sk nostr.SecretKey) error {
 	var scalar secp256k1.ModNScalar
 	defer scalar.Zero()
 	if overflow := scalar.SetBytes((*[32]byte)(&sk)); overflow != 0 || scalar.IsZero() {
-		return errors.New("identity scalar must be nonzero and less than the secp256k1 order")
+		return i18n.Errorf("platform.errorIdentityScalarMustBeNonzeroAndLessThanTheSecp256k1Order")
 	}
 	return nil
 }

@@ -225,3 +225,38 @@ func TestDoctorReportsMissingIdentityWithoutRecreatingIt(t *testing.T) {
 		t.Fatal("missing configured identity was hidden or recreated")
 	}
 }
+
+func TestDoctorKeepsNestedInspectionLanguageAndFailureFacts(t *testing.T) {
+	directory := t.TempDir()
+	rootPath := filepath.Join(directory, "raw %v {0} বাংলা")
+	if err := os.WriteFile(rootPath, []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	configuration := config.Default()
+	configuration.Server.AppsRoots = []string{rootPath}
+	configPath := filepath.Join(directory, "config.toml")
+	if err := config.Save(configPath, configuration); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshotFiles(t, directory)
+	report := Diagnose(Options{ConfigPath: configPath, StatePath: filepath.Join(directory, "state.json")}, isolatedProbes())
+	if !report.RequiredFailure() {
+		t.Fatal("an unreadable explicitly configured root lost its required failure")
+	}
+	for _, language := range []string{"bn", "en", "bn"} {
+		var output bytes.Buffer
+		if err := report.Write(&output, language); err != nil {
+			t.Fatal(err)
+		}
+		want := "configured Apps folder is not a directory"
+		if language == "bn" {
+			want = "Apps-er folder hisebe deoa path-ti folder noy"
+		}
+		if !strings.Contains(output.String(), want) || !strings.Contains(output.String(), rootPath) {
+			t.Fatalf("doctor lost nested copy/data: %s", &output)
+		}
+	}
+	if !reflect.DeepEqual(before, snapshotFiles(t, directory)) {
+		t.Fatal("doctor repaired or changed configured root/state")
+	}
+}

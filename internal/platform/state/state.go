@@ -4,7 +4,6 @@ package state
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -52,7 +51,7 @@ func DefaultPath() (string, error) {
 	if runtime.GOOS == "windows" {
 		root, err := os.UserCacheDir()
 		if err != nil {
-			return "", fmt.Errorf("find local app-data directory: %w", err)
+			return "", i18n.Errorf("platform.errorFindLocalAppDataDirectory", err)
 		}
 		return filepath.Join(root, "Beacon", "state.json"), nil
 	}
@@ -61,7 +60,7 @@ func DefaultPath() (string, error) {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return "", fmt.Errorf("find home directory: %w", err)
+		return "", i18n.Errorf("platform.errorFindHomeDirectory", err)
 	}
 	return filepath.Join(home, ".local", "share", "beacon", "state.json"), nil
 }
@@ -74,11 +73,11 @@ func Load(path string) (State, error) {
 		return State{}, nil
 	}
 	if err != nil {
-		return State{}, fmt.Errorf("read state %q: %w", path, err)
+		return State{}, i18n.Errorf("platform.errorReadState", path, err)
 	}
 	var snapshot State
 	if err := json.Unmarshal(data, &snapshot); err != nil {
-		return State{}, fmt.Errorf("parse state %q: %w", path, err)
+		return State{}, i18n.Errorf("platform.errorParseState", path, err)
 	}
 	return snapshot, nil
 }
@@ -87,16 +86,16 @@ func Load(path string) (State, error) {
 func Save(path string, snapshot State) error {
 	data, err := json.MarshalIndent(snapshot, "", "  ")
 	if err != nil {
-		return fmt.Errorf("encode state: %w", err)
+		return i18n.Errorf("platform.errorEncodeState", err)
 	}
 	data = append(data, '\n')
 	directory := filepath.Dir(path)
 	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return fmt.Errorf("create state directory: %w", err)
+		return i18n.Errorf("platform.errorCreateStateDirectory", err)
 	}
 	temporary, err := os.CreateTemp(directory, "state-*.tmp")
 	if err != nil {
-		return fmt.Errorf("create temporary state: %w", err)
+		return i18n.Errorf("platform.errorCreateTemporaryState", err)
 	}
 	temporaryPath := temporary.Name()
 	defer func() {
@@ -104,28 +103,28 @@ func Save(path string, snapshot State) error {
 	}()
 	if err := temporary.Chmod(0o600); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("protect temporary state: %w", err)
+		return i18n.Errorf("platform.errorProtectTemporaryState", err)
 	}
 	if _, err := temporary.Write(data); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("write temporary state: %w", err)
+		return i18n.Errorf("platform.errorWriteTemporaryState", err)
 	}
 	if err := temporary.Sync(); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("sync temporary state: %w", err)
+		return i18n.Errorf("platform.errorSyncTemporaryState", err)
 	}
 	if err := temporary.Close(); err != nil {
-		return fmt.Errorf("close temporary state: %w", err)
+		return i18n.Errorf("platform.errorCloseTemporaryState", err)
 	}
 
 	backup := path + ".bak"
 	_ = os.Remove(backup)
 	if err := os.Rename(path, backup); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("back up prior state: %w", err)
+		return i18n.Errorf("platform.errorBackUpPriorState", err)
 	}
 	if err := os.Rename(temporaryPath, path); err != nil {
 		_ = os.Rename(backup, path)
-		return fmt.Errorf("replace state: %w", err)
+		return i18n.Errorf("platform.errorReplaceState", err)
 	}
 	_ = os.Remove(backup)
 	return nil

@@ -46,6 +46,10 @@ names, versions, connection strings, state flags and progress retain their raw
 values. Internal language/error bindings are not JSON fields; legacy provider
 strings remain unchanged. Reading in another language does not queue an action.
 
+Owned configuration/state/identity and nested site-inspection diagnostics retain
+their causes until presentation. Public warnings stay strings; internal error
+graphs are not JSON fields. Rendering never repairs or rewrites rejected files.
+
 ## Mutations
 
 | Method | Path | JSON body |

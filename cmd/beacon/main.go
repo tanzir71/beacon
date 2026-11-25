@@ -458,7 +458,7 @@ func serveCommandContextWithReady(
 		return 1
 	}
 	defer cleanupPeers()
-	var runtimeWarnings atomic.Pointer[[]error]
+	var runtimeWarnings atomic.Pointer[[]i18n.Notice]
 	var handler *application.Runtime
 	var servedHandler http.Handler
 	var updateNotice atomic.Pointer[dashboard.UpdateNotice]
@@ -569,7 +569,7 @@ func serveCommandContextWithReady(
 		Sites: func(siteContext context.Context) (application.SitesResources, error) {
 			live := liveConfiguration.Load()
 			var manager *runtimes.Manager
-			var warnings []error
+			var warnings []i18n.Notice
 			if stateDirectory != "" {
 				var managerErr error
 				manager, managerErr = runtimes.NewManager(runtimes.ManagerOptions{
@@ -581,7 +581,7 @@ func serveCommandContextWithReady(
 					},
 				})
 				if managerErr != nil {
-					warnings = append(warnings, i18n.Errorf("runtime.errorPrepareOptionalAddons", managerErr))
+					warnings = append(warnings, i18n.ErrorNotice(i18n.Errorf("runtime.errorPrepareOptionalAddons", managerErr)))
 				}
 			}
 			runtimeWarnings.Store(&warnings)
@@ -632,13 +632,13 @@ func serveCommandContextWithReady(
 		}),
 		UI: ui.ServiceOptions{IndexPath: indexPath, Dashboard: func() dashboard.Options {
 			live := liveConfiguration.Load()
-			var warnings []error
+			var warnings []i18n.Notice
 			if current := runtimeWarnings.Load(); current != nil {
 				warnings = append(warnings, (*current)...)
 			}
 			return dashboard.Options{
 				People: peers.people, Messages: peers.messages, SendMessage: peers.send,
-				Title: live.Dashboard.Title, Theme: live.Dashboard.Theme, Language: live.People.Language, WarningErrors: warnings,
+				Title: live.Dashboard.Title, Theme: live.Dashboard.Theme, Language: live.People.Language, Warnings: warnings,
 				Discovery:            discoveryManager.Snapshot,
 				Funnel:               funnel,
 				SetTailscaleServe:    setTailscaleServe,

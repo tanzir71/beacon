@@ -42,10 +42,11 @@ type Options struct {
 
 // Warning describes an app that could not be mounted exactly as discovered.
 type Warning struct {
-	Code    string
-	Path    string // Source entry, or the existing site directory for manifest warnings.
-	Message string
-	Copy    i18n.Copy
+	Code       string
+	Path       string // Source entry, or the existing site directory for manifest warnings.
+	Message    string
+	Copy       i18n.Copy
+	diagnostic error
 }
 
 // Result is an ordered, immutable snapshot of discovered apps and warnings.
@@ -61,7 +62,7 @@ func Scan(options Options) (Result, error) {
 	for _, configuredRoot := range options.Roots {
 		root, err := filepath.Abs(configuredRoot)
 		if err != nil {
-			return Result{}, fmt.Errorf("resolve Apps folder %q: %w", configuredRoot, err)
+			return Result{}, i18n.Errorf("inspection.errorResolveAppsFolder", configuredRoot, err)
 		}
 		if provider := syncProvider(root); provider != "" {
 			collector.warn("sync_root", root, "notice.syncRoot", root, provider)
@@ -85,7 +86,7 @@ func Scan(options Options) (Result, error) {
 	for _, registeredPath := range options.Registered {
 		absolute, err := filepath.Abs(registeredPath)
 		if err != nil {
-			return Result{}, fmt.Errorf("resolve registered app %q: %w", registeredPath, err)
+			return Result{}, i18n.Errorf("inspection.errorResolveRegisteredApp", registeredPath, err)
 		}
 		info, err := os.Stat(absolute)
 		if err != nil {
@@ -105,7 +106,7 @@ func readRoot(root string) ([]os.DirEntry, error) {
 		return nil, err
 	}
 	if !info.IsDir() {
-		return nil, errors.New("configured Apps folder is not a directory")
+		return nil, i18n.Errorf("inspection.errorConfiguredAppsFolderIsNotADirectory")
 	}
 	return os.ReadDir(root)
 }
@@ -128,7 +129,7 @@ func newCollector(lazyStart bool) *collector {
 }
 
 func (collector *collector) unavailable(code, path string, err error) {
-	collector.warn(code, path, "notice.cannotInspect", path, err.Error())
+	collector.result.Warnings = append(collector.result.Warnings, NewDiagnosticWarning(code, path, i18n.Errorf("inspection.errorCannotInspect", path, err)))
 }
 
 func (collector *collector) add(root string, entry fs.DirEntry) error {
@@ -237,11 +238,11 @@ func (collector *collector) add(root string, entry fs.DirEntry) error {
 		}
 		application.FileCount, err = countFiles(fullPath)
 		if err != nil {
-			return fmt.Errorf("walk app %q: %w", fullPath, err)
+			return i18n.Errorf("inspection.errorWalkApp", fullPath, err)
 		}
 		application.Databases, err = findDatabases(fullPath)
 		if err != nil {
-			return fmt.Errorf("find databases in app %q: %w", fullPath, err)
+			return i18n.Errorf("inspection.errorFindDatabasesInApp", fullPath, err)
 		}
 	}
 	// Failed inspection never claims an address or displaces a healthy site.
@@ -369,7 +370,7 @@ func findIndex(root string) (string, error) {
 		case errors.Is(err, os.ErrNotExist):
 			continue
 		default:
-			return "", fmt.Errorf("inspect index in %q: %w", root, err)
+			return "", i18n.Errorf("inspection.errorInspectIndexIn", root, err)
 		}
 	}
 	return "", nil
@@ -405,8 +406,24 @@ func countFiles(root string) (int64, error) {
 
 // Notice retains the warning copy through UI publication and support reports.
 func (warning Warning) Notice() i18n.Notice {
+	if warning.diagnostic != nil {
+		return i18n.ErrorNotice(warning.diagnostic)
+	}
 	return i18n.Notice{Message: warning.Message, Copy: warning.Copy.Clone()}
 }
+
+// NewDiagnosticWarning retains an inspection cause with its code/path/fallback.
+func NewDiagnosticWarning(code, path string, diagnostic error) Warning {
+	return Warning{Code: code, Path: path, Message: i18n.ErrorText("en", diagnostic), diagnostic: diagnostic}
+}
+
+func (warning Warning) Error() string { return warning.Message }
+
+// Unwrap retains the inspection cause without treating a warning as a failure.
+func (warning Warning) Unwrap() error { return warning.diagnostic }
+
+// Localize resolves owned nested errors while legacy descriptors retain fallback.
+func (warning Warning) Localize(locale string) string { return warning.Notice().Localize(locale) }
 
 func (collector *collector) warn(code, path, key string, arguments ...string) {
 	notice := i18n.NewNotice(key, arguments...)

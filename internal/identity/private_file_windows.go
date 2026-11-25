@@ -4,13 +4,14 @@ package identity
 
 import (
 	"crypto/rand"
-	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // FILE_ALL_ACCESS from WinNT.h (not exported by x/sys/windows).
@@ -80,28 +81,28 @@ func checkPrivateFile(f *os.File) error {
 func checkPrivateDescriptor(sd *windows.SECURITY_DESCRIPTOR, userSID *windows.SID) error {
 	defer runtime.KeepAlive(sd) // The isolated DACL descriptor below borrows this descriptor's ACL storage.
 	if sd == nil || !sd.IsValid() || userSID == nil || !userSID.IsValid() {
-		return errors.New("identity security descriptor is invalid")
+		return i18n.Errorf("platform.errorIdentitySecurityDescriptorIsInvalid")
 	}
 	owner, _, err := sd.Owner()
 	if err != nil {
 		return err
 	}
 	if owner == nil || !owner.IsValid() || !windows.EqualSid(owner, userSID) {
-		return errors.New("identity owner is not the current user")
+		return i18n.Errorf("platform.errorIdentityOwnerIsNotTheCurrentUser")
 	}
 	control, _, err := sd.Control()
 	if err != nil {
 		return err
 	}
 	if control&windows.SE_DACL_PROTECTED == 0 {
-		return errors.New("identity DACL inherits permissions")
+		return i18n.Errorf("platform.errorIdentityDACLInheritsPermissions")
 	}
 	acl, _, err := sd.DACL()
 	if err != nil {
 		return err
 	}
 	if acl == nil || acl.AceCount != 1 {
-		return errors.New("identity DACL must contain exactly one owner grant")
+		return i18n.Errorf("platform.errorIdentityDACLMustContainExactlyOneOwnerGrant")
 	}
 	// Never reinterpret variable-length ACE/SID memory. Windows validates and
 	// serializes the DACL, including ACE type, flags, mask, and complete SID.
@@ -119,7 +120,7 @@ func checkPrivateDescriptor(sd *windows.SECURITY_DESCRIPTOR, userSID *windows.SI
 	}
 	want := expected.String()
 	if got := actual.String(); want == "" || got == "" || got != want {
-		return errors.New("identity DACL is not an exclusive current-user grant")
+		return i18n.Errorf("platform.errorIdentityDACLIsNotAnExclusiveCurrentUserGrant")
 	}
 	return nil
 }

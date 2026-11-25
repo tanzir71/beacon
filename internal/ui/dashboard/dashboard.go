@@ -44,7 +44,6 @@ type handler struct {
 	started              time.Time
 	csrfToken            string
 	warnings             []i18n.Notice
-	warningErrors        []error
 	discovery            func() discovery.Snapshot
 	funnel               *discovery.FunnelManager
 	setTailscaleServe    func(context.Context, bool) error
@@ -113,7 +112,6 @@ type Options struct {
 	Title                string
 	Theme                string
 	Warnings             []i18n.Notice
-	WarningErrors        []error
 	AppWarnings          map[string][]i18n.Notice
 	Discovery            func() discovery.Snapshot
 	Funnel               *discovery.FunnelManager
@@ -184,7 +182,6 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		started:              time.Now(),
 		csrfToken:            hex.EncodeToString(tokenBytes),
 		warnings:             i18n.CloneNotices(options.Warnings),
-		warningErrors:        append([]error(nil), options.WarningErrors...),
 		discovery:            options.Discovery,
 		funnel:               options.Funnel,
 		setTailscaleServe:    options.SetTailscaleServe,
@@ -790,11 +787,6 @@ func (dashboard *handler) serveStatus(response http.ResponseWriter, request *htt
 		sharing.TailscaleServeEnabled = discoverySnapshot.Tailscale.ServeEnabled
 	}
 	warnings := i18n.NoticeTexts(dashboard.warnings, i18n.Select(request))
-	for _, diagnostic := range dashboard.warningErrors {
-		if diagnostic != nil {
-			warnings = append(warnings, localizedDiagnostic(request, diagnostic))
-		}
-	}
 	if dashboard.funnel != nil {
 		active := dashboard.funnel.ActiveEntries()
 		slugs := make([]string, 0, len(active))

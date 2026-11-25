@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
-**Iterations completed:** 40
+**Iterations completed:** 41
 
 ## Milestone Progress
 
@@ -1916,6 +1916,51 @@
   localization changes are separate from this repair and will receive their own
   final gate and local commit. No PR, Actions, push, tag, release or publication.
 
+### 41: Localized File and Inspection Diagnostics
+
+- Resumed the pending diagnostic changes after the repair-only full gate and
+  local commit `fe379de`. The earlier regressions had failed first on English
+  nested config validation and scanner inspection text in Banglish output.
+- Added 96 catalog entries (76 platform, 20 inspection), replacing two flattened
+  transient notice contexts: 909 matching keys per locale. Config validation,
+  loading/watching, state I/O, identity validation and site inspection retain
+  their English fallback, wrapped causes and raw parser/path data until rendering.
+  File/schema/ACL/scalar/crypto rules and persistence operations are unchanged.
+- ErrorNotice carries a private live error graph through the existing Notice
+  collection, replacing ADR-038's parallel WarningErrors option. Collection
+  cloning keeps language bindings. JSON omits private causes and retains the
+  English fallback. Existing stored Copy descriptors and legacy fallbacks remain.
+- Scanner warnings keep code/path/message facts and nested causes through
+  registration, handler publication and doctor output. A bad root does not
+  displace healthy sites. A controlled PHP failure retains the OS permission
+  cause and nested runtime explanation. Repeated language reads preserve raw
+  percent/braces/Bengali-script path data without repairing or creating files.
+- Malformed-edit watcher recovery, registration rejection, doctor failure facts,
+  file inventory/bytes and Notice ownership/serialization tests pass. Native
+  affected-package races passed (command 14.614s, config 2.574s, state 1.304s,
+  doctor 2.832s, identity 7.500s, app 1.905s, scanner 3.248s, server 32.366s,
+  UI 3.763s, dashboard 5.835s, i18n 5.094s, scripts 5.384s). Late handler/source
+  guard tests passed separately; final full native lint reports 0 issues.
+- The existing shell/domain/registration browser fixture reached terminal exit
+  0 with all prior assertions, axe, themes/languages, keyboard/focus and 320px
+  checks. Its recorded terminal result was recovered after output truncation;
+  the fixture was not restarted. No frontend/generated assets changed here;
+  strict initial UI byte limits remain intact.
+- Final full isolated Linux gate exited 0: lint 0 issues; complete races
+  (command 11.388s, i18n 1.453s, links 63.351s, doctor 1.263s, server 15.259s,
+  dashboard 1.857s, scripts 1.949s, landing 1.299s; valid cached results reused),
+  version injection, three zero-CGO builds, optional tray and shipped scan.
+  Validated source tree: `ff6494328e05086ec656fe5ef00329559b484a7e`.
+- Every live handle and all ten owned containers were terminal before cleanup.
+  Failed diagnostic candidates retain their red exit records; baseline, final
+  repair/stress and final localization fixtures exited 0, without OOM. Removed
+  only those stopped containers and their internal network. Shared cache,
+  transcripts/artifacts and unrelated containers remain.
+- ADR-039, API docs and CONTRIBUTING record diagnostic lifetime and compatibility.
+  Native whole-suite timing, remaining interface/service diagnostics, human
+  read-aloud and milestone/field/release gaps remain open. No PR, Actions, push,
+  tag, release, publication or remote configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1951,6 +1996,9 @@
 - Fresh LAN introductions own and supersede stale discovery; arriving authenticated
   connections end pending dials without adding event retries or raising limits
   (ADR-040).
+- File/inspection causes retain owned language bindings through one live Notice
+  carrier; serialized warnings keep their fallback without storing error graphs
+  or changing files during presentation (ADR-039).
 
 ## Open Human Work
 
@@ -1969,9 +2017,11 @@
 
 ## Next Target
 
-Continue U1/B1 application acceptance: finish remaining nested inspection/config/
-state diagnostics, including scanner/app inspection errors and config watcher
-errors. Runtime/add-on descriptions, asynchronous terminal failures and nested
+Continue U1/B1 application acceptance: finish remaining interface, service and
+supervisor diagnostics and app detection explanations. Config/state/identity and
+inspection errors now retain nested language bindings through commands, watcher,
+registration, doctor and Sites/UI publication, with file nonmutation evidence.
+Runtime/add-on descriptions, asynchronous terminal failures and nested
 preparation errors now retain selected copy through real API/browser boundaries;
 integrity diagnostics wrap with complete evidence at 320px. HTTPS/trust status,
 certificate errors, discovery/recovery diagnostics and Tailscale explanations now

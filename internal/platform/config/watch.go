@@ -2,12 +2,13 @@ package config
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // Watch reloads config.toml after atomic replaces or in-place edits. Invalid
@@ -15,15 +16,15 @@ import (
 func Watch(ctx context.Context, path string, onValid func(Config), onInvalid func(error)) error {
 	directory := filepath.Dir(path)
 	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return fmt.Errorf("create config watch directory: %w", err)
+		return i18n.Errorf("platform.errorCreateConfigWatchDirectory", err)
 	}
 	watcher, err := fsnotify.NewWatcher()
 	if err != nil {
-		return fmt.Errorf("create config watcher: %w", err)
+		return i18n.Errorf("platform.errorCreateConfigWatcher", err)
 	}
 	defer func() { _ = watcher.Close() }()
 	if err := watcher.Add(directory); err != nil {
-		return fmt.Errorf("watch config directory: %w", err)
+		return i18n.Errorf("platform.errorWatchConfigDirectory", err)
 	}
 
 	var debounce *time.Timer
@@ -40,7 +41,7 @@ func Watch(ctx context.Context, path string, onValid func(Config), onInvalid fun
 				return nil
 			}
 			if onInvalid != nil {
-				onInvalid(fmt.Errorf("watch config: %w", watchErr))
+				onInvalid(i18n.Errorf("platform.errorWatchConfig", watchErr))
 			}
 		case event, open := <-watcher.Events:
 			if !open {

@@ -135,8 +135,15 @@ Optional-runtime and PHP diagnostics/descriptions use `runtime.`. Keep errors
 structured while background work completes and preserve their metadata through
 the production status adapter. Render on independently owned UI collections;
 never translate raw identifiers, connection strings, hashes or foreign output.
-Use WarningErrors for live nested failures, preserving their causes until the
-request boundary. See [ADR-038](docs/adr/038-localized-runtime-status.md).
+Use `i18n.ErrorNotice` for live nested failures in the ordinary warning collection,
+preserving their causes until the request boundary. See
+[ADR-038](docs/adr/038-localized-runtime-status.md) and
+[ADR-039](docs/adr/039-localized-file-and-inspection-diagnostics.md).
+
+File/config/state/identity diagnostics use `platform.` and site inspection uses
+`inspection.`. Keep default English text and concrete causes intact; translate
+only owned context at the boundary. Serialized live notices retain their English
+fallback; persistent key/string descriptors keep their existing language data.
 
 After changing `assets/favicon.svg`, run `make landing-icons` with the existing
 Playwright toolchain and Python Pillow to regenerate the 16/32/48px ICO. Normal

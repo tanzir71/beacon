@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -81,7 +80,7 @@ func Detect(root string) (Detection, error) {
 			} `json:"scripts"`
 		}
 		if err := json.Unmarshal(content, &manifest); err != nil {
-			return Detection{}, fmt.Errorf("parse %q: %w", packagePath, err)
+			return Detection{}, i18n.Errorf("inspection.errorParse", packagePath, err)
 		}
 		if manifest.Scripts.Start != "" {
 			return withManifestSettings(Detection{
@@ -102,7 +101,7 @@ func Detect(root string) (Detection, error) {
 			}, settings), nil
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return Detection{}, fmt.Errorf("read %q: %w", packagePath, err)
+		return Detection{}, i18n.Errorf("inspection.errorRead", packagePath, err)
 	}
 	php, err := detectPHP(root)
 	if err != nil {
@@ -128,7 +127,7 @@ func Detect(root string) (Detection, error) {
 			}, settings), nil
 		}
 		if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
-			return Detection{}, fmt.Errorf("inspect %q: %w", filepath.Join(root, candidate), statErr)
+			return Detection{}, i18n.Errorf("inspection.errorInspect", filepath.Join(root, candidate), statErr)
 		}
 	}
 	if executable, found, executableErr := singleExecutable(root); executableErr != nil {
@@ -148,7 +147,7 @@ func Detect(root string) (Detection, error) {
 func detectPHP(root string) (bool, error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
-		return false, fmt.Errorf("inspect PHP app %q: %w", root, err)
+		return false, i18n.Errorf("inspection.errorInspectPHPApp", root, err)
 	}
 	hasPHP := false
 	hasHTMLIndex := false
@@ -178,7 +177,7 @@ func detectProcfile(root string) (Detection, bool, error) {
 		return Detection{}, false, nil
 	}
 	if err != nil {
-		return Detection{}, false, fmt.Errorf("read %q: %w", procfilePath, err)
+		return Detection{}, false, i18n.Errorf("inspection.errorRead", procfilePath, err)
 	}
 	defer func() {
 		_ = file.Close()
@@ -202,7 +201,7 @@ func detectProcfile(root string) (Detection, bool, error) {
 		}, true, nil
 	}
 	if err := scanner.Err(); err != nil {
-		return Detection{}, false, fmt.Errorf("scan %q: %w", procfilePath, err)
+		return Detection{}, false, i18n.Errorf("inspection.errorScan", procfilePath, err)
 	}
 	return Detection{}, false, nil
 }
@@ -225,7 +224,7 @@ func packageNodeEntry(root, mainEntry string) (string, string) {
 func singleExecutable(root string) (string, bool, error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
-		return "", false, fmt.Errorf("inspect executable app %q: %w", root, err)
+		return "", false, i18n.Errorf("inspection.errorInspectExecutableApp", root, err)
 	}
 	var candidate os.DirEntry
 	for _, entry := range entries {
@@ -242,7 +241,7 @@ func singleExecutable(root string) (string, bool, error) {
 	}
 	info, err := candidate.Info()
 	if err != nil {
-		return "", false, fmt.Errorf("inspect executable %q: %w", filepath.Join(root, candidate.Name()), err)
+		return "", false, i18n.Errorf("inspection.errorInspectExecutable", filepath.Join(root, candidate.Name()), err)
 	}
 	if !info.Mode().IsRegular() {
 		return "", false, nil
@@ -314,7 +313,7 @@ func readManifestSettings(root string) (manifestSettings, error) {
 		if errors.As(err, &pathError) {
 			err = pathError.Err
 		}
-		return manifestSettings{}, fmt.Errorf("read site manifest in %q: %w", root, err)
+		return manifestSettings{}, i18n.Errorf("inspection.errorReadSiteManifestIn", root, err)
 	}
 	var settings manifestSettings
 	if err := json.Unmarshal(content, &settings); err != nil {
@@ -495,7 +494,7 @@ func splitCommandLine(value string) ([]string, error) {
 		}
 	}
 	if quote != 0 {
-		return nil, errors.New("unmatched command quoting")
+		return nil, i18n.Errorf("inspection.errorUnmatchedCommandQuoting")
 	}
 	flush()
 	return arguments, nil

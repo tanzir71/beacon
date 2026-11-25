@@ -212,7 +212,7 @@ func newWithManager(options Options, newManager func(supervisor.Options) *superv
 		case failure, open := <-server.supervisor.NotificationErrors():
 			if workerContext.Err() == nil {
 				if !open {
-					failure = errors.New("site notification worker stopped")
+					failure = i18n.Errorf("inspection.errorNotificationWorkerStopped")
 				}
 				if failure != nil {
 					server.reportFailure(failure)
@@ -418,7 +418,7 @@ func validateNewRegistrations(previous, next []string) error {
 	}
 	for _, warning := range result.Warnings {
 		if warning.Code == "registered_unavailable" || warning.Code == "site_unavailable" {
-			return fmt.Errorf("register site: %s", warning.Message)
+			return i18n.Errorf("inspection.errorRegisterSite", warning)
 		}
 	}
 	return nil
@@ -433,7 +433,7 @@ func (server *Server) reconcile() error {
 func (server *Server) reconcileLocked() (err error) {
 	defer func() {
 		if failure := recover(); failure != nil {
-			err = fmt.Errorf("site reconciliation panicked: %v", failure)
+			err = i18n.Errorf("inspection.errorReconciliationPanicked", failure)
 			server.reportFailure(err)
 		}
 	}()
@@ -473,12 +473,7 @@ func (server *Server) reconcileLocked() (err error) {
 			applicationHandler = staticserver.New(application)
 		}
 		if handlerErr != nil {
-			notice := i18n.NewNotice("notice.siteHandlerUnavailable", application.Slug, handlerErr.Error())
-			result.Warnings = append(result.Warnings, scanner.Warning{
-				Code: "site_handler_unavailable", Path: application.Path,
-				Message: notice.Message,
-				Copy:    notice.Copy,
-			})
+			result.Warnings = append(result.Warnings, scanner.NewDiagnosticWarning("site_handler_unavailable", application.Path, i18n.Errorf("inspection.errorCannotServeSite", application.Slug, handlerErr)))
 			continue
 		}
 		available = append(available, application)

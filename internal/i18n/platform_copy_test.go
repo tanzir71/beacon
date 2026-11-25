@@ -16,8 +16,8 @@ func TestOwnedDiagnosticBindings(t *testing.T) {
 	t.Parallel()
 	seen := make(map[string]bool)
 	verbs := regexp.MustCompile(`%[-+#0 .0-9\[\]]*[a-zA-Z%]`)
-	paths := []string{"../../cmd/beacon/local_https.go", "../../cmd/beacon/main.go"}
-	for _, directory := range []string{"../platform/tlsca", "../links/discovery", "../sites/runtimes", "../sites/php"} {
+	paths := []string{"../../cmd/beacon/local_https.go", "../../cmd/beacon/main.go", "../sites/server/server.go"}
+	for _, directory := range []string{"../platform/tlsca", "../links/discovery", "../sites/runtimes", "../sites/php", "../platform/config", "../platform/state", "../identity", "../sites/scanner", "../sites/app"} {
 		entries, err := os.ReadDir(directory)
 		if err != nil {
 			t.Fatal(err)
@@ -37,7 +37,7 @@ func TestOwnedDiagnosticBindings(t *testing.T) {
 		ast.Inspect(file, func(node ast.Node) bool {
 			if literal, ok := node.(*ast.BasicLit); ok && literal.Kind == token.STRING {
 				key, err := strconv.Unquote(literal.Value)
-				if err == nil && (strings.HasPrefix(key, "platform.") || strings.HasPrefix(key, "discovery.") || strings.HasPrefix(key, "runtime.")) {
+				if err == nil && (strings.HasPrefix(key, "platform.") || strings.HasPrefix(key, "discovery.") || strings.HasPrefix(key, "runtime.") || strings.HasPrefix(key, "inspection.")) {
 					seen[key] = true
 					for _, language := range []string{"en", "bn"} {
 						if _, exists := Table(language)[key]; !exists {
@@ -78,7 +78,7 @@ func TestOwnedDiagnosticBindings(t *testing.T) {
 		})
 	}
 	for key := range Table("en") {
-		if (strings.HasPrefix(key, "platform.") || strings.HasPrefix(key, "discovery.") || strings.HasPrefix(key, "runtime.")) && !seen[key] {
+		if (strings.HasPrefix(key, "platform.") || strings.HasPrefix(key, "discovery.") || strings.HasPrefix(key, "runtime.") || strings.HasPrefix(key, "inspection.")) && !seen[key] {
 			t.Errorf("diagnostic key has no source binding: %s", key)
 		}
 	}

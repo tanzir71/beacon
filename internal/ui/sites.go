@@ -86,7 +86,6 @@ func (view *SiteView) publishLocked(data indexer.Snapshot, options dashboard.Opt
 		return strings.ToLower(entries[first].Name) < strings.ToLower(entries[second].Name)
 	})
 	options.Warnings = i18n.CloneNotices(options.Warnings)
-	options.WarningErrors = append([]error(nil), options.WarningErrors...)
 	baseOptions := options
 	options.Warnings = append(i18n.CloneNotices(options.Warnings), data.Warnings...)
 	options.AppWarnings = data.AppWarnings

@@ -4,7 +4,6 @@ package config
 import (
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -14,6 +13,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/pelletier/go-toml/v2"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // Config is the complete user-editable configuration.
@@ -156,7 +157,7 @@ func Default() Config {
 func DefaultPath() (string, error) {
 	root, err := os.UserConfigDir()
 	if err != nil {
-		return "", fmt.Errorf("find user config directory: %w", err)
+		return "", i18n.Errorf("platform.errorFindUserConfigDirectory", err)
 	}
 	return filepath.Join(root, "Beacon", "config.toml"), nil
 }
@@ -170,13 +171,13 @@ func Load(path string) (Config, error) {
 		return configuration, nil
 	}
 	if err != nil {
-		return Config{}, fmt.Errorf("read config %q: %w", path, err)
+		return Config{}, i18n.Errorf("platform.errorReadConfig", path, err)
 	}
 	// Recognize only the file explicitly requested. Never search or migrate
 	// another installation. Mixed schemas are ambiguous and must not lose data.
 	var sections map[string]any
 	if err := toml.Unmarshal(data, &sections); err != nil {
-		return Config{}, fmt.Errorf("parse config %q: %w", path, err)
+		return Config{}, i18n.Errorf("platform.errorParseConfig", path, err)
 	}
 	var canonical, legacy bool
 	for section := range sections {
@@ -186,23 +187,23 @@ func Load(path string) (Config, error) {
 		case "server", "dashboard", "discovery", "security", "runtimes", "updates":
 			legacy = true
 		default:
-			return Config{}, fmt.Errorf("unknown config section %q", section)
+			return Config{}, i18n.Errorf("platform.errorUnknownConfigSection", section)
 		}
 	}
 	if canonical && legacy {
-		return Config{}, errors.New("config mixes canonical and legacy sections")
+		return Config{}, i18n.Errorf("platform.errorConfigMixesCanonicalAndLegacySections")
 	}
 	if canonical {
 		wire := toUserConfig(configuration)
 		if err := toml.Unmarshal(data, &wire); err != nil {
-			return Config{}, fmt.Errorf("parse config %q: %w", path, err)
+			return Config{}, i18n.Errorf("platform.errorParseConfig", path, err)
 		}
 		configuration = wire.config()
 	} else if err := toml.Unmarshal(data, &configuration); err != nil {
-		return Config{}, fmt.Errorf("parse config %q: %w", path, err)
+		return Config{}, i18n.Errorf("platform.errorParseConfig", path, err)
 	}
 	if err := Validate(configuration); err != nil {
-		return Config{}, fmt.Errorf("validate config %q: %w", path, err)
+		return Config{}, i18n.Errorf("platform.errorValidateConfigPath", path, err)
 	}
 	return configuration, nil
 }
@@ -212,7 +213,7 @@ func Validate(configuration Config) error {
 	switch configuration.People.Language {
 	case "", "en", "bn", "bn-Latn":
 	default:
-		return errors.New("people.language must be en, bn, or bn-Latn")
+		return i18n.Errorf("platform.errorPeopleLanguageMustBeEnBnOrBnLatn")
 	}
 	// Empty names remain valid for an unconfigured install and old config files.
 	if configuration.People.DisplayName != "" {
@@ -223,49 +224,49 @@ func Validate(configuration Config) error {
 	switch configuration.Messages.DeliveryMode {
 	case "automatic", "internet", "beacon":
 	default:
-		return errors.New("messages.delivery_mode must be automatic, internet, or beacon")
+		return i18n.Errorf("platform.errorMessagesDeliveryModeMustBeAutomaticInternetOrBeacon")
 	}
 	if configuration.Safety.Cautious && (configuration.Messages.DeliveryMode != "beacon" || !configuration.Safety.MailboxOnly) {
-		return errors.New("safety.cautious requires messages.delivery_mode = beacon and safety.mailbox_only = true")
+		return i18n.Errorf("platform.errorSafetyCautiousRequiresMessagesDeliveryModeBeaconAndSafetyMailboxOnlyTrue")
 	}
 	if configuration.Server.Bind == "" || net.ParseIP(configuration.Server.Bind) == nil {
-		return fmt.Errorf("server.bind must be an IP address such as 0.0.0.0 or 127.0.0.1")
+		return i18n.Errorf("platform.errorServerBindMustBeAnIPAddressSuchAs0000Or127001")
 	}
 	for name, port := range map[string]int{"server.http_port": configuration.Server.HTTPPort, "server.https_port": configuration.Server.HTTPSPort} {
 		if port < 0 || port > 65_535 {
-			return fmt.Errorf("%s must be between 0 and 65535", name)
+			return i18n.Errorf("platform.errorMustBeBetween0And65535", name)
 		}
 	}
 	if len(configuration.Server.AppPortRange) != 2 || configuration.Server.AppPortRange[0] < 1 || configuration.Server.AppPortRange[1] > 65_535 || configuration.Server.AppPortRange[0] > configuration.Server.AppPortRange[1] {
-		return fmt.Errorf("server.app_port_range must contain two ascending ports between 1 and 65535")
+		return i18n.Errorf("platform.errorServerAppPortRangeMustContainTwoAscendingPortsBetween1And65535")
 	}
 	if configuration.Dashboard.Title = strings.TrimSpace(configuration.Dashboard.Title); configuration.Dashboard.Title == "" {
-		return fmt.Errorf("dashboard.title must not be empty")
+		return i18n.Errorf("platform.errorDashboardTitleMustNotBeEmpty")
 	}
 	switch strings.ToLower(strings.TrimSpace(configuration.Dashboard.Theme)) {
 	case "auto", "light", "dark":
 	default:
-		return fmt.Errorf("dashboard.theme must be auto, light, or dark")
+		return i18n.Errorf("platform.errorDashboardThemeMustBeAutoLightOrDark")
 	}
 	if slug := strings.TrimSpace(configuration.Dashboard.PinToRoot); slug != "" && !validSlug(slug) {
-		return fmt.Errorf("dashboard.pin_to_root must be a lowercase app slug")
+		return i18n.Errorf("platform.errorDashboardPinToRootMustBeALowercaseAppSlug")
 	}
 	if !validMDNSName(configuration.Discovery.MDNSName) {
-		return fmt.Errorf("discovery.mdns_name must be one DNS label such as beacon")
+		return i18n.Errorf("platform.errorDiscoveryMdnsNameMustBeOneDNSLabelSuchAsBeacon")
 	}
 	if configuration.Security.PINEnabled {
 		decoded, err := hex.DecodeString(configuration.Security.PINHash)
 		if err != nil || len(decoded) != 32 {
-			return fmt.Errorf("security.pin_hash must be a 64-character SHA-256 hex digest when PIN lock is enabled")
+			return i18n.Errorf("platform.errorSecurityPinHashMustBeA64CharacterSHA256HexDigestWhenPINLockIsEnabled")
 		}
 	}
 	switch strings.ToLower(strings.TrimSpace(configuration.Runtimes.LazyStart)) {
 	case "auto", "always", "never":
 	default:
-		return fmt.Errorf("runtimes.lazy_start must be auto, always, or never")
+		return i18n.Errorf("platform.errorRuntimesLazyStartMustBeAutoAlwaysOrNever")
 	}
 	if strings.TrimSpace(configuration.Runtimes.PHPVersion) != "8.3" {
-		return fmt.Errorf("runtimes.php_version must be 8.3 in Beacon v1")
+		return i18n.Errorf("platform.errorRuntimesPhpVersionMustBe83InBeaconV1")
 	}
 	return nil
 }
@@ -273,11 +274,11 @@ func Validate(configuration Config) error {
 // ValidateDisplayName checks a required local display name (1 to 64 characters).
 func ValidateDisplayName(name string) error {
 	if !utf8.ValidString(name) || strings.TrimSpace(name) == "" || utf8.RuneCountInString(name) > 64 {
-		return errors.New("people.display_name must contain 1 to 64 characters")
+		return i18n.Errorf("platform.errorPeopleDisplayNameMustContain1To64Characters")
 	}
 	for _, character := range name {
 		if unicode.IsControl(character) || unicode.Is(unicode.Cf, character) {
-			return errors.New("people.display_name must not contain control or formatting characters")
+			return i18n.Errorf("platform.errorPeopleDisplayNameMustNotContainControlOrFormattingCharacters")
 		}
 	}
 	return nil
@@ -312,14 +313,14 @@ func validMDNSName(value string) bool {
 func Register(configPath, appPath string) (string, bool, error) {
 	absolute, err := filepath.Abs(appPath)
 	if err != nil {
-		return "", false, fmt.Errorf("resolve app folder %q: %w", appPath, err)
+		return "", false, i18n.Errorf("platform.errorResolveAppFolder", appPath, err)
 	}
 	info, err := os.Stat(absolute)
 	if err != nil {
-		return "", false, fmt.Errorf("open app folder %q: %w", absolute, err)
+		return "", false, i18n.Errorf("platform.errorOpenAppFolder", absolute, err)
 	}
 	if !info.IsDir() {
-		return "", false, fmt.Errorf("%q is a file; choose the folder that contains your app", absolute)
+		return "", false, i18n.Errorf("platform.errorIsAFileChooseTheFolderThatContainsYourApp", absolute)
 	}
 
 	configuration, err := Load(configPath)
@@ -341,19 +342,19 @@ func Register(configPath, appPath string) (string, bool, error) {
 // Save writes a complete config through a sibling temporary file.
 func Save(path string, configuration Config) error {
 	if err := Validate(configuration); err != nil {
-		return fmt.Errorf("validate config: %w", err)
+		return i18n.Errorf("platform.errorValidateConfig", err)
 	}
 	data, err := toml.Marshal(toUserConfig(configuration))
 	if err != nil {
-		return fmt.Errorf("encode config: %w", err)
+		return i18n.Errorf("platform.errorEncodeConfig", err)
 	}
 	directory := filepath.Dir(path)
 	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return fmt.Errorf("create config directory: %w", err)
+		return i18n.Errorf("platform.errorCreateConfigDirectory", err)
 	}
 	temporary, err := os.CreateTemp(directory, "config-*.tmp")
 	if err != nil {
-		return fmt.Errorf("create temporary config: %w", err)
+		return i18n.Errorf("platform.errorCreateTemporaryConfig", err)
 	}
 	temporaryPath := temporary.Name()
 	defer func() {
@@ -361,21 +362,21 @@ func Save(path string, configuration Config) error {
 	}()
 	if err := temporary.Chmod(0o600); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("protect temporary config: %w", err)
+		return i18n.Errorf("platform.errorProtectTemporaryConfig", err)
 	}
 	if _, err := temporary.Write(data); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("write temporary config: %w", err)
+		return i18n.Errorf("platform.errorWriteTemporaryConfig", err)
 	}
 	if err := temporary.Sync(); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("sync temporary config: %w", err)
+		return i18n.Errorf("platform.errorSyncTemporaryConfig", err)
 	}
 	if err := temporary.Close(); err != nil {
-		return fmt.Errorf("close temporary config: %w", err)
+		return i18n.Errorf("platform.errorCloseTemporaryConfig", err)
 	}
 	if err := replaceFile(temporaryPath, path); err != nil {
-		return fmt.Errorf("replace config %q: %w", path, err)
+		return i18n.Errorf("platform.errorReplaceConfig", path, err)
 	}
 	return nil
 }
