@@ -457,9 +457,8 @@ func TestShutdownLeavesNoCommandChild(t *testing.T) {
 		t.Fatalf("close shutdown-test server: %v", err)
 	}
 	serverClosed = true
-	// npm process-exit delivery is occasionally delayed on race-enabled hosted
-	// Windows runners. Keep this below the supervisor's 30-second health limit
-	// while leaving enough headroom to test the restart instead of runner load.
+	// Allow process-exit delivery on race-enabled runners while requiring the
+	// descendant PID to disappear, including reaping by the operating system.
 	deadline := time.Now().Add(15 * time.Second)
 	for {
 		alive, err = processAlive(childPID)
@@ -470,7 +469,7 @@ func TestShutdownLeavesNoCommandChild(t *testing.T) {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("child PID %d survived Beacon shutdown for five seconds", childPID)
+			t.Fatalf("child PID %d still exists fifteen seconds after Beacon shutdown", childPID)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}

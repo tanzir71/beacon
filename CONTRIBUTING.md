@@ -44,3 +44,17 @@ Follow the owner's current instruction to run no GitHub Actions. Use full local
 lint, race, security, browser and cross-build checks. Do not dispatch, rerun, or
 push commits that trigger workflows. Record unavailable external proofs rather
 than inventing them or declaring a milestone complete.
+
+Linux validation containers must reap adopted child processes. Use Docker's
+`--init` option with `docker run` or `docker create`, or an equivalent reaping
+init. The shutdown acceptance test requires the descendant PID to disappear;
+an exited but unreaped zombie still fails. A shell or Node wrapper as PID 1 can
+leave these dead processes behind. The independent fixture check is:
+
+```sh
+go test -race -count=1 -run '^TestCommandFixtureReapsOrphans$' ./internal/sites/server
+```
+
+Then run the complete `make check` with its normal concurrency and limits.
+Do not ignore zombie PIDs or retry an unchanged broken fixture. See
+[ADR-030](docs/adr/030-linux-validation-reaping.md) for the controlled comparison.

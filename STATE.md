@@ -2,8 +2,8 @@
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
-**Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 29
+**Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
+**Iterations completed:** 30
 
 ## Milestone Progress
 
@@ -1341,6 +1341,44 @@
   trust/firewall change or publication ran. Product metadata remains null and
   the shipped-feature list empty.
 
+### 30: Linux Validation Fixture Reaps Exited Descendants
+
+- Began the localization audit with a clean ad51ce4 checkout. Its fresh full
+  isolated Linux baseline failed TestShutdownLeavesNoCommandChild: child PID
+  1947 still existed after the retained fifteen-second deadline. No localization
+  code or font changed. Per the handover, baseline repair became this iteration.
+- Inspected the existing stopped fixture and followed a diagnostic run to
+  completion. A separate /proc observer saw Node PID 87 become Z (zombie),
+  parent 1; the unchanged shutdown test failed on that same PID after 15.82s.
+  Its shell parent was also an adopted zombie. Docker's init setting was unset,
+  and the synchronous Node wrapper at PID 1 was not reaping those dead children.
+- Changed the validation fixture to Docker --init, holding the source, image,
+  four-CPU/6-GiB limits, internal network, build cache and Node wrapper constant.
+  The original shutdown assertion passed in 1.56s. This is demonstrated fixture
+  correction, not a claim that retrying unchanged repaired an application leak.
+- Added an independent Linux fixture test before accepting the correction. Its
+  fixed shell command creates a short-lived orphan without using Beacon or npm.
+  It failed in the original fixture in 3.04s, reporting sleep PID 83 as Z with
+  parent 1; with --init it passed in 0.10s. Ten paired race-enabled repetitions
+  of this check and the real shutdown test passed in 5.348s. Existing PID-removal
+  assertions, fifteen-second shutdown deadline and normal concurrency remain.
+- Corrected only the shutdown diagnostic's mistaken five-second text and its
+  restart comment. CONTRIBUTING and ADR-030 now specify reaping init for Linux
+  container validation and retain the strict descendant-removal requirement.
+  No application process-control, global subreaper or Windows job-object change.
+- The first final gate caught a context API lint error in the new test helper;
+  it now uses t.Context. Final full isolated Linux gate exited 0: lint 0 issues,
+  all race tests (server 12.741s, scripts 1.678s, demo 1.072s, landing 1.331s;
+  unchanged packages use normal cache), version injection, Windows/Linux/macOS
+  zero-CGO builds, optional tray and shipped scan. No test, size/memory limit,
+  deadline or scheduling setting was weakened. All fixture commands were
+  sequential and live handles were followed through terminal results.
+- Owned validation containers and the internal network were removed after
+  terminal verification; the shared build cache is retained. No milestone was
+  closed. Localization, remaining U1/B1 criteria and the independent native
+  whole-suite timing blocker remain open. Commit directly to main as requested;
+  no PR, Action, push, tag, release, host integration or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1349,6 +1387,9 @@
   reading remains a compatibility requirement.
 - No GitHub Actions. Use local native/cross-target lint, race tests, security
   tools, browsers, installer tooling or local VMs where available.
+- Linux validation containers use a reaping init; keep strict PID disappearance
+  checks (ADR-030). Owner requests local commits directly to main without PRs;
+  the hold on Actions, pushes, product tags, releases and publication continues.
 
 ## Open Human Work
 
