@@ -60,6 +60,10 @@ Implemented area commands include
 `beacon sites add|remove|list|rescan|logs|restart|open`, `beacon people list|identity`,
 `beacon messages list|send` and `beacon network status`; use each area's `--help`
 for its arguments. Global status, doctor and version commands remain available.
+`beacon doctor` is read-only and supports both languages. It reports identity-file
+presence, four service lifecycles, optional sites and platform diagnostics. Having
+no site folder is valid; a configured missing folder still fails. Service state
+alone does not prove readiness or network reach.
 Site logs return a stored JSON snapshot. Restart acknowledges the request;
 open uses a recorded ready local address, including a confirmed separate port
 when required. The remaining handover commands, including bundle integration,

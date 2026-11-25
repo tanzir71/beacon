@@ -1193,6 +1193,11 @@ func doctorCommandWithProbes(
 			return 1
 		}
 	}
+	if probes.Services == nil {
+		probes.Services = func() (map[string]doctor.ServiceStatus, error) {
+			return localDoctorServices(*statePath, commandLocale(stderr))
+		}
+	}
 	report := doctor.Diagnose(doctor.Options{
 		ConfigPath:   *configPath,
 		StatePath:    *statePath,
@@ -1200,7 +1205,7 @@ func doctorCommandWithProbes(
 		Version:      version.Version,
 		Commit:       version.Commit,
 	}, probes)
-	if err := report.Write(stdout); err != nil {
+	if err := report.Write(stdout, commandLocale(stdout)); err != nil {
 		return 1
 	}
 	if report.RequiredFailure() {

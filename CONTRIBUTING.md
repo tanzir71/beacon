@@ -103,6 +103,19 @@ Set `BEACON_TRAY_PREVIEW_DIRECTORY` to an existing owned directory when running
 `TestTrayPNGMatchesWindowsBitmapAndStateBadges` to export its actual PNGs for
 inspection. See [ADR-034](docs/adr/034-tray-mark-and-localized-state.md).
 
+Doctor captures a read-only report once and renders `doctor.` catalog bindings at
+Write. Preserve raw paths, names, log/OS output and evidence; optional sites must
+not become a required installation check. The live service probe uses the
+persisted loopback API boundary, never discovery or a scan. See
+[ADR-035](docs/adr/035-read-only-application-doctor.md).
+
+For native binary acceptance, place a zero-CGO `beacon-doctor-fixture` executable
+beside a race-built `cmd/beacon` test binary in an owned temporary directory
+(append `.exe` on Windows). Set `BEACON_DOCTOR_BINARY_TEST=1` and run that test
+binary with `-test.run=^TestDoctorNativeBinaryReadOnlyBilingual$`. This uses real
+read-only platform probes and owned config/state/key files. The normal gate skips
+only this opt-in binary fixture; ordinary doctor and live API tests still run.
+
 After changing `assets/favicon.svg`, run `make landing-icons` with the existing
 Playwright toolchain and Python Pillow to regenerate the 16/32/48px ICO. Normal
 `make landing` copies the checked-in icon into both publication trees and their

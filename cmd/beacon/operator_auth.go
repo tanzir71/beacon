@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"net/url"
 	"os"
@@ -33,10 +34,10 @@ func loadOperatorCredential(ctx context.Context, statePath, encrypted string) (s
 		return "", nil
 	}
 	keyPath := filepath.Join(filepath.Dir(statePath), "identity.key")
-	if _, err := os.Lstat(keyPath); err != nil {
+	key, err := identity.Load(keyPath)
+	if errors.Is(err, os.ErrNotExist) {
 		return "", i18n.Errorf("cli.theInstallationIdentityIsMissingOperatorAccessWasNot")
-	} // #nosec G703 -- explicit local state directory, never request data.
-	key, err := identity.Open(keyPath)
+	}
 	if err != nil {
 		return "", err
 	}

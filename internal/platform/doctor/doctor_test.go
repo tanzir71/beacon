@@ -76,9 +76,9 @@ func TestHealthyReportContainsEverySupportCheck(t *testing.T) {
 		"HTTP port:",
 		"Windows excluded TCP port ranges:",
 		"Windows firewall rule:",
-		"Apps folder:",
-		"App status-page:",
-		"App warnings:",
+		"Sites folder:",
+		"Site status-page:",
+		"Site warnings:",
 		"Runtime node:",
 		"Runtime python:",
 		"Runtime php:",
@@ -128,7 +128,7 @@ func TestUnreadableRequiredRootFailsReport(t *testing.T) {
 	if err := report.Write(&output); err != nil {
 		t.Fatalf("write report: %v", err)
 	}
-	if text := output.String(); !strings.Contains(text, "[FAIL] Apps folder:") || !strings.Contains(text, "missing-root") {
+	if text := output.String(); !strings.Contains(text, "[FAIL] Sites folder:") || !strings.Contains(text, "missing-root") {
 		t.Fatalf("missing root is not explained:\n%s", text)
 	}
 }

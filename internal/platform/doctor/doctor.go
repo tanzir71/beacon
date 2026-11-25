@@ -4,7 +4,6 @@ package doctor
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"os"
@@ -15,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/platform/autostart"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/platform/state"
@@ -33,72 +33,68 @@ const (
 )
 
 // Options names the local files and build identity inspected by Diagnose.
-type Options struct {
-	ConfigPath   string
-	StatePath    string
-	LogDirectory string
-	Version      string
-	Commit       string
+type Options struct{ ConfigPath, StatePath, LogDirectory, Version, Commit string }
+
+// ServiceStatus is lifecycle evidence returned by the existing local services API.
+// Running does not establish readiness or network reachability.
+type ServiceStatus struct {
+	Enabled   bool
+	State     string
+	LastError string
 }
 
-// Probes supplies platform boundaries. Zero fields use production probes.
+// Probes supplies platform boundaries. Zero platform fields use production probes.
+// Services is optional; nil reports unavailable facts without opening a connection.
 type Probes struct {
 	OS               string
 	LookPath         func(string) (string, error)
 	RunCommand       func(string, ...string) ([]byte, error)
 	ProbeMDNS        func() error
 	AutostartEnabled func() (bool, error)
+	Services         func() (map[string]ServiceStatus, error)
 }
 
 type check struct {
-	severity severity
-	label    string
-	detail   string
-	required bool
+	severity      severity
+	label, detail reportText
+	required      bool
 }
 
-// Report is the ordered diagnostic output and its required-failure state.
-type Report struct {
-	checks []check
-}
+// Report is the ordered diagnostic snapshot and its required-failure state.
+type Report struct{ checks []check }
 
 // Diagnose inspects the local Beacon setup without changing it.
 func Diagnose(options Options, probes Probes) Report {
 	probes = completeProbes(probes)
 	report := Report{}
-	report.add(severityOK, "Version", fmt.Sprintf("%s (%s)", options.Version, options.Commit), false)
-
+	report.add(severityOK, message("version"), message("versionDetail", options.Version, options.Commit), false)
 	configuration, configErr := config.Load(options.ConfigPath)
 	if configErr != nil {
-		report.add(severityFailure, "Configuration", configErr.Error(), true)
+		report.add(severityFailure, message("configuration"), data(configErr), true)
 		configuration = config.Default()
 	} else {
-		report.add(severityOK, "Configuration", options.ConfigPath, false)
+		report.add(severityOK, message("configuration"), data(options.ConfigPath), false)
 	}
-
 	if options.StatePath == "" {
 		var err error
 		options.StatePath, err = state.DefaultPath()
 		if err != nil {
-			report.add(severityFailure, "HTTP port", "runtime state path is unavailable: "+err.Error(), true)
+			report.add(severityFailure, message("port"), message("stateUnavailable", err), true)
 		}
 	}
 	snapshot, stateErr := state.Load(options.StatePath)
 	if stateErr != nil {
-		report.add(severityFailure, "HTTP port", stateErr.Error(), true)
+		report.add(severityFailure, message("port"), data(stateErr), true)
 	} else {
 		report.addCheck(portCheck(configuration, snapshot))
 	}
-
+	addIdentityChecks(&report, configuration, options.StatePath)
+	addServiceChecks(&report, probes)
 	addWindowsChecks(&report, probes)
 	addRootChecks(&report, configuration)
-
-	scan, scanErr := scanner.Scan(scanner.Options{
-		Roots:      configuration.Server.AppsRoots,
-		Registered: configuration.Server.RegisteredApps,
-	})
+	scan, scanErr := scanner.Scan(scanner.Options{Roots: configuration.Server.AppsRoots, Registered: configuration.Server.RegisteredApps})
 	if scanErr != nil {
-		report.add(severityFailure, "Apps", scanErr.Error(), true)
+		report.add(severityFailure, message("sites"), data(scanErr), true)
 	} else {
 		addAppChecks(&report, scan)
 	}
@@ -106,7 +102,6 @@ func Diagnose(options Options, probes Probes) Report {
 	addMDNSCheck(&report, probes)
 	addTailscaleCheck(&report, probes)
 	addAutostartCheck(&report, probes)
-
 	if options.LogDirectory == "" && options.StatePath != "" {
 		options.LogDirectory = filepath.Join(filepath.Dir(options.StatePath), "logs")
 	}
@@ -114,7 +109,7 @@ func Diagnose(options Options, probes Probes) Report {
 	return report
 }
 
-// RequiredFailure reports whether a condition needed to serve configured apps failed.
+// RequiredFailure reports whether configured installation requirements failed.
 func (report Report) RequiredFailure() bool {
 	for _, item := range report.checks {
 		if item.required && item.severity == severityFailure {
@@ -124,35 +119,33 @@ func (report Report) RequiredFailure() bool {
 	return false
 }
 
-// Write renders one plain-language diagnostic per line.
-func (report Report) Write(output io.Writer) error {
+// Write renders the captured facts in the selected language, defaulting to English.
+// It performs no probes, reads or writes beyond the supplied output writer.
+func (report Report) Write(output io.Writer, languages ...string) error {
+	language := "en"
+	if len(languages) > 0 {
+		language = languages[0]
+	}
 	for _, item := range report.checks {
-		status := "[OK]"
+		status := "ok"
 		switch item.severity {
 		case severityWarning:
-			status = "[WARN]"
+			status = "warn"
 		case severityFailure:
-			status = "[FAIL]"
+			status = "fail"
 		}
-		if _, err := fmt.Fprintf(output, "%s %s: %s\n", status, item.label, item.detail); err != nil {
+		line := i18n.Text(language, "doctor.line", message(status), item.label, item.detail)
+		if _, err := io.WriteString(output, line); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (report *Report) add(itemSeverity severity, label, detail string, required bool) {
-	report.checks = append(report.checks, check{
-		severity: itemSeverity,
-		label:    label,
-		detail:   detail,
-		required: required,
-	})
+func (report *Report) add(itemSeverity severity, label, detail reportText, required bool) {
+	report.checks = append(report.checks, check{severity: itemSeverity, label: label, detail: detail, required: required})
 }
-
-func (report *Report) addCheck(item check) {
-	report.checks = append(report.checks, item)
-}
+func (report *Report) addCheck(item check) { report.checks = append(report.checks, item) }
 
 func completeProbes(probes Probes) Probes {
 	if probes.OS == "" {
@@ -179,79 +172,141 @@ func portCheck(configuration config.Config, snapshot state.State) check {
 		port = configuration.Server.HTTPPort
 	}
 	if port == 0 {
-		return check{severity: severityWarning, label: "HTTP port", detail: "not selected yet; automatic selection will try port 80 first"}
+		return check{severity: severityWarning, label: message("port"), detail: message("portNotSelected")}
 	}
-	reason := "preferred port 80"
+	reason := message("portPreferred")
 	if port != 80 {
-		reason = "configured explicitly; port 80 was not requested"
+		reason = message("portExplicit")
 		if configuration.Server.HTTPPort == 0 {
-			reason = "selected automatically because port 80 was unavailable"
+			reason = message("portAutomatic")
 			for _, warning := range snapshot.Warnings {
 				if warning.Code == "port_fallback" && warning.Message != "" {
-					reason = warning.Message
+					reason = data(warning.Message)
 					break
 				}
 			}
 		}
 	}
-	return check{severity: severityOK, label: "HTTP port", detail: fmt.Sprintf("%d — %s", port, reason)}
+	return check{severity: severityOK, label: message("port"), detail: message("portDetail", port, reason)}
+}
+
+func addIdentityChecks(report *Report, configuration config.Config, statePath string) {
+	configured := configuration.People.DisplayName != ""
+	if configured {
+		report.add(severityOK, message("profile"), data(configuration.People.DisplayName), false)
+	} else {
+		report.add(severityWarning, message("profile"), message("setupIncomplete"), false)
+	}
+	if statePath == "" {
+		report.add(severityWarning, message("identity"), message("identityPathUnavailable"), false)
+		return
+	}
+	keyPath := filepath.Join(filepath.Dir(statePath), "identity.key")
+	info, err := os.Lstat(keyPath) // #nosec G703 -- read-only metadata inspection in the explicit local state directory, never an identity initializer.
+	if err != nil {
+		itemSeverity := severityWarning
+		if configured {
+			itemSeverity = severityFailure
+		}
+		report.add(itemSeverity, message("identity"), message("identityUnavailable", err), configured)
+		return
+	}
+	if !info.Mode().IsRegular() || info.Size() == 0 {
+		report.add(severityFailure, message("identity"), message("identityNotRegular"), configured)
+		return
+	}
+	report.add(severityOK, message("identity"), message("identityPresent", keyPath), false)
+}
+
+func addServiceChecks(report *Report, probes Probes) {
+	report.add(severityOK, message("services"), message("lifecycleOnly"), false)
+	var statuses map[string]ServiceStatus
+	var err error
+	if probes.Services != nil {
+		statuses, err = probes.Services()
+	}
+	for _, name := range []string{"sites", "links", "events", "ui"} {
+		label := message("service" + strings.ToUpper(name[:1]) + name[1:])
+		if err != nil {
+			report.add(severityWarning, label, message("servicesUnavailable", err), false)
+			continue
+		}
+		item, exists := statuses[name]
+		if !exists {
+			report.add(severityWarning, label, message("serviceNotReported"), false)
+			continue
+		}
+		itemSeverity := severityWarning
+		if item.Enabled && item.State == "running" {
+			itemSeverity = severityOK
+		}
+		detail := message("serviceUnknown", item.State)
+		switch item.State {
+		case "running", "stopped", "stopping", "backoff":
+			detail = message("serviceState" + strings.ToUpper(item.State[:1]) + item.State[1:])
+		}
+		if !item.Enabled {
+			detail = message("serviceDisabled", detail)
+		}
+		if item.LastError != "" {
+			detail = message("serviceLastError", detail, item.LastError)
+		}
+		report.add(itemSeverity, label, detail, false)
+	}
 }
 
 func addWindowsChecks(report *Report, probes Probes) {
 	if probes.OS != "windows" {
-		report.add(severityOK, "Windows excluded TCP port ranges", "not applicable on "+probes.OS, false)
-		report.add(severityOK, "Windows firewall rule", "not applicable on "+probes.OS, false)
+		report.add(severityOK, message("windowsExcluded"), message("notApplicable", probes.OS), false)
+		report.add(severityOK, message("windowsFirewall"), message("notApplicable", probes.OS), false)
 		return
 	}
 	output, err := probes.RunCommand("netsh.exe", "interface", "ipv4", "show", "excludedportrange", "protocol=tcp")
 	if err != nil {
-		report.add(severityWarning, "Windows excluded TCP port ranges", err.Error(), false)
+		report.add(severityWarning, message("windowsExcluded"), data(err), false)
 	} else {
-		report.add(severityOK, "Windows excluded TCP port ranges", summarize(output), false)
+		report.add(severityOK, message("windowsExcluded"), summarize(output), false)
 	}
 	output, err = probes.RunCommand("netsh.exe", "advfirewall", "firewall", "show", "rule", "name=Beacon")
 	if err != nil {
-		report.add(severityWarning, "Windows firewall rule", "not found or unreadable: "+err.Error(), false)
+		report.add(severityWarning, message("windowsFirewall"), message("notFoundOrUnreadable", err), false)
 	} else {
-		report.add(severityOK, "Windows firewall rule", summarize(output), false)
+		report.add(severityOK, message("windowsFirewall"), summarize(output), false)
 	}
 }
 
 func addRootChecks(report *Report, configuration config.Config) {
-	if len(configuration.Server.AppsRoots) == 0 {
-		report.add(severityFailure, "Apps folder", "no Apps folder is configured", true)
+	if len(configuration.Server.AppsRoots) == 0 && len(configuration.Server.RegisteredApps) == 0 {
+		report.add(severityOK, message("sitesFolder"), message("noSites"), false)
 	}
 	for _, root := range configuration.Server.AppsRoots {
 		if err := readableDirectory(root); err != nil {
-			report.add(severityFailure, "Apps folder", fmt.Sprintf("%s — %v", root, err), true)
+			report.add(severityFailure, message("sitesFolder"), message("pathError", root, err), true)
 		} else {
-			report.add(severityOK, "Apps folder", root+" — readable", false)
+			report.add(severityOK, message("sitesFolder"), message("readable", root), false)
 		}
 	}
 	for _, registered := range configuration.Server.RegisteredApps {
 		if err := readableDirectory(registered); err != nil {
-			report.add(severityFailure, "Registered app folder", fmt.Sprintf("%s — %v", registered, err), true)
+			report.add(severityFailure, message("registeredFolder"), message("pathError", registered, err), true)
 		} else {
-			report.add(severityOK, "Registered app folder", registered+" — readable", false)
+			report.add(severityOK, message("registeredFolder"), message("readable", registered), false)
 		}
 	}
 }
 
 func readableDirectory(path string) error {
-	// #nosec G304 -- paths come from the user's local Beacon configuration.
-	directory, err := os.Open(path)
+	directory, err := os.Open(path) // #nosec G304 -- paths come from the user's local Beacon configuration.
 	if err != nil {
 		return err
 	}
-	defer func() {
-		_ = directory.Close()
-	}()
+	defer func() { _ = directory.Close() }()
 	info, err := directory.Stat()
 	if err != nil {
 		return err
 	}
 	if !info.IsDir() {
-		return errors.New("not a directory")
+		return i18n.Errorf("doctor.errorNotDirectory")
 	}
 	_, err = directory.Readdirnames(1)
 	if errors.Is(err, io.EOF) {
@@ -262,22 +317,22 @@ func readableDirectory(path string) error {
 
 func addAppChecks(report *Report, result scanner.Result) {
 	if len(result.Apps) == 0 {
-		report.add(severityWarning, "Apps", "none detected", false)
+		report.add(severityWarning, message("sites"), message("noneDetected"), false)
 	}
 	for _, application := range result.Apps {
-		detail := fmt.Sprintf("%s at %s; detected as %s", application.Kind, application.Path, application.Detection)
+		detail := message("siteDetected", application.Kind, application.Path, application.Detection)
 		if application.Runtime != "" {
-			detail += "; runtime=" + application.Runtime
+			detail = message("siteRuntime", detail, application.Runtime)
 		}
-		report.add(severityOK, "App "+application.Slug, detail, false)
+		report.add(severityOK, message("site", application.Slug), detail, false)
 	}
 	warningSeverity := severityOK
 	if len(result.Warnings) != 0 {
 		warningSeverity = severityWarning
 	}
-	report.add(warningSeverity, "App warnings", fmt.Sprintf("%d", len(result.Warnings)), false)
+	report.add(warningSeverity, message("siteWarnings"), data(len(result.Warnings)), false)
 	for _, warning := range result.Warnings {
-		report.add(severityWarning, "App warning", warning.Message, false)
+		report.add(severityWarning, message("siteWarning"), data(warning.Message), false)
 	}
 }
 
@@ -289,11 +344,7 @@ func addRuntimeChecks(report *Report, applications []app.App, probes Probes) {
 	runtimes := []struct {
 		name       string
 		candidates []string
-	}{
-		{name: "node", candidates: []string{"node"}},
-		{name: "python", candidates: []string{"python", "python3"}},
-		{name: "php", candidates: []string{"php"}},
-	}
+	}{{name: "node", candidates: []string{"node"}}, {name: "python", candidates: []string{"python", "python3"}}, {name: "php", candidates: []string{"php"}}}
 	for _, item := range runtimes {
 		found := ""
 		for _, candidate := range item.candidates {
@@ -304,61 +355,58 @@ func addRuntimeChecks(report *Report, applications []app.App, probes Probes) {
 			}
 		}
 		if found != "" {
-			report.add(severityOK, "Runtime "+item.name, found, false)
+			report.add(severityOK, message("runtime", item.name), data(found), false)
 			continue
 		}
 		if needed[item.name] {
-			report.add(severityFailure, "Runtime "+item.name, "required by a detected app but not found on PATH", true)
+			report.add(severityFailure, message("runtime", item.name), message("runtimeRequired"), true)
 		} else {
-			report.add(severityWarning, "Runtime "+item.name, "not found on PATH; no detected app requires it", false)
+			report.add(severityWarning, message("runtime", item.name), message("runtimeOptional"), false)
 		}
 	}
 }
 
 func addMDNSCheck(report *Report, probes Probes) {
 	if err := probes.ProbeMDNS(); err != nil {
-		report.add(severityWarning, "mDNS bind", "UDP 5353 is unavailable: "+err.Error(), false)
+		report.add(severityWarning, message("mdns"), message("mdnsUnavailable", err), false)
 	} else {
-		report.add(severityOK, "mDNS bind", "UDP 5353 is available", false)
+		report.add(severityOK, message("mdns"), message("mdnsAvailable"), false)
 	}
 }
-
 func addTailscaleCheck(report *Report, probes Probes) {
 	path, err := probes.LookPath("tailscale")
 	if err != nil {
-		report.add(severityWarning, "Tailscale", "not installed or not on PATH", false)
+		report.add(severityWarning, message("tailscale"), message("tailscaleMissing"), false)
 		return
 	}
 	output, err := probes.RunCommand(path, "status")
 	if err != nil {
-		report.add(severityWarning, "Tailscale", "installed but status failed: "+err.Error(), false)
+		report.add(severityWarning, message("tailscale"), message("tailscaleFailed", err), false)
 		return
 	}
-	report.add(severityOK, "Tailscale", summarize(output), false)
+	report.add(severityOK, message("tailscale"), summarize(output), false)
 }
-
 func addAutostartCheck(report *Report, probes Probes) {
 	enabled, err := probes.AutostartEnabled()
 	if err != nil {
-		report.add(severityWarning, "Autostart", "OS registration could not be queried: "+err.Error(), false)
+		report.add(severityWarning, message("autostart"), message("autostartUnavailable", err), false)
 		return
 	}
 	if enabled {
-		report.add(severityOK, "Autostart", "enabled according to the operating system", false)
+		report.add(severityOK, message("autostart"), message("autostartEnabled"), false)
 	} else {
-		report.add(severityWarning, "Autostart", "disabled according to the operating system", false)
+		report.add(severityWarning, message("autostart"), message("autostartDisabled"), false)
 	}
 }
-
 func addLogChecks(report *Report, directory string) {
 	lines, err := lastErrorLines(directory)
 	if err != nil {
-		report.add(severityWarning, "Error logs", err.Error(), false)
+		report.add(severityWarning, message("errorLogs"), data(err), false)
 		return
 	}
-	report.add(severityOK, "Error logs", fmt.Sprintf("%d error-level line(s), newest 20 follow", len(lines)), false)
+	report.add(severityOK, message("errorLogs"), message("errorCount", len(lines)), false)
 	for _, line := range lines {
-		report.add(severityWarning, "Error log", line, false)
+		report.add(severityWarning, message("errorLog"), data(line), false)
 	}
 }
 
@@ -368,7 +416,7 @@ func lastErrorLines(directory string) ([]string, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read log directory: %w", err)
+		return nil, i18n.Errorf("doctor.errorReadLogs", err)
 	}
 	type logFile struct {
 		name     string
@@ -381,7 +429,7 @@ func lastErrorLines(directory string) ([]string, error) {
 		}
 		info, err := entry.Info()
 		if err != nil {
-			return nil, fmt.Errorf("inspect log %s: %w", entry.Name(), err)
+			return nil, i18n.Errorf("doctor.errorInspectLog", entry.Name(), err)
 		}
 		files = append(files, logFile{name: entry.Name(), modified: info.ModTime()})
 	}
@@ -397,15 +445,15 @@ func lastErrorLines(directory string) ([]string, error) {
 		// #nosec G304 -- directory is Beacon's machine-owned log directory and names come from ReadDir.
 		file, err := os.Open(path)
 		if err != nil {
-			return nil, fmt.Errorf("open log %s: %w", log.name, err)
+			return nil, i18n.Errorf("doctor.errorOpenLog", log.name, err)
 		}
 		content, readErr := io.ReadAll(io.LimitReader(file, 1<<20))
 		closeErr := file.Close()
 		if readErr != nil {
-			return nil, fmt.Errorf("read log %s: %w", log.name, readErr)
+			return nil, i18n.Errorf("doctor.errorReadLog", log.name, readErr)
 		}
 		if closeErr != nil {
-			return nil, fmt.Errorf("close log %s: %w", log.name, closeErr)
+			return nil, i18n.Errorf("doctor.errorCloseLog", log.name, closeErr)
 		}
 		for _, line := range strings.Split(string(content), "\n") {
 			if errorLevelLine(line) {
@@ -449,14 +497,14 @@ func runCommand(name string, arguments ...string) ([]byte, error) {
 	return output, err
 }
 
-func summarize(output []byte) string {
+func summarize(output []byte) reportText {
 	text := strings.Join(strings.Fields(string(output)), " ")
 	if text == "" {
-		return "no details returned"
+		return message("noDetails")
 	}
 	const limit = 500
 	if len(text) > limit {
-		return text[:limit] + "…"
+		return data(text[:limit] + "…")
 	}
-	return text
+	return data(text)
 }

@@ -458,7 +458,7 @@ func TestDoctorExitCodesAndCoversSupportSurface(t *testing.T) {
 	}
 	for _, label := range []string{
 		"Version:", "HTTP port:", "Windows excluded TCP port ranges:", "Windows firewall rule:",
-		"Apps folder:", "App sample:", "App warnings:", "Runtime node:", "Runtime python:",
+		"Sites folder:", "Site sample:", "Site warnings:", "Runtime node:", "Runtime python:",
 		"Runtime php:", "mDNS bind:", "Tailscale:", "Autostart:", "Error logs:",
 	} {
 		if !strings.Contains(stdout.String(), label) {

@@ -38,6 +38,11 @@ func (id *Identity) Signer() nostr.Keyer { return id.signer }
 // Libp2pPrivateKey returns the authentication capability for the transport owner.
 func (id *Identity) Libp2pPrivateKey() crypto.PrivKey { return id.key }
 
+// Load reads and validates an existing installation key. It never creates,
+// repairs or replaces a key, including when the file disappears during a read.
+// The path has the same trusted local state-path contract as Open.
+func Load(path string) (*Identity, error) { return load(path) }
+
 // Open loads an existing installation key or creates it if absent. The path is
 // a key file inside the caller's trusted state directory, not a directory.
 // Existing invalid or insecure files are never repaired or replaced.
@@ -89,7 +94,7 @@ func Open(path string) (*Identity, error) {
 }
 
 func load(path string) (*Identity, error) {
-	// #nosec G703 -- Only Open supplies this trusted local state key path; Lstat intentionally rejects a final-component symlink.
+	// #nosec G703 -- Open/Load supply this trusted local state key path; Lstat intentionally rejects a final-component symlink.
 	info, err := os.Lstat(path)
 	if err != nil {
 		return nil, fmt.Errorf("inspect identity: %w", err)
@@ -97,7 +102,7 @@ func load(path string) (*Identity, error) {
 	if !info.Mode().IsRegular() {
 		return nil, errors.New("identity must be a regular file, not a link or directory")
 	}
-	// #nosec G304 G703 -- Open's caller supplies its trusted local state key path, not a request path; identity and permissions are checked on this handle.
+	// #nosec G304 G703 -- Open/Load callers supply a trusted local state key path, not a request path; identity and permissions are checked on this handle.
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("open identity: %w", err)

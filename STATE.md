@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
-**Iterations completed:** 35
+**Iterations completed:** 36
 
 ## Milestone Progress
 
@@ -1643,6 +1643,61 @@
   configuration changed. Local main commit only: no PR, Action, push, tag,
   release, signing or publication.
 
+### 36: Read-Only Application Doctor In Both Languages
+
+- Started clean on main at 5eb6a94. The complete isolated Linux baseline passed
+  with reaping init and normal concurrency. A new real identity/config/state
+  regression then failed because doctor still required an Apps folder after a
+  complete identity-only setup.
+- Doctor now treats no site folders as valid optional setup. Explicit unreadable
+  configured folders and required missing runtimes still fail. Added display-name
+  and read-only identity-file metadata checks; a configured missing/empty/nonregular
+  identity fails without repair. Presence is explicitly not a key-content or
+  permission validation claim. Startup/first-run identity initialization is unchanged.
+- Captured report facts retain their copy keys until rendering, with 75 doctor.
+  entries (616 matching total catalog keys). One snapshot renders English and
+  Banglish without repeating probes. Raw paths, names, versions, tool output,
+  log lines and stored diagnostics keep their original data. Existing support
+  coverage and missing-root assertions retain their meaning with Sites labels.
+- Added one bounded GET of the existing recorded-root services API through the
+  production local client. It reports all four lifecycle facts, warning on
+  missing/unknown/disabled/unavailable states and distinguishing lifecycle from
+  readiness/reach. A real four-service runtime test stops Links and observes that
+  independently of running Events, then verifies the actual Banglish command
+  report. Redirect refusal, selected request language and absent-key refusal pass.
+- Credential reads now use identity.Load, a read-only entry to the existing key
+  validator. It cannot enter Open's create-if-absent path, including a file-loss
+  race. Tests cover missing directories, unchanged existing keys and rejection
+  without repair of invalid files. No key format or cryptography changed.
+- Report tests compare root-scoped file snapshots, including bytes, modes,
+  modification times and inventory, before/after collection and both renderings.
+  Probes run once, percent/braces/Bengali-script data remains intact, and private
+  key bytes are absent from output. The existing 1 MiB log read, newest-20 filter,
+  500-byte summary and diagnostic timeouts remain.
+- Native affected-package race tests passed: doctor 1.251s, identity 3.360s,
+  i18n 1.079s, command 11.449s and scripts 2.033s. Native lint caught an
+  environment-selected test executable and path-based snapshot read. The fixed
+  sibling executable/root-scoped APIs corrected those findings; native lint now
+  reports 0 issues. The zero-CGO Windows command passed real read-only platform
+  probes in both languages through a race-built opt-in harness in 0.72s, with
+  owned config/state/key bytes unchanged and no additional files/directories.
+  A final native doctor-package run passed the revised rooted snapshot in 1.263s.
+- The first final full isolated Linux gate exited 0: lint 0 issues; all race
+  tests (command 10.231s, app 3.964s, bundle 8.553s, events 22.598s, identity
+  3.588s, Links 63.076s, doctor 1.292s, server 12.501s, dashboard 1.638s,
+  scripts 2.589s, demo 1.293s, landing 1.185s); version injection; three zero-CGO
+  targets; optional tray; shipped scan. Initial dashboard budget checks still
+  pass with doctor copy excluded from that bundle. No assertion, bound, deadline
+  or scheduling setting was weakened. Whole fixtures were sequential and all
+  live handles reached terminal results. Owned containers/network were removed
+  after exit-0 inspection; shared build cache and native acceptance artifacts remain.
+- ADR-035, README and CONTRIBUTING record the report/identity/API boundaries.
+  Stored scanner/runtime/status warnings and remaining platform/discovery copy
+  still need structured localization. Native whole-suite timing, app-icon/OS
+  acceptance and other milestone gaps remain open. No milestone, shipped ID,
+  release metadata, trust/autostart/firewall setting or remote state changed;
+  local main commit only, without PR, Action, push, tag, release or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1663,6 +1718,9 @@
 - The tray uses the canonical mark plus state shapes and localized words;
   stopped state wins over old sharing data, and completed setup hands off its
   language while retaining explicit command overrides (ADR-034).
+- Doctor captures read-only one-app facts before rendering; sites remain optional,
+  service lifecycle does not establish reach, and credential reads cannot create
+  an identity (ADR-035).
 
 ## Open Human Work
 
@@ -1681,8 +1739,10 @@
 
 ## Next Target
 
-Continue U1/B1 application acceptance: finish catalog bindings for doctor fields,
-stored runtime/status warnings and remaining platform/discovery diagnostics.
+Continue U1/B1 application acceptance: finish structured localization of stored
+scanner/runtime/status warnings and remaining platform/discovery diagnostics.
+Doctor's owned copy, optional-site semantics, identity-file facts and four-service
+lifecycle probe now have native binary, live-runtime, read-only and language tests.
 Tray copy/mark/state selection and setup-language handoff now have scoped native
 tests and inspected artwork. Formatted command copy, saved/prefix command language
 and operation-error boundaries have native binary/API/race evidence.
