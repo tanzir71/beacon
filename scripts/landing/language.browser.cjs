@@ -7,7 +7,7 @@ const path = require('node:path');
 const { chromium } = require(process.env.BEACON_PLAYWRIGHT || require.resolve('@playwright/test', { paths: [path.join(__dirname, '../accessibility')] }));
 
 const lookup = 'https://get.geojs.io/v1/ip/country.json';
-const files = new Set(['index.html', 'en/index.html', 'bn/index.html', 'docs/releases.json', ...['landing.js', 'landing.css', 'anek-latin.woff2', 'favicon.svg'].map(file => 'assets/' + file)]);
+const files = new Set(['index.html', 'en/index.html', 'bn/index.html', 'releases.json', ...['landing.js', 'landing.css', 'anek-latin.woff2', 'favicon.svg'].map(file => 'assets/' + file)]);
 
 (async () => {
   const server = http.createServer(async (request, response) => {
@@ -18,7 +18,7 @@ const files = new Set(['index.html', 'en/index.html', 'bn/index.html', 'docs/rel
       if (!files.has(file)) { response.writeHead(404); response.end(); return; }
       const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' }[path.extname(file)];
       response.setHeader('Content-Type', type);
-      response.end(await fs.readFile(path.join(__dirname, '../..', file)));
+      response.end(await fs.readFile(path.join(__dirname, '../../docs', file)));
     } catch (error) { response.writeHead(500); response.end(error.message); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

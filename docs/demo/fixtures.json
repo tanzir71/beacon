@@ -1,0 +1,19 @@
+{
+  "apps": [
+    {"slug":"sample-notes","name":"Sample notes","status":"ready","visibility":"local","type":"static","urls":{}},
+    {"slug":"sample-board","name":"Sample noticeboard","status":"ready","visibility":"local","type":"static","urls":{}}
+  ],
+  "people": {
+    "available": true,
+    "discovery_available": true,
+    "identity": {"public_key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","peer_id":"sample-own-computer","name":"Sample computer"},
+    "people": [
+      {"id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","name":"Sample neighbour","peer_id":"sample-neighbour","age_seconds":5,"reachable":true,"transport":"LAN"},
+      {"id":"legacy:sample","name":"Sample legacy computer","age_seconds":10,"reachable":false,"legacy":true,"transport":"legacy-udp"}
+    ]
+  },
+  "messages": [
+    {"id":"sample-incoming","from":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","to":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","body":"This is an example conversation. Messages typed here stay in this browser tab until you reload.","created_at":1795568400,"status":"delivered","path":"beacon"}
+  ],
+  "status": {"csrf_token":"sample-only-not-an-operator-capability","ports":{"http":7777},"network":{},"https":{},"sharing":{"public":[]},"warnings":[]}
+}

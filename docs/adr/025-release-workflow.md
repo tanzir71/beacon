@@ -47,6 +47,10 @@ The [Pages build API](https://docs.github.com/en/rest/pages/pages#request-a-gith
 supports an explicit request with Pages write permission. This neither changes
 the publishing source nor authorizes running it during the current hold.
 
+ADR-028 supersedes the source-path assumption above: the current helper requires
+main /docs and reads releases.json at the published site root. No remote source
+was changed under the publication hold.
+
 ## Publication helper and final workflow job
 
 `scripts/releasepublish` implements the final sequence using compiled

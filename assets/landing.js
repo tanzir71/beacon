@@ -119,7 +119,7 @@
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 3000);
     try {
-      const response = await fetch(new URL("docs/releases.json", root), {
+      const response = await fetch(new URL(page.dataset.releasePath, root), {
         credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store", redirect: "error", signal: controller.signal,
       });
       const release = await readRelease(response);

@@ -60,8 +60,10 @@ when required. The remaining handover commands, including bundle integration,
 are unfinished.
 The bilingual website is a development preview, not a claim that
 planned messaging or off-grid features have shipped. `make landing` regenerates
-the root, English and Banglish Pages entrypoints from one template and local
-copy dictionaries. Pages publishes `main /` with no external font or script CDN.
+the `/docs` Pages site and current root entrypoints from one template and local
+copy dictionaries. The required publication source is `main /docs`, with no
+external font or script CDN. The existing remote source has not been changed
+under the owner's publication hold.
 The landing page starts in Banglish, respects `?lang` and `beacon.lang`, then
 uses one country request with a 1.5-second local fallback; the footer explains
 that request. S6 evidence is in [ADR-016](docs/adr/016-landing-country-lookup.md).
@@ -75,7 +77,22 @@ fill it from real artifacts using [ADR-024](docs/adr/024-release-metadata.md).
 The local `go run ./scripts/releases` tool accepts a published release record
 and downloaded artifacts, verifies their sizes/digests, and writes a metadata
 candidate without making a network or publishing request. Release workflow
-wiring remains unfinished. Browser download checks also require Go on PATH.
+wiring is prepared locally; real signing and publication proofs remain open.
+Browser download checks also require Go on PATH.
+
+`make demo` prepares [the static browser demo](docs/demo/index.html) from the
+checked-in dashboard assets and sample JSON. Serve the repository through any
+static HTTP server and open `/docs/demo/`, or serve `docs` and open `/demo/`.
+The demo labels its data, keeps typed messages only until reload, refuses host
+changes and makes no outside or real API request. It does not prove a running
+connection or a released feature. `make demo-browser` checks all six areas in
+both languages and themes, including 320 px and axe AA. The same browser test
+dependency overrides apply. No Beacon process is needed for this preview.
+
+[docs/status.json](docs/status.json) records the fixed handover feature IDs and
+which have shipped. Its shipped list is currently empty. The generator and gate
+require a visible Coming label for unshipped advertised features; the browser
+checks their actual visibility. Update the ledger with milestone release evidence.
 
 ## Safety And Honest Limits
 

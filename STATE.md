@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 27
+**Iterations completed:** 28
 
 ## Milestone Progress
 
@@ -43,7 +43,7 @@
 - [x] Both languages and themes pass axe AA and the 320 px layout check.
 - [x] Empty release metadata produces no dead download links.
 - [x] ADR-015, ADR-016 (S6) and ADR-017 (delivery paths) are written with verified evidence.
-- [x] Published Pages URL returns HTTP 200.
+- [ ] Required main /docs publication and live demo are verified; historical main / URL-200 evidence does not establish the new publication tree.
 - [ ] Demo transcript, commit, milestone tag, push, and binary pre-release exist.
 
 ## Starting Point
@@ -1201,6 +1201,77 @@
   signing identity or host OS integration ran. Full localization/S4/demo/status
   ledger, remaining CLI/backends and later milestones are still unfinished.
 
+### 28: Static Browser Demo, Feature Ledger And The Required Pages Tree
+
+- Prior goal turn made authoritative progress in 3ea2d83. Re-read STATE/spec and
+  verified the clean checkout; a fresh full isolated Linux baseline gate passed.
+  The audit confirmed missing demo/status artifacts and root landing generation
+  despite the required /docs source and existing CI's docs/index.html target.
+  New generator/ledger/path checks failed before their implementations.
+- Added scripts/demo, make demo and the complete docs/demo static tree. It runs
+  the checked-in dashboard JavaScript, font, mark and license, with CSS changed
+  only to rebase its font URL. The generated entrypoint adds a persistent
+  localized sample-data notice, static paths and a same-origin CSP. No demo
+  adapter, sample data or dependency enters the application's embedded assets.
+- The browser adapter reads one same-origin JSON fixture and answers API calls
+  in memory. Typed sample messages stay Queued and reset on reload; no delivery
+  ACK is invented. All host mutations, unknown/outside requests and API/external
+  navigations are refused. Backend QR actions are disabled. There is no real API,
+  EventSource connection, worker or service worker. A labelled static sample
+  site is available. Check mode detects stale assets and unexpected demo files.
+- Added docs/status.json with the ten fixed feature IDs and an empty shipped
+  list. The strict reader rejects malformed/unknown/duplicate states and bounds
+  input. Delivery, off-grid and feature blocks now carry IDs and localized Coming
+  labels. The Go DOM gate and computed-visibility browser checks reject missing,
+  empty, hidden or unknown labels; component proof never becomes a shipping flag.
+  The implementation table now honestly calls encrypted messaging in progress.
+- One landing generator now creates the complete main /docs site, locales,
+  assets/licenses and .nojekyll, while generating current root entrypoints too.
+  Each tree uses its own metadata/demo paths. The publisher requires main /docs
+  before any external write and verifies releases.json at the published root.
+  The added old-root regression initially succeeded incorrectly, then passed
+  after the guard fix. No remote Pages configuration was changed.
+- The first full gate found two path-analysis issues. Generator/fixture output
+  writes now use os.Root confinement. A later gate caught the earlier test's ban
+  on docs/index.html from the prior hosting-page removal. Replaced that path ban
+  with current-product content requirements and explicit old-content rejection;
+  the superseded screenshot-directory ban remains. No old product is republished.
+- Native race checks passed: demo 1.100s, landing 1.211s (later expanded budget
+  proof 1.679s), old-content guard 1.047s and real local Git/publication fixtures
+  55.424s. The latter retained promotion/push order, anonymous-byte, stale metadata,
+  root-source refusal and conflict checks. Its specific live handle was followed
+  to terminal success; no replacement process was started on observation expiry.
+- Final static-demo browser proof passes with the published adapter itself and a
+  static-only HTTP server: safe message input/reset, refused folder/HTTPS actions,
+  disabled QR, sample-site return, zero HTTP API/outside requests/service workers,
+  both static bases, and landing-link -> demo -> sample conversation. All six
+  areas pass both languages/themes, 320/1440px overflow checks and mandatory axe AA.
+  Screenshots were inspected. CSP initially refused inline auditor injection;
+  the test now serves its auditor on the same origin, retaining the actual policy.
+- Existing language/privacy and full download suites pass against the /docs
+  source, preserving all fallback, checksum, malformed metadata and phone-sharing
+  assertions. Feature labels pass computed visibility in English/Banglish and
+  both themes. html-validate 11.10.0 passes all three landing pages and the sample
+  site. The hydrated app/demo markup uses rendered axe; full localization/static
+  fallback work is still open. Largest initial landing load: 87,307 bytes including
+  font/metadata, below 150 KiB; the embedded dashboard remains 99,818/100,000 bytes.
+- ADR-028 records these boundaries and supersedes ADR-025's source-path assumption.
+  Existing x/net v0.62.0 is now a direct development-only DOM-check dependency;
+  there is no new module/version or application linkage. CI definitions include
+  local generation/HTML/browser checks, with the pinned browser dependencies.
+  actionlint 1.7.12 passes; its archive hash matched the previously verified tool
+  record. No Action was run.
+- Final full isolated Linux gate passed: lint 0 issues, all race tests (scripts
+  1.390s, landing 1.133s; unchanged packages use the normal cache), version
+  injection, Windows/Linux/macOS zero-CGO targets, tray and shipped scan. The
+  previous uncached relevant runs also passed (demo 1.045s, publisher 7.539s).
+  Whole fixture commands ran sequentially; no assertion, deadline, package
+  concurrency or size budget was weakened. Native whole-suite timing stays open.
+- No milestone was closed, and the live-demo/publication criterion remains open.
+  Product releases.json remains null. No remote push, product tag, release,
+  signing identity, Pages source change or host OS integration ran. S4/full
+  localization, remaining CLI/backend flows and later milestones remain unfinished.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1218,19 +1289,22 @@
 
 ## Dependencies
 
-- 17 direct modules in the integrated graph; versions, floors and licenses are
-  recorded in ADR-019 to ADR-021. The root Go floor remains 1.26.0; local checks
+- 18 direct modules in the integrated graph; versions, floors and licenses are
+  recorded in ADR-019 to ADR-021 and ADR-028. The latter promotes the existing
+  x/net package for development-only DOM checks, adding no version or runtime
+  linkage. The root Go floor remains 1.26.0; local checks
   use Go 1.27.4. ADR-021 and ADR-023 document two maintained upstream source
   replacements, including source hashes and unchanged cryptography.
 
 ## Next Target
 
-Continue U1/B1 application acceptance: finish B1 size/memory, full localization
-and the labelled same-origin browser demo. Home now uses fresh real LAN evidence
-within the core UI budget. Remaining
-CLI flows need address-book/invite, network and bundle services before the whole
-CLI criterion can be ticked. Add the missing docs/status.json with only proved
-feature states before milestone claims.
+Continue U1/B1 application acceptance: finish S4 binary-size/resident-memory
+measurements and full interface localization through internal/i18n. Home uses
+fresh real LAN evidence within the core UI budget. The labelled demo and honest
+status ledger are ready locally; main /docs deployment and the live-demo URL
+must be verified after the owner permits publication. Remaining CLI flows need
+address-book/invite, network and bundle services before the whole CLI criterion
+can be ticked. Keep shipped IDs empty until the required milestone evidence exists.
 Installer shelves and real signing/install/publication proofs remain release
 gaps. Preserve the hold on Actions, pushes, product tags and releases. Then finish
 B0 and B1 acceptance in ladder order; keep the native timing blocker open until

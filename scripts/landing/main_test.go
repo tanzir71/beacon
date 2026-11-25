@@ -76,7 +76,7 @@ func TestLandingLoadsOnlyLocalResourcesAndOneLookup(t *testing.T) {
 }
 
 func TestPagesRootHasAnActualBilingualLanding(t *testing.T) {
-	for _, path := range []string{"index.html", "en/index.html", "bn/index.html"} {
+	for _, path := range []string{"index.html", "en/index.html", "bn/index.html", "docs/index.html", "docs/en/index.html", "docs/bn/index.html"} {
 		data, err := os.ReadFile(filepath.Join("../..", path)) // #nosec G304 -- fixed repository outputs.
 		if err != nil {
 			t.Fatal(err)
@@ -90,7 +90,8 @@ func TestPagesRootHasAnActualBilingualLanding(t *testing.T) {
 			t.Errorf("%s has incomplete FAQs or an unverified download", path)
 		}
 		base := "../"
-		if path == "index.html" {
+		localPath := strings.TrimPrefix(path, "docs/")
+		if localPath == "index.html" {
 			base = "./"
 		}
 		if !strings.Contains(string(data), `<link rel="icon" type="image/svg+xml" href="`+base+`assets/favicon.svg">`) {
@@ -98,6 +99,9 @@ func TestPagesRootHasAnActualBilingualLanding(t *testing.T) {
 		}
 		total := len(data)
 		for _, asset := range []string{"assets/landing.css", "assets/landing.js", "assets/anek-latin.woff2", "assets/favicon.svg", "docs/releases.json"} {
+			if strings.HasPrefix(path, "docs/") && asset != "docs/releases.json" {
+				asset = "docs/" + asset
+			}
 			info, err := os.Stat(filepath.Join("../..", asset))
 			if err != nil {
 				t.Fatal(err)

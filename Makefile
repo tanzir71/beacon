@@ -1,4 +1,4 @@
-.PHONY: check build test lint run clean landing landing-browser
+.PHONY: check build test lint run clean landing landing-browser demo demo-browser
 
 REPO_SLUG := tanzir71/beacon
 
@@ -26,3 +26,9 @@ landing:
 landing-browser:
 	node scripts/landing/language.browser.cjs
 	node scripts/landing/downloads.browser.cjs
+
+demo:
+	go run ./scripts/demo
+
+demo-browser:
+	node scripts/demo/browser.cjs

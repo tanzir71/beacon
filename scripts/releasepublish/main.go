@@ -129,8 +129,8 @@ func (p publisher) publish(ctx context.Context) (result error) {
 		return err
 	}
 	site, err := url.Parse(pages.HTMLURL)
-	if err != nil || !httpsURL(site) || site.RawQuery != "" || site.Fragment != "" || pages.Public == nil || !*pages.Public || pages.Source.Branch != "main" || pages.Source.Path != "/" {
-		return errors.New("require existing public Pages source main / and its HTTPS URL")
+	if err != nil || !httpsURL(site) || site.RawQuery != "" || site.Fragment != "" || pages.Public == nil || !*pages.Public || pages.Source.Branch != "main" || pages.Source.Path != "/docs" {
+		return errors.New("require existing public Pages source main /docs and its HTTPS URL")
 	}
 	temporaryRoot, err := filepath.EvalSymlinks(p.temporary)
 	if err != nil {
@@ -299,7 +299,7 @@ func (p publisher) publish(ctx context.Context) (result error) {
 		return err
 	}
 	live := filepath.Join(temporary, "live.json")
-	if err := p.download(ctx, strings.TrimSuffix(pages.HTMLURL, "/")+"/docs/releases.json", live, 128*1024); err != nil {
+	if err := p.download(ctx, strings.TrimSuffix(pages.HTMLURL, "/")+"/releases.json", live, 128*1024); err != nil {
 		return fmt.Errorf("read public metadata: %w", err)
 	}
 	if err := sameFile(live, data); err != nil {

@@ -1,0 +1,5 @@
+#demo-notice{position:sticky;top:8px;z-index:10;padding:16px;margin-bottom:24px;background:var(--bg-surface);border:1px solid var(--line-hairline);border-radius:var(--radius-card)}
+#demo-notice strong{display:block;font-size:18px;line-height:24px}
+#demo-notice p{margin:8px 0;color:var(--text-secondary);overflow-wrap:anywhere}
+#demo-notice button{margin-top:8px}
+#demo-action-state:empty{display:none}

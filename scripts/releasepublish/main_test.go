@@ -123,10 +123,14 @@ func (f *publishFixture) command(ctx context.Context, dir, name string, args ...
 			return marshal(map[string]any{"full_name": "owner/beacon", "private": f.mode == "private repository"})
 		case "repos/owner/beacon/pages":
 			branch := "main"
+			path := "/docs"
 			if f.mode == "wrong Pages source" {
 				branch = "other"
 			}
-			return marshal(map[string]any{"public": true, "html_url": "https://pages.example.test/beacon/", "source": map[string]string{"branch": branch, "path": "/"}})
+			if f.mode == "root Pages source" {
+				path = "/"
+			}
+			return marshal(map[string]any{"public": true, "html_url": "https://pages.example.test/beacon/", "source": map[string]string{"branch": branch, "path": path}})
 		case "repos/owner/beacon/releases/tags/v0.1.0":
 			return marshal(f.record)
 		case "repos/owner/beacon/releases/tags/v9.0.0":
@@ -178,7 +182,7 @@ func (f *publishFixture) command(ctx context.Context, dir, name string, args ...
 func (f *publishFixture) download(_ context.Context, raw, output string, maximum int64) error {
 	f.operations = append(f.operations, "anonymous "+raw)
 	data := []byte("fixture artifact")
-	if strings.HasSuffix(raw, "/docs/releases.json") {
+	if raw == "https://pages.example.test/beacon/releases.json" {
 		data = []byte(gitFixture(f.t, f.remote, "show", "main:docs/releases.json") + "\n")
 		if f.mode == "stale public metadata" {
 			data = []byte("null\n")
@@ -255,7 +259,7 @@ func TestPublicationFailuresDoNotAdvertiseUnverifiedRelease(t *testing.T) {
 		mode             string
 		promoted, pushed int
 	}{
-		{"private repository", 0, 0}, {"wrong Pages source", 0, 0}, {"bad draft bytes", 0, 0},
+		{"private repository", 0, 0}, {"wrong Pages source", 0, 0}, {"root Pages source", 0, 0}, {"bad draft bytes", 0, 0},
 		{"promotion stayed draft", 1, 0}, {"bad anonymous bytes", 1, 0}, {"push conflict", 1, 0},
 		{"asset replaced during proof", 1, 0},
 		{"older published release retry", 0, 0},

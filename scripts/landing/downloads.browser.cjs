@@ -43,7 +43,7 @@ let reads = [];
   const server = http.createServer(async (request, response) => {
     try {
       const pathname = new URL(request.url, 'http://localhost').pathname;
-      if (pathname === '/beacon/docs/releases.json') {
+      if (pathname === '/beacon/releases.json') {
         reads.push(request.headers);
         if (metadata.hang) return;
         response.writeHead(metadata.status || 200, metadata.redirect ? { Location: 'https://example.invalid/forbidden' } : { 'Content-Type': 'application/json' });
@@ -54,7 +54,7 @@ let reads = [];
       if (!file || file.endsWith('/')) file += 'index.html';
       if (!files.has(file)) { response.writeHead(404); response.end(); return; }
       response.setHeader('Content-Type', { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' }[path.extname(file)]);
-      response.end(await fs.readFile(path.join(__dirname, '../..', file)));
+      response.end(await fs.readFile(path.join(__dirname, '../../docs', file)));
     } catch (error) { response.writeHead(500); response.end(error.message); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -75,7 +75,7 @@ let reads = [];
       const original = window.fetch;
       window.fetch = (input, options) => {
         const request = new Request(input, options);
-        if (request.url.endsWith('/docs/releases.json')) window.observeMetadataFetch({ url: request.url, credentials: request.credentials, redirect: request.redirect });
+        if (request.url.endsWith('/releases.json')) window.observeMetadataFetch({ url: request.url, credentials: request.credentials, redirect: request.redirect });
         return original(input, options);
       };
     }, { platform, mobile });
@@ -94,6 +94,18 @@ let reads = [];
     return { page, context, errors, outside, fetches, shares, copies };
   };
   const audit = async (page, name) => {
+    const ledger = JSON.parse(await fs.readFile(path.join(__dirname, '../../docs/status.json'), 'utf8'));
+    const features = page.locator('[data-feature]');
+    assert.ok(await features.count() >= 9, 'advertised features must have explicit honesty markers');
+    for (const feature of await features.all()) {
+      const id = await feature.getAttribute('data-feature');
+      assert.ok(ledger.features.includes(id), 'unknown advertised feature ' + id);
+      if (!ledger.shipped.includes(id) && await feature.isVisible()) {
+        const coming = feature.locator('[data-coming]');
+        assert.equal(await coming.isVisible(), true, id + ' needs a computed-visible Coming label');
+        assert.match(await coming.textContent(), /\S/);
+      }
+    }
     await page.addScriptTag({ path: axePath });
     for (const theme of ['dark', 'light']) {
       await page.emulateMedia({ colorScheme: theme });
@@ -119,7 +131,7 @@ let reads = [];
       assert.match(await primary.textContent(), /Coming soon/);
       assert.equal(await result.page.locator('a[data-release-asset]').count(), 0, name + ': dead asset link');
       assert.equal(reads.length, 1, name + ': same-origin manifest was not read exactly once');
-      assert.deepEqual(result.fetches, [{ url: origin + '/beacon/docs/releases.json', credentials: 'omit', redirect: 'error' }]);
+      assert.deepEqual(result.fetches, [{ url: origin + '/beacon/releases.json', credentials: 'omit', redirect: 'error' }]);
       assert.deepEqual(result.outside, [], name + ': outside request');
       assert.deepEqual(result.errors, [], name + ': browser error');
       await result.context.close();

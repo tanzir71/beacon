@@ -159,13 +159,31 @@ jobs:
         run: ./scripts/release/m10-fresh-machine.ps1 -Installer ./dist/installer/beacon-0.0.0-ci-windows-amd64-setup.exe
 
   landing-page:
-    name: Landing page
+    name: Landing page and static demo
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version: stable
+          cache: true
       - uses: actions/setup-node@v6.4.0
         with:
           node-version: 24
           package-manager-cache: false
       - name: Validate HTML
-        run: npx --yes html-validate@11.10.0 docs/index.html
+        run: npx --yes html-validate@11.10.0 docs/index.html docs/en/index.html docs/bn/index.html docs/demo/site.html
+      - name: Install pinned browser test dependencies
+        run: npm ci --prefix scripts/accessibility
+      - name: Install Chromium
+        working-directory: scripts/accessibility
+        run: npx playwright install --with-deps chromium
+      - name: Check generated site and accessible sample demo
+        env:
+          BEACON_PLAYWRIGHT: ${{ github.workspace }}/scripts/accessibility/node_modules/@playwright/test
+          BEACON_AXE: ${{ github.workspace }}/scripts/accessibility/node_modules/axe-core/axe.min.js
+        run: |
+          go run ./scripts/landing --check
+          go run ./scripts/demo --check
+          make landing-browser
+          make demo-browser
