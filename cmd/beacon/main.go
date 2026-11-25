@@ -55,7 +55,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 func runWithConfigPath(args []string, stdout, stderr io.Writer, configPath string) int {
 	language, parsed, languageErr := commandLanguage(args, configPath)
-	stdout, stderr = commandOutput{stdout, language}, commandOutput{stderr, language}
+	explicitLanguage := len(parsed) != len(args)
+	stdout, stderr = commandOutput{Writer: stdout, language: language, explicit: explicitLanguage}, commandOutput{Writer: stderr, language: language, explicit: explicitLanguage}
 	if languageErr != nil {
 		_, _ = commandPrintf(stderr, "cli.languageError", languageErr)
 		return 2
@@ -221,6 +222,9 @@ func defaultCommand(stdout, stderr io.Writer, configPath string) int {
 		return 1
 	}
 	appsRoot = desktopAppsRoot(appsRoot, setupResult)
+	if setupResult.Shown {
+		stdout, stderr = setupCommandOutputs(stdout, stderr, configPath)
+	}
 	return runDefaultMode(ctx, defaultModeOptions{
 		ServeArguments: []string{
 			"--config", configPath,

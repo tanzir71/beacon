@@ -84,6 +84,31 @@ func TestCLIUsesSavedLanguageAndExplicitOverride(t *testing.T) {
 	}
 }
 
+func TestDesktopAdoptsSetupLanguageAndKeepsExplicitOverride(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "config.toml")
+	configuration := config.Default()
+	configuration.People.Language = "bn"
+	if err := config.Save(path, configuration); err != nil {
+		t.Fatal(err)
+	}
+	for _, explicit := range []bool{false, true} {
+		var out, diagnostic bytes.Buffer
+		previous := commandOutput{Writer: &diagnostic, language: "en", explicit: explicit}
+		stdout, stderr := setupCommandOutputs(commandOutput{Writer: &out, language: "en", explicit: explicit}, previous, path)
+		want := "bn"
+		if explicit {
+			want = "en"
+		}
+		if commandLocale(stdout) != want || commandLocale(stderr) != want || commandLocale(previous) != "en" {
+			t.Fatalf("setup handoff explicit=%v changed the original writer or lost locale", explicit)
+		}
+		if _, err := stdout.Write([]byte(`{"data":"English বাংলা %v"}`)); err != nil || out.String() != `{"data":"English বাংলা %v"}` {
+			t.Fatalf("setup language handoff changed raw output: %q %v", &out, err)
+		}
+	}
+}
+
 func TestCLILanguageDoesNotConsumeMessageBody(t *testing.T) {
 	t.Parallel()
 	const body = "--lang=en"
@@ -175,6 +200,8 @@ func TestCLIFormattedCopyAndCatalogKeysStayCentralized(t *testing.T) {
 			case *ast.Ident:
 				if function.Name == "commandPrintf" || function.Name == "commandText" {
 					keyIndex = 1
+				} else if function.Name == "text" && name == "default_mode_tray.go" {
+					keyIndex = 0
 				}
 			case *ast.SelectorExpr:
 				owner, ok := function.X.(*ast.Ident)
@@ -214,6 +241,9 @@ func TestCLIFormattedCopyAndCatalogKeysStayCentralized(t *testing.T) {
 					continue
 				}
 				if index == keyIndex {
+					if function, ok := call.Fun.(*ast.Ident); ok && function.Name == "text" && name == "default_mode_tray.go" {
+						value = "tray." + value
+					}
 					for _, locale := range []string{"en", "bn"} {
 						if _, ok := i18n.Table(locale)[value]; !ok {
 							t.Errorf("%s lacks %s key %q", set.Position(literal.Pos()), locale, value)

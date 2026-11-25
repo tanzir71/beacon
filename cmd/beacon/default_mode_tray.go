@@ -129,7 +129,7 @@ func (server *trayServer) watch(run *trayRun) {
 	}
 	server.mu.Unlock()
 	if unexpected {
-		systray.SetIcon(traymenu.Icon(traymenu.Warning))
+		server.showState(traymenu.Warning)
 		systray.Quit()
 	}
 }
@@ -177,7 +177,7 @@ func (server *trayServer) setPublicSharing(active bool) {
 	state := server.iconStateLocked()
 	server.mu.Unlock()
 	if ready {
-		systray.SetIcon(traymenu.Icon(state))
+		server.showState(state)
 	}
 }
 
@@ -186,7 +186,7 @@ func (server *trayServer) setUpdateNotice(notice dashboard.UpdateNotice) {
 	server.updateNotice = notice
 	item := server.updateItem
 	server.mu.Unlock()
-	refreshUpdateItem(item, notice)
+	refreshUpdateItem(item, notice, commandLocale(server.options.Stderr))
 }
 
 func (server *trayServer) attachUpdateItem(item *systray.MenuItem) {
@@ -194,7 +194,7 @@ func (server *trayServer) attachUpdateItem(item *systray.MenuItem) {
 	server.updateItem = item
 	notice := server.updateNotice
 	server.mu.Unlock()
-	refreshUpdateItem(item, notice)
+	refreshUpdateItem(item, notice, commandLocale(server.options.Stderr))
 }
 
 func (server *trayServer) currentUpdateURL() string {
@@ -203,7 +203,7 @@ func (server *trayServer) currentUpdateURL() string {
 	return server.updateNotice.URL
 }
 
-func refreshUpdateItem(item *systray.MenuItem, notice dashboard.UpdateNotice) {
+func refreshUpdateItem(item *systray.MenuItem, notice dashboard.UpdateNotice, language string) {
 	if item == nil {
 		return
 	}
@@ -211,7 +211,7 @@ func refreshUpdateItem(item *systray.MenuItem, notice dashboard.UpdateNotice) {
 		item.Hide()
 		return
 	}
-	item.SetTitle(traymenu.UpdateLabel(notice.Version))
+	item.SetTitle(traymenu.UpdateLabel(notice.Version, language))
 	item.Show()
 }
 
@@ -221,7 +221,7 @@ func (server *trayServer) refreshIcon() {
 	state := server.iconStateLocked()
 	server.mu.Unlock()
 	if ready {
-		systray.SetIcon(traymenu.Icon(state))
+		server.showState(state)
 	}
 }
 
@@ -230,37 +230,41 @@ func (server *trayServer) markTrayReady() {
 	server.trayReady = true
 	state := server.iconStateLocked()
 	server.mu.Unlock()
-	systray.SetIcon(traymenu.Icon(state))
+	server.showState(state)
 }
 
 func (server *trayServer) iconStateLocked() traymenu.State {
-	if server.publicSharing {
-		return traymenu.Sharing
+	return traymenu.CurrentState(server.active != nil, server.publicSharing)
+}
+
+func (server *trayServer) showState(state traymenu.State) {
+	if runtime.GOOS == "windows" {
+		systray.SetIcon(traymenu.Icon(state))
+	} else {
+		systray.SetIcon(traymenu.PNG(state))
 	}
-	if server.active == nil {
-		return traymenu.Paused
-	}
-	return traymenu.Running
+	systray.SetTooltip(traymenu.Tooltip(commandLocale(server.options.Stderr), state))
 }
 
 func configureTray(ctx context.Context, server *trayServer) {
-	labels := traymenu.Labels()
+	language := commandLocale(server.options.Stderr)
+	labels := traymenu.Labels(language)
+	text := func(key string) string { return i18n.Text(language, "tray."+key) }
 	server.markTrayReady()
-	systray.SetTitle("Beacon")
-	systray.SetTooltip("Beacon is serving your local apps")
-	openDashboard := systray.AddMenuItem(labels[0], "Open the Beacon dashboard")
-	viewUpdate := systray.AddMenuItem(traymenu.UpdateLabel(""), "Open the available Beacon release page")
+	systray.SetTitle(text("title"))
+	openDashboard := systray.AddMenuItem(labels[0], text("openHint"))
+	viewUpdate := systray.AddMenuItem(traymenu.UpdateLabel("", language), text("releaseHint"))
 	viewUpdate.Hide()
 	server.attachUpdateItem(viewUpdate)
-	openApps := systray.AddMenuItem(labels[1], "Open your Apps folder")
-	copyLink := systray.AddMenuItem(labels[2], "Copy this computer's Beacon address")
+	openApps := systray.AddMenuItem(labels[1], text("folderHint"))
+	copyLink := systray.AddMenuItem(labels[2], text("copyHint"))
 	systray.AddSeparator()
-	pause := systray.AddMenuItem(labels[3], "Temporarily stop serving apps")
+	pause := systray.AddMenuItem(labels[3], text("pauseHint"))
 	autostartEnabled, _ := autostart.Enabled()
-	startAtLogin := systray.AddMenuItemCheckbox(labels[4], "Start Beacon when you log in", autostartEnabled)
+	startAtLogin := systray.AddMenuItemCheckbox(labels[4], text("autostartHint"), autostartEnabled)
 	systray.AddSeparator()
-	runDoctor := systray.AddMenuItem(labels[5], "Open a complete support report")
-	quit := systray.AddMenuItem(labels[6], "Stop Beacon and close the tray")
+	runDoctor := systray.AddMenuItem(labels[5], text("doctorHint"))
+	quit := systray.AddMenuItem(labels[6], text("quitHint"))
 
 	go func() {
 		for {
@@ -283,7 +287,7 @@ func configureTray(ctx context.Context, server *trayServer) {
 				if server.running() {
 					server.stop()
 					server.refreshIcon()
-					pause.SetTitle("Resume Serving")
+					pause.SetTitle(text("resume"))
 					openDashboard.Disable()
 					copyLink.Disable()
 					continue

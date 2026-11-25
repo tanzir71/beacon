@@ -15,6 +15,7 @@ import (
 type commandOutput struct {
 	io.Writer
 	language string
+	explicit bool
 }
 
 type commandLanguageTransport struct {
@@ -43,6 +44,30 @@ func commandLocale(writer io.Writer) string {
 		return output.language
 	}
 	return "en"
+}
+
+// The desktop boundary adopts the just-completed setup choice. An explicit
+// command language remains authoritative; existing writers are copied, not mutated.
+func setupCommandOutputs(stdout, stderr io.Writer, configPath string) (io.Writer, io.Writer) {
+	if output, ok := stderr.(commandOutput); ok && output.explicit {
+		return stdout, stderr
+	}
+	configuration, err := config.Load(configPath)
+	if err != nil {
+		return stdout, stderr
+	}
+	language := i18n.Normalize(configuration.People.Language)
+	if language == "" {
+		return stdout, stderr
+	}
+	wrap := func(writer io.Writer) io.Writer {
+		if output, ok := writer.(commandOutput); ok {
+			output.language = language
+			return output
+		}
+		return commandOutput{Writer: writer, language: language}
+	}
+	return wrap(stdout), wrap(stderr)
 }
 
 func commandText(writer io.Writer, key string) string {

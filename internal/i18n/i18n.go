@@ -93,7 +93,7 @@ func Table(locale string) map[string]string {
 }
 
 // TableFor returns one screen's catalog, with its namespace removed. Empty
-// namespace selects the original dashboard keys. Setup/CLI copy stays out of
+// namespace selects the original dashboard keys. Other screen copy stays out of
 // the dashboard's initial response while all tables share the same source.
 func TableFor(locale, namespace string) map[string]string {
 	result := make(map[string]string)

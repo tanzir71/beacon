@@ -7,13 +7,13 @@ import (
 
 func TestMenuContractMatchesHandover(t *testing.T) {
 	want := []string{
-		"Open Dashboard",
-		"Open Apps Folder",
-		"Copy LAN Link",
-		"Pause Serving",
-		"Start at Login",
-		"Run Doctor",
-		"Quit",
+		"Open Beacon",
+		"Sites folder…",
+		"Copy Beacon address",
+		"Pause Beacon",
+		"Start at login",
+		"Run checks",
+		"Quit Beacon",
 	}
 	if got := Labels(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("Labels() = %#v, want %#v", got, want)

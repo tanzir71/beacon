@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
-**Iterations completed:** 34
+**Iterations completed:** 35
 
 ## Milestone Progress
 
@@ -1591,6 +1591,58 @@
   remains open. No milestone, shipped feature ID or release metadata changed;
   local main commit only, with no PR, Action, push, tag, release or publication.
 
+### 35: Canonical Tray Mark And Localized Application States
+
+- Started clean on main at ed9db92. The complete isolated Linux baseline passed
+  with reaping init and unchanged scheduling/bounds. The first new regressions
+  failed on the old 16px letter artwork, wrong mark colors/locations and
+  hosting-centered English menu actions.
+- Replaced the glyph with the exact beam/dot geometry and Night primary/amber
+  colors. A flat rounded Night canvas keeps contrast on either system theme.
+  All states retain the same mark; warning, public sharing and pause add distinct
+  white shapes in the unused lower-right region. Running is an application
+  state, never a reach claim. The initial arrow touched the protected mark-pixel
+  region; moved its artwork down without relaxing the regression assertion.
+- Generate antialiased 32px artwork using only standard Go image/PNG support.
+  Windows receives one 32-bit DIB ICO with correct bottom-up pixels/AND mask;
+  other tray backends receive the identical PNG. Tests decode and compare every
+  pixel, check alpha/mask bits, canonical reference points and bundled SVG
+  geometry, and require distinct state shapes without recoloring the mark.
+- Native Windows LoadImageW successfully loaded all four generated ICOs at
+  both 16 and 32 px and destroyed all eight handles. This opens no tray or
+  desktop window and is decoding evidence, not full desktop interaction proof.
+  Exported the actual PNGs to an owned preview directory and inspected them at
+  small/enlarged sizes on light/dark backgrounds. No image service, module,
+  runtime asset file or font dependency was added.
+- Added 23 tray. entries to the central catalogs (541 matching total keys).
+  Actions, hints, release/resume labels and state tooltips resolve in English
+  and Banglish. The seven menu actions retain their order/behavior and now name
+  the one application. A stopped app overrides its last public-sharing fact;
+  the real tray adapter test proves that state selection without opening a UI.
+- Successful setup now hands its newly saved language to desktop output/tray
+  metadata. An explicit --lang choice retains priority. Tests check both paths,
+  preserve previous writer metadata and retain raw output bytes. Catalog-key
+  checks also resolve the native adapter's local text bindings.
+- Native affected-package race tests passed: command 12.024s, traymenu 1.266s,
+  dashboard 2.458s, first-run 1.892s, scripts 3.682s (i18n cached). Native
+  tray-tagged state/key tests passed in 1.229s; native tray-tagged lint reported
+  0 issues. The first final complete Linux gate exited 0: lint 0 issues; all race
+  tests (command 10.260s, app 3.526s, traymenu 1.098s, server 12.432s, dashboard
+  2.063s, scripts 1.967s, demo 1.134s, landing 1.162s); version injection; all
+  three zero-CGO targets; optional tray; shipped scan. Both initial UI budgets
+  still pass; tray copy/artwork stays outside that initial bundle.
+- No assertion, deadline, concurrency setting or resource bound was weakened.
+  Whole fixtures ran sequentially and all live handles reached terminal output.
+  Owned validation containers/network were removed after terminal inspection;
+  shared build cache and the explicit preview artifacts remain. ADR-034 records
+  the rendering/state/language decisions and their field-verification limits.
+- Doctor report fields, stored status warnings and other runtime/platform copy
+  remain open, alongside executable/installer icon wiring, native whole-suite
+  timing, desktop/OS acceptance and the other milestone criteria. No milestone,
+  shipped ID, release metadata, installed trust/autostart/firewall or remote
+  configuration changed. Local main commit only: no PR, Action, push, tag,
+  release, signing or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1608,6 +1660,9 @@
 - Commands use a saved language default with an explicit prefix override;
   structured diagnostics retain their causes until translated at the user
   boundary, while JSON/protocol/user data remain intact (ADR-033).
+- The tray uses the canonical mark plus state shapes and localized words;
+  stopped state wins over old sharing data, and completed setup hands off its
+  language while retaining explicit command overrides (ADR-034).
 
 ## Open Human Work
 
@@ -1626,15 +1681,17 @@
 
 ## Next Target
 
-Continue U1/B1 application acceptance: finish catalog bindings for tray labels/
-tooltips, doctor fields, stored runtime/status warnings and remaining platform/
-discovery diagnostics. Formatted command copy, saved/prefix command language and
-structured operation-error boundaries now have native binary/API/race evidence.
+Continue U1/B1 application acceptance: finish catalog bindings for doctor fields,
+stored runtime/status warnings and remaining platform/discovery diagnostics.
+Tray copy/mark/state selection and setup-language handoff now have scoped native
+tests and inspected artwork. Formatted command copy, saved/prefix command language
+and operation-error boundaries have native binary/API/race evidence.
 First-run, dashboard/help bindings, fallback, shared fonts/themes and Latin date
 output have scoped browser evidence; human Banglish read-aloud stays open.
 The landing favicon fix is ready locally; live verification waits for publication
 permission.
-The tray icon still uses the earlier glyph and needs the specified mark.
+Executable/installer app-icon wiring and real desktop/OS interaction acceptance
+remain separate from the verified tray image decoding.
 S4 has actual-binary size/residency evidence and its scoped ADR;
 later Windows/macOS/load acceptance remains separate. Home uses
 fresh real LAN evidence within the core UI budget. The labelled demo and honest

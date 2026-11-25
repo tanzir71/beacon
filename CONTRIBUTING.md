@@ -89,6 +89,20 @@ losing the wrapped cause; render them through `Format`, `Text` or `ErrorText` at
 the user boundary. Preserve printf verbs and their order in both catalogs. See
 [ADR-033](docs/adr/033-command-language-and-structured-diagnostics.md).
 
+Tray text uses the `tray.` catalog namespace. Keep the beam/dot geometry and
+palette consistent with the bundled mark; state badges and tooltip words convey
+application state. Native Windows icon-loader tests run with the normal traymenu
+package tests. With the host's tray build dependencies available, the optional
+adapter test can run without opening a tray:
+
+```sh
+go test -race -tags tray ./cmd/beacon -run '^TestTrayServerState|TestCLIFormattedCopyAndCatalogKeysStayCentralized$'
+```
+
+Set `BEACON_TRAY_PREVIEW_DIRECTORY` to an existing owned directory when running
+`TestTrayPNGMatchesWindowsBitmapAndStateBadges` to export its actual PNGs for
+inspection. See [ADR-034](docs/adr/034-tray-mark-and-localized-state.md).
+
 After changing `assets/favicon.svg`, run `make landing-icons` with the existing
 Playwright toolchain and Python Pillow to regenerate the 16/32/48px ICO. Normal
 `make landing` copies the checked-in icon into both publication trees and their
