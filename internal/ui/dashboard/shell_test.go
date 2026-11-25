@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"golang.org/x/net/html"
 )
 
 func TestRootHomeIsTheDefaultApplicationArea(t *testing.T) {
@@ -34,16 +36,28 @@ func TestRootHomeIsTheDefaultApplicationArea(t *testing.T) {
 			t.Errorf("root still presents the obsolete launchpad: %q", obsolete)
 		}
 	}
-	start := strings.Index(body, `id="area-sites"`)
-	if start < 0 {
-		t.Fatal("Sites area missing")
+	tree, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
 	}
-	end := strings.Index(body[start:], `<!-- End Sites -->`)
-	if end < 0 {
-		t.Fatal("Sites area boundary missing")
+	var sites strings.Builder
+	var visit func(*html.Node)
+	visit = func(node *html.Node) {
+		for _, attribute := range node.Attr {
+			if attribute.Key == "id" && attribute.Val == "area-sites" {
+				if err := html.Render(&sites, node); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			visit(child)
+		}
 	}
+	visit(tree)
 	for _, control := range []string{`id="sharing-toggle"`, `id="addons-toggle"`, `id="app-grid"`, `id="hidden-apps-toggle"`} {
-		if !strings.Contains(body[start:start+end], control) {
+		if !strings.Contains(sites.String(), control) {
 			t.Errorf("hosting control %s is not inside Sites", control)
 		}
 	}
@@ -51,15 +65,19 @@ func TestRootHomeIsTheDefaultApplicationArea(t *testing.T) {
 
 func TestShellStatesUnimplementedProtocolsHonestly(t *testing.T) {
 	t.Parallel()
-	script, _ := assets.ReadFile("assets/app.js")
+	script, _ := reviewedAsset("assets/app.js")
 	for _, marker := range []string{
-		"const EN =", "const BN =", "renderHomeSites", "item.hidden", "item.status",
-		"not implemented", "No messages can be sent or received", "Reach is not measured",
+		"JSON.parse", "i18n/", "renderHomeSites", "item.hidden", "item.status",
+		"not implemented", "No messages can be sent or received",
 		"switchArea", "hashchange", "beacon.lang", "beacon.theme",
 	} {
 		if !strings.Contains(string(script), marker) {
 			t.Errorf("shell is missing honest state/navigation/localization marker %q", marker)
 		}
+	}
+	page, err := RenderIndex("en", "", "auto")
+	if err != nil || !strings.Contains(string(page), `data-i18n="reachUnknown">Reach is not measured</h2>`) {
+		t.Errorf("Home lost its honest reach heading: %v", err)
 	}
 	styles, _ := assets.ReadFile("assets/app.css")
 	for _, forbidden := range []string{"gradient(", "box-shadow:", "font-style: italic"} {
@@ -76,9 +94,11 @@ func TestShellFontLicenseAndMarkAreServedLocally(t *testing.T) {
 		t.Fatal(err)
 	}
 	for path, contentType := range map[string]string{
-		"anek-latin.woff2":   "font/woff2",
-		"OFL-Anek-Latin.txt": "text/plain; charset=utf-8",
-		"beam.svg":           "image/svg+xml",
+		"anek-latin.woff2":       "font/woff2",
+		"OFL-Anek-Latin.txt":     "text/plain; charset=utf-8",
+		"jetbrains-mono.woff2":   "font/woff2",
+		"OFL-JetBrains-Mono.txt": "text/plain; charset=utf-8",
+		"beam.svg":               "image/svg+xml",
 	} {
 		for _, method := range []string{http.MethodGet, http.MethodHead} {
 			response := httptest.NewRecorder()

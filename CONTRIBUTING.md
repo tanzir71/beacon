@@ -58,3 +58,10 @@ go test -race -count=1 -run '^TestCommandFixtureReapsOrphans$' ./internal/sites/
 Then run the complete `make check` with its normal concurrency and limits.
 Do not ignore zombie PIDs or retry an unchanged broken fixture. See
 [ADR-030](docs/adr/030-linux-validation-reaping.md) for the controlled comparison.
+
+Dashboard copy belongs in `internal/i18n`: keep language keys and numbered
+arguments in sync, use template bindings and `text` calls, and retain the
+server-rendered fallback. CSS must not inject words. Keep both the core-asset
+and complete first-load budgets below 100,000 bytes. See
+[ADR-031](docs/adr/031-shared-interface-catalogs.md) for rendering, lazy scripts
+and the bundled code-font provenance.

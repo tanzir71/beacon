@@ -217,7 +217,7 @@ func TestActiveFunnelProducesNonDismissiblePublicSharingWarning(t *testing.T) {
 		!status.Sharing.Public[0].ExpiresAt.Equal(now.Add(8*time.Hour)) {
 		t.Fatalf("public sharing status = %#v", status.Sharing.Public)
 	}
-	markup := string(dashboard.index)
+	markup := string(dashboard.localizedIndex["en"])
 	start := strings.Index(markup, `id="public-sharing-warning"`)
 	if start < 0 {
 		t.Fatal("dashboard has no dedicated public-sharing warning")
@@ -266,7 +266,7 @@ func TestLANIPChangeNoticePersistsUntilDismissed(t *testing.T) {
 	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "DHCP reservation") {
 		t.Fatalf("DHCP explainer = %d %q", page.Code, page.Body.String())
 	}
-	if !strings.Contains(string(dashboard.index), `id="address-change-warning"`) || !strings.Contains(string(dashboard.index), `href="/_beacon/help/dhcp-reservation"`) {
+	if !strings.Contains(string(dashboard.localizedIndex["en"]), `id="address-change-warning"`) || !strings.Contains(string(dashboard.localizedIndex["en"]), `href="/_beacon/help/dhcp-reservation"`) {
 		t.Fatal("dashboard does not wire the persistent address-change notice to the DHCP explainer")
 	}
 

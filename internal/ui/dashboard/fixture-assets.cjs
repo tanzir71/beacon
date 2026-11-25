@@ -1,0 +1,17 @@
+// Test-only API fixtures use the same Go renderer and catalogs as the app.
+const cp = require('node:child_process');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const data = JSON.parse(cp.execFileSync('go', ['run', './scripts/uifixture'], { cwd: path.join(__dirname, '../../..'), encoding: 'utf8', windowsHide: true }));
+async function fixtureAsset(name, request) {
+  if (name === 'index.html') {
+    const query = new URL(request.url, 'http://fixture.test').searchParams.get('lang');
+    const locale = query === 'bn' || query !== 'en' && request.headers['accept-language']?.startsWith('bn') ? 'bn' : 'en';
+    return Buffer.from(data.pages[locale]);
+  }
+  if (name === 'i18n/en.json' || name === 'i18n/bn.json') return Buffer.from(JSON.stringify(data.catalogs[name.slice(5, 7)]));
+  if (['chat.js', 'sites.js'].includes(name)) return fs.readFile(path.join(__dirname, 'modules', name));
+  if (['app.js', 'app.css', 'beam.svg', 'anek-latin.woff2', 'jetbrains-mono.woff2', 'OFL-Anek-Latin.txt', 'OFL-JetBrains-Mono.txt'].includes(name)) return fs.readFile(path.join(__dirname, 'assets', name));
+  return null;
+}
+module.exports = { fixtureAsset };

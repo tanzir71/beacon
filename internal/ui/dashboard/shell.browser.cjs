@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { fixtureAsset } = require('./fixture-assets.cjs');
 const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
 
 (async () => {
@@ -17,6 +18,7 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
   let rejectRegistration = false;
   let registrationCalls = 0;
   let appsReads = 0;
+  let localizedStatusNotice = false;
   let currentCSRF = 'fixture-csrf';
   const operatorNonce = '1234'.repeat(16);
   const received = [];
@@ -102,16 +104,17 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
         if (failApps) { res.writeHead(503); res.end('fixture outage'); return; }
         return json(entries);
       }
-      if (url.pathname === '/_beacon/api/status') return json({ csrf_token: currentCSRF, ports: { http: 7777 }, network: { lan_ip: '192.168.1.7' }, https: {}, sharing: { public: [] }, warnings: [] });
+      if (url.pathname === '/_beacon/api/status') return json({ csrf_token: currentCSRF, ports: { http: 7777 }, network: { lan_ip: '192.168.1.7' }, https: {}, sharing: { public: [] }, warnings: localizedStatusNotice ? ['public_sharing_active: ' + (req.headers['accept-language']?.startsWith('bn') ? 'Fixture internet-e shobar jonno khola.' : 'Fixture public sharing is active.')] : [] });
       if (url.pathname === '/_beacon/api/urls') return json([{ kind: 'current', url: `http://127.0.0.1:${server.address().port}/` }]);
       if (url.pathname === '/_beacon/api/addons') return json([{ name: 'php', title: 'PHP', available: true, installed: false }]);
       if (url.pathname.startsWith('/_beacon/api/logs/')) return json({ status: 'crashed', logs: 'fixture command output', attempts: 5 });
       if (url.pathname.startsWith('/_beacon/api/databases/')) return json({ tables: [{ name: 'notes', columns: ['id'], rows: [[1]] }] });
       if (url.pathname === '/field-notes/') { res.end('Fixture site opened'); return; }
       const name = url.pathname === '/' ? 'index.html' : url.pathname.replace('/_beacon/', '');
-      if (!['index.html', 'app.js', 'app.css', 'anek-latin.woff2', 'beam.svg'].includes(name)) { res.writeHead(404); res.end(); return; }
-      res.setHeader('Content-Type', { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', svg: 'image/svg+xml' }[name.split('.').pop()]);
-      res.end(await fs.readFile(path.join(__dirname, 'assets', name)));
+      const asset = await fixtureAsset(name, req);
+      if (!asset) { res.writeHead(404); res.end(); return; }
+      res.setHeader('Content-Type', { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', svg: 'image/svg+xml', json: 'application/json' }[name.split('.').pop()]);
+      res.end(asset);
     } catch (error) { errors.push(String(error)); res.writeHead(500); res.end('fixture failure'); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -124,6 +127,7 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
     const origin = `http://127.0.0.1:${server.address().port}`;
     await page.goto(`${origin}/#operator=${operatorNonce}`);
     await page.locator('#home-sites[aria-busy="false"]').waitFor();
+    assert.equal(received.some(request => /\/_beacon\/(chat|sites)\.js$/.test(request.url)), false, 'Home must not eagerly load either feature script');
     assert.equal(page.url(), `${origin}/#home`, 'launcher capability must be removed before application use');
     assert.equal(await page.evaluate(() => sessionStorage.getItem('beacon.operator')), operatorNonce);
     assert.equal(await page.evaluate(() => localStorage.getItem('beacon.operator')), null, 'operator capability must not persist in localStorage');
@@ -134,7 +138,7 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
     assert.equal(await page.locator('#home-sites a[href="/command/"]').count(), 0);
     assert.match(await page.locator('#home-sites').innerText(), /Stopped after repeated failures/);
     assert.equal(mutations.length, 0, 'loading shell must not mutate sharing or trust');
-    assert.deepEqual(await page.evaluate(() => Object.keys(EN).sort()), await page.evaluate(() => Object.keys(BN).sort()));
+    assert.equal(await page.evaluate(async () => { const tables = await Promise.all(['en', 'bn'].map(locale => fetch(new URL('i18n/' + locale + '.json', assetBase)).then(response => response.json()))); return JSON.stringify(Object.keys(tables[0]).sort()) === JSON.stringify(Object.keys(tables[1]).sort()); }), true);
     await page.locator('#home-sites').getByRole('link', { name: 'Open Field notes', exact: true }).click();
     assert.match(await page.locator('body').innerText(), /Fixture site opened/);
     await page.goto(origin);
@@ -231,11 +235,45 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
     }
     await page.locator('#theme-toggle').click();
     assert.equal(await page.evaluate(() => localStorage.getItem('beacon.theme')), 'dark');
+    localizedStatusNotice = true;
     await page.locator('#language-toggle').click();
+    await page.waitForFunction(() => !document.querySelector('#language-toggle').disabled);
     assert.equal(await page.locator('html').getAttribute('lang'), 'bn-Latn');
+    await page.locator('#public-sharing-warning').getByText(/Fixture internet-e shobar jonno khola/).waitFor();
+    await page.locator('nav a[href="#sites"]').click();
+    await page.locator('#app-grid[aria-busy="false"]').waitFor();
+    assert.equal(await page.locator('#app-search').getAttribute('placeholder'), 'Local site khujun');
+    assert.equal(await page.locator('#sharing-toggle').getAttribute('aria-label'), 'Share korar option khulun');
+    await page.locator('.card-actions-toggle').first().click();
+    await page.locator('.card-actions').first().getByRole('button', { name: 'Folder khulun', exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'Banglish action labels must fit at 320px');
+    await page.locator('.card-actions').first().getByRole('button', { name: 'QR dekhan', exact: true }).click();
+    await page.locator('#qr-dialog button[aria-label="QR code bondho korun"]').click();
+    await page.locator('#sharing-toggle').click();
+    await page.locator('#sharing-urls').getByText('Ekhonkar address', { exact: true }).waitFor();
+    await page.locator('#sharing-urls').getByRole('button', { name: 'Copy korun', exact: true }).waitFor();
+    assert.match(await page.locator('#sharing-urls a.network-address').evaluate(node => getComputedStyle(node).fontFamily), /JetBrains Mono/);
+    assert.equal(await page.locator('#local-https-toggle').textContent(), 'Local HTTPS chalu korun');
+    await page.locator('#funnel-apps').getByRole('button', { name: 'Share korun…', exact: true }).first().click();
+    assert.match(await page.locator('#funnel-dialog').textContent(), /Internet-e je keu at ghonta/);
+    assert.equal(await page.locator('#funnel-dialog label').textContent(), 'Onumoti dite nicher site-er nam likhun');
+    await page.evaluate(() => document.fonts.load('14px "JetBrains Mono"'));
+    assert.match(await page.locator('#funnel-slug').evaluate(node => getComputedStyle(node).fontFamily), /JetBrains Mono/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'Banglish sharing confirmation must fit at 320px');
+    if (process.env.BEACON_AXE) {
+      const violations = await page.evaluate(async () => {
+        const result = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
+        return result.violations;
+      });
+      assert.deepEqual(violations, []);
+    }
+    if (process.env.BEACON_SCREENSHOTS) await page.screenshot({ path: path.join(process.env.BEACON_SCREENSHOTS, 'beacon-banglish-public-dialog.png'), fullPage: true });
+    await page.locator('#funnel-dialog button[aria-label="Public sharing-er onumoti bondho korun"]').click();
     await page.reload();
+    await page.waitForFunction(() => document.documentElement.lang === 'bn-Latn');
     assert.equal(await page.locator('html').getAttribute('lang'), 'bn-Latn');
     await page.locator('#language-toggle').click();
+    await page.waitForFunction(() => !document.querySelector('#language-toggle').disabled);
     await page.locator('nav a[href="#home"]').click();
     entries = [{ slug: 'new-site', name: 'New real snapshot', status: 'ready', visibility: 'lan', urls: { path: '/new-site/' } }];
     for (const stream of streams) stream.write('event: apps-changed\ndata: {}\n\n');
@@ -245,9 +283,11 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
     await page.locator('#home-sites').getByText(/could not be loaded/).waitFor();
     assert.equal(await page.locator('.home-site').count(), 0, 'failed fetch must not claim stale sites are current');
     await page.locator('#language-toggle').click();
+    await page.waitForFunction(() => !document.querySelector('#language-toggle').disabled);
     assert.equal(await page.locator('.home-site').count(), 0);
     assert.match(await page.locator('#home-sites').textContent(), /talika load hoyni/);
     await page.locator('#language-toggle').click();
+    await page.waitForFunction(() => !document.querySelector('#language-toggle').disabled);
     assert.equal((await page.request.post(`${origin}/_beacon/api/messages`, { headers: { Origin: origin, 'X-Beacon-Operator': operatorNonce }, data: { recipient: contactKey, body: 'refused' } })).status(), 403);
     assert.equal((await page.request.post(`${origin}/_beacon/api/messages`, { headers: { Origin: 'http://elsewhere.test', 'X-Beacon-CSRF': 'fixture-csrf', 'X-Beacon-Operator': operatorNonce }, data: { recipient: contactKey, body: 'refused' } })).status(), 403);
     assert.equal((await page.request.post(`${origin}/_beacon/api/messages`, { headers: { Origin: origin, 'X-Beacon-CSRF': 'fixture-csrf', 'X-Beacon-Operator': operatorNonce }, data: { recipient: contactKey, body: 'unavailable' } })).status(), 503);
@@ -266,10 +306,13 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
     await legacy.locator('button').evaluate(button => button.click());
     assert.equal(new URL(page.url()).hash, '#people');
     await page.locator('#language-toggle').click();
+    await page.waitForFunction(() => !document.querySelector('#language-toggle').disabled);
     assert.match(await legacy.textContent(), /Ag-er Beacon.*sign chara.*message pathano jabe na/);
     await page.locator('#language-toggle').click();
+    await page.waitForFunction(() => !document.querySelector('#language-toggle').disabled);
     for (const language of ['en', 'bn']) {
       if (language === 'bn') await page.locator('#language-toggle').click();
+    await page.waitForFunction(() => !document.querySelector('#language-toggle').disabled);
       for (const scheme of ['dark', 'light']) {
         await page.emulateMedia({ colorScheme: scheme });
         for (const width of [320, 1440]) {
@@ -284,6 +327,7 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
       }
     }
     await page.locator('#language-toggle').click();
+    await page.waitForFunction(() => !document.querySelector('#language-toggle').disabled);
     await page.setViewportSize({ width: 1440, height: 900 });
     people.people.pop();
     await page.waitForFunction(() => document.querySelectorAll('.person-row').length === 1);
@@ -332,8 +376,10 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
     assert.equal(await page.locator('.message-row').count(), 3);
     assert.equal(await page.locator('#message-body').inputValue(), 'Keep this unsent draft');
     await page.locator('#language-toggle').click();
+    await page.waitForFunction(() => !document.querySelector('#language-toggle').disabled);
     assert.equal(await page.locator('.message-row').count(), 3);
     await page.locator('#language-toggle').click();
+    await page.waitForFunction(() => !document.querySelector('#language-toggle').disabled);
     failMessages = false;
     let releaseSend;
     sendBarrier = new Promise(resolve => { releaseSend = resolve; });

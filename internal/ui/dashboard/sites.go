@@ -13,7 +13,7 @@ func (dashboard *handler) serveRegisterSite(response http.ResponseWriter, reques
 	response.Header().Set("X-Content-Type-Options", "nosniff")
 	if request.Method != http.MethodPost {
 		response.Header().Set("Allow", "POST")
-		http.Error(response, "Method not allowed", http.StatusMethodNotAllowed)
+		http.Error(response, localizedMessage(request, "uiMethodNotAllowed"), http.StatusMethodNotAllowed)
 		return
 	}
 	request.Body = http.MaxBytesReader(response, request.Body, 16<<10)
@@ -24,19 +24,19 @@ func (dashboard *handler) serveRegisterSite(response http.ResponseWriter, reques
 		return
 	}
 	if len(payload.Path) > 4096 {
-		http.Error(response, "Folder path exceeds 4096 bytes.", http.StatusRequestEntityTooLarge)
+		http.Error(response, localizedMessage(request, "uiFolderPathExceeds4096Bytes"), http.StatusRequestEntityTooLarge)
 		return
 	}
 	if strings.TrimSpace(payload.Path) == "" || strings.ContainsRune(payload.Path, 0) || !filepath.IsAbs(payload.Path) {
-		http.Error(response, "Enter the absolute path of an existing site folder on this computer.", http.StatusBadRequest)
+		http.Error(response, localizedMessage(request, "uiEnterTheAbsolutePathOfAnExisting"), http.StatusBadRequest)
 		return
 	}
 	if dashboard.registerSite == nil {
-		http.Error(response, "Site registration unavailable in this build.", http.StatusServiceUnavailable)
+		http.Error(response, localizedMessage(request, "uiSiteRegistrationUnavailableInThisBuild"), http.StatusServiceUnavailable)
 		return
 	}
 	if err := dashboard.registerSite(request.Context(), payload.Path); err != nil {
-		http.Error(response, "Site not registered: "+err.Error(), http.StatusBadRequest)
+		http.Error(response, localizedMessage(request, "uiSiteNotRegisteredDetail")+err.Error(), http.StatusBadRequest)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)

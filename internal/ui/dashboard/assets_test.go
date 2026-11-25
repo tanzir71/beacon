@@ -41,11 +41,11 @@ func TestEmbeddedAssetsStayUnderBudget(t *testing.T) {
 func TestDashboardInteractionSurfaceIsWired(t *testing.T) {
 	t.Parallel()
 
-	index, err := assets.ReadFile("assets/index.html")
+	index, err := reviewedAsset("assets/index.html")
 	if err != nil {
 		t.Fatalf("read embedded dashboard HTML: %v", err)
 	}
-	script, err := assets.ReadFile("assets/app.js")
+	script, err := reviewedAsset("assets/app.js")
 	if err != nil {
 		t.Fatalf("read embedded dashboard JavaScript: %v", err)
 	}
@@ -96,11 +96,11 @@ func TestDashboardTitleAndThemeAreConfiguredWithoutUnsafeMarkup(t *testing.T) {
 
 func TestSharingControlsAreWired(t *testing.T) {
 	t.Parallel()
-	index, err := assets.ReadFile("assets/index.html")
+	index, err := reviewedAsset("assets/index.html")
 	if err != nil {
 		t.Fatalf("read embedded dashboard HTML: %v", err)
 	}
-	script, err := assets.ReadFile("assets/app.js")
+	script, err := reviewedAsset("assets/app.js")
 	if err != nil {
 		t.Fatalf("read embedded dashboard JavaScript: %v", err)
 	}
@@ -126,11 +126,11 @@ func TestSharingControlsAreWired(t *testing.T) {
 
 func TestLocalHTTPSExplanationAndControlsAreWired(t *testing.T) {
 	t.Parallel()
-	index, err := assets.ReadFile("assets/index.html")
+	index, err := reviewedAsset("assets/index.html")
 	if err != nil {
 		t.Fatalf("read embedded dashboard HTML: %v", err)
 	}
-	script, err := assets.ReadFile("assets/app.js")
+	script, err := reviewedAsset("assets/app.js")
 	if err != nil {
 		t.Fatalf("read embedded dashboard JavaScript: %v", err)
 	}
@@ -161,11 +161,11 @@ func TestLocalHTTPSExplanationAndControlsAreWired(t *testing.T) {
 func TestDashboardCommandLogSurfaceIsWired(t *testing.T) {
 	t.Parallel()
 
-	index, err := assets.ReadFile("assets/index.html")
+	index, err := reviewedAsset("assets/index.html")
 	if err != nil {
 		t.Fatalf("read embedded dashboard HTML: %v", err)
 	}
-	script, err := assets.ReadFile("assets/app.js")
+	script, err := reviewedAsset("assets/app.js")
 	if err != nil {
 		t.Fatalf("read embedded dashboard JavaScript: %v", err)
 	}
@@ -178,7 +178,7 @@ func TestDashboardCommandLogSurfaceIsWired(t *testing.T) {
 			t.Fatalf("dashboard HTML does not contain log marker %q", marker)
 		}
 	}
-	for _, marker := range []string{"/_beacon/api/logs/", "View logs", "crash-preview", "lastLogLines"} {
+	for _, marker := range []string{"/_beacon/api/logs/", "View logs", "crash-preview", "hostingLastLogLines"} {
 		if !strings.Contains(string(script), marker) {
 			t.Fatalf("dashboard JavaScript does not contain log marker %q", marker)
 		}
@@ -193,7 +193,7 @@ func TestDashboardCommandLogSurfaceIsWired(t *testing.T) {
 func TestDashboardOwnPortRescueSurfaceIsWired(t *testing.T) {
 	t.Parallel()
 
-	script, err := assets.ReadFile("assets/app.js")
+	script, err := reviewedAsset("assets/app.js")
 	if err != nil {
 		t.Fatalf("read embedded dashboard JavaScript: %v", err)
 	}
@@ -219,11 +219,11 @@ func TestDashboardOwnPortRescueSurfaceIsWired(t *testing.T) {
 
 func TestDashboardSQLiteBrowserSurfaceIsWired(t *testing.T) {
 	t.Parallel()
-	index, err := assets.ReadFile("assets/index.html")
+	index, err := reviewedAsset("assets/index.html")
 	if err != nil {
 		t.Fatalf("read embedded dashboard HTML: %v", err)
 	}
-	script, err := assets.ReadFile("assets/app.js")
+	script, err := reviewedAsset("assets/app.js")
 	if err != nil {
 		t.Fatalf("read embedded dashboard JavaScript: %v", err)
 	}
@@ -248,8 +248,8 @@ func TestDashboardSQLiteBrowserSurfaceIsWired(t *testing.T) {
 
 func TestDashboardAddonSurfaceExplainsOptionalAndDestructiveActions(t *testing.T) {
 	t.Parallel()
-	index, _ := assets.ReadFile("assets/index.html")
-	script, _ := assets.ReadFile("assets/app.js")
+	index, _ := reviewedAsset("assets/index.html")
+	script, _ := reviewedAsset("assets/app.js")
 	for _, marker := range []string{`id="addons-panel"`, `id="addons-list"`, "base install includes no PHP"} {
 		if !strings.Contains(string(index), marker) {
 			t.Errorf("dashboard HTML does not contain add-on marker %q", marker)
@@ -264,8 +264,8 @@ func TestDashboardAddonSurfaceExplainsOptionalAndDestructiveActions(t *testing.T
 
 func TestDashboardUpdateSurfaceIsNotificationOnly(t *testing.T) {
 	t.Parallel()
-	index, _ := assets.ReadFile("assets/index.html")
-	script, _ := assets.ReadFile("assets/app.js")
+	index, _ := reviewedAsset("assets/index.html")
+	script, _ := reviewedAsset("assets/app.js")
 	for _, marker := range []string{`id="update-notice"`, `target="_blank"`, "Nothing is downloaded automatically", "status.update.url"} {
 		if !strings.Contains(string(index)+string(script), marker) {
 			t.Errorf("dashboard does not contain update marker %q", marker)

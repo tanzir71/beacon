@@ -1,219 +1,220 @@
 <!doctype html>
-<html lang="en" data-beacon-theme="auto">
+<html lang="{{.Language}}" data-beacon-theme="{{.Theme}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Beacon</title>
+  <title>{{.Title}}</title>
   <link rel="icon" href="/_beacon/beam.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/_beacon/app.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+  <a class="skip-link" href="#main"><span data-i18n="uiSkipToContent">{{t "uiSkipToContent"}}</span></a>
   <aside class="app-rail">
-    <a class="brand" href="#home" aria-label="Beacon home">
+    <a class="brand" href="#home" data-i18n-aria-label="uiBeaconHome" aria-label="{{t "uiBeaconHome"}}">
       <svg width="32" height="32" viewBox="0 0 120 120" aria-hidden="true"><path fill="currentColor" d="M52 66L88 10L110 34Z"/><circle fill="#F5A524" cx="36" cy="84" r="17"/></svg>
-      <span><strong>Beacon</strong><small>Blackout Beacon</small></span>
+      <span><strong>{{.Title}}</strong><small><span data-i18n="uiBlackoutBeacon">{{t "uiBlackoutBeacon"}}</span></small></span>
     </a>
-    <nav aria-label="Application">
-      <a href="#home" aria-current="page"><span aria-hidden="true">⌂</span><span data-i18n="home">Reachable now</span></a>
-      <a href="#messages"><span aria-hidden="true">□</span><span data-i18n="messages">Messages</span></a>
-      <a href="#people"><span aria-hidden="true">♧</span><span data-i18n="people">People</span></a>
-      <a href="#sites"><span aria-hidden="true">▤</span><span data-i18n="sites">Sites</span></a>
-      <a href="#network"><span aria-hidden="true">⌁</span><span data-i18n="network">Network</span></a>
-      <a href="#safety" class="safety-link"><span aria-hidden="true">◇</span><span data-i18n="safety">Safety</span></a>
+    <nav id="application-nav" data-i18n-aria-label="uiApplication" aria-label="{{t "uiApplication"}}">
+      <a href="#home" aria-current="page"><span aria-hidden="true">⌂</span><span data-i18n="home">{{t "home"}}</span></a>
+      <a href="#messages"><span aria-hidden="true">□</span><span data-i18n="messages">{{t "messages"}}</span></a>
+      <a href="#people"><span aria-hidden="true">♧</span><span data-i18n="people">{{t "people"}}</span></a>
+      <a href="#sites"><span aria-hidden="true">▤</span><span data-i18n="sites">{{t "sites"}}</span></a>
+      <a href="#network"><span aria-hidden="true">⌁</span><span data-i18n="network">{{t "network"}}</span></a>
+      <a href="#safety" class="safety-link"><span aria-hidden="true">◇</span><span data-i18n="safety">{{t "safety"}}</span></a>
     </nav>
     <div class="rail-preferences">
-      <button id="theme-toggle" type="button" data-i18n="theme">Theme: system</button>
-      <button id="language-toggle" type="button" aria-label="Change language">EN / Banglish</button>
-      <a href="/_beacon/api/status" data-i18n="status">Local status</a>
+      <button id="theme-toggle" type="button" data-i18n="theme">{{t "theme"}}</button>
+      <button id="language-toggle" type="button" data-i18n-aria-label="uiChangeLanguage" aria-label="{{t "uiChangeLanguage"}}"><span data-i18n="uiENBanglish">{{t "uiENBanglish"}}</span></button>
+      <a href="/_beacon/api/status" data-i18n="status">{{t "status"}}</a>
     </div>
   </aside>
 
   <main id="main" tabindex="-1">
-    <header class="page-heading"><div><p class="eyebrow" data-i18n="development">Development build · U1</p><h1 id="page-title" tabindex="-1" data-i18n="home">Reachable now</h1></div></header>
+    <header class="page-heading"><div><p class="eyebrow" data-i18n="development">{{t "development"}}</p><h1 id="page-title" tabindex="-1" data-i18n="home">{{t "home"}}</h1></div></header>
     <aside id="port-warning" class="notice" hidden>
       <span aria-hidden="true">!</span><p></p>
-      <button id="warning-diagnose" type="button">Diagnose</button>
-      <button id="warning-dismiss" type="button">Dismiss</button>
+      <button id="warning-diagnose" type="button"><span data-i18n="uiDiagnose">{{t "uiDiagnose"}}</span></button>
+      <button id="warning-dismiss" type="button"><span data-i18n="uiDismiss">{{t "uiDismiss"}}</span></button>
     </aside>
     <aside id="update-notice" class="notice" hidden>
-      <span aria-hidden="true">↑</span><p>A newer Beacon release is available.</p>
-      <a href="https://github.com/tanzir71/beacon/releases" target="_blank" rel="noreferrer">View release</a>
+      <span aria-hidden="true">↑</span><p><span data-i18n="uiANewerBeaconReleaseIsAvailable">{{t "uiANewerBeaconReleaseIsAvailable"}}</span></p>
+      <a href="https://github.com/tanzir71/beacon/releases" target="_blank" rel="noreferrer"><span data-i18n="uiViewRelease">{{t "uiViewRelease"}}</span></a>
     </aside>
     <aside id="public-sharing-warning" class="notice public-warning" role="alert" hidden><span aria-hidden="true">!</span><p></p></aside>
     <aside id="address-change-warning" class="notice" hidden>
-      <span aria-hidden="true">i</span>
-      <p>Your LAN address changed from <strong data-old-lan-ip></strong> to <strong data-new-lan-ip></strong>. <a href="/_beacon/help/dhcp-reservation">Keep a stable address with a DHCP reservation.</a></p>
-      <button type="button">Dismiss</button>
+      <span aria-hidden="true">ⓘ</span>
+      <p><span><span data-i18n="uiYourLocalAddressChanged">{{t "uiYourLocalAddressChanged"}}</span></span> <strong data-old-lan-ip></strong> → <strong data-new-lan-ip></strong>. <a href="/_beacon/help/dhcp-reservation"><span data-i18n="uiKeepAStableAddressWithADHCP">{{t "uiKeepAStableAddressWithADHCP"}}</span></a></p>
+      <button type="button"><span data-i18n="uiDismiss">{{t "uiDismiss"}}</span></button>
     </aside>
 
     <section id="area-home" aria-labelledby="page-title">
-      <div class="reach-status"><span class="idle-glyph" aria-hidden="true">◌</span><div><h2 data-i18n="reachUnknown">Reach is not measured</h2><p data-i18n="reachExplanation">No reach measurement is available in this view.</p></div></div>
+      <div class="reach-status"><span class="idle-glyph" aria-hidden="true">◌</span><div><h2 data-i18n="reachUnknown">{{t "reachUnknown"}}</h2><p data-i18n="reachExplanation">{{t "reachExplanation"}}</p></div></div>
       <div class="home-layout">
         <section id="home-network" class="surface" aria-labelledby="network-title">
-          <div class="section-heading"><h2 id="network-title" data-i18n="thisNetwork">On this network</h2><span id="home-peer-count" class="count-pill" aria-live="polite"></span></div>
-          <p id="home-network-state" aria-live="polite" data-i18n="loading">Loading...</p>
+          <div class="section-heading"><h2 id="network-title" data-i18n="thisNetwork">{{t "thisNetwork"}}</h2><span id="home-peer-count" class="count-pill" aria-live="polite"></span></div>
+          <p id="home-network-state" aria-live="polite" data-i18n="loading">{{t "loading"}}</p>
           <div id="home-network-peers" aria-live="polite" aria-busy="true"></div>
-          <p id="home-legacy" hidden><a href="#people" data-i18n="legacyPeer">Legacy observations</a></p>
+          <p id="home-legacy" hidden><a href="#people" data-i18n="legacyPeer">{{t "legacyPeer"}}</a></p>
         </section>
         <div class="home-sidebar">
         <section class="home-computer surface" aria-labelledby="computer-title">
-          <div class="section-heading"><h2 id="computer-title" data-i18n="computer">On this computer</h2><span id="home-count" class="count-pill" aria-live="polite"></span></div>
-          <div id="home-sites" aria-live="polite" aria-busy="true"><p data-i18n="loadingSites">Loading local sites...</p></div>
-          <div class="home-actions"><button type="button" class="primary-button" data-add-folder data-i18n="addFolder">Add a folder</button><a href="#sites" class="mini-button" data-i18n="manageSites">Manage sites</a></div>
+          <div class="section-heading"><h2 id="computer-title" data-i18n="computer">{{t "computer"}}</h2><span id="home-count" class="count-pill" aria-live="polite"></span></div>
+          <div id="home-sites" aria-live="polite" aria-busy="true"><p data-i18n="loadingSites">{{t "loadingSites"}}</p></div>
+          <div class="home-actions"><button type="button" class="primary-button" data-add-folder data-i18n="addFolder">{{t "addFolder"}}</button><a href="#sites" class="mini-button" data-i18n="manageSites">{{t "manageSites"}}</a></div>
         </section>
-        <section class="home-future surface" aria-labelledby="beyond-title"><p class="eyebrow" data-i18n="notAvailable">Not available yet</p><h2 id="beyond-title" data-i18n="beyond">Other networks</h2><p data-i18n="beyondExplanation">Remote sites and other networks are not available yet.</p><a class="mini-button" href="#network" data-i18n="viewNetwork">View network development status</a></section>
+        <section class="home-future surface" aria-labelledby="beyond-title"><p class="eyebrow" data-i18n="notAvailable">{{t "notAvailable"}}</p><h2 id="beyond-title" data-i18n="beyond">{{t "beyond"}}</h2><p data-i18n="beyondExplanation">{{t "beyondExplanation"}}</p><a class="mini-button" href="#network" data-i18n="viewNetwork">{{t "viewNetwork"}}</a></section>
         </div>
       </div>
     </section>
 
     <section id="area-sites" hidden aria-labelledby="page-title">
-      <div class="sites-toolbar"><p data-i18n="sitesIntro">Your local sites and their hosting controls.</p><div class="section-controls">
-        <button class="primary-button" type="button" data-add-folder data-i18n="addFolder">Add a folder</button>
-        <button id="addons-toggle" class="sharing-button" type="button" aria-label="Open add-ons" aria-controls="addons-panel" aria-expanded="false">Add-ons</button>
-        <button id="sharing-toggle" class="sharing-button" type="button" aria-label="Open sharing options" aria-controls="sharing-panel" aria-expanded="false">Sharing &amp; HTTPS</button>
+      <div class="sites-toolbar"><p data-i18n="sitesIntro">{{t "sitesIntro"}}</p><div class="section-controls">
+        <button class="primary-button" type="button" data-add-folder data-i18n="addFolder">{{t "addFolder"}}</button>
+        <button id="addons-toggle" class="sharing-button" type="button" data-i18n-aria-label="uiOpenAddOns" aria-label="{{t "uiOpenAddOns"}}" aria-controls="addons-panel" aria-expanded="false"><span data-i18n="uiAddOns">{{t "uiAddOns"}}</span></button>
+        <button id="sharing-toggle" class="sharing-button" type="button" data-i18n-aria-label="uiOpenSharingOptions" aria-label="{{t "uiOpenSharingOptions"}}" aria-controls="sharing-panel" aria-expanded="false"><span data-i18n="uiSharingHTTPS">{{t "uiSharingHTTPS"}}</span></button>
       </div></div>
     <aside id="addons-panel" class="sharing-panel addons-panel" aria-labelledby="addons-title" hidden>
       <div class="panel-heading">
-        <div><p class="eyebrow">Optional downloads</p><h2 id="addons-title">Add-ons</h2></div>
-        <button id="addons-close" class="icon-button" type="button" aria-label="Close add-ons panel">×</button>
+        <div><p class="eyebrow"><span data-i18n="uiOptionalDownloads">{{t "uiOptionalDownloads"}}</span></p><h2 id="addons-title"><span data-i18n="uiAddOns">{{t "uiAddOns"}}</span></h2></div>
+        <button id="addons-close" class="icon-button" type="button" data-i18n-aria-label="uiCloseAddOnsPanel" aria-label="{{t "uiCloseAddOnsPanel"}}">×</button>
       </div>
-      <p class="panel-copy">The base install includes no PHP or database engine. Install only what your apps need.</p>
-      <div id="addons-list" class="addons-list" aria-live="polite">Checking add-ons…</div>
+      <p class="panel-copy"><span data-i18n="uiTheBaseInstallIncludesNoPHPOr">{{t "uiTheBaseInstallIncludesNoPHPOr"}}</span></p>
+      <div id="addons-list" class="addons-list" aria-live="polite"><span data-i18n="uiCheckingAddOns">{{t "uiCheckingAddOns"}}</span></div>
     </aside>
     <aside id="sharing-panel" class="sharing-panel" aria-labelledby="sharing-title" hidden>
       <div class="panel-heading">
-        <div><p class="eyebrow">Reach this computer</p><h2 id="sharing-title">Sharing</h2></div>
-        <button id="sharing-close" class="icon-button" type="button" aria-label="Close sharing panel">×</button>
+        <div><p class="eyebrow"><span data-i18n="uiReachThisComputer">{{t "uiReachThisComputer"}}</span></p><h2 id="sharing-title"><span data-i18n="uiSharing">{{t "uiSharing"}}</span></h2></div>
+        <button id="sharing-close" class="icon-button" type="button" data-i18n-aria-label="uiCloseSharingPanel" aria-label="{{t "uiCloseSharingPanel"}}">×</button>
       </div>
-      <p class="panel-copy">Use one of these verified addresses on a device connected to the same network.</p>
-      <div id="sharing-urls" class="sharing-urls" aria-live="polite">Checking addresses…</div>
+      <p class="panel-copy"><span data-i18n="uiUseOneOfTheseVerifiedAddressesOn">{{t "uiUseOneOfTheseVerifiedAddressesOn"}}</span></p>
+      <div id="sharing-urls" class="sharing-urls" aria-live="polite"><span data-i18n="uiCheckingAddresses">{{t "uiCheckingAddresses"}}</span></div>
       <section id="local-https" class="local-https" aria-labelledby="local-https-title">
-        <h3 id="local-https-title">Local HTTPS</h3>
-        <p><strong>Prefer Tailscale</strong> for private HTTPS when you can. It needs no certificate changes on your other devices.</p>
-        <p>This adds a security certificate created on this computer to the list your browsers trust, so they stop warning about Beacon's HTTPS. It affects only this computer. You can remove that trust any time.</p>
-        <p id="local-https-state" class="local-https-state" aria-live="polite">Checking local HTTPS…</p>
+        <h3 id="local-https-title"><span data-i18n="uiLocalHTTPS">{{t "uiLocalHTTPS"}}</span></h3>
+        <p><strong><span data-i18n="uiPreferTailscale">{{t "uiPreferTailscale"}}</span></strong><span data-i18n="uiForPrivateHTTPSWhenYouCanIt">{{t "uiForPrivateHTTPSWhenYouCanIt"}}</span></p>
+        <p><span data-i18n="uiThisAddsASecurityCertificateCreatedOn">{{t "uiThisAddsASecurityCertificateCreatedOn"}}</span></p>
+        <p id="local-https-state" class="local-https-state" aria-live="polite"><span data-i18n="uiCheckingLocalHTTPS">{{t "uiCheckingLocalHTTPS"}}</span></p>
         <div class="local-https-actions">
-          <button id="local-https-toggle" class="mini-button" type="button">Enable local HTTPS</button>
-          <button id="local-trust-toggle" class="mini-button" type="button" hidden>Trust on this computer</button>
-          <a id="local-root-download" class="mini-button" href="/_beacon/api/https/root.pem" download hidden>Download certificate</a>
+          <button id="local-https-toggle" class="mini-button" type="button"><span data-i18n="uiEnableLocalHTTPS">{{t "uiEnableLocalHTTPS"}}</span></button>
+          <button id="local-trust-toggle" class="mini-button" type="button" hidden><span data-i18n="uiTrustOnThisComputer">{{t "uiTrustOnThisComputer"}}</span></button>
+          <a id="local-root-download" class="mini-button" href="/_beacon/api/https/root.pem" download hidden><span data-i18n="uiDownloadCertificate">{{t "uiDownloadCertificate"}}</span></a>
         </div>
       </section>
       <section class="funnel-apps-section" aria-labelledby="funnel-apps-title">
-        <h3 id="funnel-apps-title">Public app sharing</h3>
-        <p>Public links are off by default, apply to one app, require confirmation, and expire after eight hours.</p>
-        <div id="funnel-apps" class="funnel-apps" aria-live="polite">Loading apps…</div>
+        <h3 id="funnel-apps-title"><span data-i18n="uiPublicAppSharing">{{t "uiPublicAppSharing"}}</span></h3>
+        <p><span data-i18n="uiPublicLinksAreOffByDefaultApply">{{t "uiPublicLinksAreOffByDefaultApply"}}</span></p>
+        <div id="funnel-apps" class="funnel-apps" aria-live="polite"><span data-i18n="uiLoadingApps">{{t "uiLoadingApps"}}</span></div>
       </section>
     </aside>
 
-    <section class="site-search" aria-label="Find a local site">
+    <section class="site-search" data-i18n-aria-label="uiFindALocalSite" aria-label="{{t "uiFindALocalSite"}}">
       <label class="search-shell" for="app-search">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21 21-4.4-4.4m2.4-5.1a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z"/></svg>
-        <input id="app-search" type="search" placeholder="Search local sites" aria-label="Search your apps" autocomplete="off">
+        <input id="app-search" type="search" data-i18n-placeholder="uiSearchLocalSites" placeholder="{{t "uiSearchLocalSites"}}" data-i18n-aria-label="uiSearchYourApps" aria-label="{{t "uiSearchYourApps"}}" autocomplete="off">
         <kbd>/</kbd>
       </label>
-      <p id="search-help" class="search-help">Use ↑ ↓ to choose, then Enter to open.</p>
+      <p id="search-help" class="search-help"><span data-i18n="uiUseToChooseThenEnterToOpen">{{t "uiUseToChooseThenEnterToOpen"}}</span></p>
     </section>
 
     <section class="apps-section" aria-labelledby="apps-title">
       <div class="section-heading">
         <div>
-          <h2 id="apps-title" data-i18n="computer">On this computer</h2>
+          <h2 id="apps-title" data-i18n="computer">{{t "computer"}}</h2>
         </div>
         <div class="section-controls">
-          <button id="hidden-apps-toggle" class="hidden-apps-toggle" type="button" aria-pressed="false" hidden>Show hidden apps</button>
-          <span id="app-count" class="count-pill">Checking…</span>
+          <button id="hidden-apps-toggle" class="hidden-apps-toggle" type="button" aria-pressed="false" hidden><span data-i18n="uiShowHiddenApps">{{t "uiShowHiddenApps"}}</span></button>
+          <span id="app-count" class="count-pill"><span data-i18n="uiChecking">{{t "uiChecking"}}</span></span>
         </div>
       </div>
       <div id="app-grid" class="app-grid" aria-live="polite" aria-busy="true"></div>
       <div id="empty-state" class="empty-state" hidden>
         <div class="empty-icon" aria-hidden="true">＋</div>
-        <h2 data-i18n="noSites">No local sites added</h2>
-        <p data-i18n="folderInstructions">Adding a site is optional. Your site files stay untouched.</p>
-        <button type="button" id="open-apps-folder">Open Apps Folder</button>
+        <h2 data-i18n="noSites">{{t "noSites"}}</h2>
+        <p data-i18n="folderInstructions">{{t "folderInstructions"}}</p>
+        <button type="button" id="open-apps-folder"><span data-i18n="uiOpenAppsFolder">{{t "uiOpenAppsFolder"}}</span></button>
       </div>
       <div id="error-state" class="empty-state error-state" hidden>
         <div class="empty-icon" aria-hidden="true">↻</div>
-        <h2>We couldn’t refresh your apps</h2>
-        <p data-i18n="sitesError">The local site list could not be loaded. This does not tell us whether any individual site is running.</p>
-        <button type="button" id="rescan-apps">Rescan apps</button>
+        <h2><span data-i18n="uiWeCouldnTRefreshYourApps">{{t "uiWeCouldnTRefreshYourApps"}}</span></h2>
+        <p data-i18n="sitesError">{{t "sitesError"}}</p>
+        <button type="button" id="rescan-apps"><span data-i18n="uiRescanApps">{{t "uiRescanApps"}}</span></button>
       </div>
     </section>
     </section><!-- End Sites -->
 
     <section id="area-messages" hidden class="development-area surface" aria-labelledby="page-title">
-      <form id="conversation-form"><label for="message-peer" data-i18n="recipient">Recipient public key</label><div class="conversation-controls"><input id="message-peer" type="text" maxlength="256" autocomplete="off" spellcheck="false" required><button class="mini-button" type="submit" data-i18n="loadConversation">Open conversation</button></div></form>
-      <p id="conversation-state" role="status" data-i18n="chooseConversation">Choose someone in People or enter their public key. Service availability is checked when opening a conversation.</p>
-      <div id="message-list" class="message-list" role="log" aria-label="Stored messages" tabindex="0"></div>
-      <form id="message-compose" hidden><label for="message-body" data-i18n="writeMessage">Write a message</label><textarea id="message-body" rows="4" maxlength="32768" required></textarea><p data-i18n="messageLimit">Maximum 32 KiB. Queued does not mean delivered.</p><button id="message-send" class="primary-button" type="submit" data-i18n="sendMessage">Send message</button></form>
+      <form id="conversation-form"><label for="message-peer" data-i18n="recipient">{{t "recipient"}}</label><div class="conversation-controls"><input id="message-peer" disabled type="text" maxlength="256" autocomplete="off" spellcheck="false" required><button class="mini-button" type="submit" disabled data-i18n="loadConversation">{{t "loadConversation"}}</button></div></form>
+      <p id="conversation-state" role="status" data-i18n="chooseConversation">{{t "chooseConversation"}}</p>
+      <div id="message-list" class="message-list" role="log" data-i18n-aria-label="uiStoredMessages" aria-label="{{t "uiStoredMessages"}}" tabindex="0"></div>
+      <form id="message-compose" hidden><label for="message-body" data-i18n="writeMessage">{{t "writeMessage"}}</label><textarea id="message-body" rows="4" maxlength="32768" required></textarea><p data-i18n="messageLimit">{{t "messageLimit"}}</p><button id="message-send" class="primary-button" type="submit" data-i18n="sendMessage">{{t "sendMessage"}}</button></form>
       <p id="send-state" role="status"></p>
     </section>
     <section id="area-people" hidden class="development-area surface" aria-labelledby="page-title">
-      <p id="people-state" role="status" data-i18n="statusLoading">Loading local status...</p>
-      <section id="own-identity" hidden aria-labelledby="identity-title"><h2 id="identity-title" data-i18n="yourIdentity">Your identity</h2><p id="identity-name"></p><code id="identity-key"></code><p id="identity-peer"></p><button id="identity-copy" class="mini-button" type="button" data-i18n="copyFingerprint">Copy public fingerprint</button></section>
+      <p id="people-state" role="status" data-i18n="statusLoading">{{t "statusLoading"}}</p>
+      <section id="own-identity" hidden aria-labelledby="identity-title"><h2 id="identity-title" data-i18n="yourIdentity">{{t "yourIdentity"}}</h2><p id="identity-name"></p><code id="identity-key"></code><p id="identity-peer"></p><button id="identity-copy" class="mini-button" type="button" data-i18n="copyFingerprint">{{t "copyFingerprint"}}</button></section>
       <div id="people-list" class="people-list"></div>
     </section>
     <section id="area-network" hidden class="development-area" aria-labelledby="page-title">
-      <div class="surface"><p class="eyebrow" data-i18n="notAvailable">Not available yet</p><h2 data-i18n="networkUnavailable">Delivery paths are not implemented</h2><p data-i18n="networkExplanation">Reach measurement and delivery are unavailable.</p></div>
-      <section class="surface" aria-labelledby="local-network-title"><h2 id="local-network-title" data-i18n="localFacts">Local hosting facts</h2><p id="local-network-facts" data-i18n="statusLoading">Loading local status...</p><p data-i18n="localFactsExplanation">A local hosting address is not evidence of internet access or a connection to another Beacon.</p><a class="mini-button" href="#sites" data-i18n="hostingSettings">Site sharing and HTTPS settings</a></section>
+      <div class="surface"><p class="eyebrow" data-i18n="notAvailable">{{t "notAvailable"}}</p><h2 data-i18n="networkUnavailable">{{t "networkUnavailable"}}</h2><p data-i18n="networkExplanation">{{t "networkExplanation"}}</p></div>
+      <section class="surface" aria-labelledby="local-network-title"><h2 id="local-network-title" data-i18n="localFacts">{{t "localFacts"}}</h2><p id="local-network-facts" data-i18n="statusLoading">{{t "statusLoading"}}</p><p data-i18n="localFactsExplanation">{{t "localFactsExplanation"}}</p><a class="mini-button" href="#sites" data-i18n="hostingSettings">{{t "hostingSettings"}}</a></section>
     </section>
-    <section id="area-safety" hidden class="development-area" aria-labelledby="page-title"><div class="surface"><p class="eyebrow" data-i18n="notAvailable">Not available yet</p><h2 data-i18n="safetyUnavailable">Messaging safety tools are not implemented</h2><p data-i18n="safetyExplanation">Do not rely on this build for private messaging.</p></div><section class="surface" aria-labelledby="hosting-safety-title"><h2 id="hosting-safety-title" data-i18n="hostingSafety">Local hosting safety</h2><p data-i18n="hostingSafetyExplanation">Site sharing and certificate trust controls are under Sites.</p><a class="mini-button" href="#sites" data-i18n="manageSites">Manage sites</a></section></section>
-    <noscript><p>This application needs JavaScript to read local sites and operate its controls. No network or messaging state is available without it.</p></noscript>
+    <section id="area-safety" hidden class="development-area" aria-labelledby="page-title"><div class="surface"><p class="eyebrow" data-i18n="notAvailable">{{t "notAvailable"}}</p><h2 data-i18n="safetyUnavailable">{{t "safetyUnavailable"}}</h2><p data-i18n="safetyExplanation">{{t "safetyExplanation"}}</p></div><section class="surface" aria-labelledby="hosting-safety-title"><h2 id="hosting-safety-title" data-i18n="hostingSafety">{{t "hostingSafety"}}</h2><p data-i18n="hostingSafetyExplanation">{{t "hostingSafetyExplanation"}}</p><a class="mini-button" href="#sites" data-i18n="manageSites">{{t "manageSites"}}</a></section></section>
+    <noscript><p><span data-i18n="uiThisApplicationNeedsJavaScriptToReadLocal">{{t "uiThisApplicationNeedsJavaScriptToReadLocal"}}</span></p> <a href="?lang=en">{{t "english"}}</a> / <a href="?lang=bn">{{t "banglish"}}</a></noscript>
   </main>
 
-  <dialog id="folder-dialog" aria-labelledby="folder-title"><form id="site-register-form" method="dialog"><p class="eyebrow" data-i18n="optional">Optional</p><h2 id="folder-title" data-i18n="addFolder">Add a folder</h2><p data-i18n="folderInstructions">Only register a folder you own or may host. Its files stay untouched.</p><p id="folder-help" data-i18n="folderLimit">Local-computer access required.</p><label for="folder-path" data-i18n="folderPath">Existing folder's absolute path</label><input id="folder-path" type="text" required maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="folder-help folder-state"><p id="folder-state" aria-live="polite"></p><div class="home-actions"><button class="primary-button" id="folder-register" type="submit" data-i18n="registerFolder">Register folder</button><button class="mini-button" id="folder-open" type="button" data-i18n="openFolder">Open configured sites folder</button></div><button class="icon-button dialog-close" value="close" formnovalidate aria-label="Close folder instructions">×</button></form></dialog>
+  <dialog id="folder-dialog" aria-labelledby="folder-title"><form id="site-register-form" method="dialog"><p class="eyebrow" data-i18n="optional">{{t "optional"}}</p><h2 id="folder-title" data-i18n="addFolder">{{t "addFolder"}}</h2><p data-i18n="folderInstructions">{{t "folderInstructions"}}</p><p id="folder-help" data-i18n="folderLimit">{{t "folderLimit"}}</p><label for="folder-path" data-i18n="folderPath">{{t "folderPath"}}</label><input id="folder-path" type="text" required maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="folder-help folder-state"><p id="folder-state" aria-live="polite"></p><div class="home-actions"><button class="primary-button" id="folder-register" type="submit" data-i18n="registerFolder">{{t "registerFolder"}}</button><button class="mini-button" id="folder-open" type="button" data-i18n="openFolder">{{t "openFolder"}}</button></div><button class="icon-button dialog-close" value="close" formnovalidate data-i18n-aria-label="uiCloseFolderInstructions" aria-label="{{t "uiCloseFolderInstructions"}}">×</button></form></dialog>
 
   <dialog id="qr-dialog" class="qr-dialog" aria-labelledby="qr-title">
     <form method="dialog">
-      <button class="icon-button dialog-close" value="close" aria-label="Close QR code">×</button>
-      <p class="eyebrow">Scan to open</p>
-      <h2 id="qr-title">Open this address</h2>
-      <img id="qr-image" alt="QR code">
+      <button class="icon-button dialog-close" value="close" data-i18n-aria-label="uiCloseQRCode" aria-label="{{t "uiCloseQRCode"}}">×</button>
+      <p class="eyebrow"><span data-i18n="uiScanToOpen">{{t "uiScanToOpen"}}</span></p>
+      <h2 id="qr-title"><span data-i18n="uiOpenThisAddress">{{t "uiOpenThisAddress"}}</span></h2>
+      <img id="qr-image" data-i18n-alt="uiQRCode" alt="{{t "uiQRCode"}}">
       <p id="qr-address" class="qr-address"></p>
-      <button id="qr-copy" class="primary-button" type="button">Copy link</button>
+      <button id="qr-copy" class="primary-button" type="button"><span data-i18n="uiCopyLink">{{t "uiCopyLink"}}</span></button>
     </form>
   </dialog>
 
   <dialog id="funnel-dialog" class="funnel-dialog" aria-labelledby="funnel-title">
     <form method="dialog">
-      <button class="icon-button dialog-close" value="close" aria-label="Close public sharing confirmation">×</button>
-      <p class="eyebrow">Temporary public link</p>
-      <h2 id="funnel-title">Share this app publicly?</h2>
-      <p>Anyone on the public internet can open this app for up to eight hours. Only this app is shared.</p>
-      <label for="funnel-confirmation">Type <code id="funnel-slug"></code> to confirm</label>
+      <button class="icon-button dialog-close" value="close" data-i18n-aria-label="uiClosePublicSharingConfirmation" aria-label="{{t "uiClosePublicSharingConfirmation"}}">×</button>
+      <p class="eyebrow"><span data-i18n="uiTemporaryPublicLink">{{t "uiTemporaryPublicLink"}}</span></p>
+      <h2 id="funnel-title"><span data-i18n="uiShareThisAppPublicly">{{t "uiShareThisAppPublicly"}}</span></h2>
+      <p><span data-i18n="uiAnyoneOnThePublicInternetCanOpen">{{t "uiAnyoneOnThePublicInternetCanOpen"}}</span></p>
+      <label for="funnel-confirmation"><span data-i18n="uiTypeTheSiteNameBelowToConfirm">{{t "uiTypeTheSiteNameBelowToConfirm"}}</span></label><code id="funnel-slug"></code>
       <input id="funnel-confirmation" type="text" autocomplete="off" spellcheck="false">
       <p id="funnel-state" class="funnel-state" aria-live="polite"></p>
       <div class="dialog-actions">
-        <button class="mini-button" value="cancel">Cancel</button>
-        <button id="funnel-confirm" class="primary-button" type="button" disabled>Share publicly</button>
+        <button class="mini-button" value="cancel"><span data-i18n="uiCancel">{{t "uiCancel"}}</span></button>
+        <button id="funnel-confirm" class="primary-button" type="button" disabled><span data-i18n="uiSharePublicly">{{t "uiSharePublicly"}}</span></button>
       </div>
     </form>
   </dialog>
 
   <dialog id="log-dialog" class="log-dialog" aria-labelledby="log-title">
     <form method="dialog">
-      <button class="icon-button dialog-close" value="close" aria-label="Close app logs">×</button>
+      <button class="icon-button dialog-close" value="close" data-i18n-aria-label="uiCloseAppLogs" aria-label="{{t "uiCloseAppLogs"}}">×</button>
       <div class="log-heading">
-        <div><p class="eyebrow">App output</p><h2 id="log-title">Logs</h2></div>
-        <button id="log-refresh" class="mini-button" type="button">Refresh</button>
+        <div><p class="eyebrow"><span data-i18n="uiAppOutput">{{t "uiAppOutput"}}</span></p><h2 id="log-title"><span data-i18n="uiLogs">{{t "uiLogs"}}</span></h2></div>
+        <button id="log-refresh" class="mini-button" type="button"><span data-i18n="uiRefresh">{{t "uiRefresh"}}</span></button>
       </div>
-      <p id="log-state" class="log-state" aria-live="polite">Loading…</p>
-      <pre id="log-output" class="log-output" tabindex="0">Loading…</pre>
+      <p id="log-state" class="log-state" aria-live="polite"><span data-i18n="uiLoading">{{t "uiLoading"}}</span></p>
+      <pre id="log-output" class="log-output" tabindex="0"><span data-i18n="uiLoading">{{t "uiLoading"}}</span></pre>
     </form>
   </dialog>
 
   <dialog id="database-dialog" class="database-dialog" aria-labelledby="database-title">
     <form method="dialog">
-      <button class="icon-button dialog-close" value="close" aria-label="Close database browser">×</button>
+      <button class="icon-button dialog-close" value="close" data-i18n-aria-label="uiCloseDatabaseBrowser" aria-label="{{t "uiCloseDatabaseBrowser"}}">×</button>
       <div class="database-heading">
-        <div><p class="eyebrow">Read-only preview</p><h2 id="database-title">Database</h2></div>
+        <div><p class="eyebrow"><span data-i18n="uiReadOnlyPreview">{{t "uiReadOnlyPreview"}}</span></p><h2 id="database-title"><span data-i18n="uiDatabase">{{t "uiDatabase"}}</span></h2></div>
       </div>
-      <p id="database-state" class="database-state" aria-live="polite">Loading…</p>
+      <p id="database-state" class="database-state" aria-live="polite"><span data-i18n="uiLoading">{{t "uiLoading"}}</span></p>
       <div id="database-content" class="database-content"></div>
     </form>
   </dialog>
 
+  <script id="beacon-i18n" type="application/json">{{.Catalog}}</script>
   <script src="/_beacon/app.js" defer></script>
 </body>
 </html>

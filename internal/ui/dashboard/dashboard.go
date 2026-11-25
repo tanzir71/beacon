@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
 	"io"
 	"net"
 	"net/http"
@@ -20,6 +19,7 @@ import (
 	"time"
 
 	qrcode "github.com/skip2/go-qrcode"
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/discovery"
 	"github.com/tanzir71/beacon/internal/platform/version"
 	"github.com/tanzir71/beacon/internal/sites/indexer"
@@ -29,11 +29,14 @@ import (
 //go:embed assets/*
 var assets embed.FS
 
+//go:embed modules/*
+var modules embed.FS
+
 type handler struct {
-	index                []byte
+	localizedIndex       map[string][]byte
 	stylesheet           []byte
 	script               []byte
-	dhcpHelp             []byte
+	localizedHelp        map[string][]byte
 	apps                 []indexer.Entry
 	appWarnings          map[string][]string
 	started              time.Time
@@ -134,10 +137,8 @@ func New(applications []indexer.Entry) (http.Handler, error) {
 
 // NewWithOptions returns the embedded dashboard handler with runtime warnings.
 func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler, error) {
-	index, _ := assets.ReadFile("assets/index.html")
 	stylesheet, _ := assets.ReadFile("assets/app.css")
 	script, _ := assets.ReadFile("assets/app.js")
-	dhcpHelp, _ := assets.ReadFile("assets/dhcp.html")
 	tokenBytes := make([]byte, 32)
 	if _, err := rand.Read(tokenBytes); err != nil {
 		return nil, fmt.Errorf("create dashboard security token: %w", err)
@@ -150,16 +151,25 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 	if theme != "light" && theme != "dark" {
 		theme = "auto"
 	}
-	indexText := string(index)
-	indexText = strings.Replace(indexText, "<title>Beacon</title>", "<title>"+html.EscapeString(title)+"</title>", 1)
-	indexText = strings.Replace(indexText, "<strong>Beacon</strong>", "<strong>"+html.EscapeString(title)+"</strong>", 1)
-	indexText = strings.Replace(indexText, `data-beacon-theme="auto"`, `data-beacon-theme="`+theme+`"`, 1)
-	index = []byte(indexText)
+	localizedIndex := make(map[string][]byte)
+	localizedHelp := make(map[string][]byte)
+	for _, locale := range []string{"en", "bn"} {
+		page, err := RenderIndex(locale, title, theme)
+		if err != nil {
+			return nil, fmt.Errorf("render dashboard %s: %w", locale, err)
+		}
+		localizedIndex[locale] = page
+		help, err := renderPage("assets/dhcp.html", locale, title, theme)
+		if err != nil {
+			return nil, fmt.Errorf("render dashboard help %s: %w", locale, err)
+		}
+		localizedHelp[locale] = help
+	}
 	return &handler{
-		index:                index,
+		localizedIndex:       localizedIndex,
 		stylesheet:           stylesheet,
 		script:               script,
-		dhcpHelp:             dhcpHelp,
+		localizedHelp:        localizedHelp,
 		apps:                 append([]indexer.Entry{}, applications...),
 		appWarnings:          cloneAppWarnings(options.AppWarnings),
 		started:              time.Now(),
@@ -247,7 +257,7 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 	}
 	if request.Method != http.MethodGet && request.Method != http.MethodHead {
 		response.Header().Set("Allow", "GET, HEAD")
-		http.Error(response, "Method not allowed", http.StatusMethodNotAllowed)
+		http.Error(response, localizedMessage(request, "uiMethodNotAllowed"), http.StatusMethodNotAllowed)
 		return
 	}
 
@@ -256,7 +266,10 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 	case "/", "/_beacon/":
 		response.Header().Set("Content-Type", "text/html; charset=utf-8")
 		response.Header().Set("Cache-Control", "no-store")
-		content = dashboard.index
+		locale := i18n.Select(request)
+		response.Header().Set("Content-Language", i18n.Language(locale))
+		response.Header().Set("Vary", "Accept-Language")
+		content = dashboard.localizedIndex[locale]
 	case "/_beacon/app.css":
 		response.Header().Set("Content-Type", "text/css; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=300")
@@ -265,6 +278,31 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=300")
 		content = dashboard.script
+	case "/_beacon/chat.js", "/_beacon/sites.js":
+		name := "modules/chat.js"
+		if request.URL.Path == "/_beacon/sites.js" {
+			name = "modules/sites.js"
+		}
+		content, _ = modules.ReadFile(name)
+		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		response.Header().Set("Cache-Control", "public, max-age=300")
+	case "/_beacon/i18n/en.json", "/_beacon/i18n/bn.json":
+		locale := "en"
+		if request.URL.Path == "/_beacon/i18n/bn.json" {
+			locale = "bn"
+		}
+		content = i18n.JSON(locale)
+		response.Header().Set("Content-Type", "application/json; charset=utf-8")
+		response.Header().Set("Content-Language", i18n.Language(locale))
+		response.Header().Set("Cache-Control", "public, max-age=300")
+	case "/_beacon/jetbrains-mono.woff2":
+		content, _ = assets.ReadFile("assets/jetbrains-mono.woff2")
+		response.Header().Set("Content-Type", "font/woff2")
+		response.Header().Set("Cache-Control", "public, max-age=3600")
+	case "/_beacon/OFL-JetBrains-Mono.txt":
+		content, _ = assets.ReadFile("assets/OFL-JetBrains-Mono.txt")
+		response.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		response.Header().Set("Cache-Control", "public, max-age=3600")
 	case "/_beacon/anek-latin.woff2":
 		content, _ = assets.ReadFile("assets/anek-latin.woff2")
 		response.Header().Set("Content-Type", "font/woff2")
@@ -280,7 +318,10 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 	case "/_beacon/help/dhcp-reservation":
 		response.Header().Set("Content-Type", "text/html; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=3600")
-		content = dashboard.dhcpHelp
+		locale := i18n.Select(request)
+		response.Header().Set("Content-Language", i18n.Language(locale))
+		response.Header().Set("Vary", "Accept-Language")
+		content = dashboard.localizedHelp[locale]
 	case "/_beacon/api/apps":
 		dashboard.serveJSON(response, request, dashboard.visibleApps(request.URL.Query().Get("include_hidden") == "1"))
 		return
@@ -336,7 +377,7 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 
 func (dashboard *handler) authorizeMutation(response http.ResponseWriter, request *http.Request) bool {
 	if request.Header.Get("X-Beacon-CSRF") != dashboard.csrfToken {
-		http.Error(response, "Refresh the dashboard and try again.", http.StatusForbidden)
+		http.Error(response, localizedMessage(request, "uiRefreshTheDashboardAndTryAgain"), http.StatusForbidden)
 		return false
 	}
 	origin, err := url.Parse(request.Header.Get("Origin"))
@@ -345,7 +386,7 @@ func (dashboard *handler) authorizeMutation(response http.ResponseWriter, reques
 		scheme = "https"
 	}
 	if err != nil || origin.Scheme != scheme || !strings.EqualFold(origin.Host, request.Host) {
-		http.Error(response, "This change must come from the open Beacon dashboard or local CLI.", http.StatusForbidden)
+		http.Error(response, localizedMessage(request, "uiThisChangeMustComeFromTheOpen"), http.StatusForbidden)
 		return false
 	}
 	return true
@@ -360,7 +401,7 @@ func (dashboard *handler) serveOpenFolder(response http.ResponseWriter, request 
 		Slug string `json:"slug"`
 	}
 	if err := json.NewDecoder(request.Body).Decode(&payload); err != nil && !errors.Is(err, io.EOF) {
-		http.Error(response, "Choose an app folder to open.", http.StatusBadRequest)
+		http.Error(response, localizedMessage(request, "uiChooseAnAppFolderToOpen"), http.StatusBadRequest)
 		return
 	}
 	if payload.Slug != "" && (strings.Contains(payload.Slug, "/") || !dashboard.hasApp(payload.Slug)) {
@@ -368,11 +409,11 @@ func (dashboard *handler) serveOpenFolder(response http.ResponseWriter, request 
 		return
 	}
 	if dashboard.openFolder == nil {
-		http.Error(response, "Opening the Apps folder is not available.", http.StatusServiceUnavailable)
+		http.Error(response, localizedMessage(request, "uiOpeningTheAppsFolderIsNotAvailable"), http.StatusServiceUnavailable)
 		return
 	}
 	if err := dashboard.openFolder(request.Context(), payload.Slug); err != nil {
-		http.Error(response, "Beacon could not open this folder: "+err.Error(), http.StatusInternalServerError)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotOpenThisFolderDetail")+err.Error(), http.StatusInternalServerError)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -383,11 +424,11 @@ func (dashboard *handler) serveRescan(response http.ResponseWriter, request *htt
 		return
 	}
 	if dashboard.rescan == nil {
-		http.Error(response, "Rescan is not available.", http.StatusServiceUnavailable)
+		http.Error(response, localizedMessage(request, "uiRescanIsNotAvailable"), http.StatusServiceUnavailable)
 		return
 	}
 	if err := dashboard.rescan(); err != nil {
-		http.Error(response, "Beacon could not rescan your apps: "+err.Error(), http.StatusInternalServerError)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotRescanYourAppsDetail")+err.Error(), http.StatusInternalServerError)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -405,15 +446,15 @@ func (dashboard *handler) serveAppSettings(response http.ResponseWriter, request
 	request.Body = http.MaxBytesReader(response, request.Body, 4<<10)
 	var change AppSettingsChange
 	if err := json.NewDecoder(request.Body).Decode(&change); err != nil || (change.Pinned == nil && change.Hidden == nil) {
-		http.Error(response, "Choose whether this app is pinned or hidden.", http.StatusBadRequest)
+		http.Error(response, localizedMessage(request, "uiChooseWhetherThisAppIsPinnedOr"), http.StatusBadRequest)
 		return
 	}
 	if dashboard.changeAppSettings == nil {
-		http.Error(response, "App display settings are not available.", http.StatusServiceUnavailable)
+		http.Error(response, localizedMessage(request, "uiAppDisplaySettingsAreNotAvailable"), http.StatusServiceUnavailable)
 		return
 	}
 	if err := dashboard.changeAppSettings(request.Context(), slug, change); err != nil {
-		http.Error(response, "Beacon could not save this app setting: "+err.Error(), http.StatusInternalServerError)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotSaveThisAppSettingDetail")+err.Error(), http.StatusInternalServerError)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -429,11 +470,11 @@ func (dashboard *handler) serveAppRestart(response http.ResponseWriter, request 
 		return
 	}
 	if dashboard.restartApp == nil {
-		http.Error(response, "Restart is not available for this app.", http.StatusServiceUnavailable)
+		http.Error(response, localizedMessage(request, "uiRestartIsNotAvailableForThisApp"), http.StatusServiceUnavailable)
 		return
 	}
 	if err := dashboard.restartApp(request.Context(), slug); err != nil {
-		http.Error(response, "Beacon could not restart this app: "+err.Error(), http.StatusBadGateway)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotRestartThisAppDetail")+err.Error(), http.StatusBadGateway)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -466,21 +507,21 @@ func (dashboard *handler) serveAddonChange(response http.ResponseWriter, request
 		Action string `json:"action"`
 	}
 	if err := json.NewDecoder(request.Body).Decode(&payload); err != nil {
-		http.Error(response, "Choose an add-on action.", http.StatusBadRequest)
+		http.Error(response, localizedMessage(request, "uiChooseAnAddOnAction"), http.StatusBadRequest)
 		return
 	}
 	switch payload.Action {
 	case "install", "remove", "start", "stop":
 	default:
-		http.Error(response, "Choose install, remove, start, or stop.", http.StatusBadRequest)
+		http.Error(response, localizedMessage(request, "uiChooseInstallRemoveStartOrStop"), http.StatusBadRequest)
 		return
 	}
 	if dashboard.changeAddon == nil {
-		http.Error(response, "Add-on changes are not available.", http.StatusServiceUnavailable)
+		http.Error(response, localizedMessage(request, "uiAddOnChangesAreNotAvailable"), http.StatusServiceUnavailable)
 		return
 	}
 	if err := dashboard.changeAddon(request.Context(), name, payload.Action); err != nil {
-		http.Error(response, "Beacon could not change this add-on: "+err.Error(), http.StatusBadGateway)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotChangeThisAddOnDetail")+err.Error(), http.StatusBadGateway)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -511,12 +552,12 @@ func (dashboard *handler) serveDatabase(response http.ResponseWriter, request *h
 		return
 	}
 	if dashboard.browseDatabase == nil {
-		http.Error(response, "Database browsing is not available.", http.StatusServiceUnavailable)
+		http.Error(response, localizedMessage(request, "uiDatabaseBrowsingIsNotAvailable"), http.StatusServiceUnavailable)
 		return
 	}
 	snapshot, err := dashboard.browseDatabase(request.Context(), slug, file)
 	if err != nil {
-		http.Error(response, "Beacon could not read this database: "+err.Error(), http.StatusUnprocessableEntity)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotReadThisDatabaseDetail")+err.Error(), http.StatusUnprocessableEntity)
 		return
 	}
 	snapshot.Path = file
@@ -532,15 +573,15 @@ func (dashboard *handler) serveLocalHTTPSChange(response http.ResponseWriter, re
 		Enabled *bool `json:"enabled"`
 	}
 	if err := json.NewDecoder(request.Body).Decode(&payload); err != nil || payload.Enabled == nil {
-		http.Error(response, "Choose whether local HTTPS should be on or off.", http.StatusBadRequest)
+		http.Error(response, localizedMessage(request, "uiChooseWhetherLocalHTTPSShouldBeOn"), http.StatusBadRequest)
 		return
 	}
 	if dashboard.setLocalHTTPS == nil {
-		http.Error(response, "Local HTTPS is not available.", http.StatusServiceUnavailable)
+		http.Error(response, localizedMessage(request, "uiLocalHTTPSIsNotAvailable"), http.StatusServiceUnavailable)
 		return
 	}
 	if err := dashboard.setLocalHTTPS(request.Context(), *payload.Enabled); err != nil {
-		http.Error(response, "Beacon could not change local HTTPS: "+err.Error(), http.StatusBadGateway)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotChangeLocalHTTPSDetail")+err.Error(), http.StatusBadGateway)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -555,15 +596,15 @@ func (dashboard *handler) serveLocalTrustChange(response http.ResponseWriter, re
 		Installed *bool `json:"installed"`
 	}
 	if err := json.NewDecoder(request.Body).Decode(&payload); err != nil || payload.Installed == nil {
-		http.Error(response, "Choose whether this computer should trust the local certificate.", http.StatusBadRequest)
+		http.Error(response, localizedMessage(request, "uiChooseWhetherThisComputerShouldTrustThe"), http.StatusBadRequest)
 		return
 	}
 	if dashboard.setLocalTrust == nil {
-		http.Error(response, "Local certificate trust is not available.", http.StatusServiceUnavailable)
+		http.Error(response, localizedMessage(request, "uiLocalCertificateTrustIsNotAvailable"), http.StatusServiceUnavailable)
 		return
 	}
 	if err := dashboard.setLocalTrust(*payload.Installed); err != nil {
-		http.Error(response, "Beacon could not change local certificate trust: "+err.Error(), http.StatusBadGateway)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotChangeLocalCertificateTrustDetail")+err.Error(), http.StatusBadGateway)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -571,12 +612,12 @@ func (dashboard *handler) serveLocalTrustChange(response http.ResponseWriter, re
 
 func (dashboard *handler) serveRootCertificate(response http.ResponseWriter, request *http.Request) {
 	if dashboard.rootCertificate == nil {
-		http.Error(response, "Enable local HTTPS before downloading its certificate.", http.StatusNotFound)
+		http.Error(response, localizedMessage(request, "uiEnableLocalHTTPSBeforeDownloadingItsCertificate"), http.StatusNotFound)
 		return
 	}
 	content, err := dashboard.rootCertificate()
 	if err != nil {
-		http.Error(response, "Enable local HTTPS before downloading its certificate.", http.StatusNotFound)
+		http.Error(response, localizedMessage(request, "uiEnableLocalHTTPSBeforeDownloadingItsCertificate"), http.StatusNotFound)
 		return
 	}
 	response.Header().Set("Content-Type", "application/x-pem-file")
@@ -594,11 +635,11 @@ func (dashboard *handler) serveNetworkChangeDismiss(response http.ResponseWriter
 		return
 	}
 	if dashboard.dismissNetworkChange == nil {
-		http.Error(response, "Address-change notices are not available.", http.StatusServiceUnavailable)
+		http.Error(response, localizedMessage(request, "uiAddressChangeNoticesAreNotAvailable"), http.StatusServiceUnavailable)
 		return
 	}
 	if err := dashboard.dismissNetworkChange(); err != nil {
-		http.Error(response, "Beacon could not dismiss this notice.", http.StatusInternalServerError)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotDismissThisNotice"), http.StatusInternalServerError)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -620,16 +661,16 @@ func (dashboard *handler) serveFunnelChange(response http.ResponseWriter, reques
 	}
 	decoder := json.NewDecoder(request.Body)
 	if err := decoder.Decode(&payload); err != nil && !errors.Is(err, io.EOF) {
-		http.Error(response, "Type the app name shown in the confirmation box exactly.", http.StatusBadRequest)
+		http.Error(response, localizedMessage(request, "uiTypeTheAppNameShownInThe"), http.StatusBadRequest)
 		return
 	}
 	if dashboard.funnel == nil {
-		http.Error(response, "Public sharing is not available. Check that Tailscale is running and Funnel is enabled for your tailnet.", http.StatusServiceUnavailable)
+		http.Error(response, localizedMessage(request, "uiPublicSharingIsNotAvailableCheckThat"), http.StatusServiceUnavailable)
 		return
 	}
 	if payload.Enabled != nil && !*payload.Enabled {
 		if err := dashboard.funnel.Disable(request.Context(), slug); err != nil {
-			http.Error(response, "Beacon could not stop public sharing. Try again.", http.StatusBadGateway)
+			http.Error(response, localizedMessage(request, "uiBeaconCouldNotStopPublicSharingTry"), http.StatusBadGateway)
 			return
 		}
 		response.WriteHeader(http.StatusNoContent)
@@ -637,10 +678,10 @@ func (dashboard *handler) serveFunnelChange(response http.ResponseWriter, reques
 	}
 	if err := dashboard.funnel.Enable(request.Context(), slug, payload.Confirmation); err != nil {
 		if errors.Is(err, discovery.ErrFunnelConfirmation) {
-			http.Error(response, err.Error(), http.StatusBadRequest)
+			http.Error(response, localizedMessage(request, "uiTypeTheAppNameShownInThe"), http.StatusBadRequest)
 			return
 		}
-		http.Error(response, "Beacon could not start public sharing. Check Tailscale and try again.", http.StatusBadGateway)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotStartPublicSharingCheck"), http.StatusBadGateway)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -655,15 +696,15 @@ func (dashboard *handler) serveTailscaleServeChange(response http.ResponseWriter
 		Enabled *bool `json:"enabled"`
 	}
 	if err := json.NewDecoder(request.Body).Decode(&payload); err != nil || payload.Enabled == nil {
-		http.Error(response, "Choose whether tailnet HTTPS should be on or off.", http.StatusBadRequest)
+		http.Error(response, localizedMessage(request, "uiChooseWhetherTailnetHTTPSShouldBeOn"), http.StatusBadRequest)
 		return
 	}
 	if dashboard.setTailscaleServe == nil {
-		http.Error(response, "Tailnet HTTPS is not available.", http.StatusServiceUnavailable)
+		http.Error(response, localizedMessage(request, "uiTailnetHTTPSIsNotAvailable"), http.StatusServiceUnavailable)
 		return
 	}
 	if err := dashboard.setTailscaleServe(request.Context(), *payload.Enabled); err != nil {
-		http.Error(response, "Beacon could not change tailnet HTTPS: "+err.Error(), http.StatusBadGateway)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotChangeTailnetHTTPSDetail")+err.Error(), http.StatusBadGateway)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -741,11 +782,7 @@ func (dashboard *handler) serveStatus(response http.ResponseWriter, request *htt
 				URL:       publicURL,
 				ExpiresAt: active[slug].ExpiresAt.UTC(),
 			})
-			warnings = append(warnings, fmt.Sprintf(
-				"public_sharing_active: %s is reachable from the public internet until %s.",
-				slug,
-				active[slug].ExpiresAt.UTC().Format(time.RFC3339),
-			))
+			warnings = append(warnings, "public_sharing_active: "+localizedMessage(request, "publicUntil", slug, active[slug].ExpiresAt.UTC().Format(time.RFC3339)))
 		}
 	}
 	payload := struct {
@@ -863,12 +900,12 @@ func (dashboard *handler) serveQR(response http.ResponseWriter, request *http.Re
 	target := request.URL.Query().Get("url")
 	parsed, err := url.ParseRequestURI(target)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") || len(target) > maximumURLLength {
-		http.Error(response, "Choose a valid HTTP or HTTPS address for the QR code.", http.StatusBadRequest)
+		http.Error(response, localizedMessage(request, "uiChooseAValidHTTPOrHTTPSAddress"), http.StatusBadRequest)
 		return
 	}
 	content, err := qrcode.Encode(target, qrcode.Medium, 256)
 	if err != nil {
-		http.Error(response, "Beacon could not create that QR code.", http.StatusInternalServerError)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotCreateThatQRCode"), http.StatusInternalServerError)
 		return
 	}
 	response.Header().Set("Content-Type", "image/png")
@@ -889,7 +926,7 @@ func (dashboard *handler) serveJSON(response http.ResponseWriter, request *http.
 func (dashboard *handler) serveJSONStatus(response http.ResponseWriter, request *http.Request, value any, status int) {
 	content, err := json.Marshal(value)
 	if err != nil {
-		http.Error(response, "Beacon could not encode its app index.", http.StatusInternalServerError)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotEncodeItsAppIndex"), http.StatusInternalServerError)
 		return
 	}
 	response.Header().Set("Content-Type", "application/json; charset=utf-8")

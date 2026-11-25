@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
-**Iterations completed:** 30
+**Iterations completed:** 31
 
 ## Milestone Progress
 
@@ -1379,6 +1379,63 @@
   whole-suite timing blocker remain open. Commit directly to main as requested;
   no PR, Action, push, tag, release, host integration or publication.
 
+### 31: Shared Dashboard Copy, Rendered Fallback And Deferred UI Scripts
+
+- Previous turn committed ca5bb92; this turn started clean on main and a fresh
+  full isolated Linux baseline passed with reaping init. New localized-page and
+  mutation-error HTTP tests first failed on the existing English-only behavior.
+- Added internal/i18n with 323 matching English/Banglish keys and argument-parity,
+  selection, immutable-copy and interpolation checks. Dashboard/network-help
+  source templates bind all words to that catalog, including accessible labels.
+  Go serves complete escaped fallback pages before JavaScript; query language
+  overrides weighted browser languages, and noscript links select either table.
+- The client uses one active inline JSON catalog, validates the second table
+  before switching, remembers the language and updates its URL for reloads.
+  API requests carry the selected language through the existing private operator,
+  CSRF/origin and redirect boundary. Dashboard-owned error prefixes and notices
+  use the tables. Status notices refresh independently on a language change.
+- Bundled a 4,656-byte JetBrains Mono subset and full OFL, alongside Anek Latin.
+  Codes, keys and address fields use it. ADR-031 records the pinned official
+  source, hashes, subset command, architecture and remaining scope. No module,
+  runtime dependency, external font/translation request or OS installation added.
+- Initial asset-budget failure led to actual deferred chat and Sites scripts.
+  Home loads neither module nor hidden command logs. Conversation controls stay
+  disabled until the chat handlers are installed. All lazy actions keep using
+  the shell API boundary. Both the old aggregate test and a new fully rendered
+  first-load test retain the strict 100,000-byte limit. Final native evidence:
+  core assets 87,037 bytes; complete English load 96,738, Banglish 97,083, counting
+  the inline catalog, CSS, JS, mark and both fonts even when one is not visible.
+- Production-rendered browser fixtures replace raw-template file serving. Copy
+  wiring checks resolve only referenced catalog keys across the actual scripts;
+  rendered DOM checks retain Sites containment and permanent-warning behavior.
+  Old private-index test references, builtin-shadow lint errors and a template
+  glyph check were repaired. Explicit constant asset choices removed the new
+  path-taint lint finding without suppressing that security check.
+- Screenshot review caught stale English sharing rows and a CSS hidden suffix.
+  Sharing now refreshes on opening; the suffix is catalog-backed. Expanded tests
+  prove Banglish menus, QR/public confirmation, address/code fonts, status-notice
+  refresh, no overflow at 320px, and axe AA. Images were inspected. No existing
+  assertion, deadline, concurrency setting, budget or safety boundary was weakened.
+- Existing shell/domain/registration and Home lifecycle browser suites pass.
+  Final static-demo proof passes both bases, all six areas, both languages/themes,
+  320/1440px and axe AA with zero HTTP API/outside requests/service workers.
+  The demo uses the actual Go renderer, copied feature scripts, tables and fonts.
+- A fresh native race-built two-runtime browser fixture passed in 7.48s: real
+  authenticated Home discovery, private API, encrypted receiving event store and
+  delivery ACK. It also proves no eager feature requests, real Banglish HTTP
+  errors and JavaScript-disabled fallback, plus remote withdrawal/local-site
+  containment. This is local runtime proof, not a NAT/mobile/field-test claim.
+- Final complete Linux gate exited 0: lint 0 issues; race tests including command
+  10.826s, app 3.915s, server 14.810s, dashboard 2.306s, scripts 2.625s, demo 1.134s
+  and landing 1.227s; version injection; three zero-CGO targets; tray; shipped
+  scan. Native budget checks passed in 1.103s. Whole fixture commands stayed
+  sequential and every live handle was followed to completion. Owned Linux
+  fixture/network were removed after exit 0; shared build cache remains.
+- No milestone is closed. First-run/CLI copy, backend-provided diagnostics and
+  the native whole-suite timing blocker remain open. Verify Latin date formatting
+  under bn-Latn before closing localization. Commit locally to main without PRs;
+  no Action, push, product tag, release, signing, host integration or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1409,8 +1466,10 @@
 ## Next Target
 
 Continue U1/B1 application acceptance: finish full interface localization through
-internal/i18n, including static fallback and missing bundled interface font
-coverage. S4 now has actual-binary size/residency evidence and its scoped ADR;
+internal/i18n for first-run/CLI and backend-provided diagnostics; dashboard/help
+bindings, static fallback and both bundled interface fonts are now implemented.
+Verify Latin date formatting before claiming full localization. Address the
+reported landing favicon gap next. S4 has actual-binary size/residency evidence and its scoped ADR;
 later Windows/macOS/load acceptance remains separate. Home uses
 fresh real LAN evidence within the core UI budget. The labelled demo and honest
 status ledger are ready locally; main /docs deployment and the live-demo URL

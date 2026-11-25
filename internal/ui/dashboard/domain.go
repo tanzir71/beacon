@@ -75,7 +75,7 @@ func (dashboard *handler) decodeMutation(response http.ResponseWriter, request *
 		if errors.As(err, &oversized) {
 			status = http.StatusRequestEntityTooLarge
 		}
-		http.Error(response, "Send one JSON object within the request limit.", status)
+		http.Error(response, localizedMessage(request, "uiSendOneJSONObjectWithinTheRequest"), status)
 		return false
 	}
 	return true
@@ -94,20 +94,20 @@ func (dashboard *handler) serveDomain(response http.ResponseWriter, request *htt
 			return
 		}
 		if len(payload.Body) > 32<<10 {
-			http.Error(response, "Message body exceeds 32 KiB.", http.StatusRequestEntityTooLarge)
+			http.Error(response, localizedMessage(request, "uiMessageBodyExceeds32KiB"), http.StatusRequestEntityTooLarge)
 			return
 		}
 		if strings.TrimSpace(payload.Recipient) == "" || len(payload.Recipient) > 256 || strings.TrimSpace(payload.Body) == "" {
-			http.Error(response, "Choose a recipient and enter a message.", http.StatusBadRequest)
+			http.Error(response, localizedMessage(request, "uiChooseARecipientAndEnterAMessage"), http.StatusBadRequest)
 			return
 		}
 		if dashboard.sendMessage == nil {
-			http.Error(response, "Messaging unavailable in this build.", http.StatusServiceUnavailable)
+			http.Error(response, localizedMessage(request, "uiMessagingUnavailableInThisBuild"), http.StatusServiceUnavailable)
 			return
 		}
 		message, err := dashboard.sendMessage(request.Context(), payload.Recipient, payload.Body)
 		if err != nil {
-			http.Error(response, "Message not accepted: "+err.Error(), http.StatusServiceUnavailable)
+			http.Error(response, localizedMessage(request, "uiMessageNotAcceptedDetail")+err.Error(), http.StatusServiceUnavailable)
 			return
 		}
 		dashboard.serveJSONStatus(response, request, message, http.StatusAccepted)
@@ -119,17 +119,17 @@ func (dashboard *handler) serveDomain(response http.ResponseWriter, request *htt
 			allow += ", POST"
 		}
 		response.Header().Set("Allow", allow)
-		http.Error(response, "Method not allowed", http.StatusMethodNotAllowed)
+		http.Error(response, localizedMessage(request, "uiMethodNotAllowed"), http.StatusMethodNotAllowed)
 		return
 	}
 	if isPeople {
 		if dashboard.people == nil {
-			http.Error(response, "People unavailable in this build.", http.StatusServiceUnavailable)
+			http.Error(response, localizedMessage(request, "uiPeopleUnavailableInThisBuild"), http.StatusServiceUnavailable)
 			return
 		}
 		snapshot, err := dashboard.people(request.Context())
 		if err != nil || !snapshot.Available {
-			http.Error(response, "People unavailable. No current discovery snapshot is available.", http.StatusServiceUnavailable)
+			http.Error(response, localizedMessage(request, "uiPeopleUnavailableNoCurrentDiscoverySnapshotIs"), http.StatusServiceUnavailable)
 			return
 		}
 		if snapshot.People == nil {
@@ -141,16 +141,16 @@ func (dashboard *handler) serveDomain(response http.ResponseWriter, request *htt
 	}
 	peer := request.URL.Query().Get("peer")
 	if strings.TrimSpace(peer) == "" || len(peer) > 256 {
-		http.Error(response, "Choose a conversation.", http.StatusBadRequest)
+		http.Error(response, localizedMessage(request, "uiChooseAConversation"), http.StatusBadRequest)
 		return
 	}
 	if dashboard.messages == nil {
-		http.Error(response, "Messaging unavailable in this build.", http.StatusServiceUnavailable)
+		http.Error(response, localizedMessage(request, "uiMessagingUnavailableInThisBuild"), http.StatusServiceUnavailable)
 		return
 	}
 	messages, err := dashboard.messages(request.Context(), peer)
 	if err != nil {
-		http.Error(response, "Messages unavailable. The conversation could not be read.", http.StatusServiceUnavailable)
+		http.Error(response, localizedMessage(request, "uiMessagesUnavailableTheConversationCouldNotBe"), http.StatusServiceUnavailable)
 		return
 	}
 	if messages == nil {

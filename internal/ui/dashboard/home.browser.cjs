@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { fixtureAsset } = require('./fixture-assets.cjs');
 const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
 
 (async () => {
@@ -42,9 +43,10 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
       if (url.pathname === '/_beacon/api/events') { res.writeHead(200, { 'Content-Type': 'text/event-stream' }); res.write(': fixture\n\n'); return; }
       if (url.pathname.startsWith('/_beacon/api/')) { json(res, {}); return; }
       const file = url.pathname === '/' ? 'index.html' : url.pathname.replace('/_beacon/', '');
-      if (!['index.html', 'app.js', 'app.css', 'anek-latin.woff2', 'beam.svg'].includes(file)) { res.writeHead(404); res.end(); return; }
-      res.setHeader('Content-Type', { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', svg: 'image/svg+xml' }[file.split('.').pop()]);
-      res.end(await fs.readFile(path.join(__dirname, 'assets', file)));
+      const asset = await fixtureAsset(file, req);
+      if (!asset) { res.writeHead(404); res.end(); return; }
+      res.setHeader('Content-Type', { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', svg: 'image/svg+xml', json: 'application/json' }[file.split('.').pop()]);
+      res.end(asset);
     } catch (error) { errors.push(String(error)); res.writeHead(500); res.end(); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -118,6 +120,7 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
     await page.getByRole('heading', { name, exact: true }).waitFor();
     for (const language of ['en', 'bn']) {
       if (language === 'bn') await page.locator('#language-toggle').click();
+    await page.waitForFunction(() => !document.querySelector('#language-toggle').disabled);
       for (const scheme of ['dark', 'light']) {
         await page.emulateMedia({ colorScheme: scheme });
         for (const width of [1440, 320]) {

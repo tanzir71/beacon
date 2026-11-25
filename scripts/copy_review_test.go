@@ -4,6 +4,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 func TestPrimaryCopyFollowsTheVoiceRules(t *testing.T) {
@@ -66,6 +68,13 @@ func TestPrimaryCopyFollowsTheVoiceRules(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read dashboard copy: %v", err)
 	}
+	for _, name := range []string{"chat.js", "sites.js"} {
+		module, err := os.ReadFile("../internal/ui/dashboard/modules/" + name) // #nosec G304 -- fixed shipped module names.
+		if err != nil {
+			t.Fatal(err)
+		}
+		dashboard = append(dashboard, module...)
+	}
 	for _, required := range []string{
 		"Removing the PHP pack deletes the downloaded PHP files. Your apps and their files are untouched.",
 		"Beacon-managed database data. Your apps and their files are untouched.",
@@ -73,7 +82,13 @@ func TestPrimaryCopyFollowsTheVoiceRules(t *testing.T) {
 	} {
 		// JavaScript compaction uses single-quoted strings and escapes apostrophes;
 		// review the displayed copy rather than its incidental quote delimiter.
-		if !strings.Contains(strings.ReplaceAll(string(dashboard), `\'`, `'`), required) {
+		wired := false
+		for key, copy := range i18n.Table("en") {
+			if strings.Contains(copy, required) && strings.Contains(string(dashboard), "'"+key+"'") {
+				wired = true
+			}
+		}
+		if !wired {
 			t.Errorf("destructive add-on copy no longer explains what remains: missing %q", required)
 		}
 	}

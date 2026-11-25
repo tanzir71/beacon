@@ -12,13 +12,13 @@ func TestGeneratedDemoIsCurrentAndUsesShippedAssets(t *testing.T) {
 	if err := generate("../..", true); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"app.js", "app.css", "anek-latin.woff2", "beam.svg", "OFL-Anek-Latin.txt"} {
+	for _, name := range []string{"app.js", "app.css", "anek-latin.woff2", "jetbrains-mono.woff2", "beam.svg", "OFL-Anek-Latin.txt", "OFL-JetBrains-Mono.txt"} {
 		source, err := os.ReadFile(filepath.Join("../../internal/ui/dashboard/assets", name)) // #nosec G304 -- fixed asset names.
 		if err != nil {
 			t.Fatal(err)
 		}
 		if name == "app.css" {
-			source = bytes.ReplaceAll(source, []byte("/_beacon/anek-latin.woff2"), []byte("anek-latin.woff2"))
+			source = bytes.ReplaceAll(source, []byte("/_beacon/"), nil)
 		}
 		copied, err := os.ReadFile(filepath.Join("../../docs/demo/_beacon", name)) // #nosec G304 -- fixed generated assets.
 		if err != nil || !bytes.Equal(source, copied) {
@@ -46,7 +46,7 @@ func TestDemoCheckDetectsStaleOutputsWithoutWriting(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = destination.Close() }()
-	for _, directory := range []string{"internal/ui/dashboard/assets", "web/demo"} {
+	for _, directory := range []string{"internal/ui/dashboard/assets", "internal/ui/dashboard/modules", "web/demo"} {
 		entries, err := os.ReadDir(filepath.Join("../..", directory))
 		if err != nil {
 			t.Fatal(err)

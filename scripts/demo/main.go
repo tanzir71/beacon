@@ -10,6 +10,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
 
 func main() {
@@ -27,16 +30,26 @@ func generate(root string, check bool) error {
 	read := func(name string) ([]byte, error) {
 		return os.ReadFile(filepath.Join(root, name)) // #nosec G304 -- fixed repository inputs supplied below.
 	}
-	for _, name := range []string{"app.js", "app.css", "anek-latin.woff2", "beam.svg", "OFL-Anek-Latin.txt"} {
+	for _, name := range []string{"app.js", "app.css", "anek-latin.woff2", "jetbrains-mono.woff2", "beam.svg", "OFL-Anek-Latin.txt", "OFL-JetBrains-Mono.txt"} {
 		data, err := read("internal/ui/dashboard/assets/" + name)
 		if err != nil {
 			return err
 		}
 		if name == "app.css" {
 			// Only rebase the existing font URL for a static project subdirectory.
-			data = bytes.ReplaceAll(data, []byte("/_beacon/anek-latin.woff2"), []byte("anek-latin.woff2"))
+			data = bytes.ReplaceAll(data, []byte("/_beacon/"), nil)
 		}
 		outputs["_beacon/"+name] = data
+	}
+	for _, name := range []string{"chat.js", "sites.js"} {
+		data, err := read("internal/ui/dashboard/modules/" + name)
+		if err != nil {
+			return err
+		}
+		outputs["_beacon/"+name] = data
+	}
+	for _, locale := range []string{"en", "bn"} {
+		outputs["_beacon/i18n/"+locale+".json"] = i18n.JSON(locale)
 	}
 	for _, name := range []string{"demo.js", "demo.css", "fixtures.json", "site.html"} {
 		data, err := read("web/demo/" + name)
@@ -45,7 +58,7 @@ func generate(root string, check bool) error {
 		}
 		outputs[name] = data
 	}
-	index, err := read("internal/ui/dashboard/assets/index.html")
+	index, err := dashboard.RenderIndex("en", "", "auto")
 	if err != nil {
 		return err
 	}

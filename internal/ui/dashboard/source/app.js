@@ -10,6 +10,7 @@ function apiFetch(path, options = {}) {
   const headers = new Headers(options.headers);
   headers.delete('X-Beacon-Operator');
   if (target.origin === location.origin && target.pathname.startsWith('/_beacon/api/')) {
+    headers.set('Accept-Language', language === 'bn' ? 'bn-Latn' : 'en');
     try {
       const token = sessionStorage.getItem('beacon.operator');
       if (/^[a-f0-9]{64}$/i.test(token || '')) headers.set('X-Beacon-Operator', token);
@@ -19,189 +20,9 @@ function apiFetch(path, options = {}) {
   return fetch(target, { ...options, headers, redirect: 'error' });
 }
 
-const EN = {
-  home: 'Reachable now',
-  messages: 'Messages',
-  people: 'People',
-  sites: 'Sites',
-  network: 'Network',
-  safety: 'Safety',
-  development: 'Development build · U1',
-  status: 'Local status',
-  theme: 'Theme: system',
-  themeAuto: 'Theme: system',
-  themeDark: 'Theme: night',
-  themeLight: 'Theme: day',
-  computer: 'On this computer',
-  thisNetwork: 'On this network',
-  networkEmpty: 'No authenticated LAN peers confirmed in the last minute.',
-  discoveryUnavailable: 'Network discovery is off or unavailable.',
-  loadingSites: 'Loading local sites...',
-  addFolder: 'Add a folder',
-  manageSites: 'Manage sites',
-  reachUnknown: 'Reach is not measured',
-  reachExplanation: 'No reach measurement here. Open People for discovery facts; local sites work independently.',
-  notAvailable: 'Not available yet',
-  beyond: 'Other networks',
-  beyondExplanation: 'Remote sites and other networks are not available yet.',
-  viewNetwork: 'View network development status',
-  sitesIntro: 'Your local sites and their hosting controls.',
-  noSites: 'No local sites added',
-  folderInstructions: 'Register only a folder you own or may host. Files are read in place, without uploading or modifying them.',
-  folderLimit: 'Paste the absolute path of an existing folder on this computer. Local access is required.',
-  folderPath: 'Absolute path of an existing folder', registerFolder: 'Register folder', folderRegistered: 'Folder registered. See Home or Sites for the current list.',
-  optional: 'Optional',
-  openFolder: 'Open configured sites folder',
-  folderOpened: 'Folder opened on this computer.',
-  sitesError: 'The local site list could not be loaded. This does not tell us whether any individual site is running.',
-  networkUnavailable: 'Delivery-path overview is not implemented',
-  networkExplanation: 'No reach measurement here. Messages show stored delivery state and path only. Lighthouse and traffic-budget reporting are unavailable.',
-  localFacts: 'Local hosting facts',
-  statusLoading: 'Loading local status...',
-  localFactsExplanation: 'A local address does not prove internet access or a connection to another Beacon.',
-  hostingSettings: 'Site sharing and HTTPS settings',
-  safetyUnavailable: 'Messaging safety tools are not implemented',
-  safetyExplanation: 'Key backup, cautious delivery, safety-number verification and panic wipe are unavailable. Do not rely on this build for private messaging.',
-  hostingSafety: 'Local hosting safety',
-  hostingSafetyExplanation: 'Visibility, public-link confirmations and certificate trust controls are under Sites. Wider sharing requires explicit action. Beacon never changes site files.',
-  site: 'site',
-  sitePlural: 'sites',
-  open: 'Open',
-  ready: 'Ready to open',
-  running: 'Running',
-  stopped: 'Stopped · opens on request',
-  starting: 'Starting',
-  crashed: 'Stopped after repeated failures',
-  'needs-runtime': 'Runtime required',
-  unknown: 'Status unavailable',
-  local: 'Only this computer',
-  lan: 'Local network',
-  tailscale: 'Tailscale',
-  public: 'Public',
-  visibilityUnknown: 'Visibility not reported',
-  unavailable: 'Unavailable',
-  privateUnavailable: 'Private access unavailable. Use the OS launcher or CLI. Showing the last loaded snapshot.',
-  noMatches: 'No sites match your search.',
-  recipient: 'Recipient public key',
-  loadConversation: 'Open conversation',
-  chooseConversation: 'Choose someone in People or enter a public key. Opening checks service availability.',
-  writeMessage: 'Write a message',
-  messageLimit: 'Maximum 32 KiB. Queued does not mean delivered.',
-  sendMessage: 'Send message',
-  yourIdentity: 'Your identity',
-  copyFingerprint: 'Copy public fingerprint',
-  peopleEmpty: 'Current discovery snapshot has no people.',
-  peopleLoaded: 'Names are not verified identities.',
-  peopleFailed: 'People unavailable. Previous entries do not prove current reach.',
-  messagesFailed: 'Messaging is not implemented or unavailable. No messages can be sent or received without it. Below is the last loaded snapshot.',
-  noMessages: 'No stored messages in this conversation.',
-  reachable: 'Reachable',
-  notReachable: 'Not currently reachable',
-  lastSeen: 'Last seen',
-  messageContact: 'Message',
-  legacyPeer: 'Legacy Beacon · unsigned announcement; messaging unavailable',
-  queued: 'Queued',
-  delivered: 'Delivered',
-  failed: 'Failed',
-  sending: 'Saving message...',
-  messageAccepted: 'Message stored. Its delivery state is shown below.',
-  sendFailed: 'Acceptance not confirmed. Draft unchanged; check the conversation before retrying.',
-  loading: 'Loading...',
-  from: 'From',
-  at: 'At'
-};
 
-const BN = {
-  home: 'Ekhon ja pawa jay',
-  messages: 'Message',
-  people: 'Manush',
-  sites: 'Site',
-  network: 'Network',
-  safety: 'Nirapotta',
-  development: 'Development build · U1',
-  status: 'Local obostha',
-  theme: 'Theme: system',
-  themeAuto: 'Theme: system',
-  themeDark: 'Theme: raat',
-  themeLight: 'Theme: din',
-  computer: 'Ei computer-e',
-  thisNetwork: 'Ei network-e',
-  networkEmpty: 'Shesh ek minute-e jachai kora LAN peer nei.',
-  discoveryUnavailable: 'Network-e khoja bondho ba ekhon kaj korche na.',
-  loadingSites: 'Local site load hocche...',
-  addFolder: 'Folder jog korun',
-  manageSites: 'Site manage korun',
-  reachUnknown: 'Reach mapa hocche na',
-  reachExplanation: 'Ekhane reach mapa hoy na. Discovery People-e dekhun. Local site alada kaj kore.',
-  notAvailable: 'Ekhono pawa jay na',
-  beyond: 'Onno network',
-  beyondExplanation: 'Remote site ar onno network ekhono pawa jay na.',
-  viewNetwork: 'Network-er development obostha dekhun',
-  sitesIntro: 'Apnar local site ebong hosting control.',
-  noSites: 'Kono local site jog kora hoyni',
-  folderInstructions: 'Nijer ba onumoti ache emon folder register korun. File eki jaygay pore; upload ba bodlay na.',
-  folderLimit: 'Ei computer-er bidyoman folder-er puro path din. Register korte ei computer thekei khulte hobe.',
-  folderPath: 'Bidyoman folder-er puro path', registerFolder: 'Folder register korun', folderRegistered: 'Folder register hoyeche. Talika Home ba Sites-e dekhun.',
-  optional: 'Chaile',
-  openFolder: 'Nirdharito site folder khulun',
-  folderOpened: 'Ei computer-e nirdharito folder khola hoyeche.',
-  sitesError: 'Local site-er talika load hoyni. Eta diye kono site cholche kina bojha jay na.',
-  networkUnavailable: 'Delivery poth-er overview ekhono toiri hoyni',
-  networkExplanation: 'Ekhane reach mapa hoy na. Message-e shudhu joma thaka delivery obostha ar poth dekhay. Lighthouse ar traffic budget-er hisab nei.',
-  localFacts: 'Local hosting-er tothyo',
-  statusLoading: 'Local obostha load hocche...',
-  localFactsExplanation: 'Local address internet ba onno Beacon-er shathe jogajog-er proman noy.',
-  hostingSettings: 'Site sharing ar HTTPS settings',
-  safetyUnavailable: 'Message-er nirapotta tool ekhono toiri hoyni',
-  safetyExplanation: 'Key backup, cautious delivery, safety number jachai ar panic wipe ekhono nei. Gopon message-er jonno ei build-er upor nirbhor korben na.',
-  hostingSafety: 'Local hosting-er nirapotta',
-  hostingSafetyExplanation: 'Visibility, public link ar certificate trust Sites-e ache. Baire share korte sposto podokkhep lage. Beacon file bodlay na.',
-  site: 'site',
-  sitePlural: 'site',
-  open: 'Khulun',
-  ready: 'Kholar jonno prostut',
-  running: 'Cholche',
-  stopped: 'Bondho · khulle chalu hobe',
-  starting: 'Chalu hocche',
-  crashed: 'Bar bar byartho hoye bondho',
-  'needs-runtime': 'Runtime dorkar',
-  unknown: 'Obostha jana nei',
-  local: 'Shudhu ei computer',
-  lan: 'Local network',
-  tailscale: 'Tailscale',
-  public: 'Public',
-  visibilityUnknown: 'Visibility jana nei',
-  unavailable: 'Pawa jacche na',
-  privateUnavailable: 'Private access nei. OS launcher ba CLI theke khulun. Nicher message ager copy.',
-  noMatches: 'Search-er shathe kono site meleni.',
-  recipient: 'Jar kache pathaben tar public key',
-  loadConversation: 'Kothopokothon khulun',
-  chooseConversation: 'People theke bachun ba public key din. Kholar shomoy service jachai hobe.',
-  writeMessage: 'Message likhun',
-  messageLimit: 'Shorbocho 32 KiB. Queued mane pouchhayni.',
-  sendMessage: 'Message pathan',
-  yourIdentity: 'Apnar porichoy',
-  copyFingerprint: 'Public fingerprint copy korun',
-  peopleEmpty: 'Ekhonkar discovery talikay keu nei.',
-  peopleLoaded: 'Ekhonkar discovery talika. Nam diye porichoy jachai hoy na.',
-  peopleFailed: 'People pawa jacche na. Ager talika ekhon jogajog-er proman noy.',
-  messagesFailed: 'Messages pawa jacche na. Nicher message ager copy, refresh hoyni.',
-  noMessages: 'Ei kothopokothone joma message nei.',
-  reachable: 'Jogajog kora jay',
-  notReachable: 'Ekhon jogajog nei',
-  lastSeen: 'Shesh dekha',
-  messageContact: 'Message',
-  legacyPeer: 'Ag-er Beacon · sign chara khobor; message pathano jabe na',
-  queued: 'Opekkhay',
-  delivered: 'Pouchheche',
-  failed: 'Byartho',
-  sending: 'Message joma hocche...',
-  messageAccepted: 'Message joma hoyeche. Delivery obostha niche ache.',
-  sendFailed: 'Grohon hoyeche kina jana jayni. Lekha bodlayni; abar pathanor age kothopokothon dekhun.',
-  loading: 'Load hocche...',
-  from: 'Theke',
-  at: 'Shomoy'
-};
+
+
 
 function preference(key, value) {
   try {
@@ -211,9 +32,10 @@ function preference(key, value) {
   return null;
 }
 
-let language = preference('beacon.lang') || (navigator.language?.startsWith('bn') ? 'bn' : 'en');
-
-if (language !== 'bn') language = 'en';
+const assetBase = new URL('./', document.currentScript.src);
+let language = document.documentElement.lang.startsWith('bn') ? 'bn' : 'en';
+let catalog = JSON.parse(document.querySelector('#beacon-i18n').textContent);
+const catalogs = new Map([[language, catalog]]);
 
 let activeArea = 'home';
 
@@ -221,8 +43,8 @@ let lastStatus = null;
 
 const areaNames = [ 'home', 'messages', 'people', 'sites', 'network', 'safety' ];
 
-function text(key) {
-  return (language === 'bn' ? BN : EN)[key] || EN[key] || key;
+function text(key, ...args) {
+  return (catalog[key] ?? key).replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
 }
 
 function applyLanguage() {
@@ -230,6 +52,8 @@ function applyLanguage() {
   document.querySelectorAll('[data-i18n]').forEach(node => {
     node.textContent = text(node.dataset.i18n);
   });
+  for (const attribute of ['aria-label', 'placeholder', 'alt']) document.querySelectorAll(`[data-i18n-${attribute}]`).forEach(node => node.setAttribute(attribute, text(node.getAttribute(`data-i18n-${attribute}`))));
+  document.querySelectorAll('a[href*="/_beacon/help/"]').forEach(link => { const url = new URL(link.href); url.searchParams.set('lang', language); link.href = url.pathname + url.search; });
   document.querySelector('#page-title').textContent = text(activeArea);
   updateThemeLabel();
 }
@@ -251,11 +75,13 @@ function switchArea(focus = false) {
   areaNames.forEach(name => {
     document.querySelector(`#area-${name}`).hidden = name !== activeArea;
   });
-  document.querySelectorAll('nav[aria-label="Application"] a').forEach(link => {
+  document.querySelectorAll('#application-nav a').forEach(link => {
     if (link.hash === `#${activeArea}`) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   });
   document.querySelector('#page-title').textContent = text(activeArea);
   if (focus) document.querySelector('#page-title').focus();
+  render();
+  if (activeArea === 'messages') renderMessages();
   pollDomain();
 }
 
@@ -271,14 +97,40 @@ document.querySelector('#theme-toggle').addEventListener('click', () => {
   updateThemeLabel();
 });
 
-document.querySelector('#language-toggle').addEventListener('click', () => {
-  language = language === 'en' ? 'bn' : 'en';
-  preference('beacon.lang', language);
+async function changeLanguage(next) {
+  if (next !== 'en' && next !== 'bn') return;
+  if (!catalogs.has(next)) {
+    const response = await fetch(new URL(`i18n/${next}.json`, assetBase), { credentials: 'omit', redirect: 'error' });
+    if (!response.ok) throw new Error(text('unavailable'));
+    const loaded = await response.json();
+    const keys = Object.keys(catalog);
+    if (Object.keys(loaded).length !== keys.length || keys.some(key => typeof loaded[key] !== 'string' || !loaded[key])) throw new Error(text('unavailable'));
+    catalogs.set(next, loaded);
+  }
+  language = next;
+  catalog = catalogs.get(next);
+  preference('beacon.lang', next);
+  const address = new URL(location.href);
+  address.searchParams.set('lang', next);
+  history.replaceState(null, '', address.pathname + address.search + address.hash);
   applyLanguage();
   render();
   renderLocalFacts();
   renderPeople();
   renderMessages();
+  renderLocalHTTPS(lastStatus?.https);
+  renderFunnelApps();
+  if (!addonsPanel.hidden) refreshAddons().catch(() => {});
+  if (!sharingPanel.hidden) refreshSharing().catch(() => {});
+  // Refresh localized notices without waiting on the independent status owner.
+  loadStatus().catch(() => {});
+}
+
+document.querySelector('#language-toggle').addEventListener('click', async event => {
+  event.currentTarget.disabled = true;
+  try { await changeLanguage(language === 'en' ? 'bn' : 'en'); }
+  catch { document.querySelector('#port-warning p').textContent = text('unavailable'); document.querySelector('#port-warning').hidden = false; }
+  finally { document.querySelector('#language-toggle').disabled = false; }
 });
 
 document.querySelectorAll('[data-add-folder]').forEach(button => button.addEventListener('click', () => {
@@ -326,6 +178,7 @@ document.querySelector('#folder-open').addEventListener('click', async event => 
 
 function renderLocalFacts() {
   const target = document.querySelector('#local-network-facts');
+  target.classList.toggle('network-address', !!lastStatus);
   if (!lastStatus) {
     target.textContent = text('unavailable');
     return;
@@ -503,51 +356,15 @@ let addonsRefreshTimer = 0;
 
 let addonsWereBusy = false;
 
-function initials(name) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
-}
 
-function formatSize(bytes) {
-  if (!Number.isFinite(bytes) || bytes < 1) return '0 B';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
-}
 
-function formatModified(milliseconds) {
-  if (!milliseconds) return '';
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium'
-  }).format(new Date(milliseconds));
-}
 
-async function restartApp(item, button) {
-  if (button) {
-    button.disabled = true;
-    button.textContent = 'Restarting…';
-  }
-  try {
-    await postSharing(`/_beacon/api/apps/${encodeURIComponent(item.slug)}/restart`, {});
-    await loadApps();
-  } catch (error) {
-    warningNotice.querySelector('p').textContent = error.message;
-    warningNotice.hidden = false;
-    if (button) {
-      button.disabled = false;
-      button.textContent = 'Restart';
-    }
-  }
-}
 
-async function updateAppSettings(item, change) {
-  try {
-    await postSharing(`/_beacon/api/apps/${encodeURIComponent(item.slug)}/settings`, change);
-    await loadApps();
-  } catch (error) {
-    warningNotice.querySelector('p').textContent = error.message;
-    warningNotice.hidden = false;
-  }
-}
+
+
+
+
+
 
 async function copyText(value, button) {
   try {
@@ -565,20 +382,14 @@ async function copyText(value, button) {
   }
   if (button) {
     const original = button.textContent;
-    button.textContent = 'Copied';
+    button.textContent = text('uiCopied');
     window.setTimeout(() => {
       button.textContent = original;
     }, 1200);
   }
 }
 
-function showQR(targetURL, label = 'Open this address') {
-  currentQRURL = new URL(targetURL, window.location.href).href;
-  qrImage.src = `/_beacon/api/qr?url=${encodeURIComponent(currentQRURL)}`;
-  qrAddress.textContent = currentQRURL;
-  document.querySelector('#qr-title').textContent = label;
-  if (typeof qrDialog.showModal === 'function') qrDialog.showModal(); else qrDialog.setAttribute('open', '');
-}
+
 
 function actionButton(label, action) {
   const button = document.createElement('button');
@@ -588,446 +399,33 @@ function actionButton(label, action) {
   return button;
 }
 
-function addonCard(addon) {
-  const card = document.createElement('section');
-  card.className = 'addon-card';
-  const heading = document.createElement('h3');
-  heading.textContent = `${addon.title} ${addon.version || ''}`.trim();
-  const description = document.createElement('p');
-  description.textContent = addon.description || 'Optional files Beacon needs to run this kind of app.';
-  const state = document.createElement('p');
-  state.className = 'addon-state';
-  if (addon.busy) state.textContent = addon.progress > 0 ? `Working… ${addon.progress}%` : 'Working…'; else if (addon.message) state.textContent = addon.message; else if (addon.running) state.textContent = 'Installed · running'; else if (addon.installed) state.textContent = 'Installed · stopped'; else state.textContent = addon.available ? 'Not installed' : addon.message || 'Not available on this computer';
-  const actions = document.createElement('div');
-  actions.className = 'addon-actions';
-  if (addon.available && !addon.installed) actions.append(actionButton('Install', 'install-addon'));
-  if (addon.installed && addon.name !== 'php') actions.append(actionButton(addon.running ? 'Stop' : 'Start', addon.running ? 'stop-addon' : 'start-addon'));
-  if (addon.installed && addon.name === 'php' && !addon.running) actions.append(actionButton('Start', 'start-addon'));
-  if (addon.installed) actions.append(actionButton('Remove', 'remove-addon'));
-  for (const button of actions.querySelectorAll('button')) {
-    button.addEventListener('click', async () => {
-      const action = button.dataset.action.replace('-addon', '');
-      if (action === 'remove') {
-        const warning = addon.name === 'php' ? 'Removing the PHP pack deletes the downloaded PHP files. Your apps and their files are untouched.' : `Removing ${addon.title} deletes the downloaded ${addon.title} files and Beacon-managed database data. Your apps and their files are untouched.`;
-        const confirmed = window.confirm(warning);
-        if (!confirmed) return;
-      }
-      button.disabled = true;
-      state.textContent = action === 'install' ? 'Downloading and verifying…' : `${action[0].toUpperCase()}${action.slice(1)}ing…`;
-      try {
-        await postSharing(`/_beacon/api/addons/${encodeURIComponent(addon.name)}`, {
-          action: action
-        });
-        await refreshAddons();
-      } catch (error) {
-        state.textContent = error.message;
-        button.disabled = false;
-      }
-    });
-  }
-  if (addon.connection) {
-    const connection = document.createElement('code');
-    connection.className = 'addon-connection';
-    connection.textContent = addon.connection;
-    connection.title = 'Click to copy the address apps use to connect';
-    connection.addEventListener('click', () => copyText(addon.connection, connection));
-    card.append(heading, description, state, connection, actions);
-  } else {
-    card.append(heading, description, state, actions);
-  }
-  return card;
-}
 
-async function refreshAddons() {
-  const response = await apiFetch('/_beacon/api/addons');
-  if (!response.ok) throw new Error((await response.text()).trim() || 'Beacon could not load add-ons. Try again.');
-  const addons = await response.json();
-  addonsList.replaceChildren(...addons.map(addonCard));
-  const busy = addons.some(addon => addon.busy);
-  if (addonsWereBusy && !busy) await Promise.all([ loadApps(), loadStatus() ]);
-  addonsWereBusy = busy;
-  window.clearTimeout(addonsRefreshTimer);
-  addonsRefreshTimer = 0;
-  if (busy && !addonsPanel.hidden) {
-    addonsRefreshTimer = window.setTimeout(() => {
-      refreshAddons().catch(() => {
-        addonsList.textContent = 'Beacon could not refresh add-on progress.';
-      });
-    }, 500);
-  }
-}
 
-function lastLogLines(logs, maximum = 50) {
-  return String(logs || '').trimEnd().split(/\r?\n/).slice(-maximum).join('\n');
-}
 
-function fetchLogs(item) {
-  return apiFetch(`/_beacon/api/logs/${encodeURIComponent(item.slug)}`).then(response => {
-    if (!response.ok) throw new Error('Beacon could not load these logs. Try again.');
-    return response.json();
-  });
-}
 
-function refreshLogs() {
-  if (!currentLogApp) return;
-  logState.textContent = 'Loading the latest output…';
-  fetchLogs(currentLogApp).then(snapshot => {
-    const attempts = snapshot.attempts === 1 ? '1 start' : `${snapshot.attempts || 0} starts`;
-    logState.textContent = `${snapshot.status || currentLogApp.status || 'ready'} · ${attempts}`;
-    logOutput.textContent = snapshot.logs || 'This app has not written any output yet.';
-  }).catch(() => {
-    logState.textContent = 'Beacon could not refresh these logs.';
-    logOutput.textContent = 'Try again in a moment.';
-  });
-}
 
-function showLogs(item) {
-  currentLogApp = item;
-  logTitle.textContent = `${item.name || item.slug} logs`;
-  logState.textContent = 'Loading the latest output…';
-  logOutput.textContent = 'Loading…';
-  if (typeof logDialog.showModal === 'function') logDialog.showModal(); else logDialog.setAttribute('open', '');
-  refreshLogs();
-}
 
-function databaseCell(value) {
-  if (value === null) return 'NULL';
-  if (typeof value === 'object') return JSON.stringify(value);
-  return String(value);
-}
 
-async function showDatabase(item, file) {
-  databaseTitle.textContent = `${file} · ${item.name || item.slug}`;
-  databaseState.textContent = 'Loading the first 100 rows from each table…';
-  databaseContent.replaceChildren();
-  if (typeof databaseDialog.showModal === 'function') databaseDialog.showModal(); else databaseDialog.setAttribute('open', '');
-  try {
-    const response = await apiFetch(`/_beacon/api/databases/${encodeURIComponent(item.slug)}?file=${encodeURIComponent(file)}`);
-    if (!response.ok) throw new Error((await response.text()).trim() || 'Beacon could not read this database. Try again.');
-    const snapshot = await response.json();
-    const tables = snapshot.tables || [];
-    databaseState.textContent = tables.length ? `${tables.length} ${tables.length === 1 ? 'table' : 'tables'} · read-only` : 'This database has no user tables.';
-    const sections = tables.map(table => {
-      const section = document.createElement('section');
-      const heading = document.createElement('h3');
-      heading.textContent = `${table.name} · ${(table.rows || []).length} rows shown`;
-      const scroller = document.createElement('div');
-      scroller.className = 'database-table-scroll';
-      const grid = document.createElement('table');
-      const header = document.createElement('thead');
-      const headerRow = document.createElement('tr');
-      (table.columns || []).forEach(column => {
-        const cell = document.createElement('th');
-        cell.scope = 'col';
-        cell.textContent = column;
-        headerRow.append(cell);
-      });
-      header.append(headerRow);
-      const body = document.createElement('tbody');
-      (table.rows || []).forEach(row => {
-        const tableRow = document.createElement('tr');
-        row.forEach(value => {
-          const cell = document.createElement('td');
-          cell.textContent = databaseCell(value);
-          tableRow.append(cell);
-        });
-        body.append(tableRow);
-      });
-      grid.append(header, body);
-      scroller.append(grid);
-      section.append(heading, scroller);
-      return section;
-    });
-    databaseContent.replaceChildren(...sections);
-  } catch (error) {
-    databaseState.textContent = error.message || 'Beacon could not read this database.';
-  }
-}
 
-function appCard(item, index) {
-  const article = document.createElement('article');
-  article.className = 'app-card';
-  article.dataset.selected = String(index === selected);
-  article.dataset.status = item.status || 'ready';
-  article.dataset.hidden = String(Boolean(item.hidden));
-  const pathURL = item.urls?.path || `/${encodeURIComponent(item.slug)}/`;
-  const ownURL = item.urls?.own || '';
-  const targetURL = item.prefers_own_port && ownURL ? ownURL : pathURL;
-  const link = document.createElement('a');
-  link.href = targetURL;
-  link.dataset.appLink = '';
-  const icon = document.createElement('div');
-  icon.className = 'app-icon';
-  if (item.icon_kind === 'image') {
-    const image = document.createElement('img');
-    image.src = item.icon;
-    image.alt = '';
-    icon.append(image);
-  } else {
-    icon.textContent = item.icon || initials(item.name || item.slug);
-  }
-  const name = document.createElement('h3');
-  name.textContent = item.name || item.slug;
-  const description = document.createElement('p');
-  if (item.status === 'crashed') description.textContent = 'This app stopped after five starts. Its latest output is below.'; else if (item.status === 'needs-runtime') description.textContent = `This app needs ${item.runtime || 'its runtime'} installed before it can open.`; else if (item.status === 'stopped') description.textContent = 'This app starts when you open it.'; else if (item.status === 'starting') description.textContent = 'This app is starting…'; else description.textContent = item.description || item.heading || 'Ready to open on this device.';
-  const meta = document.createElement('div');
-  meta.className = 'card-meta';
-  meta.innerHTML = '<span class="online-dot"></span>';
-  meta.append(document.createTextNode([ item.type || 'static', item.status || 'ready', ...item.tags || [], formatSize(item.size), formatModified(item.mtime) ].filter(Boolean).join(' · ')));
-  link.append(icon, name, description);
-  if (item.prefers_own_port && ownURL) {
-    const rescue = document.createElement('p');
-    rescue.className = 'own-port-note';
-    rescue.textContent = 'This app expects to live at the root, so Beacon is serving it on its own port.';
-    link.append(rescue);
-  }
-  if (item.status === 'crashed') {
-    const preview = document.createElement('pre');
-    preview.className = 'crash-preview';
-    preview.textContent = 'Loading the last 50 lines…';
-    link.append(preview);
-    fetchLogs(item).then(snapshot => {
-      preview.textContent = lastLogLines(snapshot.logs) || 'No error output was captured.';
-    }).catch(() => {
-      preview.textContent = 'Logs are temporarily unavailable.';
-    });
-  }
-  link.append(meta);
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.className = 'card-actions-toggle';
-  toggle.textContent = '⋯';
-  toggle.setAttribute('aria-label', `Actions for ${item.name || item.slug}`);
-  const actionsOpen = openActionsSlug === item.slug;
-  toggle.setAttribute('aria-expanded', String(actionsOpen));
-  const menu = document.createElement('div');
-  menu.className = 'card-actions';
-  menu.hidden = !actionsOpen;
-  article.dataset.actionsOpen = String(actionsOpen);
-  const openLabel = item.prefers_own_port && ownURL ? 'Open on its own port' : 'Open';
-  menu.append(actionButton(openLabel, 'open'));
-  if (ownURL && !item.prefers_own_port) menu.append(actionButton('Open on its own port', 'open-own'));
-  if (item.prefers_own_port && ownURL) menu.append(actionButton('Use the short URL anyway', 'open-path'));
-  menu.append(actionButton('Copy link', 'copy'), actionButton('Show QR', 'qr'));
-  menu.append(actionButton('Open folder', 'open-folder'));
-  menu.append(actionButton(item.pinned ? 'Unpin' : 'Pin to top', 'pin'));
-  menu.append(actionButton(item.hidden ? 'Unhide' : 'Hide from index', 'hide'));
-  if (item.type === 'command') {
-    menu.append(actionButton('View logs', 'logs'));
-    if (item.status !== 'starting') menu.append(actionButton('Restart', 'restart'));
-  }
-  (item.databases || []).forEach(file => {
-    const browse = actionButton(`Browse database · ${file}`, 'database');
-    browse.dataset.file = file;
-    menu.append(browse);
-  });
-  toggle.addEventListener('click', event => {
-    event.stopPropagation();
-    const opening = menu.hidden;
-    document.querySelectorAll('.card-actions').forEach(other => {
-      other.hidden = true;
-    });
-    document.querySelectorAll('.card-actions-toggle').forEach(other => {
-      other.setAttribute('aria-expanded', 'false');
-    });
-    document.querySelectorAll('.app-card').forEach(other => {
-      other.dataset.actionsOpen = 'false';
-    });
-    openActionsSlug = opening ? item.slug : '';
-    menu.hidden = !opening;
-    toggle.setAttribute('aria-expanded', String(opening));
-    article.dataset.actionsOpen = String(opening);
-  });
-  menu.addEventListener('click', async event => {
-    const button = event.target.closest('[data-action]');
-    if (!button) return;
-    const absoluteURL = new URL(targetURL, window.location.href).href;
-    if (button.dataset.action === 'open') window.location.assign(absoluteURL);
-    if (button.dataset.action === 'open-own' && ownURL) window.location.assign(new URL(ownURL, window.location.href).href);
-    if (button.dataset.action === 'open-path') window.location.assign(new URL(pathURL, window.location.href).href);
-    if (button.dataset.action === 'copy') copyText(absoluteURL, button);
-    if (button.dataset.action === 'qr') showQR(absoluteURL, item.name || item.slug);
-    if (button.dataset.action === 'open-folder') {
-      try {
-        await postSharing('/_beacon/api/open-folder', {
-          slug: item.slug
-        });
-      } catch (error) {
-        warningNotice.querySelector('p').textContent = error.message;
-        warningNotice.hidden = false;
-      }
-    }
-    if (button.dataset.action === 'pin') await updateAppSettings(item, {
-      pinned: !item.pinned
-    });
-    if (button.dataset.action === 'hide') {
-      const confirmed = item.hidden || window.confirm(`Hide ${item.name || item.slug} from the dashboard? You can show hidden apps again beside the app count.`);
-      if (confirmed) await updateAppSettings(item, {
-        hidden: !item.hidden
-      });
-    }
-    if (button.dataset.action === 'logs') showLogs(item);
-    if (button.dataset.action === 'restart') await restartApp(item, button);
-    if (button.dataset.action === 'database') showDatabase(item, button.dataset.file);
-    menu.hidden = true;
-    toggle.setAttribute('aria-expanded', 'false');
-    article.dataset.actionsOpen = 'false';
-    openActionsSlug = '';
-  });
-  article.append(link);
-  if (item.status === 'crashed') {
-    const restart = actionButton('Restart', 'restart-visible');
-    restart.className = 'card-restart';
-    restart.addEventListener('click', () => restartApp(item, restart));
-    article.append(restart);
-  }
-  if (item.status === 'needs-runtime') {
-    const runtime = (item.runtime || '').toLowerCase();
-    const install = actionButton(runtime === 'php' ? 'Install PHP from Add-ons' : `Get ${runtime || 'runtime'} install help`, 'runtime-help');
-    install.className = 'card-runtime';
-    install.addEventListener('click', () => {
-      if (runtime === 'php') setAddonsOpen(true); else if (runtime === 'node') window.open('https://nodejs.org/en/download', '_blank', 'noopener'); else if (runtime === 'python') window.open('https://www.python.org/downloads/', '_blank', 'noopener'); else window.open('https://github.com/tanzir71/beacon#command-apps', '_blank', 'noopener');
-    });
-    article.append(install);
-  }
-  article.append(toggle, menu);
-  return article;
-}
 
-function render() {
-  renderHomeSites();
-  if (appsState !== 'ready') return;
-  const query = search.value.trim().toLowerCase();
-  const hiddenCount = apps.filter(item => item.hidden).length;
-  visible = apps.filter(item => (showHidden || !item.hidden) && (!query || [ item.name, item.description, item.title, item.heading, item.slug, ...item.tags || [] ].some(value => value?.toLowerCase().includes(query))));
-  if (!visible.some(item => item.slug === openActionsSlug)) openActionsSlug = '';
-  selected = Math.max(0, Math.min(selected, visible.length - 1));
-  grid.replaceChildren(...visible.map(appCard));
-  if (!visible.length && apps.length) {
-    const message = document.createElement('p');
-    message.textContent = text('noMatches');
-    grid.append(message);
-  }
-  grid.setAttribute('aria-busy', 'false');
-  empty.hidden = apps.length !== 0;
-  errorState.hidden = true;
-  hiddenAppsToggle.hidden = hiddenCount === 0;
-  hiddenAppsToggle.textContent = showHidden ? 'Hide hidden apps' : `Show ${hiddenCount} hidden`;
-  hiddenAppsToggle.setAttribute('aria-pressed', String(showHidden));
-  const shownCount = apps.length - (showHidden ? 0 : hiddenCount);
-  count.textContent = `${shownCount} ${text(shownCount === 1 ? 'site' : 'sitePlural')}`;
-}
 
-function sharingRow(item) {
-  const row = document.createElement('div');
-  row.className = 'sharing-row';
-  const labels = {
-    loopback: 'This computer',
-    lan: 'Local network',
-    mdns: 'Easy local address',
-    'https-loopback': 'This computer · HTTPS',
-    'https-lan': 'Local network · HTTPS',
-    'https-mdns': 'Easy local address · HTTPS',
-    tailscale: 'Tailscale',
-    current: 'Current address'
-  };
-  const details = document.createElement('div');
-  details.className = 'sharing-details';
-  const name = document.createElement('span');
-  name.className = 'sharing-name';
-  name.textContent = labels[item.kind] || item.kind;
-  details.append(name);
-  if (!item.url) {
-    const message = document.createElement('p');
-    message.textContent = item.message || 'This sharing option is not available yet.';
-    details.append(message);
-    if (item.kind === 'tailscale' && item.message?.toLowerCase().includes('not installed')) {
-      const install = document.createElement('a');
-      install.href = 'https://tailscale.com/download';
-      install.target = '_blank';
-      install.rel = 'noopener';
-      install.textContent = 'Get Tailscale';
-      details.append(install);
-    }
-    row.append(details);
-    return row;
-  }
-  const link = document.createElement('a');
-  link.href = item.url;
-  link.textContent = item.url;
-  details.append(link);
-  const copy = actionButton('Copy', 'copy');
-  const qr = actionButton('QR', 'qr');
-  copy.className = 'mini-button';
-  qr.className = 'mini-button';
-  copy.addEventListener('click', () => copyText(item.url, copy));
-  qr.addEventListener('click', () => showQR(item.url, 'Open Beacon'));
-  row.append(details, copy, qr);
-  if (item.kind === 'tailscale') {
-    const secure = item.url.startsWith('https://');
-    const toggle = actionButton(secure ? 'Turn off tailnet HTTPS' : 'Use HTTPS anywhere', 'tailscale-serve');
-    toggle.className = 'mini-button wide-action';
-    toggle.addEventListener('click', async () => {
-      toggle.disabled = true;
-      try {
-        await postSharing('/_beacon/api/sharing/tailscale', {
-          enabled: !secure
-        });
-        await reloadSharingState();
-      } catch (error) {
-        toggle.textContent = error.message;
-        toggle.disabled = false;
-      }
-    });
-    row.append(toggle);
-  }
-  return row;
-}
 
-function renderFunnelApps() {
-  if (!apps.length) {
-    funnelApps.textContent = 'Add an app before creating a public link.';
-    return;
-  }
-  const rows = apps.filter(item => !item.hidden || activeFunnels.has(item.slug)).map(item => {
-    const active = activeFunnels.get(item.slug);
-    const row = document.createElement('div');
-    row.className = 'funnel-app-row';
-    const details = document.createElement('div');
-    details.className = 'funnel-app-details';
-    const name = document.createElement('strong');
-    name.textContent = `${item.name || item.slug}${item.hidden ? ' (hidden)' : ''}`;
-    const state = document.createElement('span');
-    state.textContent = active?.url || 'Not public';
-    details.append(name, state);
-    const actions = document.createElement('div');
-    actions.className = 'funnel-app-actions';
-    if (active?.url) {
-      const copy = actionButton('Copy', 'copy-public');
-      copy.className = 'mini-button';
-      copy.addEventListener('click', () => copyText(active.url, copy));
-      const qr = actionButton('QR', 'qr-public');
-      qr.className = 'mini-button';
-      qr.addEventListener('click', () => showQR(active.url, `${item.name || item.slug} public link`));
-      const stop = actionButton('Stop', 'funnel-stop');
-      stop.className = 'mini-button';
-      stop.addEventListener('click', () => changeFunnel(item, false));
-      actions.append(copy, qr, stop);
-    } else {
-      const share = actionButton('Share…', 'funnel-start');
-      share.className = 'mini-button';
-      share.addEventListener('click', () => showFunnelConfirmation(item));
-      actions.append(share);
-    }
-    row.append(details, actions);
-    return row;
-  });
-  funnelApps.replaceChildren(...rows);
-}
+
+
+
+
+
+
+
+
+
+
+
+
 
 async function postSharing(path, payload) {
   if (!csrfToken) await loadStatus();
-  if (!csrfToken) throw new Error('Refresh the dashboard and try again.');
+  if (!csrfToken) throw new Error(text('uiRefreshTheDashboardAndTryAgain'));
   const response = await apiFetch(path, {
     method: 'POST',
     headers: {
@@ -1038,88 +436,24 @@ async function postSharing(path, payload) {
   });
   if (!response.ok) {
     const detail = (await response.text()).trim();
-    throw new Error(detail || 'Beacon could not change this setting. Try again.');
+    throw new Error(detail || text('uiBeaconCouldNotChangeThisSettingTry'));
   }
   return response;
 }
 
-function showFunnelConfirmation(item) {
-  currentFunnelApp = item;
-  funnelSlug.textContent = item.slug;
-  funnelConfirmation.value = '';
-  funnelConfirm.disabled = true;
-  funnelState.textContent = '';
-  document.querySelector('#funnel-title').textContent = `Share ${item.name || item.slug} publicly?`;
-  if (typeof funnelDialog.showModal === 'function') funnelDialog.showModal(); else funnelDialog.setAttribute('open', '');
-  funnelConfirmation.focus();
-}
 
-async function changeFunnel(item, enabled, confirmation = '') {
-  try {
-    await postSharing(`/_beacon/api/sharing/funnel/${encodeURIComponent(item.slug)}`, {
-      enabled: enabled,
-      confirmation: confirmation
-    });
-    await reloadSharingState();
-    if (enabled) funnelDialog.close();
-  } catch (error) {
-    if (enabled) funnelState.textContent = error.message; else {
-      dismissedWarningText = '';
-      warningNotice.querySelector('p').textContent = error.message;
-      warningNotice.hidden = false;
-    }
-  }
-}
 
-async function refreshSharing() {
-  const response = await apiFetch('/_beacon/api/urls');
-  if (!response.ok) throw new Error('Beacon could not load sharing addresses. Try again.');
-  const items = await response.json();
-  sharingURLs.replaceChildren(...items.map(sharingRow));
-}
 
-async function reloadSharingState() {
-  await Promise.all([ loadStatus(), refreshSharing() ]);
-}
 
-function renderLocalHTTPS(status = {}) {
-  localHTTPSToggle.textContent = status.enabled ? 'Turn off local HTTPS' : 'Enable local HTTPS';
-  localHTTPSToggle.dataset.enabled = String(Boolean(status.enabled));
-  localTrustToggle.hidden = !status.root_available;
-  localRootDownload.hidden = !status.root_available;
-  localTrustToggle.textContent = status.trust_installed ? 'Remove local trust' : 'Trust on this computer';
-  localTrustToggle.dataset.installed = String(Boolean(status.trust_installed));
-  if (status.warning) localHTTPSState.textContent = status.warning; else if (status.enabled) localHTTPSState.textContent = `Local HTTPS is on at port ${status.port}. HTTP stays available.`; else localHTTPSState.textContent = 'Local HTTPS is off. HTTP stays the default.';
-}
 
-function setSharingOpen(open) {
-  sharingPanel.hidden = !open;
-  sharingToggle.setAttribute('aria-expanded', String(open));
-  if (open) {
-    setAddonsOpen(false);
-    sharingClose.focus();
-  } else if (sharingPanel.contains(document.activeElement)) {
-    sharingToggle.focus();
-  }
-}
 
-function setAddonsOpen(open) {
-  addonsPanel.hidden = !open;
-  addonsToggle.setAttribute('aria-expanded', String(open));
-  if (!open) {
-    window.clearTimeout(addonsRefreshTimer);
-    addonsRefreshTimer = 0;
-  }
-  if (open) {
-    setSharingOpen(false);
-    refreshAddons().catch(() => {
-      addonsList.textContent = 'Beacon could not load add-ons.';
-    });
-    addonsClose.focus();
-  } else if (addonsPanel.contains(document.activeElement)) {
-    addonsToggle.focus();
-  }
-}
+
+
+
+
+
+
+
 
 sharingToggle.addEventListener('click', () => setSharingOpen(sharingPanel.hidden));
 
@@ -1157,7 +491,7 @@ localHTTPSToggle.addEventListener('click', async () => {
 localTrustToggle.addEventListener('click', async () => {
   const removingTrust = localTrustToggle.dataset.installed === 'true';
   if (removingTrust) {
-    const confirmed = window.confirm('Stopping trust makes browsers on this computer warn about Beacon again. Local HTTPS, Beacon\'s certificate files, and your apps are unchanged.');
+    const confirmed = window.confirm(text('uiStoppingTrustMakesBrowsersOnThisComputer'));
     if (!confirmed) return;
   }
   localTrustToggle.disabled = true;
@@ -1181,7 +515,7 @@ funnelConfirmation.addEventListener('input', () => {
 funnelConfirm.addEventListener('click', async () => {
   if (!currentFunnelApp) return;
   funnelConfirm.disabled = true;
-  funnelState.textContent = 'Creating the temporary public link…';
+  funnelState.textContent = text('uiCreatingTheTemporaryPublicLink');
   await changeFunnel(currentFunnelApp, true, funnelConfirmation.value);
   if (funnelDialog.open) funnelConfirm.disabled = funnelConfirmation.value !== currentFunnelApp.slug;
 });
@@ -1244,7 +578,7 @@ document.addEventListener('keydown', event => {
 
 function loadApps() {
   return apiFetch('/_beacon/api/apps?include_hidden=1').then(response => {
-    if (!response.ok) throw new Error('Beacon could not load your apps. Try again.');
+    if (!response.ok) throw new Error(text('uiBeaconCouldNotLoadYourAppsTry'));
     return response.json();
   }).then(items => {
     apps = items;
@@ -1258,7 +592,7 @@ function loadApps() {
     grid.replaceChildren();
     renderHomeSites();
     grid.setAttribute('aria-busy', 'false');
-    count.textContent = 'Unavailable';
+    count.textContent = text('unavailable');
     empty.hidden = true;
     errorState.hidden = false;
   });
@@ -1281,7 +615,7 @@ openAppsFolder.addEventListener('click', async () => {
 
 rescanApps.addEventListener('click', async () => {
   rescanApps.disabled = true;
-  rescanApps.textContent = 'Rescanning…';
+  rescanApps.textContent = text('uiRescanning');
   try {
     await postSharing('/_beacon/api/rescan', {});
     await loadApps();
@@ -1290,7 +624,7 @@ rescanApps.addEventListener('click', async () => {
     warningNotice.hidden = false;
   } finally {
     rescanApps.disabled = false;
-    rescanApps.textContent = 'Rescan apps';
+    rescanApps.textContent = text('uiRescanApps');
   }
 });
 
@@ -1435,30 +769,7 @@ function chooseConversation(peer) {
   renderMessages();
 }
 
-function renderMessages() {
-  const messages = conversations.get(selectedPeer);
-  document.querySelector('#conversation-state').textContent = text(!selectedPeer ? 'chooseConversation' : conversationFailed || (!messages ? 'loading' : messages.length ? 'messages' : 'noMessages'));
-  document.querySelector('#message-compose').hidden = !messages;
-  document.querySelector('#message-send').disabled = sendingMessage;
-  const signature = JSON.stringify([ language, selectedPeer, messages ]);
-  if (messageList.dataset.snapshot === signature) return;
-  messageList.dataset.snapshot = signature;
-  const atBottom = messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight < 80;
-  messageList.replaceChildren(...(messages || []).map(message => {
-    const article = document.createElement('article');
-    article.className = 'message-row';
-    const body = document.createElement('p');
-    body.className = 'message-body';
-    body.textContent = message.body;
-    const details = document.createElement('p');
-    const status = message.status || 'unknown';
-    const mark = status === 'delivered' ? '✓' : status === 'failed' ? '!' : '○';
-    details.textContent = [ `${text('from')}: ${message.from}`, `${text('at')}: ${timestamp(message.created_at)}`, `${mark} ${[ 'queued', 'delivered', 'failed' ].includes(status) ? text(status) : status}`, message.path ].filter(Boolean).join(' · ');
-    article.append(body, details);
-    return article;
-  }));
-  if (atBottom) messageList.scrollTop = messageList.scrollHeight;
-}
+
 
 async function pollDomain() {
   window.clearTimeout(domainTimer);
@@ -1510,53 +821,11 @@ document.addEventListener('visibilitychange', pollDomain);
 
 document.querySelector('#identity-copy').addEventListener('click', event => copyText(peopleSnapshot.identity.public_key, event.currentTarget));
 
-document.querySelector('#conversation-form').addEventListener('submit', event => {
-  event.preventDefault();
-  chooseConversation(peerInput.value);
-  pollDomain();
-});
 
-document.querySelector('#message-compose').addEventListener('submit', async event => {
-  event.preventDefault();
-  const peer = selectedPeer;
-  const body = messageBody.value;
-  if (!peer || !body.trim() || sendingMessage) return;
-  if ((new TextEncoder).encode(body).length > 32768) {
-    sendState.textContent = text('messageLimit');
-    return;
-  }
-  sendingMessage = true;
-  renderMessages();
-  sendState.textContent = text('sending');
-  try {
-    const response = await postSharing('/_beacon/api/messages', {
-      recipient: peer,
-      body: body
-    });
-    const message = await response.json();
-    if (!message.id || typeof message.body !== 'string') throw new Error('invalid response');
-    const messages = conversations.get(peer) || [];
-    conversations.set(peer, [ ...messages.filter(item => item.id !== message.id), message ]);
-    if (drafts.get(peer) === body) drafts.delete(peer);
-    if (selectedPeer === peer) {
-      if (messageBody.value === body) messageBody.value = '';
-      conversationFailed = false;
-      sendState.textContent = text('messageAccepted');
-    }
-    pollDomain();
-  } catch {
-    if (selectedPeer === peer) sendState.textContent = text('sendFailed');
-  } finally {
-    sendingMessage = false;
-    renderMessages();
-  }
-});
 
-applyLanguage();
 
-switchArea();
 
-loadApps();
+
 
 if ('EventSource' in window) {
   const appEvents = new EventSource('/_beacon/api/events');
@@ -1568,7 +837,7 @@ if ('EventSource' in window) {
 
 async function loadStatus() {
   const response = await apiFetch('/_beacon/api/status');
-  if (!response.ok) throw new Error('Beacon could not load its status. Try again.');
+  if (!response.ok) throw new Error(text('uiBeaconCouldNotLoadItsStatusTry'));
   const status = await response.json();
   lastStatus = status;
   renderLocalFacts();
@@ -1599,7 +868,7 @@ async function loadStatus() {
   const otherWarnings = (status.warnings || []).filter(warning => !warning.startsWith('public_sharing_active:'));
   publicSharingWarning.hidden = publicWarnings.length === 0;
   if (publicWarnings.length) {
-    publicSharingWarning.querySelector('p').textContent = publicWarnings.map(warning => warning.replace('public_sharing_active:', 'Public sharing is active.')).join(' ');
+    publicSharingWarning.querySelector('p').textContent = publicWarnings.map(warning => warning.replace('public_sharing_active:', text('uiPublicSharingIsActive'))).join(' ');
   }
   if (otherWarnings.length) {
     const warningText = otherWarnings.join(' ');
@@ -1610,7 +879,7 @@ async function loadStatus() {
     dismissedWarningText = '';
   }
   if (status.update?.available) {
-    updateNotice.querySelector('p').textContent = `Beacon ${status.update.version} is available. Nothing is downloaded automatically.`;
+    updateNotice.querySelector('p').textContent = text('uiBeacon0IsAvailableNothingIsDownloaded', status.update.version);
     updateNotice.querySelector('a').href = status.update.url;
     updateNotice.hidden = false;
   } else {
@@ -1624,6 +893,65 @@ loadStatus().catch(() => {
   renderLocalFacts();
 });
 
-refreshSharing().catch(() => {
-  sharingURLs.textContent = 'No verified address is available yet.';
-});
+
+
+// Chat is fetched only after entering Messages; all requests retain apiFetch.
+let chatLoading;
+function renderMessages() {
+  if (activeArea !== 'messages' && !window.beaconChat) return;
+  if (!chatLoading) chatLoading = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = new URL('chat.js', assetBase);
+    script.onload = () => window.beaconChat ? resolve() : reject(new Error('unavailable'));
+    script.onerror = reject;
+    document.head.append(script);
+  });
+  chatLoading.then(() => window.beaconChat.render()).catch(() => {
+    document.querySelector('#conversation-state').textContent = text('messagesFailed');
+  });
+}
+
+
+let hostingLoading;
+function ensureSites() {
+  if (!hostingLoading) hostingLoading = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = new URL('sites.js', assetBase);
+    script.onload = () => {
+      if (!window.beaconSites) return reject(new Error('unavailable'));
+      window.beaconSites.renderLocalHTTPS(lastStatus?.https);
+      window.beaconSites.renderFunnelApps();
+      window.beaconSites.refreshSharing().catch(() => { sharingURLs.textContent = text('uiNoVerifiedAddressIsAvailableYet'); });
+      resolve();
+    };
+    script.onerror = reject;
+    document.head.append(script);
+  });
+  return hostingLoading;
+}
+function render() {
+  renderHomeSites();
+  if (activeArea === 'sites') ensureSites().then(() => window.beaconSites.render()).catch(() => { grid.setAttribute('aria-busy', 'false'); errorState.hidden = false; });
+}
+function setSharingOpen(open) {
+  if (window.beaconSites) window.beaconSites.setSharingOpen(open);
+  else if (open) ensureSites().then(() => window.beaconSites.setSharingOpen(true));
+}
+function setAddonsOpen(open) {
+  if (window.beaconSites) window.beaconSites.setAddonsOpen(open);
+  else if (open) ensureSites().then(() => window.beaconSites.setAddonsOpen(true));
+}
+function renderFunnelApps() { window.beaconSites?.renderFunnelApps(); }
+function renderLocalHTTPS(status) { window.beaconSites?.renderLocalHTTPS(status); }
+function refreshAddons() { return ensureSites().then(() => window.beaconSites.refreshAddons()); }
+function refreshSharing() { return ensureSites().then(() => window.beaconSites.refreshSharing()); }
+function refreshLogs() { return ensureSites().then(() => window.beaconSites.refreshLogs()); }
+function reloadSharingState() { return ensureSites().then(() => window.beaconSites.reloadSharingState()); }
+function changeFunnel(...args) { return ensureSites().then(() => window.beaconSites.changeFunnel(...args)); }
+applyLanguage();
+switchArea();
+loadApps();
+const requestedLanguage = new URL(location.href).searchParams.get('lang');
+if (['en', 'bn'].includes(requestedLanguage)) preference('beacon.lang', requestedLanguage);
+const preferredLanguage = ['en', 'bn'].includes(requestedLanguage) ? requestedLanguage : preference('beacon.lang');
+if (preferredLanguage && preferredLanguage !== language) changeLanguage(preferredLanguage).catch(() => {});

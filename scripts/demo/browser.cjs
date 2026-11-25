@@ -10,7 +10,7 @@ const axePath = process.env.BEACON_AXE || require.resolve('axe-core/axe.min.js',
 (async () => {
   const requests = [], errors = [], outside = [];
   const landingFiles = new Set(['index.html', 'en/index.html', 'bn/index.html', 'releases.json', ...['landing.js', 'landing.css', 'anek-latin.woff2', 'favicon.svg'].map(name => 'assets/' + name)]);
-  const files = new Set(['index.html', 'demo.js', 'demo.css', 'fixtures.json', 'site.html', ...['app.js', 'app.css', 'beam.svg', 'anek-latin.woff2', 'OFL-Anek-Latin.txt'].map(name => '_beacon/' + name)]);
+  const files = new Set(['index.html', 'demo.js', 'demo.css', 'fixtures.json', 'site.html', ...['app.js', 'chat.js', 'sites.js', 'app.css', 'beam.svg', 'anek-latin.woff2', 'jetbrains-mono.woff2', 'OFL-Anek-Latin.txt', 'OFL-JetBrains-Mono.txt', 'i18n/en.json', 'i18n/bn.json'].map(name => '_beacon/' + name)]);
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://fixture.test');
     requests.push(url.pathname);
@@ -95,6 +95,7 @@ const axePath = process.env.BEACON_AXE || require.resolve('axe-core/axe.min.js',
     await page.locator('#sharing-close').click();
     for (const language of ['en', 'bn']) {
       if (language === 'bn') await page.locator('#language-toggle').click();
+    await page.waitForFunction(() => !document.querySelector('#language-toggle').disabled);
       for (const scheme of ['dark', 'light']) {
         await page.emulateMedia({ colorScheme: scheme });
         for (const width of [1440, 320]) {
