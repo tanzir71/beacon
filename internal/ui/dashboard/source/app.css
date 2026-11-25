@@ -1,28 +1,3 @@
-/* OFL-Anek-Latin.txt: regular Latin subset; other scripts use the system fallback. */
-@font-face { font-family: "Anek Latin"; src: url("/_beacon/anek-latin.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "JetBrains Mono"; src: url("/_beacon/jetbrains-mono.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
-:root {
-  color-scheme: dark;
-  --bg-canvas: #0D1013; --bg-surface: #14181D; --bg-raised: #1B2127; --bg-selected: #262D35; --bg-sunken: #090B0E;
-  --text-primary: #EEF1F3; --text-secondary: #A4AEB7; --text-tertiary: #6F7A85; --text-on-accent: #1A1202; --text-accent: #F5A524;
-  --signal-accent: #F5A524; --signal-positive: #3CCB7F; --signal-info: #5BB6F0; --signal-negative: #F0564A; --signal-idle: #55606B; --line-hairline: #222930;
-  --radius-control: 10px; --radius-card: 16px; --radius-panel: 24px; --radius-pill: 999px; --radius-bubble: 16px;
-  font-family: "Anek Latin", system-ui, sans-serif; font-size: 15px; line-height: 22px;
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-beacon-theme="dark"]) {
-    color-scheme: light;
-    --bg-canvas: #F3F1EC; --bg-surface: #FBFAF7; --bg-raised: #FFFFFF; --bg-selected: #E7E3DB; --bg-sunken: #ECE9E2;
-    --text-primary: #14181C; --text-secondary: #4D5761; --text-tertiary: #7A848E; --text-on-accent: #1A1202; --text-accent: #975A00;
-    --signal-accent: #F0A020; --signal-positive: #1E8E55; --signal-info: #1D6FB0; --signal-negative: #C7372C; --signal-idle: #A9B1B8; --line-hairline: #DDD9D0;
-  }
-}
-:root[data-beacon-theme="light"] {
-  color-scheme: light;
-  --bg-canvas: #F3F1EC; --bg-surface: #FBFAF7; --bg-raised: #FFFFFF; --bg-selected: #E7E3DB; --bg-sunken: #ECE9E2;
-  --text-primary: #14181C; --text-secondary: #4D5761; --text-tertiary: #7A848E; --text-on-accent: #1A1202; --text-accent: #975A00;
-  --signal-accent: #F0A020; --signal-positive: #1E8E55; --signal-info: #1D6FB0; --signal-negative: #C7372C; --signal-idle: #A9B1B8; --line-hairline: #DDD9D0;
-}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; min-width: 320px; min-height: 100vh; color: var(--text-primary); background: var(--bg-canvas); }

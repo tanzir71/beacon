@@ -30,7 +30,7 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
   let messageReads = 0;
   const ownKey = 'a'.repeat(64);
   const contactKey = 'b'.repeat(64);
-  const injection = '<img src=x onerror="window.injected=true">';
+  const injection = 'রাফি <img src=x onerror="window.injected=true">';
   const people = { available: true, identity: { public_key: ownKey, peer_id: 'own-peer', name: 'My device' }, people: [{ id: contactKey, name: injection, peer_id: 'peer-b', last_seen: 1700000000, reachable: false, transport: '' }] };
   const storedMessages = [{ id: 'incoming', from: contactKey, to: ownKey, body: injection, created_at: 1700000001, status: 'delivered', path: 'LAN · TCP' }, { id: 'failed', from: ownKey, to: contactKey, body: 'Earlier failed attempt', created_at: 1700000002, status: 'failed', path: '' }];
   let entries = [
@@ -239,6 +239,12 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
     await page.locator('#language-toggle').click();
     await page.waitForFunction(() => !document.querySelector('#language-toggle').disabled);
     assert.equal(await page.locator('html').getAttribute('lang'), 'bn-Latn');
+    // bn-Latn falls back to Bengali-script CLDR dates in current browsers.
+    // Check both real date formatters without transliterating user content.
+    assert.deepEqual(await page.evaluate(() => {
+      const dates = [timestamp(1700000000), beaconSites.formatModified(1700000000000)];
+      return { latin: dates.every(value => /[0-9]/.test(value) && !/[\u0980-\u09ff]/.test(value)), invalidTime: timestamp(0), invalidModified: beaconSites.formatModified(NaN) };
+    }), { latin: true, invalidTime: 'Obostha jana nei', invalidModified: '' });
     await page.locator('#public-sharing-warning').getByText(/Fixture internet-e shobar jonno khola/).waitFor();
     await page.locator('nav a[href="#sites"]').click();
     await page.locator('#app-grid[aria-busy="false"]').waitFor();

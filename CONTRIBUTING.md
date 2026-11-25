@@ -66,6 +66,22 @@ and complete first-load budgets below 100,000 bytes. See
 [ADR-031](docs/adr/031-shared-interface-catalogs.md) for rendering, lazy scripts
 and the bundled code-font provenance.
 
+First-run copy uses the `setup.` catalog namespace and the common fonts/theme
+in `internal/ui/resources`. Appearance changes must preserve the draft without
+initializing or saving an installation. Its real browser proof uses a race-built
+test binary, with the same existing Playwright/axe overrides as the other browser
+checks:
+
+```sh
+go test -race -c ./internal/platform/firstrun -o /tmp/beacon-setup.test
+BEACON_SETUP_BROWSER_TEST_BINARY=/tmp/beacon-setup.test node internal/platform/firstrun/setup.browser.cjs
+```
+
+Set `BEACON_AXE` to the local axe-core script. On Windows, use an owned temporary
+`.exe` path and PowerShell environment variables. See
+[ADR-032](docs/adr/032-localized-first-run-and-shared-resources.md) for persisted
+language defaults, browser overrides and Latin date formatting.
+
 After changing `assets/favicon.svg`, run `make landing-icons` with the existing
 Playwright toolchain and Python Pillow to regenerate the 16/32/48px ICO. Normal
 `make landing` copies the checked-in icon into both publication trees and their

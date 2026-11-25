@@ -13,7 +13,13 @@ func TestGeneratedDemoIsCurrentAndUsesShippedAssets(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"app.js", "app.css", "anek-latin.woff2", "jetbrains-mono.woff2", "beam.svg", "OFL-Anek-Latin.txt", "OFL-JetBrains-Mono.txt"} {
-		source, err := os.ReadFile(filepath.Join("../../internal/ui/dashboard/assets", name)) // #nosec G304 -- fixed asset names.
+		directory := "../../internal/ui/dashboard/assets"
+		if strings.HasSuffix(name, ".woff2") || strings.HasPrefix(name, "OFL-") {
+			directory = "../../internal/ui/resources/fonts"
+		} else if name == "beam.svg" {
+			directory = "../../internal/ui/resources"
+		}
+		source, err := os.ReadFile(filepath.Join(directory, name)) // #nosec G304 -- fixed asset names in the two bundled resource trees.
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -46,7 +52,7 @@ func TestDemoCheckDetectsStaleOutputsWithoutWriting(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = destination.Close() }()
-	for _, directory := range []string{"internal/ui/dashboard/assets", "internal/ui/dashboard/modules", "web/demo"} {
+	for _, directory := range []string{"internal/ui/dashboard/assets", "internal/ui/dashboard/modules", "internal/ui/resources", "internal/ui/resources/fonts", "web/demo"} {
 		entries, err := os.ReadDir(filepath.Join("../..", directory))
 		if err != nil {
 			t.Fatal(err)

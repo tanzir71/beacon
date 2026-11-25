@@ -723,7 +723,7 @@ const sendState = document.querySelector('#send-state');
 
 function timestamp(seconds) {
   const date = new Date(Number(seconds) * 1e3);
-  return seconds > 0 && Number.isFinite(date.getTime()) ? date.toLocaleString(language === 'bn' ? 'bn-Latn' : 'en') : text('unknown');
+  return seconds > 0 && Number.isFinite(date.getTime()) ? date.toLocaleString(text('dateLocale'), { numberingSystem: 'latn' }) : text('unknown');
 }
 
 function renderPeople() {

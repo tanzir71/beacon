@@ -16,7 +16,7 @@ const { minify } = require(process.env.BEACON_TERSER || 'terser');
   });
   await fs.writeFile(path.join(__dirname, output), script.code + '\n');
   }
-  const css = await fs.readFile(path.join(__dirname, 'source/app.css'), 'utf8');
+  const css = await fs.readFile(path.join(__dirname, '../resources/theme.css'), 'utf8') + await fs.readFile(path.join(__dirname, 'source/app.css'), 'utf8');
   await fs.writeFile(path.join(__dirname, 'assets/app.css'), css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*([{};:,])\s*/g, '$1').replace(/;}/g, '}').trim() + '\n');
   const html = await fs.readFile(path.join(__dirname, 'source/index.html'), 'utf8');
   // Retain bindings: Go renders a complete localized fallback before JavaScript.

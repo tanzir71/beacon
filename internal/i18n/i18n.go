@@ -92,6 +92,32 @@ func Table(locale string) map[string]string {
 	return result
 }
 
+// TableFor returns one screen's catalog, with its namespace removed. Empty
+// namespace selects the original dashboard keys. Setup/CLI copy stays out of
+// the dashboard's initial response while all tables share the same source.
+func TableFor(locale, namespace string) map[string]string {
+	result := make(map[string]string)
+	for key, value := range table(locale) {
+		if namespace == "" {
+			if !strings.Contains(key, ".") {
+				result[key] = value
+			}
+		} else if rest, ok := strings.CutPrefix(key, namespace+"."); ok {
+			result[rest] = value
+		}
+	}
+	return result
+}
+
+// JSONFor encodes a scoped catalog with the same HTML escaping as JSON.
+func JSONFor(locale, namespace string) []byte {
+	data, err := json.Marshal(TableFor(locale, namespace))
+	if err != nil {
+		panic(err) // A map of bundled strings is always JSON-encodable.
+	}
+	return data
+}
+
 func table(locale string) map[string]string {
 	if Normalize(locale) == "bn" {
 		return tables["bn"]

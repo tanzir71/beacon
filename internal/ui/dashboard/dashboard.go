@@ -24,6 +24,7 @@ import (
 	"github.com/tanzir71/beacon/internal/platform/version"
 	"github.com/tanzir71/beacon/internal/sites/indexer"
 	"github.com/tanzir71/beacon/internal/sites/sqlitebrowser"
+	"github.com/tanzir71/beacon/internal/ui/resources"
 )
 
 //go:embed assets/*
@@ -34,6 +35,7 @@ var modules embed.FS
 
 type handler struct {
 	localizedIndex       map[string][]byte
+	language             string
 	stylesheet           []byte
 	script               []byte
 	localizedHelp        map[string][]byte
@@ -103,6 +105,7 @@ type AppSettingsChange struct {
 
 // Options supplies runtime information displayed by the dashboard.
 type Options struct {
+	Language             string
 	Title                string
 	Theme                string
 	Warnings             []string
@@ -167,6 +170,7 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 	}
 	return &handler{
 		localizedIndex:       localizedIndex,
+		language:             i18n.Normalize(options.Language),
 		stylesheet:           stylesheet,
 		script:               script,
 		localizedHelp:        localizedHelp,
@@ -267,6 +271,9 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		response.Header().Set("Content-Type", "text/html; charset=utf-8")
 		response.Header().Set("Cache-Control", "no-store")
 		locale := i18n.Select(request)
+		if i18n.Normalize(request.URL.Query().Get("lang")) == "" && dashboard.language != "" {
+			locale = dashboard.language
+		}
 		response.Header().Set("Content-Language", i18n.Language(locale))
 		response.Header().Set("Vary", "Accept-Language")
 		content = dashboard.localizedIndex[locale]
@@ -291,28 +298,28 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		if request.URL.Path == "/_beacon/i18n/bn.json" {
 			locale = "bn"
 		}
-		content = i18n.JSON(locale)
+		content = i18n.JSONFor(locale, "")
 		response.Header().Set("Content-Type", "application/json; charset=utf-8")
 		response.Header().Set("Content-Language", i18n.Language(locale))
 		response.Header().Set("Cache-Control", "public, max-age=300")
 	case "/_beacon/jetbrains-mono.woff2":
-		content, _ = assets.ReadFile("assets/jetbrains-mono.woff2")
+		content, _ = resources.Read("fonts/jetbrains-mono.woff2")
 		response.Header().Set("Content-Type", "font/woff2")
 		response.Header().Set("Cache-Control", "public, max-age=3600")
 	case "/_beacon/OFL-JetBrains-Mono.txt":
-		content, _ = assets.ReadFile("assets/OFL-JetBrains-Mono.txt")
+		content, _ = resources.Read("fonts/OFL-JetBrains-Mono.txt")
 		response.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=3600")
 	case "/_beacon/anek-latin.woff2":
-		content, _ = assets.ReadFile("assets/anek-latin.woff2")
+		content, _ = resources.Read("fonts/anek-latin.woff2")
 		response.Header().Set("Content-Type", "font/woff2")
 		response.Header().Set("Cache-Control", "public, max-age=3600")
 	case "/_beacon/OFL-Anek-Latin.txt":
-		content, _ = assets.ReadFile("assets/OFL-Anek-Latin.txt")
+		content, _ = resources.Read("fonts/OFL-Anek-Latin.txt")
 		response.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=3600")
 	case "/_beacon/beam.svg":
-		content, _ = assets.ReadFile("assets/beam.svg")
+		content, _ = resources.Read("beam.svg")
 		response.Header().Set("Content-Type", "image/svg+xml")
 		response.Header().Set("Cache-Control", "public, max-age=3600")
 	case "/_beacon/help/dhcp-reservation":

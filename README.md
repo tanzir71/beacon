@@ -50,7 +50,10 @@ development acceptance uses the full linter and standalone security checks.
 Do not weaken checks to get a passing build.
 
 The development entry point is `go run ./cmd/beacon`. First run asks for a
-display name; adding a site folder is optional. Implemented area commands include
+display name; adding a site folder is optional. Setup supports English and
+Banglish, with system, light and dark themes. Start saves the selected defaults;
+each browser can choose its own dashboard preferences.
+Implemented area commands include
 `beacon sites add|remove|list|rescan|logs|restart|open`, `beacon people list|identity`,
 `beacon messages list|send` and `beacon network status`; use each area's `--help`
 for its arguments. Global status, doctor and version commands remain available.

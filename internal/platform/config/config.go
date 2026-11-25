@@ -32,6 +32,7 @@ type Config struct {
 // People contains the local profile, separate from installation key material.
 type People struct {
 	DisplayName string `toml:"display_name"`
+	Language    string `toml:"language,omitempty"` // Installation default; each browser can override it.
 }
 
 // Messages selects the allowed family of delivery paths.
@@ -208,6 +209,11 @@ func Load(path string) (Config, error) {
 
 // Validate checks values that TOML syntax alone cannot constrain.
 func Validate(configuration Config) error {
+	switch configuration.People.Language {
+	case "", "en", "bn", "bn-Latn":
+	default:
+		return errors.New("people.language must be en, bn, or bn-Latn")
+	}
 	// Empty names remain valid for an unconfigured install and old config files.
 	if configuration.People.DisplayName != "" {
 		if err := ValidateDisplayName(configuration.People.DisplayName); err != nil {

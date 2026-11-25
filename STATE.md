@@ -1,9 +1,9 @@
 # Build State
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
-**Last updated:** 2026-11-25
+**Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
-**Iterations completed:** 32
+**Iterations completed:** 33
 
 ## Milestone Progress
 
@@ -1480,6 +1480,62 @@
   milestone closure remain pending under the no-Actions/no-push/publication hold.
   No tag, release, signing, OS change or remote configuration change occurred.
 
+### 33: Localized First Run, Shared Screen Resources And Latin Dates
+
+- Started clean on main at 132211c. The complete isolated Linux baseline passed
+  with reaping init, normal concurrency and unchanged bounds. The new real HTTP
+  test first failed on English-only setup, an absent font route and the missing
+  preference endpoint.
+- Moved setup copy into internal/i18n: 349 matching keys, comprising 25 setup
+  keys and 324 dashboard keys. Scoped immutable tables/JSON keep setup copy out
+  of the initial dashboard catalog. Go renders setup and completion in the
+  chosen language before JavaScript. Both language and theme controls work
+  without JavaScript and keep private draft values in POST bodies.
+- Appearance changes preserve and escape the name, optional folder and checkbox
+  without creating identity/config/state, touching the selected folder or
+  enabling autostart. Tests retain exact Host/Origin, cross-site, 16 KiB body,
+  optional-folder, four setup-choice and retry/state assertions. Only Start
+  saves people.language and the existing theme setting in the original setup
+  completion order. Empty language preserves old configurations; round-trip and
+  enum checks cover supported stored values. Explicit queries and remembered
+  browser preferences can override the installation default.
+- Extracted the common fonts, licenses, theme and mark to internal/ui/resources.
+  Git records all five bundled asset moves as byte-identical renames; compiled
+  dashboard CSS is unchanged. Both existing size bounds remain below 100,000
+  bytes: conservative core 89,079 (including the extra raw shared CSS and
+  licenses), complete English load 96,769 and Banglish 97,117, including the
+  inline catalog and both fonts. No module or runtime dependency was added.
+- Native Intl evidence showed bn-Latn falling back to Bengali-script dates.
+  Catalog date locales plus explicit Latin numbering now give Latin timestamps
+  and modified dates. Browser regressions retain invalid-date fallbacks and
+  Bengali-script user names/messages; no user data is transliterated.
+- A race-built native first-run fixture passed the real browser -> loopback
+  handler -> identity/config/state -> saved-language/theme Home flow. Keyboard,
+  JavaScript-disabled preferences, draft preservation, input escaping, browser
+  override and no outside requests are checked. Both languages/themes pass axe
+  AA and 320px overflow checks; screenshots were inspected. Native focused race
+  tests pass, including first-run in 1.573s. Shell/domain/registration, Home
+  lifecycle and static-demo browser suites also pass with their prior assertions.
+- A fresh native race-built two-node application fixture passed in 8.28s:
+  authenticated Home discovery, operator API, encrypted receiving event store,
+  delivery ACK and remote withdrawal with local Sites retained. This is local
+  runtime evidence, not a phone/NAT/field acceptance claim.
+- The first final gate caught an unchecked shutdown error in the new test
+  cleanup; it now checks the joined Run result. The final complete isolated
+  Linux gate exited 0: lint 0 issues; race suite (command 14.900s, app 6.936s,
+  config 1.679s, first-run 2.008s, server 25.888s, dashboard 2.827s, scripts
+  3.178s, demo 1.316s, landing 1.577s); version injection; all three zero-CGO
+  targets; optional tray; shipped scan. No assertion, deadline, scheduling
+  setting or size/memory bound was weakened. Fixtures ran sequentially and all
+  live handles reached terminal results. Owned validation containers/network
+  were removed afterward; the shared build cache remains.
+- ADR-032 records resource/catalog boundaries, persisted defaults and the Latin
+  date fallback; README and CONTRIBUTING describe the choices and real setup
+  browser proof. CLI/backend diagnostic localization, the tray mark, native
+  whole-suite timing and remaining milestone criteria are open. No milestone,
+  shipped feature ID or release metadata changed. Local commit to main only;
+  no PR, Action, push, tag, release, signing, OS integration or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1491,6 +1547,9 @@
 - Linux validation containers use a reaping init; keep strict PID disappearance
   checks (ADR-030). Owner requests local commits directly to main without PRs;
   the hold on Actions, pushes, product tags, releases and publication continues.
+- First-run and dashboard share scoped catalogs/resources; saved installation
+  defaults allow per-browser overrides, and date output uses Latin Intl locales
+  until a supported Banglish vocabulary exists (ADR-032).
 
 ## Open Human Work
 
@@ -1509,10 +1568,11 @@
 
 ## Next Target
 
-Continue U1/B1 application acceptance: finish full interface localization through
-internal/i18n for first-run/CLI and backend-provided diagnostics; dashboard/help
-bindings, static fallback and both bundled interface fonts are now implemented.
-Verify Latin date formatting before claiming full localization. The landing
+Continue U1/B1 application acceptance: finish interface localization through
+internal/i18n for CLI and backend-provided diagnostics. First-run, dashboard/help
+bindings, static fallback, shared fonts/themes and Latin date output now have
+scoped implementation and browser evidence; human Banglish read-aloud stays open.
+The landing
 favicon fix is ready locally; live verification waits for publication permission.
 The tray icon still uses the earlier glyph and needs the specified mark.
 S4 has actual-binary size/residency evidence and its scoped ADR;

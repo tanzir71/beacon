@@ -2,7 +2,6 @@
 package firstrun
 
 import (
-	"bytes"
 	"context"
 	"embed"
 	"errors"
@@ -12,8 +11,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
-	"sync"
 	"time"
 
 	"github.com/tanzir71/beacon/internal/identity"
@@ -21,34 +18,14 @@ import (
 	"github.com/tanzir71/beacon/internal/platform/state"
 )
 
-//go:embed assets/wizard.html
+//go:embed assets/*.html assets/*.css
 var assets embed.FS
 
-var wizardTemplate = template.Must(template.ParseFS(assets, "assets/wizard.html"))
-
-// Kept together so B1 can replace this table with shared translations.
-var setupText = map[string]string{
-	"title":           "Set up Blackout Beacon",
-	"heading":         "Start with your name",
-	"intro":           "One identity for your people, messages and sites. No account or phone number needed.",
-	"name":            "Display name",
-	"nameHint":        "What people will call you. You can change it later.",
-	"folder":          "Add a site folder (optional)",
-	"folderHint":      "Choose an existing folder, or leave this blank. Beacon only reads its files; nothing is created or changed inside it.",
-	"autostart":       "Start Beacon when I log in",
-	"start":           "Start Beacon",
-	"note":            "Your identity key stays on this computer. You can add people and sites after setup. Release checks are optional and never install updates.",
-	"originError":     "Open setup in the Beacon tab on this computer before submitting.",
-	"formError":       "That form could not be read or was too large. Try again.",
-	"folderError":     "Beacon could not understand that folder. Choose an existing location.",
-	"completionError": "Beacon could not finish setup: %v",
-	"renderError":     "Beacon could not draw the setup screen.",
-	"completeTitle":   "Beacon is starting",
-	"completeBody":    "Your identity is ready. Reachable now will open in a moment. You can close this tab.",
-}
+var wizardTemplate = template.Must(template.New("wizard.html").Option("missingkey=error").ParseFS(assets, "assets/wizard.html"))
 
 // Options supplies the private paths and platform actions used during setup.
 type Options struct {
+	Theme           string
 	StatePath       string
 	ConfigPath      string
 	DefaultAppsRoot string // Retained for callers; setup never preselects a folder.
@@ -72,12 +49,14 @@ type completion struct {
 }
 
 type wizardData struct {
-	DisplayName string
-	AppsRoot    string
-	Autostart   bool
-	Complete    bool
-	Message     string
-	Text        map[string]string
+	Language, Locale, Theme string
+	Styles                  template.CSS
+	DisplayName             string
+	AppsRoot                string
+	Autostart               bool
+	Complete                bool
+	Message                 string
+	Text                    map[string]string
 }
 
 // Needed reports true only when the state file is absent.
@@ -116,75 +95,8 @@ func Run(ctx context.Context, options Options) (Result, error) {
 	}
 	completed := make(chan completion, 1)
 	origin := "http://" + listener.Addr().String()
-	var submitMu sync.Mutex
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /", func(response http.ResponseWriter, _ *http.Request) {
-		renderWizard(response, "", "", false, "")
-	})
-	mux.HandleFunc("POST /start", func(response http.ResponseWriter, request *http.Request) {
-		if len(request.Header.Values("Origin")) != 1 || request.Header.Get("Origin") != origin || request.Header.Get("Sec-Fetch-Site") == "cross-site" {
-			http.Error(response, setupText["originError"], http.StatusForbidden)
-			return
-		}
-		submitMu.Lock()
-		defer submitMu.Unlock()
-		request.Body = http.MaxBytesReader(response, request.Body, 16<<10)
-		if err := request.ParseForm(); err != nil {
-			response.WriteHeader(http.StatusBadRequest)
-			renderWizard(response, "", "", false, setupText["formError"])
-			return
-		}
-		displayName := strings.TrimSpace(request.PostForm.Get("display_name"))
-		appsRoot := strings.TrimSpace(request.PostForm.Get("apps_root"))
-		startAtLogin := request.PostForm.Get("autostart") == "on"
-		if err := config.ValidateDisplayName(displayName); err != nil {
-			response.WriteHeader(http.StatusBadRequest)
-			renderWizard(response, displayName, appsRoot, startAtLogin, err.Error())
-			return
-		}
-		if appsRoot != "" {
-			absolute, err := filepath.Abs(appsRoot)
-			if err != nil {
-				response.WriteHeader(http.StatusBadRequest)
-				renderWizard(response, displayName, appsRoot, startAtLogin, setupText["folderError"])
-				return
-			}
-			appsRoot = absolute
-		}
-		initialized, err := complete(ctx, options, displayName, appsRoot, startAtLogin)
-		if err != nil {
-			response.WriteHeader(http.StatusBadRequest)
-			renderWizard(response, displayName, appsRoot, startAtLogin, fmt.Sprintf(setupText["completionError"], err))
-			return
-		}
-		if !initialized {
-			writeSetupComplete(response)
-			select {
-			case completed <- completion{result: Result{}}:
-			default:
-			}
-			return
-		}
-		writeSetupComplete(response)
-		select {
-		case completed <- completion{result: Result{Shown: true, DisplayName: displayName,
-			IdentityKeyPath: filepath.Join(filepath.Dir(options.StatePath), "identity.key"), AppsRoot: appsRoot, Autostart: startAtLogin}}:
-		default:
-		}
-	})
-
 	server := &http.Server{
-		Handler: http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-			response.Header().Set("Content-Type", "text/html; charset=utf-8")
-			response.Header().Set("Cache-Control", "no-store")
-			response.Header().Set("X-Content-Type-Options", "nosniff")
-			response.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
-			if request.Host != listener.Addr().String() {
-				http.Error(response, setupText["originError"], http.StatusForbidden)
-				return
-			}
-			mux.ServeHTTP(response, request)
-		}),
+		Handler:           setupHandler(ctx, options, origin, completed),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -222,6 +134,10 @@ func Run(ctx context.Context, options Options) (Result, error) {
 }
 
 func complete(ctx context.Context, options Options, displayName, appsRoot string, startAtLogin bool) (bool, error) {
+	return completeWithPreferences(ctx, options, displayName, appsRoot, startAtLogin, setupPreferences{})
+}
+
+func completeWithPreferences(ctx context.Context, options Options, displayName, appsRoot string, startAtLogin bool, preferences setupPreferences) (bool, error) {
 	needed, err := Needed(options.StatePath)
 	if err != nil || !needed {
 		return false, err
@@ -246,6 +162,12 @@ func complete(ctx context.Context, options Options, displayName, appsRoot string
 		return false, err
 	}
 	configuration.People.DisplayName = displayName
+	if preferences.Language != "" {
+		configuration.People.Language = preferences.Language
+	}
+	if preferences.Theme != "" {
+		configuration.Dashboard.Theme = preferences.Theme
+	}
 	if appsRoot != "" {
 		found := false
 		for _, registered := range configuration.Server.RegisteredApps {
@@ -281,24 +203,4 @@ func complete(ctx context.Context, options Options, displayName, appsRoot string
 		return false, err
 	}
 	return true, nil
-}
-
-func renderWizard(response http.ResponseWriter, displayName, appsRoot string, autostart bool, message string) {
-	response.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := wizardTemplate.Execute(response, wizardData{DisplayName: displayName, AppsRoot: appsRoot, Autostart: autostart, Message: message, Text: setupText}); err != nil {
-		http.Error(response, setupText["renderError"], http.StatusInternalServerError)
-	}
-}
-
-func writeSetupComplete(response http.ResponseWriter) {
-	response.Header().Set("Content-Type", "text/html; charset=utf-8")
-	// Buffer the complete page so flushing it before shutdown cannot truncate it.
-	var page bytes.Buffer
-	if err := wizardTemplate.Execute(&page, wizardData{Complete: true, Text: setupText}); err != nil {
-		http.Error(response, setupText["renderError"], http.StatusInternalServerError)
-		return
-	}
-	response.Header().Set("Content-Length", fmt.Sprint(page.Len()))
-	_, _ = response.Write(page.Bytes())
-	_ = http.NewResponseController(response).Flush()
 }

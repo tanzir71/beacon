@@ -23,7 +23,7 @@ func main() {
 	if err := json.NewEncoder(os.Stdout).Encode(struct {
 		Pages    map[string]string            `json:"pages"`
 		Catalogs map[string]map[string]string `json:"catalogs"`
-	}{pages, map[string]map[string]string{"en": i18n.Table("en"), "bn": i18n.Table("bn")}}); err != nil {
+	}{pages, map[string]map[string]string{"en": i18n.TableFor("en", ""), "bn": i18n.TableFor("bn", "")}}); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

@@ -12,6 +12,26 @@ import (
 	"github.com/tanzir71/beacon/internal/i18n"
 )
 
+func TestInstallationLanguageIsDefaultAndQueryCanOverride(t *testing.T) {
+	t.Parallel()
+	handler, err := NewWithOptions(nil, Options{Language: "bn-Latn"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct{ path, language, heading string }{
+		{"/", "bn-Latn", "Ekhon ja pawa jay"},
+		{"/?lang=en", "en", "Reachable now"},
+	} {
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://beacon.test"+test.path, nil)
+		request.Header.Set("Accept-Language", "en-US")
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `lang="`+test.language+`"`) || !strings.Contains(response.Body.String(), test.heading) {
+			t.Errorf("%s did not honor installation default/explicit query", test.path)
+		}
+	}
+}
+
 func TestDashboardRendersLocalizedFallbackBeforeJavaScript(t *testing.T) {
 	t.Parallel()
 	handler, err := New(nil)

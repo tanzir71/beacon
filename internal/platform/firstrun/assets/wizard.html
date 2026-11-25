@@ -1,31 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{.Language}}" data-beacon-theme="{{.Theme}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{if .Complete}}{{.Text.completeTitle}}{{else}}{{.Text.title}}{{end}}</title>
-  <style>
-    :root { color-scheme: dark; --canvas: #0D1013; --surface: #14181D; --sunken: #090B0E; --text: #EEF1F3; --secondary: #A4AEB7; --accent: #F5A524; --on-accent: #1A1202; --negative: #F0564A; font-family: "Anek Latin", system-ui, sans-serif; }
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px 12px; background: var(--canvas); color: var(--text); font-size: 15px; line-height: 22px; }
-    main { width: min(560px, 100%); padding: 40px; border-radius: 24px; background: var(--surface); }
-    .mark { width: 64px; height: 64px; }
-    .beam { fill: var(--text); } .lamp { fill: var(--accent); }
-    h1 { margin: 20px 0 12px; font-size: 40px; line-height: 46px; font-weight: 600; letter-spacing: -.015em; }
-    .intro { margin: 0 0 32px; color: var(--secondary); font-size: 19px; line-height: 28px; }
-    label { display: block; font-weight: 600; margin-top: 24px; }
-    input[type="text"] { width: 100%; margin-top: 8px; padding: 12px 16px; border: 1px solid var(--secondary); border-radius: 10px; background: var(--sunken); color: var(--text); font: inherit; }
-    .hint, .note { color: var(--secondary); font-size: 13px; line-height: 18px; }
-    .hint { margin: 8px 0 0; }
-    .check { display: flex; gap: 12px; align-items: center; margin: 24px 0; font-weight: 500; }
-    .check input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; }
-    button { width: 100%; padding: 14px 16px; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }
-    :focus-visible { outline: 3px solid var(--text); outline-offset: 4px; }
-    .note { margin: 24px 0 0; }
-    .error { color: var(--negative); overflow-wrap: anywhere; }
-    @media (prefers-color-scheme: light) { :root { color-scheme: light; --canvas: #F3F1EC; --surface: #FBFAF7; --sunken: #ECE9E2; --text: #14181C; --secondary: #4D5761; --accent: #F0A020; --negative: #C7372C; } }
-    @media (max-width: 480px) { main { padding: 24px 20px; } h1 { font-size: 28px; line-height: 34px; } }
-  </style>
+  <link rel="icon" href="/_beacon/beam.svg" type="image/svg+xml">
+  <style>{{.Styles}}</style>
 </head>
 <body>
   <main>
@@ -37,7 +17,17 @@
     <h1>{{.Text.heading}}</h1>
     <p class="intro">{{.Text.intro}}</p>
     {{if .Message}}<p class="error" role="alert">{{.Message}}</p>{{end}}
-    <form method="post" action="/start">
+    <form method="post" action="/start?lang={{.Locale}}&amp;theme={{.Theme}}">
+      <fieldset class="preferences"><legend>{{.Text.language}}</legend>
+        <button class="preference" type="submit" formaction="/preferences?lang=en&amp;theme={{.Theme}}" formnovalidate aria-pressed="{{eq .Locale "en"}}">{{.Text.english}}</button>
+        <button class="preference" type="submit" formaction="/preferences?lang=bn&amp;theme={{.Theme}}" formnovalidate aria-pressed="{{eq .Locale "bn"}}">{{.Text.banglish}}</button>
+      </fieldset>
+      <fieldset class="preferences"><legend>{{.Text.theme}}</legend>
+        <button class="preference" type="submit" formaction="/preferences?lang={{.Locale}}&amp;theme=auto" formnovalidate aria-pressed="{{eq .Theme "auto"}}">{{.Text.themeAuto}}</button>
+        <button class="preference" type="submit" formaction="/preferences?lang={{.Locale}}&amp;theme=dark" formnovalidate aria-pressed="{{eq .Theme "dark"}}">{{.Text.themeDark}}</button>
+        <button class="preference" type="submit" formaction="/preferences?lang={{.Locale}}&amp;theme=light" formnovalidate aria-pressed="{{eq .Theme "light"}}">{{.Text.themeLight}}</button>
+      </fieldset>
+      <div id="setup-fields">
       <label for="display-name">{{.Text.name}}</label>
       <input id="display-name" type="text" name="display_name" value="{{.DisplayName}}" required maxlength="64" autocomplete="nickname" aria-describedby="name-hint">
       <p id="name-hint" class="hint">{{.Text.nameHint}}</p>
@@ -46,6 +36,7 @@
       <p id="folder-hint" class="hint">{{.Text.folderHint}}</p>
       <label class="check"><input type="checkbox" name="autostart" {{if .Autostart}}checked{{end}}><span>{{.Text.autostart}}</span></label>
       <button type="submit">{{.Text.start}}</button>
+      </div>
     </form>
     <p class="note">{{.Text.note}}</p>
     {{end}}

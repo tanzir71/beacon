@@ -92,8 +92,17 @@ func TestIdentityFirstSetupAndStateFileAloneControlsFirstRun(t *testing.T) {
 	if strings.Contains(page, "checked") || strings.Contains(page, `value="`+appsRoot+`"`) {
 		t.Fatal("autostart or optional folder was selected implicitly")
 	}
-	if controls := strings.Count(page, "<input") + strings.Count(page, "<button"); controls != 4 {
-		t.Fatalf("first-run screen has %d controls, want exactly 4", controls)
+	start := strings.Index(page, `id="setup-fields"`)
+	if start < 0 {
+		t.Fatal("setup choices are not grouped separately from appearance controls")
+	}
+	end := strings.Index(page[start:], "</div>")
+	if end < 0 {
+		t.Fatal("setup choices are not grouped separately from appearance controls")
+	}
+	choices := page[start : start+end]
+	if controls := strings.Count(choices, "<input") + strings.Count(choices, "<button"); controls != 4 {
+		t.Fatalf("first-run setup choices have %d controls, want exactly 4", controls)
 	}
 	assertAbsent(t, statePath)
 	assertAbsent(t, configPath)

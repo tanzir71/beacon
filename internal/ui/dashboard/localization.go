@@ -49,7 +49,7 @@ func renderPage(name, locale, title, theme string) ([]byte, error) {
 	data := struct {
 		Language, Locale, Title, Theme string
 		Catalog                        template.JS
-	}{i18n.Language(locale), i18n.Normalize(locale), title, theme, template.JS(i18n.JSON(locale))}
+	}{i18n.Language(locale), i18n.Normalize(locale), title, theme, template.JS(i18n.JSONFor(locale, ""))}
 	if err := page.Execute(&result, data); err != nil {
 		return nil, err
 	}

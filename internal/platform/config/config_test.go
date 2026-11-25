@@ -14,6 +14,32 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
+func TestPeopleLanguageValidationAndRoundTrip(t *testing.T) {
+	t.Parallel()
+	for _, language := range []string{"", "en", "bn", "bn-Latn", "fr", "bn-unknown"} {
+		configuration := Default()
+		configuration.People.Language = language
+		err := Validate(configuration)
+		if language == "fr" || language == "bn-unknown" {
+			if err == nil || !strings.Contains(err.Error(), "people.language") {
+				t.Errorf("unsupported language %q accepted: %v", language, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(t.TempDir(), "config.toml")
+		if err := Save(path, configuration); err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := Load(path)
+		if err != nil || loaded.People.Language != language {
+			t.Fatalf("language %q did not round trip: %q %v", language, loaded.People.Language, err)
+		}
+	}
+}
+
 func TestUpdateChecksDefaultOffAndPreserveExplicitOptIn(t *testing.T) {
 	if Default().Updates.Check {
 		t.Fatal("update checks must not cause unsolicited internet connections")

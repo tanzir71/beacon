@@ -1,11 +1,39 @@
 package i18n
 
 import (
+	"encoding/json"
 	"net/http/httptest"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 )
+
+func TestScopedCatalogsKeepSetupCopyOutOfDashboard(t *testing.T) {
+	t.Parallel()
+	for _, locale := range []string{"en", "bn"} {
+		setup, dashboard := TableFor(locale, "setup"), TableFor(locale, "")
+		if setup["heading"] != Text(locale, "setup.heading") || dashboard["home"] != Text(locale, "home") {
+			t.Fatal("scope lost its interface copy")
+		}
+		for key := range dashboard {
+			if strings.Contains(key, ".") {
+				t.Errorf("dashboard includes namespaced key %q", key)
+			}
+		}
+		if _, ok := setup["home"]; ok {
+			t.Fatal("setup received dashboard copy")
+		}
+		var decoded map[string]string
+		if err := json.Unmarshal(JSONFor(locale, "setup"), &decoded); err != nil || decoded["heading"] != setup["heading"] {
+			t.Fatalf("encoded scope differs: %v", err)
+		}
+		setup["heading"] = "changed"
+		if TableFor(locale, "setup")["heading"] == "changed" {
+			t.Fatal("scope caller mutated the shared catalog")
+		}
+	}
+}
 
 func TestCatalogsHaveMatchingKeysAndArguments(t *testing.T) {
 	t.Parallel()

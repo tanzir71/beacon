@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/tanzir71/beacon/internal/ui/resources"
 )
 
 func TestEmbeddedAssetsStayUnderBudget(t *testing.T) {
@@ -14,23 +16,28 @@ func TestEmbeddedAssetsStayUnderBudget(t *testing.T) {
 
 	const maximumBytes = 100_000
 	var total int64
-	err := fs.WalkDir(assets, "assets", func(path string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if entry.IsDir() {
+	for _, bundle := range []struct {
+		files fs.FS
+		root  string
+	}{{assets, "assets"}, {resources.Files(), "."}} {
+		err := fs.WalkDir(bundle.files, bundle.root, func(path string, entry fs.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return walkErr
+			}
+			if entry.IsDir() {
+				return nil
+			}
+			info, err := entry.Info()
+			if err != nil {
+				return err
+			}
+			total += info.Size()
+			t.Logf("%s: %d bytes", path, info.Size())
 			return nil
-		}
-		info, err := entry.Info()
+		})
 		if err != nil {
-			return err
+			t.Fatalf("measure embedded dashboard assets: %v", err)
 		}
-		total += info.Size()
-		t.Logf("%s: %d bytes", path, info.Size())
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("measure embedded dashboard assets: %v", err)
 	}
 	if total >= maximumBytes {
 		t.Fatalf("embedded dashboard assets total %d bytes, must stay below %d", total, maximumBytes)

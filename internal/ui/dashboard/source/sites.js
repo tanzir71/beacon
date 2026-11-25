@@ -11,7 +11,7 @@ function hostingFormatSize(bytes) {
 
 function hostingFormatModified(milliseconds) {
   if (!milliseconds) return '';
-  return new Intl.DateTimeFormat(language === 'bn' ? 'bn-Latn' : 'en', {
+  return new Intl.DateTimeFormat(text('dateLocale'), { numberingSystem: 'latn',
     dateStyle: 'medium'
   }).format(new Date(milliseconds));
 }

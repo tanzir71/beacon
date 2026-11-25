@@ -31,7 +31,13 @@ func generate(root string, check bool) error {
 		return os.ReadFile(filepath.Join(root, name)) // #nosec G304 -- fixed repository inputs supplied below.
 	}
 	for _, name := range []string{"app.js", "app.css", "anek-latin.woff2", "jetbrains-mono.woff2", "beam.svg", "OFL-Anek-Latin.txt", "OFL-JetBrains-Mono.txt"} {
-		data, err := read("internal/ui/dashboard/assets/" + name)
+		source := "internal/ui/dashboard/assets/" + name
+		if strings.HasSuffix(name, ".woff2") || strings.HasPrefix(name, "OFL-") {
+			source = "internal/ui/resources/fonts/" + name
+		} else if name == "beam.svg" {
+			source = "internal/ui/resources/beam.svg"
+		}
+		data, err := read(source)
 		if err != nil {
 			return err
 		}
@@ -49,7 +55,7 @@ func generate(root string, check bool) error {
 		outputs["_beacon/"+name] = data
 	}
 	for _, locale := range []string{"en", "bn"} {
-		outputs["_beacon/i18n/"+locale+".json"] = i18n.JSON(locale)
+		outputs["_beacon/i18n/"+locale+".json"] = i18n.JSONFor(locale, "")
 	}
 	for _, name := range []string{"demo.js", "demo.css", "fixtures.json", "site.html"} {
 		data, err := read("web/demo/" + name)

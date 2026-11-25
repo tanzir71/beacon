@@ -1,0 +1,23 @@
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px 12px; background: var(--bg-canvas); color: var(--text-primary); }
+main { width: min(560px, 100%); padding: 40px; border-radius: var(--radius-panel); background: var(--bg-surface); }
+.mark { width: 64px; height: 64px; }
+.beam { fill: var(--text-primary); } .lamp { fill: var(--signal-accent); }
+h1 { margin: 20px 0 12px; font-size: 36px; line-height: 42px; font-weight: 600; letter-spacing: -.015em; }
+.intro { margin: 0 0 24px; color: var(--text-secondary); font-size: 19px; line-height: 28px; }
+label { display: block; font-weight: 600; margin-top: 24px; }
+input[type="text"] { width: 100%; margin-top: 8px; padding: 12px 16px; border: 1px solid var(--text-secondary); border-radius: var(--radius-control); background: var(--bg-sunken); color: var(--text-primary); font: inherit; }
+#apps-root { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 13px; }
+.hint, .note { color: var(--text-secondary); font-size: 13px; line-height: 18px; }
+.hint { margin: 8px 0 0; }
+.check { display: flex; gap: 12px; align-items: center; margin: 24px 0; font-weight: 500; min-height: 44px; }
+.check input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; }
+button { width: 100%; min-height: 44px; padding: 14px 16px; border: 0; border-radius: var(--radius-control); background: var(--signal-accent); color: var(--text-on-accent); font: inherit; font-weight: 600; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--signal-info); outline-offset: 3px; }
+.preferences { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 20px 0; }
+.preferences legend { padding: 0; margin-bottom: 8px; color: var(--text-secondary); }
+.preference { width: auto; padding: 8px 14px; background: var(--bg-selected); color: var(--text-primary); font-weight: 500; }
+.preference[aria-pressed="true"] { outline: 1px solid var(--text-secondary); outline-offset: -1px; }
+.note { margin: 24px 0 0; }
+.error { color: var(--signal-negative); overflow-wrap: anywhere; }
+@media (max-width: 480px) { main { padding: 24px 20px; } h1 { font-size: 28px; line-height: 34px; } }

@@ -213,6 +213,7 @@ func defaultCommand(stdout, stderr io.Writer, configPath string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), commandSignals()...)
 	defer stop()
 	setupResult, err := firstrun.Run(ctx, firstrun.Options{
+		Theme:           configuration.Dashboard.Theme,
 		StatePath:       statePath,
 		ConfigPath:      configPath,
 		DefaultAppsRoot: appsRoot,
@@ -663,7 +664,7 @@ func serveCommandContextWithReady(
 			}
 			return dashboard.Options{
 				People: peers.people, Messages: peers.messages, SendMessage: peers.send,
-				Title: live.Dashboard.Title, Theme: live.Dashboard.Theme, Warnings: warnings,
+				Title: live.Dashboard.Title, Theme: live.Dashboard.Theme, Language: live.People.Language, Warnings: warnings,
 				Discovery:            discoveryManager.Snapshot,
 				Funnel:               funnel,
 				SetTailscaleServe:    setTailscaleServe,
