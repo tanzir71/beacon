@@ -83,6 +83,7 @@ function switchArea(focus = false) {
   render();
   if (activeArea === 'messages') renderMessages();
   pollDomain();
+  renderNetworkPaths();
 }
 
 window.addEventListener('hashchange', () => {
@@ -116,6 +117,7 @@ async function changeLanguage(next) {
   applyLanguage();
   render();
   renderLocalFacts();
+  renderNetworkPaths();
   renderPeople();
   renderMessages();
   renderLocalHTTPS(lastStatus?.https);
@@ -894,6 +896,24 @@ loadStatus().catch(() => {
 });
 
 
+
+// Network controls and their catalog stay out of the initial Home response.
+let networkLoading;
+function renderNetworkPaths() {
+  if (activeArea !== 'network' && !window.beaconNetwork) return;
+  if (!networkLoading) networkLoading = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = new URL('network.js', assetBase);
+    script.onload = () => window.beaconNetwork ? resolve() : reject(new Error('unavailable'));
+    script.onerror = () => { script.remove(); networkLoading = null; reject(new Error('unavailable')); };
+    document.head.append(script);
+  });
+  networkLoading.then(() => window.beaconNetwork.refresh()).catch(() => {
+    document.querySelector('#paths-state').textContent = text('unavailable');
+    document.querySelector('#network-paths').setAttribute('aria-busy', 'false');
+  });
+}
+document.addEventListener('visibilitychange', renderNetworkPaths);
 
 // Chat is fetched only after entering Messages; all requests retain apiFetch.
 let chatLoading;

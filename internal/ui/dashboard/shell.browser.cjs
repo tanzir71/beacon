@@ -164,7 +164,8 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
       if (name === 'people') await page.waitForFunction(() => document.querySelector('#people-state').textContent.includes('unavailable'));
       // People now has a real discovery owner; an outage must remain explicit
       // without claiming that the implemented protocol does not exist.
-      assert.match(await page.locator(`#area-${name}`).innerText(), name === 'people' ? /Previous entries do not prove current reach/ : /not implemented/);
+      if (name === 'network') await page.waitForFunction(() => document.querySelector('#paths-state').textContent.includes('Delivery-path status is unavailable'));
+      assert.match(await page.locator(`#area-${name}`).innerText(), name === 'people' ? /Previous entries do not prove current reach/ : name === 'network' ? /Delivery-path status is unavailable/ : /not implemented/);
       assert.equal(await page.locator(`nav a[href="#${name}"]`).getAttribute('aria-current'), 'page');
     }
     await page.locator('nav a[href="#network"]').click();

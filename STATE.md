@@ -2,8 +2,8 @@
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
-**Gate status:** full isolated Linux gate passes after LAN dial ownership repair; native full-suite timing failures remain open
-**Iterations completed:** 45
+**Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
+**Iterations completed:** 46
 
 ## Milestone Progress
 
@@ -2158,6 +2158,57 @@
   remain open. Local main commit only: no PR, Actions, push, tag, release,
   publication, remote configuration or installed OS setting change.
 
+### 46: Live Message Delivery Policy, Network Controls and CLI
+
+- Read STATE on clean main at 4a58b2e and completed a fresh full isolated baseline
+  gate before changes. The new missing-owner API regression failed first with
+  404 rather than explicit 503. No prior deadline, bound or gate was weakened.
+- Added beacon network paths [--mode automatic|internet|beacon], backed by the
+  running application, plus the Network delivery card. Shared family selection
+  in internal/app/delivery is used by both LAN delivery and path reporting;
+  invalid/cautious combinations fail closed. Configuration schema and validation,
+  existing transport limits, crypto, event retries and delivery ACKs are intact.
+- GET/HEAD /_beacon/api/network/paths returns active policy, optional validated
+  saved mode, and separate supported/allowed/running/count facts. Missing owners
+  fail explicitly. Internet capability/running remain false; selecting Internet
+  only blocks LAN and queues messages. No service/socket/setting implies reach
+  or confirmed delivery. HEAD is empty; snapshots are no-store.
+- Mode changes require loopback operator capability, exact Origin/current CSRF
+  and one bounded known-field JSON object. A 204/CLI saved result acknowledges
+  persistence, not application. Cautious conflicts reject without changing bytes.
+  The form reads a fresh CSRF token because UI publication can rotate it.
+- A real browser/CLI race initially timed out: another saved mode superseded a
+  pending browser request between polls. Saved/active evidence now retires that
+  pending request without inventing application or increasing the test deadline.
+- Validated delivery policy applies and Links restarts before Sites reconfiguration.
+  A stopped Sites service cannot indefinitely block a message-policy change.
+  A real Runtime test stops Sites, applies Internet-only, observes LAN stopped,
+  and still gets UI path facts while Events answers. StartupReady remains false
+  with Sites stopped; service independence does not redefine overall readiness.
+- The lazy Network script/catalog loads only on that view. Both languages/themes,
+  320px, axe AA, focus/draft retention, capability scoping, real mode save/reload,
+  LAN block/restart, actual encrypted queued message, cautious rejection and actual
+  server outage passed against the serve command and built CLI. The old full shell
+  browser passed; only its Network outage assertion reflects the new behavior.
+  Inspected screenshots remain in the owned beacon-network46-browser artifacts.
+- Added 34 paths keys, totaling 1290 per locale; namespace remains outside the
+  unchanged original dashboard catalog. Original embedded/complete-initial 100 KB
+  bounds passed. Generators copy the lazy module and scoped catalogs into the
+  labelled demo. README, API, contribution docs and ADR-045 record scope/evidence.
+- Final affected native races passed: command 13.400s, app 5.543s, delivery 1.086s,
+  UI 2.303s, dashboard 3.149s, config 1.808s, i18n 3.939s, scripts 2.378s and demo
+  1.433s. Full native lint reports zero issues. These are scoped results; the
+  existing native whole-suite timing blocker remains open.
+- Final complete isolated Linux gate exited 0: lint zero issues; all races
+  (command 11.147s, app 3.245s, delivery 1.025s, events 20.686s, links 63.590s,
+  server 10.562s, dashboard 1.896s), version injection, three zero-CGO builds,
+  optional tray and shipped scan. Validated source tree:
+  5d3f8e79cd6eb46cdd0dfc5bad99c77a3991e4ce. Only evidence text changed afterward.
+- All handles were terminal before removing the two exit-0/no-OOM containers and
+  their internal network. Logs, archives, screenshots and shared cache remain.
+  No PR, Actions, push, tag, release, publication, remote configuration or installed
+  OS change. All unticked milestone, human/field and release requirements remain.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -2211,6 +2262,10 @@
   cancelled workers cannot overlap their replacements or spend waiting credits;
   existing hard caps stay intact (ADR-044).
 
+- Message policy and Network facts share family selection; saved preference,
+  active policy, transport capability and arrival evidence stay distinct, and
+  policy reload is independent of Sites reconfiguration (ADR-045).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -2229,11 +2284,12 @@
 ## Next Target
 
 Continue U1/B1 application acceptance with the remaining CLI/service integration.
-Iteration 45 repaired a red baseline first: shared TCP/QUIC ownership now covers
-retiring backend dial reservations; keep all original traffic/resource limits.
-Resume the unmet CLI behavior next:
-network and bundle flows plus address-book/invite dependencies still need their
-real behavior and end-to-end proof before the CLI criterion can be ticked.
+Network paths now exposes and changes the real message policy, with distinct
+saved/active/capability evidence, lazy UI and actual command/browser proof.
+Network reach/lighthouse/drill, bundle and address-book/invite flows still need
+real services and end-to-end proof before the full CLI criterion can be ticked.
+Internet multipath and inferred reach are not established by the new path card.
+Preserve shared TCP/QUIC cleanup ownership and all original resource/traffic limits.
 Access/PIN, startup/launch/update, watcher/port and PHP/stream presentation now have
 scoped native/browser and whole isolated Linux evidence. Preserve upstream SDK/OS
 output as raw data; human Banglish review and native whole-suite acceptance remain

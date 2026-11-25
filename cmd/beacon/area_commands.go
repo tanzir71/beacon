@@ -61,7 +61,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		}
 		key, value, inline := strings.Cut(argument, "=")
 		switch key {
-		case "--state", "--config", "--peer", "--to", "--body":
+		case "--state", "--config", "--peer", "--to", "--body", "--mode":
 		default:
 			return fail(2, i18n.Errorf("cli.unknownOptionUseHelp", key))
 		}
@@ -93,6 +93,8 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		wantArgs = 2
 	case "sites logs", "sites restart", "sites open":
 		wantArgs = 2
+	case "network paths":
+		allowed["--mode"] = true
 	case "messages list":
 		allowed["--peer"] = true
 	case "messages send":
@@ -100,6 +102,9 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 	case "sites list", "sites rescan", "people list", "people identity", "network status":
 	default:
 		return fail(2, i18n.Errorf("cli.unknownCommandUseHelp", command))
+	}
+	if mode, changing := options["--mode"]; changing && mode != "automatic" && mode != "internet" && mode != "beacon" {
+		return fail(2, i18n.Errorf("paths.chooseMode"))
 	}
 	if len(positional) != wantArgs {
 		return fail(2, i18n.Errorf("cli.invalidArgumentsForUseHelp", command))
@@ -143,6 +148,15 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			switch command {
+			case "network paths":
+				if mode, changing := options["--mode"]; changing {
+					err = api.post(ctx, "/_beacon/api/network/paths", map[string]string{"mode": mode})
+					result = map[string]any{"requested_mode": mode, "saved": true}
+				} else {
+					var raw json.RawMessage
+					err = api.get(ctx, "/_beacon/api/network/paths", &raw)
+					result = raw
+				}
 			case "sites logs":
 				var snapshot supervisor.Snapshot
 				err = api.get(ctx, "/_beacon/api/logs/"+positional[1], &snapshot)

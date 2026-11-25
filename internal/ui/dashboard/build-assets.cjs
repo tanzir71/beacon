@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { minify } = require(process.env.BEACON_TERSER || 'terser');
 (async () => {
-  for (const [input, output] of [['app.js', 'assets/app.js'], ['chat.js', 'modules/chat.js'], ['sites.js', 'modules/sites.js']]) {
+  for (const [input, output] of [['app.js', 'assets/app.js'], ['chat.js', 'modules/chat.js'], ['sites.js', 'modules/sites.js'], ['network.js', 'modules/network.js']]) {
   const source = await fs.readFile(path.join(__dirname, 'source', input), 'utf8');
   const script = await minify(source, {
     compress: { defaults: true, join_vars: false, toplevel: false, passes: 2 },

@@ -1,0 +1,153 @@
+// Lazy message-path controls. Transport facts come only from the live owner.
+(() => {
+  const area = document.querySelector('#network-paths');
+  const state = document.querySelector('#paths-state');
+  const body = document.querySelector('#paths-body');
+  const translations = new Map();
+  let words, snapshot, controller, timer, version = 0, saving = false, dirty = false, pending = '', savedAt = 0;
+  const nodes = {};
+  const pText = (key, ...args) => (words?.[key] || key).replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
+  function node(tag, name, parent, className) {
+    const item = document.createElement(tag);
+    if (className) item.className = className;
+    nodes[name] = item;
+    parent.append(item);
+    return item;
+  }
+  node('p', 'intro', body);
+  const form = node('form', 'form', body);
+  const label = node('label', 'label', form);
+  label.htmlFor = 'delivery-mode';
+  const select = node('select', 'select', form);
+  select.id = 'delivery-mode';
+  select.setAttribute('aria-describedby', 'delivery-help delivery-active');
+  for (const mode of ['automatic', 'internet', 'beacon']) {
+    const option = node('option', mode, select);
+    option.value = mode;
+  }
+  node('p', 'help', form).id = 'delivery-help';
+  node('p', 'active', form).id = 'delivery-active';
+  const save = node('button', 'save', form, 'primary-button');
+  save.type = 'submit';
+  const note = node('p', 'note', body);
+  const facts = node('div', 'facts', body);
+  for (const family of ['lan', 'internetPath']) {
+    const section = node('section', family + 'Section', facts);
+    node('h3', family + 'Title', section);
+    node('p', family + 'State', section);
+  }
+  node('p', 'internetWarning', body);
+  node('p', 'queue', body);
+  node('p', 'limits', body);
+
+  function operator() {
+    try { return /^[a-f0-9]{64}$/i.test(sessionStorage.getItem('beacon.operator') || ''); }
+    catch { return false; }
+  }
+  function describe(path) {
+    if (!path.supported) return pText('notSupported');
+    if (!path.allowed) return pText('blocked');
+    return !path.running ? pText('stopped') : path.connections ? pText('connected', path.connections) : pText('waiting');
+  }
+  body.hidden = true;
+  function render() {
+    body.hidden = !words;
+    if (!words) return;
+    if (words) document.querySelector('#paths-title').textContent = pText('title');
+    nodes.intro.textContent = pText('intro');
+    nodes.label.textContent = pText('modeLabel');
+    for (const mode of ['automatic', 'internet', 'beacon']) nodes[mode].textContent = pText(mode);
+    if (snapshot && !dirty && !pending && !saving) select.value = snapshot.policy.mode;
+    nodes.help.textContent = pText(select.value + 'Help');
+    nodes.active.textContent = snapshot ? pText('active', pText(snapshot.policy.mode)) : '';
+    nodes.save.textContent = pText(saving ? 'saving' : 'save');
+    nodes.select.disabled = !snapshot || snapshot.policy.cautious || !operator() || saving;
+    nodes.save.disabled = nodes.select.disabled || !dirty;
+    note.textContent = !operator() ? pText('operatorOnly') : snapshot?.policy.cautious ? pText('cautious') : snapshot?.policy.mailbox_only ? pText('mailboxOnly') : '';
+    facts.hidden = !snapshot;
+    for (const family of ['lan', 'internetPath']) nodes[family + 'Title'].textContent = pText(family);
+    if (snapshot) {
+      nodes.lanState.textContent = describe(snapshot.lan);
+      nodes.internetPathState.textContent = describe(snapshot.internet);
+    }
+    nodes.internetWarning.textContent = snapshot && !snapshot.internet.supported ? pText('internetUnavailable') : '';
+    nodes.queue.textContent = pText('queue');
+    nodes.limits.textContent = pText('limits');
+  }
+  select.addEventListener('change', () => { dirty = true; render(); });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!snapshot || saving || save.disabled) return;
+    const mode = select.value;
+    saving = true;
+    state.textContent = pText('saving');
+    render();
+    try {
+      // Configuration publication can rotate the CSRF token. Read the current
+      // owner immediately before saving rather than using an old status poll.
+      const statusResponse = await apiFetch('/_beacon/api/status', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      if (!statusResponse.ok) throw new Error(pText('changeUnavailable'));
+      const status = await statusResponse.json();
+      if (typeof status.csrf_token !== 'string' || !status.csrf_token) throw new Error(pText('changeUnavailable'));
+      const response = await apiFetch('/_beacon/api/network/paths', {
+        method: 'POST', signal: AbortSignal.timeout(8000), headers: { 'Content-Type': 'application/json', 'X-Beacon-CSRF': status.csrf_token },
+        body: JSON.stringify({ mode }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      pending = mode;
+      savedAt = performance.now();
+      dirty = false;
+      state.textContent = pText('saved');
+    } catch (error) { state.textContent = error.message; }
+    finally { saving = false; render(); refresh(); }
+  });
+  function validPath(path) {
+    return path && ['supported', 'allowed', 'running'].every(key => typeof path[key] === 'boolean') && Number.isSafeInteger(path.connections) && path.connections >= 0;
+  }
+  async function refresh() {
+    clearTimeout(timer);
+    controller?.abort();
+    const current = ++version;
+    if (document.hidden || activeArea !== 'network') return;
+    controller = new AbortController();
+    const owned = controller;
+    const locale = language;
+    const timeout = setTimeout(() => owned.abort(), 8000);
+    area.setAttribute('aria-busy', 'true');
+    try {
+      if (!translations.has(locale)) {
+        const response = await fetch(new URL(`i18n/paths/${locale}.json`, assetBase), { signal: owned.signal, credentials: 'omit', redirect: 'error' });
+        if (!response.ok) throw new Error('unavailable');
+        const catalog = await response.json();
+        if (!catalog || !Object.values(catalog).every(value => typeof value === 'string' && value)) throw new Error('unavailable');
+        translations.set(locale, catalog);
+      }
+      if (current !== version) return;
+      words = translations.get(locale);
+      const response = await apiFetch('/_beacon/api/network/paths', { signal: owned.signal, cache: 'no-store' });
+      if (!response.ok) throw new Error('unavailable');
+      const data = await response.json();
+      if (!data.policy || !['automatic', 'internet', 'beacon'].includes(data.policy.mode) || typeof data.policy.cautious !== 'boolean' || typeof data.policy.mailbox_only !== 'boolean' || !validPath(data.lan) || !validPath(data.internet)) throw new Error('unavailable');
+      if (current !== version) return;
+      snapshot = data;
+      if (pending && data.saved_mode && data.saved_mode !== pending) { pending = ''; state.textContent = pText('superseded'); }
+      else if (pending && data.policy.mode === pending) { pending = ''; state.textContent = pText('applied'); }
+      else if (pending) state.textContent = pText(performance.now() - savedAt > 10000 ? 'pending' : 'saved');
+      else if (state.dataset.failed || state.textContent === text('loading')) state.textContent = '';
+      delete state.dataset.failed;
+    } catch {
+      if (current !== version) return;
+      snapshot = null;
+      state.dataset.failed = 'true';
+      state.textContent = words ? pText('unavailable') : text('unavailable');
+    } finally {
+      clearTimeout(timeout);
+      if (current === version) {
+        render();
+        area.setAttribute('aria-busy', 'false');
+        if (!document.hidden && activeArea === 'network') timer = setTimeout(refresh, 2000);
+      }
+    }
+  }
+  window.beaconNetwork = { refresh };
+})();

@@ -564,6 +564,7 @@ func serveCommandContextWithReady(
 		}
 		return discoveryManager.SetTailscaleServeEnabled(enabled)
 	}
+	saveDeliveryMode := deliveryModeSaver(*configPath)
 	handler, err = application.NewRuntime(application.RuntimeOptions{
 		Events: peers.events,
 		Sites: func(siteContext context.Context) (application.SitesResources, error) {
@@ -638,6 +639,7 @@ func serveCommandContextWithReady(
 			}
 			return dashboard.Options{
 				People: peers.people, Messages: peers.messages, SendMessage: peers.send,
+				DeliveryPaths: peers.savedDeliveryPaths(*configPath), ChangeDeliveryMode: saveDeliveryMode,
 				Title: live.Dashboard.Title, Theme: live.Dashboard.Theme, Language: live.People.Language, Warnings: warnings,
 				Discovery:            discoveryManager.Snapshot,
 				Funnel:               funnel,
@@ -795,6 +797,9 @@ func serveCommandContextWithReady(
 	if *configPath != "" {
 		background.Go(func() {
 			watchErr := config.Watch(ctx, *configPath, func(updated config.Config) {
+				if policyErr := applyDeliveryConfiguration(&liveConfiguration, updated, func() error { return handler.Services().Restart("links") }); policyErr != nil {
+					_, _ = commandPrintf(stderr, "paths.restartFailed", policyErr)
+				}
 				if len(roots) != 0 {
 					updated.Server.AppsRoots = append([]string(nil), roots...)
 				}
@@ -842,9 +847,6 @@ func serveCommandContextWithReady(
 					discoveryManager.ConfigureMDNS(updated.Discovery.MDNS && !updated.Safety.Cautious, updated.Discovery.MDNSName)
 				}
 				linksMu.RUnlock()
-				if previous != nil && (previous.Safety != updated.Safety || previous.Messages.DeliveryMode != updated.Messages.DeliveryMode) {
-					_ = handler.Services().Restart("links")
-				}
 				if updated.Discovery.Tailscale && (previous == nil || !previous.Discovery.Tailscale) {
 					background.Go(func() {
 						active := linkContext.Load()

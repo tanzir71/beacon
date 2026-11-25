@@ -63,6 +63,8 @@ type handler struct {
 	messages             func(context.Context, string) ([]Message, error)
 	sendMessage          func(context.Context, string, string) (Message, error)
 	registerSite         func(context.Context, string) error
+	deliveryPaths        pathSnapshot
+	changeDeliveryMode   func(context.Context, string) error
 }
 
 // LocalHTTPSStatus is the live opt-in local TLS and trust state.
@@ -132,7 +134,9 @@ type Options struct {
 	Messages             func(context.Context, string) ([]Message, error)
 	SendMessage          func(context.Context, string, string) (Message, error)
 	// RegisterSite validates and registers an existing folder by reference, without changing it.
-	RegisterSite func(context.Context, string) error
+	RegisterSite       func(context.Context, string) error
+	DeliveryPaths      func(context.Context) (DeliveryPaths, error)
+	ChangeDeliveryMode func(context.Context, string) error
 }
 
 // New returns the embedded dashboard handler.
@@ -201,6 +205,8 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		messages:             options.Messages,
 		sendMessage:          options.SendMessage,
 		registerSite:         options.RegisterSite,
+		deliveryPaths:        options.DeliveryPaths,
+		changeDeliveryMode:   options.ChangeDeliveryMode,
 	}, nil
 }
 
@@ -213,6 +219,11 @@ func cloneAppWarnings(source map[string][]i18n.Notice) map[string][]i18n.Notice 
 }
 
 func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
+	if request.URL.Path == "/_beacon/api/network/paths" {
+		dashboard.serveDeliveryPaths(response, request)
+		return
+	}
+
 	if request.URL.Path == "/_beacon/api/sites" {
 		dashboard.serveRegisterSite(response, request)
 		return
@@ -287,13 +298,25 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=300")
 		content = dashboard.script
-	case "/_beacon/chat.js", "/_beacon/sites.js":
+	case "/_beacon/chat.js", "/_beacon/sites.js", "/_beacon/network.js":
 		name := "modules/chat.js"
 		if request.URL.Path == "/_beacon/sites.js" {
 			name = "modules/sites.js"
 		}
+		if request.URL.Path == "/_beacon/network.js" {
+			name = "modules/network.js"
+		}
 		content, _ = modules.ReadFile(name)
 		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		response.Header().Set("Cache-Control", "public, max-age=300")
+	case "/_beacon/i18n/paths/en.json", "/_beacon/i18n/paths/bn.json":
+		locale := "en"
+		if request.URL.Path == "/_beacon/i18n/paths/bn.json" {
+			locale = "bn"
+		}
+		content = i18n.JSONFor(locale, "paths")
+		response.Header().Set("Content-Type", "application/json; charset=utf-8")
+		response.Header().Set("Content-Language", i18n.Language(locale))
 		response.Header().Set("Cache-Control", "public, max-age=300")
 	case "/_beacon/i18n/en.json", "/_beacon/i18n/bn.json":
 		locale := "en"

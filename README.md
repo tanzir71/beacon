@@ -58,7 +58,7 @@ the command to override it, for example `beacon --lang bn-Latn people --help`.
 Command names, JSON fields and message content keep their original form.
 Implemented area commands include
 `beacon sites add|remove|list|rescan|logs|restart|open`, `beacon people list|identity`,
-`beacon messages list|send` and `beacon network status`; use each area's `--help`
+`beacon messages list|send` and `beacon network status|paths`; use each area's `--help`
 for its arguments. Global status, doctor and version commands remain available.
 `beacon doctor` is read-only and supports both languages. It reports identity-file
 presence, four service lifecycles, optional sites and platform diagnostics. Having
@@ -103,6 +103,24 @@ dependency overrides apply. No Beacon process is needed for this preview.
 which have shipped. Its shipped list is currently empty. The generator and gate
 require a visible Coming label for unshipped advertised features; the browser
 checks their actual visibility. Update the ledger with milestone release evidence.
+
+
+### Message delivery settings
+
+Network shows the active message policy and actual LAN transport state.
+`beacon network paths` prints the same facts as JSON. Set the preference with
+`beacon network paths --mode automatic`, `--mode internet`, or `--mode beacon`.
+Use `--state PATH` for a specific running installation. Changes require the
+local operator credential and save the preference; config reload applies it.
+The response's `policy.mode` is active, while optional `saved_mode` is the valid
+saved preference. Neither a saved setting nor an allowed path proves delivery.
+
+Only LAN message delivery is currently implemented. Internet-only delivery keeps
+messages queued locally; internet paths, mailboxes, reach measurement and remote
+site/file paths remain unfinished. Cautious mode requires Beacon/mailbox-only
+policy and rejects a conflicting mode. Delivery policy can apply while Sites is
+stopped. No site files are changed. See
+[ADR-045](docs/adr/045-live-message-delivery-path-controls.md).
 
 ## Safety And Honest Limits
 

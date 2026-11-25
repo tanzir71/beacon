@@ -13,6 +13,7 @@ The dashboard uses this API, and local tools may use it as an integration surfac
 | Method | Path | Result |
 |---|---|---|
 | `GET` | `/_beacon/api/services` | The four service lifecycle snapshots. Running is not evidence of remote reachability. |
+| `GET`, `HEAD` | `/_beacon/api/network/paths` | Active message policy, optional valid saved mode, and separate supported/allowed/running/count facts for LAN and internet paths. No-store; no reach claim. |
 | `GET`, `HEAD` | `/_beacon/api/people` | Public installation identity and fresh authenticated LAN peer facts. An available empty list differs from an unavailable service. Names derived from transport keys are not human verification. |
 | `GET`, `HEAD` | `/_beacon/api/messages?peer=<public-key>` | Bounded stored conversation, including canonical event ID, body, timestamp, status and evidenced path. Requires operator authorization below. |
 | `GET` | `/_beacon/api/apps` | Visible app index. Add `?include_hidden=1` to include hidden cards. |
@@ -81,6 +82,16 @@ request language without translating filenames or ordinary file content.
 | `POST` | `/_beacon/api/sharing/tailscale` | `{"enabled":true}` |
 | `POST` | `/_beacon/api/sharing/funnel/{slug}` | To start: `{"enabled":true,"confirmation":"<exact slug>"}`. To stop: `{"enabled":false}`. |
 
+`POST /_beacon/api/network/paths` accepts exactly `{"mode":"automatic"}`, `internet`,
+or `beacon`, with the same bounded JSON/origin/CSRF rules. It also requires the
+loopback operator capability below. A 204 acknowledges saving the preference;
+read `policy.mode` to observe application. Optional `saved_mode` identifies the
+currently valid saved preference independently; an unreadable/invalid edit does
+not erase active evidence. Policy application and Links restart are independent
+of Sites reconfiguration. Conflicting cautious settings return 409 without a
+write. No path is made available by changing this preference. Both current
+internet capability and running state remain false.
+
 Every mutation requires both:
 
 1. `X-Beacon-CSRF: <csrf_token>` using the current token returned by `GET /_beacon/api/status`.
@@ -98,7 +109,7 @@ attempting a bind; the active-context fallback ladder is unchanged.
 
 ## Operator authorization and message evidence
 
-Message access and site registration additionally require a loopback connection
+Message access, site registration and delivery-setting changes additionally require a loopback connection
 and the process-specific `X-Beacon-Operator` capability. Public status responses
 never contain it. The OS launcher supplies it in a URL fragment that the shell
 removes before making requests; the CLI decrypts its local state credential with

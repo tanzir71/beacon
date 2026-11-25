@@ -192,3 +192,23 @@ BEACON_PIN_BROWSER_TEST_BINARY=/tmp/beacon-pin.test node internal/platform/acces
 It exercises the real gate with a test-only non-loopback address wrapper, both
 languages/themes, wrong and correct PINs, cookie properties and the protected app.
 The status/static browser command also covers the PHP-needed page.
+
+
+Message family selection is owned by `internal/app/delivery`. The LAN sender and
+Network facts use the same policy. Keep capability, policy, live transport and
+stored arrival evidence separate. Network uses a lazy script and `paths.` catalog;
+include new assets in the demo generator without enlarging the initial 100 KB
+budget. See [ADR-045](docs/adr/045-live-message-delivery-path-controls.md).
+
+The real Network proof runs the serve command, config watcher and built CLI with
+owned temporary state; it uses the existing Playwright/axe overrides:
+
+```sh
+go build -o /tmp/beacon-network ./cmd/beacon
+go test -race -c ./cmd/beacon -o /tmp/beacon-network.test
+BEACON_NETWORK_COMMAND_BINARY=/tmp/beacon-network BEACON_NETWORK_BROWSER_TEST_BINARY=/tmp/beacon-network.test node internal/ui/dashboard/network.live.browser.cjs
+```
+
+It verifies mode persistence/application, transport stop/restart, queued-message
+behavior, cautious rejection, actual outage, lazy loading, language/theme, focus,
+320px and axe. It changes no installed OS settings or user installation.

@@ -1,0 +1,128 @@
+// Actual serve command -> config watcher -> transport, plus the built CLI.
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn, execFileSync } = require('node:child_process');
+const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+(async () => {
+  assert.ok(process.env.BEACON_NETWORK_BROWSER_TEST_BINARY, 'set the race-built command test binary');
+  assert.ok(process.env.BEACON_NETWORK_COMMAND_BINARY, 'set the actual command binary');
+  assert.ok(process.env.BEACON_AXE, 'set the local axe script');
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'beacon-network-browser-'));
+  let output = '', browser, exited = false;
+  const child = spawn(process.env.BEACON_NETWORK_BROWSER_TEST_BINARY, ['-test.run=^TestNetworkBrowserApplicationFixture$', '-test.v'], {
+    env: { ...process.env, BEACON_NETWORK_BROWSER_DIRECTORY: directory }, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  child.stdout.on('data', chunk => { output += chunk; });
+  child.stderr.on('data', chunk => { output += chunk; });
+  const done = new Promise((resolve, reject) => {
+    child.on('error', reject);
+    child.on('exit', code => { exited = true; resolve(code); });
+  });
+  try {
+    let session;
+    const deadline = Date.now() + 25000;
+    while (!session) {
+      assert.equal(exited, false, `network fixture exited: ${output}`);
+      assert.ok(Date.now() < deadline, 'network fixture did not start');
+      try { session = JSON.parse(await fs.readFile(path.join(directory, 'session.json'), 'utf8')); }
+      catch (error) { if (error.code !== 'ENOENT') throw error; await delay(20); }
+    }
+    const cli = (...args) => JSON.parse(execFileSync(process.env.BEACON_NETWORK_COMMAND_BINARY, ['--lang', 'en', ...args, '--state', session.state], { encoding: 'utf8', windowsHide: true, timeout: 15000 }));
+    browser = await chromium.launch({ headless: true });
+    const context = await browser.newContext({ viewport: { width: 320, height: 900 }, isMobile: true, colorScheme: 'dark' });
+    const page = await context.newPage();
+    const scripts = [], requests = [], errors = [];
+    page.on('request', request => { requests.push(request); if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname); });
+    page.on('pageerror', error => errors.push(String(error)));
+    await page.goto(`${session.url}/?lang=en#operator=${session.token}`);
+    await page.locator('nav a[href="#home"][aria-current]').waitFor();
+    assert.equal(scripts.includes('/_beacon/network.js'), false, 'Home must not load Network');
+    await page.locator('nav a[href="#network"]').click();
+    await page.locator('#delivery-mode').waitFor();
+    const waitMode = async (mode, running) => {
+      const limit = Date.now() + 10000;
+      for (;;) {
+        const response = await page.request.get(`${session.url}/_beacon/api/network/paths`);
+        const facts = await response.json();
+        if (facts.policy.mode === mode && facts.lan.running === running) return facts;
+        assert.ok(Date.now() < limit, 'saved mode did not reach the real transport');
+        await delay(50);
+      }
+    };
+    await waitMode('automatic', true);
+    await page.waitForFunction(() => !document.querySelector('#delivery-mode').disabled);
+    let messageSent = false;
+    for (const theme of ['dark', 'light']) {
+      await page.emulateMedia({ colorScheme: theme });
+      for (const language of ['en', 'bn']) {
+        if (await page.locator('html').getAttribute('lang') !== (language === 'bn' ? 'bn-Latn' : 'en')) await page.locator('#language-toggle').click();
+        await page.waitForFunction(lang => document.querySelector('#paths-body label').textContent === (lang === 'en' ? 'Delivery setting' : 'Pouchhanor setting'), language);
+        const select = page.locator('#delivery-mode');
+        await select.selectOption('internet');
+        await select.focus();
+        const nextPoll = page.waitForResponse(response => response.url().endsWith('/_beacon/api/network/paths') && response.request().method() === 'GET');
+        await nextPoll;
+        assert.equal(await select.evaluate(node => node === document.activeElement), true, 'polling must retain keyboard focus');
+        assert.equal(await select.inputValue(), 'internet', 'polling must preserve the draft choice');
+        await page.locator('#paths-body button[type=submit]').click();
+        const blocked = await waitMode('internet', false);
+        assert.equal(blocked.lan.allowed, false);
+        assert.equal(blocked.internet.supported, false);
+        const command = cli('network', 'paths');
+        assert.equal(command.policy.mode, 'internet');
+        assert.equal(command.lan.running, false);
+        if (!messageSent) {
+          const message = cli('messages', 'send', '--to', session.recipient, '--body', 'Queued with Internet only and no internet backend');
+          assert.equal(message.status, 'queued');
+          assert.equal(message.path, '');
+          messageSent = true;
+        }
+        const saved = cli('network', 'paths', '--mode', 'beacon');
+        assert.deepEqual(saved, { requested_mode: 'beacon', saved: true });
+        await waitMode('beacon', true);
+        await page.waitForFunction(() => document.querySelector('#delivery-mode').value === 'beacon' && !document.querySelector('#delivery-mode').disabled);
+        assert.equal(await page.evaluate(() => innerWidth === 320 && document.documentElement.scrollWidth <= innerWidth), true, `${language}/${theme} overflow`);
+        await page.evaluate(await fs.readFile(process.env.BEACON_AXE, 'utf8'));
+        const violations = await page.evaluate(async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] } })).violations);
+        assert.deepEqual(violations.map(item => item.id), [], `${language}/${theme} Network accessibility`);
+        if (process.env.BEACON_SCREENSHOTS) await page.screenshot({ path: path.join(process.env.BEACON_SCREENSHOTS, `network-${language}-${theme}.png`), fullPage: true });
+      }
+    }
+    await fs.writeFile(path.join(directory, 'cautious'), 'enable');
+    await page.waitForFunction(() => document.querySelector('#delivery-mode').disabled && document.querySelector('#paths-body').textContent.includes('Sabdhani'));
+    const cautious = cli('network', 'paths');
+    assert.equal(cautious.policy.cautious, true);
+    assert.equal(cautious.policy.mailbox_only, true);
+    assert.equal(cautious.lan.allowed, false);
+    const status = await (await page.request.get(`${session.url}/_beacon/api/status`)).json();
+    const refused = await page.request.post(`${session.url}/_beacon/api/network/paths`, { headers: { Origin: session.url, 'X-Beacon-CSRF': status.csrf_token, 'X-Beacon-Operator': session.token }, data: { mode: 'internet' } });
+    assert.equal(refused.status(), 409);
+    assert.equal(cli('network', 'paths').policy.mode, 'beacon');
+    assert.equal(scripts.filter(name => name === '/_beacon/network.js').length, 1);
+    assert.equal(scripts.includes('/_beacon/chat.js'), false);
+    assert.equal(scripts.includes('/_beacon/sites.js'), false);
+    for (const request of requests) {
+      const url = new URL(request.url());
+      assert.equal(url.origin, session.url, 'Network view must make no outside requests');
+      if (!url.pathname.startsWith('/_beacon/api/')) assert.equal(request.headers()['x-beacon-operator'], undefined);
+    }
+    assert.deepEqual(errors, []);
+    await fs.writeFile(path.join(directory, 'stop'), 'stop');
+    assert.equal(await done, 0, output);
+    await page.waitForFunction(() => document.querySelector('#paths-state').textContent.includes('Delivery pother obostha'));
+    assert.equal(await page.locator('#paths-body div').isVisible(), false, 'an outage must hide previous live path facts');
+    console.log('PASS actual serve/CLI Network: both languages/themes, lazy loading, 320px, axe AA, draft/focus, mode persistence/reload, LAN blocked/restarted, queued ciphertext message, cautious guard and real outage');
+  } finally {
+    if (browser) await browser.close();
+    await fs.writeFile(path.join(directory, 'stop'), 'stop');
+    const code = await done;
+    assert.equal(path.dirname(directory), path.resolve(os.tmpdir()));
+    assert.ok(path.basename(directory).startsWith('beacon-network-browser-'));
+    await fs.rm(directory, { recursive: true, force: true });
+    assert.equal(code, 0, output);
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });
