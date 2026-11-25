@@ -65,6 +65,11 @@ artifact must be a regular file with the exact published size and SHA-256 digest
 missing digests, changed bytes, symlinks, mismatched URLs and duplicate records
 fail. The tool makes no network request and never publishes a release.
 
+`--preflight` additionally accepts a proved draft and verifies the same uploaded
+artifact files, sizes and digests. This mode forbids --output and never emits
+public metadata. Unknown draft state still fails; a non-draft record still
+requires its publication date. The default output mode remains published-only.
+
 The output date comes from the published UTC timestamp, assets are sorted, and
 the complete validated candidate is replaced with one rename after writing,
 syncing and closing it. Output cannot replace the input record or anything in

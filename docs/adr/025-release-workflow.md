@@ -44,3 +44,58 @@ metadata commit and live JSON, using the existing main / Pages source.
 The [Pages build API](https://docs.github.com/en/rest/pages/pages#request-a-github-pages-build)
 supports an explicit request with Pages write permission. This neither changes
 the publishing source nor authorizes running it during the current hold.
+
+## Publication helper, not yet connected to the workflow
+
+`scripts/releasepublish` implements the final sequence using compiled
+scripts/releases and scripts/releaseplan helpers, Git, the authenticated gh CLI
+and an independent anonymous HTTPS client. It requires the runner's repository,
+server, tag, source SHA and temporary directory. A clean tagged checkout and
+HTTPS origin must identify that same repository. The repository must be public,
+and its existing public Pages source must be main /.
+
+The helper downloads the draft artifacts with authentication and runs the
+offline producer's output-free preflight before promoting the release. The
+planned prerelease/latest flags are explicit. It re-reads the public record,
+hashes anonymous artifact downloads, re-reads the record again to detect asset
+replacement and compares the two complete generated documents. Anonymous
+requests have no token, cookie or Referer; redirects remain HTTPS and are limited
+to three, response sizes are bounded and requests have deadlines.
+
+Only these verified bytes may replace docs/releases.json in a temporary main
+worktree. The helper commits that one file and compares the exact Git blob before
+an ordinary push; it never force-pushes. Reruns of the current release skip an
+identical committed document, including when CRLF checkout normalization initially
+reports a worktree change. Replacing another release requires proof that the new
+publication timestamp is later, preventing an older tag retry from reverting
+newer landing metadata. Missing or malformed existing metadata fails closed.
+
+After pushing, the helper explicitly requests a Pages build, waits at most five
+minutes for the exact metadata commit to report built, then anonymously downloads
+and byte-compares the live JSON. A stale build, failed build, stale public file,
+bad digest, unexpected source, incomplete promotion or rejected push is a failed
+publication. The source checkout remains intact and owned temporary worktrees
+are removed even on failure. Command diagnostics omit stdout/arguments so runner
+credentials are not echoed.
+
+GitHub release promotion and a Git/Pages update are separate transactions. If
+anonymous proof or metadata publication fails after promotion, the release can
+already be public. The previous metadata is preserved until the verified push;
+the job must fail and must not describe the whole publication as successful.
+If Pages fails after the push, the metadata commit remains for a verified rerun.
+No silent rollback or invented successful result bridges these boundaries.
+
+Tests compile both real helpers, commit/push through disposable local Git
+repositories and use fake GitHub API/download boundaries. They cover successful
+publication, replacement, identical reruns, a real non-fast-forward rejection,
+bad draft/anonymous bytes, intervening asset replacement, older-release retries,
+source validation, failed/mismatched Pages builds and stale public JSON. Separate
+TLS-server tests exercise anonymous headers, redirect restrictions, response
+bounds and cancellation. These are offline proofs, not evidence of a real GitHub
+release or Pages publication.
+
+The workflow intentionally does not invoke this helper yet. Windows ZIP contents
+still require Authenticode signing followed by regenerated SBOMs, checksums,
+Sigstore bundles and provenance, with draft-only upload guards. Complete those
+builder steps and their local tests before connecting the final job. Installer
+shelves and all milestone acceptance proofs remain separate unfinished work.

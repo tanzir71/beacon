@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 22
+**Iterations completed:** 23
 
 ## Milestone Progress
 
@@ -925,6 +925,51 @@
   regenerated. Publication/metadata/Pages wiring remains unfinished. No Action,
   source push, product tag, release or host OS integration was executed.
 
+### 23: Offline Publication Sequence And Anonymous Metadata Proof
+
+- Re-read STATE at 8d0e9c3; the fresh isolated Linux baseline gate exited 0.
+  Added failing regressions first for draft preflight and the absent publisher.
+  Product metadata remains null and no milestone is marked complete.
+- Added --preflight to scripts/releases: it verifies the same draft record,
+  completed uploads, actual regular files, sizes and digests without producing
+  public JSON. Output is forbidden in this mode; unknown draft state and a
+  published record without its publication date still fail. Default metadata
+  generation remains strictly published-only.
+- Added scripts/releasepublish, deliberately not invoked by the workflow yet.
+  It verifies the clean tagged source SHA/origin, public repository and existing
+  main / Pages source, preflights authenticated artifacts before promotion,
+  proves anonymous downloads, re-reads release facts against asset replacement,
+  and compares the complete producer outputs before committing exact bytes.
+  Only docs/releases.json is committed, with an ordinary push and explicit
+  Pages build request. Success requires the exact built commit and live JSON.
+- Offline tests compile both actual helpers, use real local Git commits and
+  bare remotes, and fake only the GitHub/download boundaries. A real concurrent
+  remote commit proves non-fast-forward rejection without force. Bad draft or
+  anonymous bytes, incomplete promotion, asset replacement, wrong source,
+  failed/mismatched/never-completed Pages builds and stale public JSON all fail
+  without advertising unverified metadata. Failures after promotion can leave a
+  public release; failures after push can leave a metadata commit. ADR-025
+  documents those separate transactions and verified rerun behavior honestly.
+- Native tests caught a CRLF rerun reporting dirty output that staged to the
+  existing blob. Fixed the decision to use staged contents plus the exact Git
+  blob, avoiding empty commit/push churn. Another failing regression proved an
+  old published tag could revert newer metadata; publication-date verification
+  now refuses that retry while allowing a proved newer release to replace it.
+- Independent TLS-server tests prove environment tokens are not sent, no Cookie
+  or Referer crosses redirects, HTTPS and three-redirect limits hold, oversized
+  declared/streamed bodies fail and cancellation is honored. Command output is
+  bounded without a promoted ReaderFrom bypass, and diagnostics omit arguments
+  and output. Temporary cleanup verifies its owned absolute runner path and
+  removes worktrees even when publication fails or its context expires.
+- Final native race suites passed: publisher 50.395s, producer 1.309s. Full
+  isolated Linux gate exited 0 with lint 0 issues, all race tests (publisher
+  6.579s, producer 1.169s), version injection, three zero-CGO targets, optional
+  tray and shipped scan. Suites ran sequentially; no timing limits weakened.
+- Windows ZIP signing/final SBOM/checksum regeneration and draft-only upload
+  guards still precede final workflow wiring. Installer shelves, native timing
+  acceptance and milestone proofs remain open. No Action, remote push, product
+  tag, release, signing trust or host integration was executed.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -949,12 +994,12 @@
 
 ## Next Target
 
-Finish publication orchestration with offline tests: repair Windows ZIP signing
-and final SBOM/checksums before promotion, verify draft bytes, promote only after
-successful checks, prove anonymous downloads, generate/commit exact metadata,
-request the Pages build explicitly and verify its commit/live JSON. Preserve
-failure behavior and the hold on Actions, pushes, product tags and releases;
-prepare/test code locally, never advertise draft URLs as public downloads.
+Repair Windows ZIP signing and regenerate final SBOMs/checksums, Sigstore bundles
+and provenance before promotion. Add draft-only upload guards and safe draft
+reruns, then connect the tested publication helper as the final job, with the
+required Pages permission. Preserve failure behavior and the hold on Actions,
+pushes, product tags and releases; prepare/test code locally, never advertise
+draft URLs as public downloads. Installer shelves remain a separate release gap.
 Remaining CLI workflows need their actual services before the whole CLI
 criterion can be ticked.
 Then finish B0 and B1 acceptance in ladder order. Keep the native timing blocker

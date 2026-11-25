@@ -48,6 +48,55 @@ func (fixture producerFixture) generate(t *testing.T) error {
 	return run([]string{"--release", fixture.recordPath, "--artifacts", fixture.artifacts, "--repository", "https://github.com/tanzir71/beacon", "--tag", "v0.1.0", "--output", fixture.output})
 }
 
+func TestPreflightVerifiesDraftWithoutProducingMetadata(t *testing.T) {
+	for _, tc := range []struct {
+		name                                                 string
+		badBytes, output, unknownDraft, publishedWithoutDate bool
+	}{
+		{name: "valid draft"},
+		{name: "changed bytes", badBytes: true},
+		{name: "output prohibited", output: true},
+		{name: "unknown draft", unknownDraft: true},
+		{name: "published without date", publishedWithoutDate: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := newProducerFixture(t)
+			fixture.record["draft"], fixture.record["published_at"] = true, nil
+			if tc.unknownDraft {
+				delete(fixture.record, "draft")
+			}
+			if tc.publishedWithoutDate {
+				fixture.record["draft"] = false
+			}
+			if tc.badBytes {
+				if err := os.WriteFile(filepath.Join(fixture.artifacts, fixture.assets[0]["name"].(string)), []byte("bad"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			data, err := json.Marshal(fixture.record)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(fixture.recordPath, data, 0600); err != nil {
+				t.Fatal(err)
+			}
+			args := []string{"--preflight", "--release", fixture.recordPath, "--artifacts", fixture.artifacts, "--repository", "https://github.com/tanzir71/beacon", "--tag", "v0.1.0"}
+			if tc.output {
+				args = append(args, "--output", fixture.output)
+			}
+			err = run(args)
+			wantError := tc.badBytes || tc.output || tc.unknownDraft || tc.publishedWithoutDate
+			if (err != nil) != wantError {
+				t.Fatalf("preflight error = %v, want error %v", err, wantError)
+			}
+			content, err := os.ReadFile(fixture.output)
+			if err != nil || string(content) != "null\n" {
+				t.Fatalf("preflight changed metadata: %q %v", content, err)
+			}
+		})
+	}
+}
+
 func TestProducerHashesPublishedArtifactsDeterministically(t *testing.T) {
 	fixture := newProducerFixture(t)
 	if err := fixture.generate(t); err != nil {

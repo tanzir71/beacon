@@ -73,11 +73,12 @@ func run(arguments []string) error {
 	repository := flags.String("repository", "", "expected HTTPS repository URL")
 	tag := flags.String("tag", "", "expected published release tag")
 	output := flags.String("output", "", "output metadata file in an existing directory")
+	preflight := flags.Bool("preflight", false, "verify draft artifact bytes without producing metadata")
 	if err := flags.Parse(arguments); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || *recordPath == "" || *artifacts == "" || *repository == "" || *output == "" || !tagPattern.MatchString(*tag) || strings.TrimPrefix(*tag, "v") == "" {
-		return errors.New("require --release, --artifacts, --repository, --tag and --output")
+	if flags.NArg() != 0 || *recordPath == "" || *artifacts == "" || *repository == "" || !tagPattern.MatchString(*tag) || strings.TrimPrefix(*tag, "v") == "" || (!*preflight && *output == "") || (*preflight && *output != "") {
+		return errors.New("require --release, --artifacts, --repository, --tag and either --output or --preflight")
 	}
 	repo, err := url.Parse(*repository)
 	if err != nil || repo.Scheme != "https" || repo.Host == "" || repo.User != nil || repo.RawQuery != "" || repo.Fragment != "" {
@@ -92,21 +93,29 @@ func run(arguments []string) error {
 	if err != nil {
 		return err
 	}
-	if record.Tag != *tag || record.Draft == nil || *record.Draft || record.PublishedAt == nil || record.PublishedAt.IsZero() || !matchesURL(record.HTMLURL, repo, repo.Path+"/releases/tag/"+*tag) {
-		return errors.New("release record must prove this repository and tag are published, not a draft")
+	if record.Tag != *tag || record.Draft == nil || !matchesURL(record.HTMLURL, repo, repo.Path+"/releases/tag/"+*tag) {
+		return errors.New("release record must prove this repository, tag and draft state")
+	}
+	if (*record.Draft && !*preflight) || (!*record.Draft && (record.PublishedAt == nil || record.PublishedAt.IsZero())) {
+		return errors.New("metadata requires a published release and date; drafts permit only preflight")
 	}
 	if len(record.Assets) > 256 {
 		return errors.New("too many release asset records")
 	}
-	if err := separateOutput(*artifacts, *recordPath, *output); err != nil {
-		return err
+	if !*preflight {
+		if err := separateOutput(*artifacts, *recordPath, *output); err != nil {
+			return err
+		}
 	}
 	root, err := os.OpenRoot(*artifacts)
 	if err != nil {
 		return fmt.Errorf("open artifacts: %w", err)
 	}
 	defer func() { _ = root.Close() }()
-	result := document{Version: strings.TrimPrefix(*tag, "v"), Date: record.PublishedAt.UTC().Format("2006-01-02")}
+	result := document{Version: strings.TrimPrefix(*tag, "v")}
+	if record.PublishedAt != nil {
+		result.Date = record.PublishedAt.UTC().Format("2006-01-02")
+	}
 	seen := make(map[string]struct{})
 	for _, asset := range record.Assets {
 		if asset.Name == "" || strings.ContainsAny(asset.Name, `/\`) {
@@ -158,6 +167,9 @@ func run(arguments []string) error {
 	}
 	if len(result.Assets) == 0 {
 		return errors.New("release has no verified Beacon artifacts")
+	}
+	if *preflight {
+		return nil
 	}
 	sort.Slice(result.Assets, func(a, b int) bool { return result.Assets[a].URL < result.Assets[b].URL })
 	data, err := json.MarshalIndent(result, "", "  ")
