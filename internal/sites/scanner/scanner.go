@@ -71,7 +71,7 @@ func Scan(options Options) (Result, error) {
 				),
 			})
 		}
-		entries, err := os.ReadDir(root)
+		entries, err := readRoot(root)
 		if errors.Is(err, os.ErrNotExist) {
 			collector.result.Warnings = append(collector.result.Warnings, Warning{
 				Code:    "root_missing",
@@ -81,11 +81,12 @@ func Scan(options Options) (Result, error) {
 			continue
 		}
 		if err != nil {
-			return Result{}, fmt.Errorf("read Apps folder %q: %w", root, err)
+			collector.unavailable("root_unavailable", root, err)
+			continue
 		}
 		for _, entry := range entries {
 			if err := collector.add(root, entry); err != nil {
-				return Result{}, err
+				collector.unavailable("site_unavailable", filepath.Join(root, entry.Name()), err)
 			}
 		}
 	}
@@ -97,13 +98,25 @@ func Scan(options Options) (Result, error) {
 		}
 		info, err := os.Stat(absolute)
 		if err != nil {
-			return Result{}, fmt.Errorf("open registered app %q: %w", absolute, err)
+			collector.unavailable("registered_unavailable", absolute, err)
+			continue
 		}
 		if err := collector.add(filepath.Dir(absolute), fs.FileInfoToDirEntry(info)); err != nil {
-			return Result{}, err
+			collector.unavailable("site_unavailable", absolute, err)
 		}
 	}
 	return collector.result, nil
+}
+
+func readRoot(root string) ([]os.DirEntry, error) {
+	info, err := os.Stat(root)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, errors.New("configured Apps folder is not a directory")
+	}
+	return os.ReadDir(root)
 }
 
 type collector struct {
@@ -121,6 +134,13 @@ func newCollector(lazyStart bool) *collector {
 		seenPaths:  make(map[string]struct{}),
 		lazyStart:  lazyStart,
 	}
+}
+
+func (collector *collector) unavailable(code, path string, err error) {
+	collector.result.Warnings = append(collector.result.Warnings, Warning{
+		Code: code, Path: path,
+		Message: fmt.Sprintf("Cannot inspect %s: %v; Beacon will retry on the next scan", path, err),
+	})
 }
 
 func (collector *collector) add(root string, entry fs.DirEntry) error {
@@ -171,28 +191,8 @@ func (collector *collector) add(root string, entry fs.DirEntry) error {
 		return nil
 	}
 
-	slugKey := strings.ToLower(baseSlug)
-	collector.slugUses[slugKey]++
-	slug := baseSlug
-	if use := collector.slugUses[slugKey]; use > 1 {
-		slug = fmt.Sprintf("%s-%d", baseSlug, use)
-		collector.result.Warnings = append(collector.result.Warnings, Warning{
-			Code: "slug_collision",
-			Path: fullPath,
-			Message: fmt.Sprintf(
-				"Apps at %s and %s share the address %q; the later app is available as %q",
-				collector.slugOwners[slugKey],
-				fullPath,
-				baseSlug,
-				slug,
-			),
-		})
-	} else {
-		collector.slugOwners[slugKey] = fullPath
-	}
-
 	application := app.App{
-		Slug:       slug,
+		Slug:       baseSlug,
 		Name:       displayName(entry.Name()),
 		Path:       fullPath,
 		Kind:       app.KindStatic,
@@ -275,6 +275,22 @@ func (collector *collector) add(root string, entry fs.DirEntry) error {
 		if err != nil {
 			return fmt.Errorf("find databases in app %q: %w", fullPath, err)
 		}
+	}
+	// Failed inspection never claims an address or displaces a healthy site.
+	slugKey := strings.ToLower(baseSlug)
+	collector.slugUses[slugKey]++
+	if use := collector.slugUses[slugKey]; use > 1 {
+		application.Slug = fmt.Sprintf("%s-%d", baseSlug, use)
+		collector.result.Warnings = append(collector.result.Warnings, Warning{
+			Code: "slug_collision",
+			Path: fullPath,
+			Message: fmt.Sprintf(
+				"Apps at %s and %s share the address %q; the later app is available as %q",
+				collector.slugOwners[slugKey], fullPath, baseSlug, application.Slug,
+			),
+		})
+	} else {
+		collector.slugOwners[slugKey] = fullPath
 	}
 	collector.result.Apps = append(collector.result.Apps, application)
 	return nil

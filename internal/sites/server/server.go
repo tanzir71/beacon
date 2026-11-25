@@ -362,6 +362,9 @@ func (server *Server) Restart(slug string) error {
 func (server *Server) UpdateConfiguration(scannerOptions scanner.Options, title, theme, pinToRoot string, firstPort, lastPort int) error {
 	server.reconcileMu.Lock()
 	defer server.reconcileMu.Unlock()
+	if err := validateNewRegistrations(server.options.Scanner.Registered, scannerOptions.Registered); err != nil {
+		return err
+	}
 	previousScanner := server.options.Scanner
 	previousTitle := server.options.DashboardTitle
 	previousTheme := server.options.DashboardTheme
@@ -380,6 +383,42 @@ func (server *Server) UpdateConfiguration(scannerOptions scanner.Options, title,
 		server.liveConfig.Store(&liveServerConfig{pinToRoot: previousPin})
 		server.supervisor.SetPortRange(previousFirst, previousLast)
 		return err
+	}
+	return nil
+}
+
+// Existing registrations can disappear between scans. A newly requested one
+// must be inspectable before it can replace the last good configuration.
+func validateNewRegistrations(previous, next []string) error {
+	known := make(map[string]struct{}, len(previous))
+	for _, path := range previous {
+		absolute, err := filepath.Abs(path)
+		if err != nil {
+			return err
+		}
+		known[absolute] = struct{}{}
+	}
+	var added []string
+	for _, path := range next {
+		absolute, err := filepath.Abs(path)
+		if err != nil {
+			return err
+		}
+		if _, exists := known[absolute]; !exists {
+			added = append(added, absolute)
+		}
+	}
+	if len(added) == 0 {
+		return nil
+	}
+	result, err := scanner.Scan(scanner.Options{Registered: added})
+	if err != nil {
+		return err
+	}
+	for _, warning := range result.Warnings {
+		if warning.Code == "registered_unavailable" || warning.Code == "site_unavailable" {
+			return fmt.Errorf("register site: %s", warning.Message)
+		}
 	}
 	return nil
 }

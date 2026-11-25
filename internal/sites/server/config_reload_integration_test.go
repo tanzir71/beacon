@@ -44,6 +44,66 @@ func TestHotConfigurationRebuildsAppsAndKeepsLastGoodSnapshot(t *testing.T) {
 	assertReloadBody(t, server, "/_beacon/", "<title>After</title>")
 }
 
+func TestHotConfigurationKeepsExistingUnavailableRegistrationIsolated(t *testing.T) {
+	root, replacementRoot, registeredRoot := t.TempDir(), t.TempDir(), t.TempDir()
+	writeReloadApp(t, root, "first", "first app")
+	writeReloadApp(t, replacementRoot, "second", "second app")
+	writeReloadApp(t, registeredRoot, "registered", "registered app")
+	registered := filepath.Join(registeredRoot, "registered")
+	server, err := beaconr.New(scanner.Options{Roots: []string{root}, Registered: []string{registered}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = server.Close() })
+	if err := os.Remove(filepath.Join(registered, "index.html")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(registered); err != nil {
+		t.Fatal(err)
+	}
+	if err := server.UpdateConfiguration(scanner.Options{Roots: []string{replacementRoot}, Registered: []string{registered}}, "After", "dark", "", 7500, 7600); err != nil {
+		t.Fatalf("existing unavailable registration blocked healthy configuration: %v", err)
+	}
+	assertReloadBody(t, server, "/second/", "second app")
+	assertReloadBody(t, server, "/_beacon/", "<title>After</title>")
+	if entries := reloadEntries(t, server); len(entries) != 1 || entries[0].Slug != "second" {
+		t.Fatalf("unavailable registration claimed availability: %+v", entries)
+	}
+	writeReloadApp(t, registeredRoot, "registered", "registered app")
+	if err := server.Reconcile(); err != nil {
+		t.Fatal(err)
+	}
+	assertReloadBody(t, server, "/registered/", "registered app")
+}
+
+func TestHotConfigurationRejectsNewUninspectableRegistration(t *testing.T) {
+	for _, input := range []string{"beacon.json", "package.json"} {
+		t.Run(input, func(t *testing.T) {
+			root, registeredRoot := t.TempDir(), t.TempDir()
+			writeReloadApp(t, root, "healthy", "healthy app")
+			writeReloadApp(t, registeredRoot, "broken", "must stay unavailable")
+			registered := filepath.Join(registeredRoot, "broken")
+			if input == "package.json" {
+				if err := os.WriteFile(filepath.Join(registered, input), []byte(`{"scripts":`), 0600); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.Mkdir(filepath.Join(registered, input), 0700); err != nil {
+				t.Fatal(err)
+			}
+			server, err := beaconr.NewWithOptions(beaconr.Options{Scanner: scanner.Options{Roots: []string{root}}, DashboardTitle: "Before"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = server.Close() })
+			if err := server.UpdateConfiguration(scanner.Options{Registered: []string{registered}}, "Broken", "light", "", 7700, 7800); err == nil {
+				t.Fatal("new uninspectable registration replaced the last good configuration")
+			}
+			assertReloadBody(t, server, "/healthy/", "healthy app")
+			assertReloadBody(t, server, "/_beacon/", "<title>Before</title>")
+		})
+	}
+}
+
 func writeReloadApp(t *testing.T, root, name, body string) {
 	t.Helper()
 	appRoot := filepath.Join(root, name)

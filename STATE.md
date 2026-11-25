@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 15
+**Iterations completed:** 16
 
 ## Milestone Progress
 
@@ -658,6 +658,37 @@
   changed. The product-identifier criterion now has direct source/runtime/state
   evidence. U1 and the complete CLI/I1-I5 acceptance are still incomplete.
 
+### 16: Isolate Site Inspection Failures Without Accepting Bad Registrations
+
+- Re-read STATE at `9c3d7d6`; the full isolated Linux baseline gate exited 0.
+  New scanner regressions failed on unreadable manifest/Procfile inputs, invalid
+  package JSON and missing registrations; the actual Runtime regression could
+  not publish healthy sites before repair.
+- Scans now skip only the uninspectable site, root or registered path and retain
+  an operator warning with its real location and cause. A non-directory root
+  is diagnosed consistently on Windows and Linux. Source inputs remain read-only;
+  registrations stay configured so they can return on a later scan.
+- A site claims its slug only after successful inspection. A broken earlier
+  entry cannot rename a healthy same-named site or invent a collision warning.
+  Repair restores the normal ordered collision behavior.
+- The first full gate exposed the existing atomic hot-configuration assertion:
+  a newly requested missing registration must not replace the last good state.
+  Kept that test unchanged and added tests for new uninspectable registrations
+  versus existing registrations that disappear. Preflight only new registrations
+  before changing configuration; existing missing inputs remain isolated.
+- Runtime tests cover actual routes and the UI index, truthful status warnings,
+  no exposure of uninspected sites, zero Sites failures/restarts, unchanged bad
+  input bytes, owner repair and registration recovery. A later bad update removes
+  its previous route while another newly added site and healthy neighbors work.
+- Focused native race tests pass for scanner, Runtime and hot reload. Lint first
+  rejected a test file read; the assertion now reads through a confined os.Root.
+  Final full isolated Linux gate exited 0: full lint, all race tests (Runtime
+  1.448s, Sites/server 9.007s), version injection, three zero-CGO targets, optional
+  tray and shipped scan. No checks, deadlines or scheduling flags changed.
+- U1/I1-I5 and native timing acceptance remain open. The native watch constructor
+  can still fail globally on an unreadable root/tree; that separate I4 path is
+  next. No dependencies, remote source, Actions, pushes, tags or releases changed.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -682,9 +713,9 @@
 
 ## Next Target
 
-Verify I4 through the application when site detection fails or an explicitly
-registered folder disappears: the scanner currently returns those errors for
-the whole scan. Keep valid sites answering and make unavailable entries honest.
+Verify I4 when a configured root or site tree cannot be watched: scanner errors
+are now isolated, but native-watch setup can still abort Sites as a whole.
+Keep healthy roots watched and make degraded watching observable and recoverable.
 Remaining CLI workflows need their actual services before the whole CLI
 criterion can be ticked.
 Then finish B0 and B1 acceptance in ladder order. Keep the native timing blocker
