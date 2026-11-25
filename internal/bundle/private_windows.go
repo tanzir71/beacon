@@ -3,10 +3,11 @@
 package bundle
 
 import (
-	"errors"
 	"os"
 	"syscall"
 	"unsafe"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 var (
@@ -80,11 +81,11 @@ func checkPrivateDir(name string, _ os.FileInfo) error {
 	}
 	defer func() { _, _ = syscall.LocalFree(syscall.Handle(uintptr(unsafe.Pointer(text)))) }() // #nosec G103 -- Free only the UTF16 allocation returned by the successful Windows ABI call above.
 	if size == 0 || size > 4096 {
-		return errors.New("bundle: invalid directory security descriptor")
+		return i18n.Errorf("bundle.errorBundleInvalidDirectorySecurityDescriptor")
 	}
 	got := syscall.UTF16ToString(unsafe.Slice(text, int(size))) // #nosec G103 -- Windows returned this live allocation and size; size checked to be in 1..4096 above.
 	if got != want {
-		return errors.New("bundle: cache directory must have protected current-user-only inheritable DACL")
+		return i18n.Errorf("bundle.errorBundleCacheDirectoryMustHaveProtectedCurrentUserOnlyInheritableDACL")
 	}
 	return nil
 }

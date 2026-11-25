@@ -14,11 +14,12 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/sites/app"
 )
 
 // ErrUnsafePath means a request tried to escape or reinterpret the app root.
-var ErrUnsafePath = errors.New("requested path is outside the app root")
+var ErrUnsafePath = i18n.Errorf("static.errorRequestedPathIsOutsideTheAppRoot")
 
 type handler struct {
 	application app.App
@@ -35,47 +36,47 @@ func New(application app.App) http.Handler {
 func Resolve(root, requestedPath string) (string, error) {
 	decoded, err := url.PathUnescape(requestedPath)
 	if err != nil {
-		return "", fmt.Errorf("%w: invalid URL escaping", ErrUnsafePath)
+		return "", i18n.Errorf("static.errorInvalidURLEscaping", ErrUnsafePath)
 	}
 	if strings.ContainsRune(decoded, 0) {
-		return "", fmt.Errorf("%w: zero byte", ErrUnsafePath)
+		return "", i18n.Errorf("static.errorZeroByte", ErrUnsafePath)
 	}
 
 	normalized := strings.ReplaceAll(decoded, `\`, "/")
 	if filesystemAbsolute(decoded, normalized) {
-		return "", fmt.Errorf("%w: absolute path", ErrUnsafePath)
+		return "", i18n.Errorf("static.errorAbsolutePath", ErrUnsafePath)
 	}
 	cleaned := path.Clean(normalized)
 	if cleaned == "." {
 		cleaned = ""
 	}
 	if cleaned == ".." || strings.HasPrefix(cleaned, "../") {
-		return "", fmt.Errorf("%w: parent traversal", ErrUnsafePath)
+		return "", i18n.Errorf("static.errorParentTraversal", ErrUnsafePath)
 	}
 
 	rootAbsolute, err := filepath.Abs(root)
 	if err != nil {
-		return "", fmt.Errorf("resolve app root: %w", err)
+		return "", i18n.Errorf("static.errorResolveAppRoot", err)
 	}
 	rootResolved, err := filepath.EvalSymlinks(rootAbsolute)
 	if err != nil {
-		return "", fmt.Errorf("resolve app root symlinks: %w", err)
+		return "", i18n.Errorf("static.errorResolveAppRootSymlinks", err)
 	}
 	candidate := filepath.Join(rootAbsolute, filepath.FromSlash(cleaned))
 	candidateAbsolute, err := filepath.Abs(candidate)
 	if err != nil {
-		return "", fmt.Errorf("resolve requested path: %w", err)
+		return "", i18n.Errorf("static.errorResolveRequestedPath", err)
 	}
 	if !within(rootAbsolute, candidateAbsolute) {
-		return "", fmt.Errorf("%w: lexical escape", ErrUnsafePath)
+		return "", i18n.Errorf("static.errorLexicalEscape", ErrUnsafePath)
 	}
 
 	candidateResolved, err := resolveThroughExistingAncestor(candidateAbsolute)
 	if err != nil {
-		return "", fmt.Errorf("resolve requested path symlinks: %w", err)
+		return "", i18n.Errorf("static.errorResolveRequestedPathSymlinks", err)
 	}
 	if !within(rootResolved, candidateResolved) {
-		return "", fmt.Errorf("%w: symlink escape", ErrUnsafePath)
+		return "", i18n.Errorf("static.errorSymlinkEscape", ErrUnsafePath)
 	}
 	return candidateResolved, nil
 }
@@ -180,13 +181,18 @@ func (server *handler) serveLooseFile(response http.ResponseWriter, request *htt
 }
 
 func serveNotFound(response http.ResponseWriter, request *http.Request) {
-	const content = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>App not found · Beacon</title><body><main><h1>Beacon could not find that app or file.</h1><p>Check the address, or return to <a href="/">your apps</a>.</p></main></body></html>`
+	locale := i18n.Select(request)
 	response.Header().Set("Content-Type", "text/html; charset=utf-8")
+	response.Header().Set("Content-Language", i18n.Language(locale))
+	response.Header().Set("Vary", "Accept-Language")
 	response.WriteHeader(http.StatusNotFound)
 	if request.Method == http.MethodHead {
 		return
 	}
-	_, _ = io.WriteString(response, content)
+	_, _ = fmt.Fprintf(response, staticPageHead+`<title>%s</title><main><h1>%s</h1><p>%s<a href="/">%s</a>%s</p></main></html>`,
+		html.EscapeString(i18n.Language(locale)), html.EscapeString(i18n.Text(locale, "static.notFoundTitle")),
+		html.EscapeString(i18n.Text(locale, "static.notFoundHeading")), html.EscapeString(i18n.Text(locale, "static.notFoundBefore")),
+		html.EscapeString(i18n.Text(locale, "static.notFoundApps")), html.EscapeString(i18n.Text(locale, "static.notFoundAfter")))
 }
 
 func serveFile(response http.ResponseWriter, request *http.Request, info os.FileInfo, file *os.File) {
@@ -213,10 +219,12 @@ func matchesETag(condition, etag string) bool {
 	return false
 }
 
+const staticPageHead = `<!doctype html><html lang="%s"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><style>body{margin:1.5rem;font:1rem/1.5 system-ui,sans-serif}main{max-width:44rem;overflow-wrap:anywhere}a{color:inherit}</style>`
+
 func serveDirectory(response http.ResponseWriter, request *http.Request, directory *os.File) {
 	entries, err := directory.ReadDir(-1)
 	if err != nil {
-		http.Error(response, "Beacon could not read this directory.", http.StatusInternalServerError)
+		http.Error(response, i18n.Text(i18n.Select(request), "static.httpDirectoryFailed"), http.StatusInternalServerError)
 		return
 	}
 	sort.Slice(entries, func(first, second int) bool {
@@ -224,8 +232,9 @@ func serveDirectory(response http.ResponseWriter, request *http.Request, directo
 	})
 
 	var body strings.Builder
-	body.WriteString("<!doctype html><meta charset=\"utf-8\"><title>Directory listing</title>")
-	body.WriteString("<h1>Directory listing</h1><ul>")
+	locale := i18n.Select(request)
+	title := html.EscapeString(i18n.Text(locale, "static.directoryTitle"))
+	_, _ = fmt.Fprintf(&body, staticPageHead+"<title>%s</title><main><h1>%s</h1><ul>", html.EscapeString(i18n.Language(locale)), title, title)
 	for _, entry := range entries {
 		name := entry.Name()
 		href := url.PathEscape(name)
@@ -233,10 +242,12 @@ func serveDirectory(response http.ResponseWriter, request *http.Request, directo
 			name += "/"
 			href += "/"
 		}
-		_, _ = fmt.Fprintf(&body, `<li><a href="%s">%s</a></li>`, href, html.EscapeString(name))
+		_, _ = fmt.Fprintf(&body, `<li><a href="%s">%s</a></li>`, html.EscapeString(href), html.EscapeString(name))
 	}
-	body.WriteString("</ul>")
+	body.WriteString("</ul></main></html>")
 	response.Header().Set("Content-Type", "text/html; charset=utf-8")
+	response.Header().Set("Content-Language", i18n.Language(locale))
+	response.Header().Set("Vary", "Accept-Language")
 	response.Header().Set("X-Content-Type-Options", "nosniff")
 	if request.Method == http.MethodHead {
 		response.WriteHeader(http.StatusOK)

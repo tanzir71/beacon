@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
-**Iterations completed:** 42
+**Iterations completed:** 43
 
 ## Milestone Progress
 
@@ -2014,6 +2014,54 @@
   acceptance, other owned diagnostics, human read-aloud and milestone/field/
   release gaps stay open. Local main only; no PR, Actions, push, tag or publication.
 
+### 43: Localized Transport, Message, Bundle, SQLite and Static Copy
+
+- Started clean at `38fc93c`; full isolated Linux baseline gate exited 0.
+  Previous native whole-suite/port acceptance limitations remain open and were
+  not retried unchanged. Whole fixtures continued sequentially.
+- Invalid message, rejected bundle cache, SQLite and generated-page tests failed
+  first on English diagnostics. Moved 128 existing error formats in ten owned
+  files; added 142 matching entries (transport 27, message 37, bundle 49,
+  storage 11, static 18), totaling 1163 per locale. Default English, printf
+  verbs/order, wrapped/grouped causes and sentinel identities remain intact.
+  Source/arity guards include all new producers and platform-tagged files.
+- Human HTTP failures localize at the boundary; NIP-01/NIP-11 protocol defaults
+  stay English. A real Banglish-requested NIP-11 response retains its relay name;
+  filter rejection text/prefixes remain unchanged. SDK trees, signed content,
+  wire records, crypto, validation limits, private-directory/ACL checks, dial,
+  relay-access, delivery/ACK/retry and publication policies are unchanged.
+- Transport size rejection preserves ErrTooLarge with zero dials. SQLite
+  missing-file errors retain os.ErrNotExist and literal percent/braces/Bengali
+  path data. Actual database API failures retain 422 and raw driver detail
+  without changing invalid bytes or creating sidecars. A rejected signed-bundle
+  cache stays untouched and acquires no new content.
+- Generated static pages now localize with language/Vary metadata, viewport,
+  wrapping and system themes, preserving statuses, empty HEAD, ordinary files,
+  ETags, listing opt-in and containment. A parsed filename-link regression failed
+  first when raw&copy.txt became raw©.txt and returned 404; escaping the href
+  attribute restores the original file. No file mutation is introduced.
+- Actual Go-rendered status/static pages pass both languages/themes and 320px
+  layout. Dark directory links initially failed axe contrast; inheriting the
+  foreground fixes this while retaining underlines. All stable pages pass axe
+  AA; starting keeps its real refresh. Inspected artifacts remain in
+  `C:\Users\tanzir\AppData\Local\Temp\kilo\beacon-diagnostics43-browser`.
+- Full native lint: 0 issues. Affected native races passed command 12.387s,
+  app 6.596s, links 67.667s, events 23.580s, bundle 8.790s, SQLite 1.577s,
+  static 1.565s, UI 3.203s, dashboard 3.342s, i18n 3.287s, scripts 2.620s and
+  demo 1.699s. These scoped results do not close native whole-suite acceptance.
+- Final full isolated Linux gate exited 0: lint 0 issues; complete races
+  (command 10.648s, app 4.198s, bundle 8.639s, events 21.157s, i18n 1.799s,
+  links 63.296s, server 11.997s, SQLite 1.095s, static 1.088s, dashboard
+  2.215s, scripts 1.951s), version injection, three zero-CGO builds, optional
+  tray and shipped scan. Initial UI budgets retain their original bounds.
+  Validated tree: `ee20375692212b180573c83e00e6f3b5452132c7`. All handles were
+  terminal before the two exit-0/no-OOM containers and their internal network
+  were removed; shared cache/artifacts and unrelated containers remain.
+- ADR-042 and API/contribution docs record scope and compatibility. No previous
+  assertion, bound, deadline or scheduling changed. Other owned copy, native,
+  human read-aloud and milestone/field/release gaps remain. Local main commit
+  only: no PR, Actions, push, tag, publication or remote configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -2055,6 +2103,9 @@
 - Service errors and cached detection explanations render at their language
   boundary; command status pages escape diagnostics, and unchanged sharing rows
   retain keyboard focus during refresh (ADR-041).
+- Owned transport/message/bundle/SQLite/static failures retain language bindings;
+  relay protocol defaults stay stable, and generated-page links preserve literal
+  filenames and accessible contrast (ADR-042).
 
 ## Open Human Work
 
@@ -2073,9 +2124,11 @@
 
 ## Next Target
 
-Continue U1/B1 application acceptance: finish remaining owned links/events/bundle,
-database-browse and static-response diagnostics. Preserve upstream SDK/OS output
-as raw data. Service failures and detection explanations now retain language
+Continue U1/B1 application acceptance: audit and finish remaining owned copy in
+access control, startup/launch/update and site watcher/port response paths.
+Preserve upstream SDK/OS output as raw data. Transport/message/bundle/SQLite/static
+diagnostics now retain selected copy while protocol defaults and validation
+policies stay intact. Service failures and detection explanations retain language
 bindings through snapshots, publication/cache, API/doctor and status pages;
 unchanged sharing refreshes retain focus. Config/state/identity and inspection
 errors retain bindings through commands, watcher, registration, doctor and

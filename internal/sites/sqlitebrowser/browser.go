@@ -4,7 +4,6 @@ package sqlitebrowser
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -12,6 +11,8 @@ import (
 	"strings"
 
 	_ "modernc.org/sqlite" // Register the handover-selected pure-Go database/sql driver.
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 const rowLimit = 100
@@ -34,40 +35,40 @@ type Table struct {
 func Browse(ctx context.Context, path string) (Snapshot, error) {
 	absolute, err := filepath.Abs(path)
 	if err != nil {
-		return Snapshot{}, fmt.Errorf("resolve SQLite database: %w", err)
+		return Snapshot{}, i18n.Errorf("storage.errorResolveSQLiteDatabase", err)
 	}
 	info, err := os.Stat(absolute)
 	if err != nil {
-		return Snapshot{}, fmt.Errorf("inspect SQLite database: %w", err)
+		return Snapshot{}, i18n.Errorf("storage.errorInspectSQLiteDatabase", err)
 	}
 	if !info.Mode().IsRegular() {
-		return Snapshot{}, fmt.Errorf("SQLite database is not a regular file")
+		return Snapshot{}, i18n.Errorf("storage.errorSQLiteDatabaseIsNotARegularFile")
 	}
 	database, err := sql.Open("sqlite", readOnlyDSN(absolute))
 	if err != nil {
-		return Snapshot{}, fmt.Errorf("open SQLite database: %w", err)
+		return Snapshot{}, i18n.Errorf("storage.errorOpenSQLiteDatabase", err)
 	}
 	database.SetMaxOpenConns(1)
 	defer func() { _ = database.Close() }()
 
 	tableRows, err := database.QueryContext(ctx, `SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
 	if err != nil {
-		return Snapshot{}, fmt.Errorf("list SQLite tables: %w", err)
+		return Snapshot{}, i18n.Errorf("storage.errorListSQLiteTables", err)
 	}
 	var names []string
 	for tableRows.Next() {
 		var name string
 		if err := tableRows.Scan(&name); err != nil {
 			_ = tableRows.Close()
-			return Snapshot{}, fmt.Errorf("read SQLite table name: %w", err)
+			return Snapshot{}, i18n.Errorf("storage.errorReadSQLiteTableName", err)
 		}
 		names = append(names, name)
 	}
 	if err := tableRows.Close(); err != nil {
-		return Snapshot{}, fmt.Errorf("close SQLite table list: %w", err)
+		return Snapshot{}, i18n.Errorf("storage.errorCloseSQLiteTableList", err)
 	}
 	if err := tableRows.Err(); err != nil {
-		return Snapshot{}, fmt.Errorf("list SQLite tables: %w", err)
+		return Snapshot{}, i18n.Errorf("storage.errorListSQLiteTables", err)
 	}
 
 	snapshot := Snapshot{Path: absolute, Tables: make([]Table, 0, len(names))}
@@ -85,12 +86,12 @@ func readTable(ctx context.Context, database *sql.DB, name string) (Table, error
 	quoted := `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
 	rows, err := database.QueryContext(ctx, `SELECT * FROM `+quoted+` LIMIT 100`) // #nosec G202 -- identifier is quoted from sqlite_schema, and LIMIT is constant.
 	if err != nil {
-		return Table{}, fmt.Errorf("read SQLite table %q: %w", name, err)
+		return Table{}, i18n.Errorf("storage.errorReadSQLiteTable", name, err)
 	}
 	defer func() { _ = rows.Close() }()
 	columns, err := rows.Columns()
 	if err != nil {
-		return Table{}, fmt.Errorf("read SQLite columns for %q: %w", name, err)
+		return Table{}, i18n.Errorf("storage.errorReadSQLiteColumnsFor", name, err)
 	}
 	table := Table{Name: name, Columns: columns, Rows: make([][]any, 0, rowLimit)}
 	for rows.Next() {
@@ -100,7 +101,7 @@ func readTable(ctx context.Context, database *sql.DB, name string) (Table, error
 			destinations[index] = &values[index]
 		}
 		if err := rows.Scan(destinations...); err != nil {
-			return Table{}, fmt.Errorf("read SQLite row from %q: %w", name, err)
+			return Table{}, i18n.Errorf("storage.errorReadSQLiteRowFrom", name, err)
 		}
 		for index, value := range values {
 			if binary, ok := value.([]byte); ok {
@@ -110,7 +111,7 @@ func readTable(ctx context.Context, database *sql.DB, name string) (Table, error
 		table.Rows = append(table.Rows, values)
 	}
 	if err := rows.Err(); err != nil {
-		return Table{}, fmt.Errorf("read SQLite rows from %q: %w", name, err)
+		return Table{}, i18n.Errorf("storage.errorReadSQLiteRowsFrom", name, err)
 	}
 	return table, nil
 }

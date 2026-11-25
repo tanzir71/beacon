@@ -162,6 +162,13 @@ It uses the existing Playwright/axe environment overrides and the installed Go
 race toolchain. Stable pages run axe; the starting page keeps its real refresh.
 Optional screenshots use `BEACON_SCREENSHOTS`, as in the shell browser check.
 
+Owned LAN, message/relay, bundle, SQLite and static diagnostics use `transport.`,
+`message.`, `bundle.`, `storage.` and `static.`. Keep protocol/wire output at its
+explicit English default while HTTP/CLI/report presentation selects its language.
+Do not rewrite upstream SDK diagnostics or cryptographic/data formats. The same
+actual-renderer browser command above now includes generated static pages. See
+[ADR-042](docs/adr/042-localized-transport-message-bundle-and-static-copy.md).
+
 After changing `assets/favicon.svg`, run `make landing-icons` with the existing
 Playwright toolchain and Python Pillow to regenerate the 16/32/48px ICO. Normal
 `make landing` copies the checked-in icon into both publication trees and their

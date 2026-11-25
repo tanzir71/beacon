@@ -2,7 +2,6 @@ package links
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -13,6 +12,7 @@ import (
 	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/libp2p/go-libp2p/core/peer"
 	ma "github.com/multiformats/go-multiaddr"
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // Fixed B1 limits. These are LAN-only, not the later WAN traffic policy.
@@ -42,7 +42,7 @@ const (
 	discoveryInputsPerSecond = 64
 )
 
-var errLANOnly = errors.New("links: only direct on-link IP addresses are permitted")
+var errLANOnly = i18n.Errorf("transport.errorLinksOnlyDirectOnLinkIPAddressesArePermitted")
 
 type lanGater struct {
 	prefixes          []netip.Prefix
@@ -98,7 +98,7 @@ func interfacePolicy() (*lanGater, []ma.Multiaddr, error) {
 		}
 	}
 	if len(listen) == 0 {
-		return nil, nil, errors.New("links: no usable local interface")
+		return nil, nil, i18n.Errorf("transport.errorLinksNoUsableLocalInterface")
 	}
 	return g, listen, nil
 }

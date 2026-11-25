@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,6 +19,7 @@ import (
 	"fiatjaf.com/nostr"
 	"fiatjaf.com/nostr/nip17"
 	"fiatjaf.com/nostr/nip59"
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
 	_ "modernc.org/sqlite" // Register the service-owned pure-Go SQLite driver.
 )
@@ -37,14 +37,14 @@ const (
 
 var (
 	// ErrUnavailable means Run has not published a usable message store.
-	ErrUnavailable = errors.New("messages are not ready; please try again shortly")
+	ErrUnavailable = i18n.Errorf("message.errorMessagesAreNotReadyPleaseTryAgainShortly")
 	// ErrBusy means the bounded operation queue is full.
-	ErrBusy = errors.New("messages are busy; please try again shortly")
+	ErrBusy = i18n.Errorf("message.errorMessagesAreBusyPleaseTryAgainShortly")
 	// ErrStore means local encrypted data did not authenticate or validate.
-	ErrStore = errors.New("the message store could not be verified with this identity")
+	ErrStore = i18n.Errorf("message.errorTheMessageStoreCouldNotBeVerifiedWithThisIdentity")
 	// ErrNoPath means no allowed route is currently available, not rejection.
 	// Deliver may wrap it; these attempts do not exhaust the failure budget.
-	ErrNoPath = errors.New("no delivery path is available; your message is queued")
+	ErrNoPath = i18n.Errorf("message.errorNoDeliveryPathIsAvailableYourMessageIsQueued")
 )
 
 // Message is a canonical private rumor and its locally evidenced delivery state.
@@ -98,7 +98,7 @@ func (s *Service) Ready() bool {
 // Overlapping invocations are rejected, including during cancellation cleanup.
 func (s *Service) Run(ctx context.Context) (runErr error) {
 	if !s.runMu.TryLock() {
-		return errors.New("messages are already running")
+		return i18n.Errorf("message.errorMessagesAreAlreadyRunning")
 	}
 	defer s.runMu.Unlock()
 	ctx, cancel := context.WithCancel(ctx)
@@ -107,17 +107,17 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 		return nil
 	}
 	if s.options.Identity == nil || s.options.Identity.Signer() == nil || s.options.DatabasePath == "" || strings.HasPrefix(s.options.DatabasePath, "file:") || s.options.DatabasePath == ":memory:" {
-		return errors.New("messages need an identity and a local database file path")
+		return i18n.Errorf("message.errorMessagesNeedAnIdentityAndALocalDatabaseFilePath")
 	}
 	if err := os.MkdirAll(filepath.Dir(s.options.DatabasePath), 0700); err != nil {
-		return fmt.Errorf("create message directory: %w", err)
+		return i18n.Errorf("message.errorCreateMessageDirectory", err)
 	}
 	db, err := sql.Open("sqlite", s.options.DatabasePath)
 	if err != nil {
-		return fmt.Errorf("open message store: %w", err)
+		return i18n.Errorf("message.errorOpenMessageStore", err)
 	}
 	db.SetMaxOpenConns(1)
-	defer func() { runErr = errors.Join(runErr, db.Close()) }()
+	defer func() { runErr = i18n.Join(runErr, db.Close()) }()
 	if err := s.initialize(ctx, db); err != nil {
 		return err
 	}
@@ -209,7 +209,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		created INTEGER NOT NULL, author TEXT NOT NULL, payload BLOB NOT NULL);
 		CREATE INDEX IF NOT EXISTS giftwraps_recipient ON giftwraps(recipient,created DESC,id DESC);`)
 	if err != nil {
-		return fmt.Errorf("initialize message store: %w", err)
+		return i18n.Errorf("message.errorInitializeMessageStore", err)
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -290,10 +290,10 @@ func validBody(body string) bool {
 func (s *Service) Send(ctx context.Context, recipientNostrHex, body string) (Message, error) {
 	peer, err := nostr.PubKeyFromHex(recipientNostrHex)
 	if err != nil {
-		return Message{}, errors.New("choose a valid recipient public key")
+		return Message{}, i18n.Errorf("message.errorChooseAValidRecipientPublicKey")
 	}
 	if !validBody(body) {
-		return Message{}, errors.New("write a message of up to 4096 UTF-8 bytes")
+		return Message{}, i18n.Errorf("message.errorWriteAMessageOfUpTo4096UTF8Bytes")
 	}
 	a, ctx, release, err := s.acquire(ctx)
 	if err != nil {
@@ -306,7 +306,7 @@ func (s *Service) Send(ctx context.Context, recipientNostrHex, body string) (Mes
 	}
 	toUs, toThem, err := nip17.PrepareMessage(ctx, body, nostr.Tags{{"nonce", hex.EncodeToString(nonce[:])}}, s.options.Identity.Signer(), peer, nil)
 	if err != nil {
-		return Message{}, errors.New("the message could not be encrypted")
+		return Message{}, i18n.Errorf("message.errorTheMessageCouldNotBeEncrypted")
 	}
 	rumor, err := s.unwrap(ctx, toUs)
 	if err != nil {
@@ -342,13 +342,13 @@ func hasRecipient(tags nostr.Tags, pub nostr.PubKey) bool {
 
 func (s *Service) unwrap(ctx context.Context, wrap nostr.Event) (nostr.Event, error) {
 	if wrap.Kind != nostr.KindGiftWrap || wrap.ID != wrap.GetID() || !wrap.VerifySignature() || !hasRecipient(wrap.Tags, s.options.Identity.NostrPublicKey()) {
-		return nostr.Event{}, errors.New("the encrypted message is invalid or addressed to someone else")
+		return nostr.Event{}, i18n.Errorf("message.errorTheEncryptedMessageIsInvalidOrAddressedToSomeoneElse")
 	}
 	stage := 0
 	return nip59.GiftUnwrap(wrap, func(pub nostr.PubKey, ciphertext string) (string, error) {
 		plain, err := s.options.Identity.Signer().Decrypt(ctx, ciphertext, pub)
 		if err != nil {
-			return "", errors.New("the encrypted message could not be verified")
+			return "", i18n.Errorf("message.errorTheEncryptedMessageCouldNotBeVerified")
 		}
 		var event nostr.Event
 		if err := json.Unmarshal([]byte(plain), &event); err != nil {
@@ -356,12 +356,12 @@ func (s *Service) unwrap(ctx context.Context, wrap nostr.Event) (nostr.Event, er
 		}
 		if stage == 0 {
 			if event.Kind != nostr.KindSeal || event.ID != event.GetID() || len(event.Tags) != 0 {
-				return "", errors.New("the message seal is invalid")
+				return "", i18n.Errorf("message.errorTheMessageSealIsInvalid")
 			}
 		} else {
 			// The SDK normalizes these fields; reject mismatches before it does.
 			if event.PubKey != pub || event.ID != event.GetID() || event.Sig != [64]byte{} || event.Kind != nostr.KindDirectMessage || !validBody(event.Content) {
-				return "", errors.New("the message author or content is invalid")
+				return "", i18n.Errorf("message.errorTheMessageAuthorOrContentIsInvalid")
 			}
 		}
 		stage++
@@ -374,7 +374,7 @@ func (s *Service) unwrap(ctx context.Context, wrap nostr.Event) (nostr.Event, er
 func (s *Service) Receive(ctx context.Context, authenticatedSenderNostrHex string, payload []byte) error {
 	sender, err := nostr.PubKeyFromHex(authenticatedSenderNostrHex)
 	if err != nil {
-		return errors.New("the sender public key is invalid")
+		return i18n.Errorf("message.errorTheSenderPublicKeyIsInvalid")
 	}
 	_, err = s.receiveWrapped(ctx, &sender, payload, nil)
 	return err
@@ -389,7 +389,7 @@ func (s *Service) ReceiveWrapped(ctx context.Context, payload []byte) error {
 
 func (s *Service) receiveWrapped(ctx context.Context, sender *nostr.PubKey, payload []byte, expected *invocation) (bool, error) {
 	if len(payload) == 0 || len(payload) > MaxPayloadBytes {
-		return false, errors.New("the encrypted message is too large or empty")
+		return false, i18n.Errorf("message.errorTheEncryptedMessageIsTooLargeOrEmpty")
 	}
 	a, ctx, release, err := s.acquireFor(ctx, expected)
 	if err != nil {
@@ -398,14 +398,14 @@ func (s *Service) receiveWrapped(ctx context.Context, sender *nostr.PubKey, payl
 	defer release()
 	var wrap nostr.Event
 	if err := json.Unmarshal(payload, &wrap); err != nil {
-		return false, errors.New("the encrypted message is not a valid event")
+		return false, i18n.Errorf("message.errorTheEncryptedMessageIsNotAValidEvent")
 	}
 	rumor, err := s.unwrap(ctx, wrap)
 	if err != nil {
 		return false, err
 	}
 	if (sender != nil && rumor.PubKey != *sender) || !hasRecipient(rumor.Tags, s.options.Identity.NostrPublicKey()) {
-		return false, errors.New("the message author or recipient does not match")
+		return false, i18n.Errorf("message.errorTheMessageAuthorOrRecipientDoesNotMatch")
 	}
 	path := ""
 	if sender != nil {
@@ -427,7 +427,7 @@ func (s *Service) receiveWrapped(ctx context.Context, sender *nostr.PubKey, payl
 
 func (s *Service) insert(ctx context.Context, db *sql.DB, m Message, peer string, payload []byte, outgoing bool) (bool, error) {
 	if len(payload) > MaxPayloadBytes {
-		return false, errors.New("the encrypted message is too large")
+		return false, i18n.Errorf("message.errorTheEncryptedMessageIsTooLarge")
 	}
 	record, err := s.encrypt(ctx, m)
 	if err != nil {
@@ -459,7 +459,7 @@ func (s *Service) insert(ctx context.Context, db *sql.DB, m Message, peer string
 		return false, err
 	}
 	if total >= MaxMessages || (outgoing && queued >= MaxQueued) {
-		return false, errors.New("the message store is full; free space before sending more messages")
+		return false, i18n.Errorf("message.errorTheMessageStoreIsFullFreeSpaceBeforeSendingMoreMessages")
 	}
 	_, err = tx.ExecContext(ctx, "INSERT INTO messages(id,peer,created,status,record,wrapped,outgoing) VALUES(?,?,?,?,?,?,?)", m.ID, peer, m.CreatedAt, m.Status, record, payload, outgoing)
 	if err != nil {
@@ -494,7 +494,7 @@ func (s *Service) insertWrap(ctx context.Context, tx *sql.Tx, rumor, recipient s
 		return false, err
 	}
 	if count >= MaxMessages {
-		return false, errors.New("the encrypted event store is full; free space before importing more messages")
+		return false, i18n.Errorf("message.errorTheEncryptedEventStoreIsFullFreeSpaceBeforeImportingMoreMessages")
 	}
 	_, err = tx.ExecContext(ctx, "INSERT INTO giftwraps(id,rumor,recipient,created,author,payload) VALUES(?,?,?,?,?,?)", event.ID.Hex(), rumor, recipient, int64(event.CreatedAt), event.PubKey.Hex(), payload)
 	return err == nil, err
@@ -504,7 +504,7 @@ func (s *Service) insertWrap(ctx context.Context, tx *sql.Tx, rumor, recipient s
 func (s *Service) Messages(ctx context.Context, peerNostrHex string) ([]Message, error) {
 	peer, err := nostr.PubKeyFromHex(peerNostrHex)
 	if err != nil {
-		return nil, errors.New("choose a valid conversation public key")
+		return nil, i18n.Errorf("message.errorChooseAValidConversationPublicKey")
 	}
 	a, ctx, release, err := s.acquire(ctx)
 	if err != nil {

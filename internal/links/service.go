@@ -6,8 +6,6 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/hex"
-	"errors"
-	"fmt"
 	"io"
 	"sort"
 	"sync"
@@ -28,6 +26,7 @@ import (
 	"github.com/libp2p/go-libp2p/p2p/net/swarm"
 	"github.com/libp2p/go-libp2p/p2p/security/noise"
 	ma "github.com/multiformats/go-multiaddr"
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
 )
 
@@ -35,15 +34,15 @@ const deliveryProtocol protocol.ID = "/beacon/lan-events/1.0.0"
 
 var (
 	// ErrNotRunning indicates that Run has not made the service available.
-	ErrNotRunning = errors.New("links: service not running")
+	ErrNotRunning = i18n.Errorf("transport.errorLinksServiceNotRunning")
 	// ErrBusy indicates that bounded request capacity is exhausted.
-	ErrBusy = errors.New("links: request capacity exhausted")
+	ErrBusy = i18n.Errorf("transport.errorLinksRequestCapacityExhausted")
 	// ErrTooLarge indicates a payload larger than MaxPayload.
-	ErrTooLarge = errors.New("links: payload exceeds 256 KiB")
+	ErrTooLarge = i18n.Errorf("transport.errorLinksPayloadExceeds256KiB")
 	// ErrPeerUnavailable indicates missing or mismatched authenticated evidence.
-	ErrPeerUnavailable = errors.New("links: no authenticated LAN peer for recipient")
+	ErrPeerUnavailable = i18n.Errorf("transport.errorLinksNoAuthenticatedLANPeerForRecipient")
 	// ErrRejected indicates a negative recipient ACK, never a successful write.
-	ErrRejected = errors.New("links: recipient did not accept payload")
+	ErrRejected = i18n.Errorf("transport.errorLinksRecipientDidNotAcceptPayload")
 )
 
 // Options binds an installation identity and durable event receiver to links.
@@ -205,29 +204,29 @@ func (s *Service) ConnectLAN(ctx context.Context, peerID string, addresses []str
 		return err
 	}
 	if len(peerID) == 0 || len(peerID) > maxPeerIDLength || len(addresses) == 0 || len(addresses) > maxPublicAddresses {
-		return errors.New("links: introduction requires a peer ID and one to four bounded addresses")
+		return i18n.Errorf("transport.errorLinksIntroductionRequiresAPeerIDAndOneToFourBoundedAddresses")
 	}
 	id, err := peer.Decode(peerID)
 	if err != nil {
-		return fmt.Errorf("links: invalid introduction peer ID: %w", err)
+		return i18n.Errorf("transport.errorLinksInvalidIntroductionPeerID", err)
 	}
 	if id == r.localID {
-		return errors.New("links: cannot introduce own peer ID")
+		return i18n.Errorf("transport.errorLinksCannotIntroduceOwnPeerID")
 	}
 	info := peer.AddrInfo{ID: id}
 	for _, text := range addresses {
 		if len(text) == 0 || len(text) > maxAddressLength {
-			return errors.New("links: introduction address exceeds length bound")
+			return i18n.Errorf("transport.errorLinksIntroductionAddressExceedsLengthBound")
 		}
 		addr, err := ma.NewMultiaddr(text)
 		if err != nil {
-			return fmt.Errorf("links: invalid introduction address: %w", err)
+			return i18n.Errorf("transport.errorLinksInvalidIntroductionAddress", err)
 		}
 		transport, last := ma.SplitLast(addr)
 		if last.Protocol().Code == ma.P_P2P {
 			claimed, err := peer.Decode(last.Value())
 			if err != nil || claimed != id {
-				return errors.New("links: introduction address peer ID mismatch")
+				return i18n.Errorf("transport.errorLinksIntroductionAddressPeerIDMismatch")
 			}
 			addr = transport
 		}
@@ -279,13 +278,13 @@ func (s *Service) Run(ctx context.Context) error {
 	s.mu.Lock()
 	if s.running {
 		s.mu.Unlock()
-		return errors.New("links: already running")
+		return i18n.Errorf("transport.errorLinksAlreadyRunning")
 	}
 	s.running = true
 	s.mu.Unlock()
 	defer func() { s.mu.Lock(); s.running = false; s.mu.Unlock() }()
 	if s.opts.Identity == nil || s.opts.Identity.Libp2pPrivateKey() == nil {
-		return errors.New("links: installation identity required")
+		return i18n.Errorf("transport.errorLinksInstallationIdentityRequired")
 	}
 	if ctx.Err() != nil {
 		return nil
@@ -339,7 +338,7 @@ func (s *Service) Run(ctx context.Context) error {
 	)
 	if err != nil {
 		_ = rm.Close()
-		return fmt.Errorf("links host: %w", err)
+		return i18n.Errorf("transport.errorLinksHost", err)
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	r := &serviceScope{ctx: runCtx, localID: h.ID(), h: h, gater: gater,
@@ -380,7 +379,7 @@ func (s *Service) Run(ctx context.Context) error {
 		}
 		discovery = mdns.NewMdnsService(h, serviceName, r)
 		if err := discovery.Start(); err != nil {
-			return fmt.Errorf("links mDNS: %w", err)
+			return i18n.Errorf("transport.errorLinksMDNS", err)
 		}
 	}
 	if err := s.startDatagrams(r); err != nil {
@@ -660,7 +659,7 @@ func (s *Service) callReceive(ctx context.Context, sender string, payload []byte
 
 func transportNostrKey(key crypto.PubKey) (string, error) {
 	if key == nil || key.Type() != crypto.Secp256k1 {
-		return "", errors.New("links: secp256k1 peer key required")
+		return "", i18n.Errorf("transport.errorLinksSecp256k1PeerKeyRequired")
 	}
 	raw, err := key.Raw()
 	if err != nil {
@@ -683,7 +682,7 @@ func (r *serviceScope) remember(conn network.Conn) (string, error) {
 	}
 	id, err := peer.IDFromPublicKey(conn.RemotePublicKey())
 	if err != nil || id != conn.RemotePeer() {
-		return "", errors.New("links: peer identity mismatch")
+		return "", i18n.Errorf("transport.errorLinksPeerIdentityMismatch")
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()

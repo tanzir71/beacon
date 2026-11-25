@@ -12,7 +12,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path"
@@ -22,6 +21,7 @@ import (
 	"time"
 
 	"fiatjaf.com/nostr"
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
 )
 
@@ -93,18 +93,18 @@ func Export(ctx context.Context, destination string, id *identity.Identity, cont
 		return err
 	}
 	if id == nil || id.Signer() == nil || destination == "" {
-		return errors.New("bundle: identity and destination required")
+		return i18n.Errorf("bundle.errorBundleIdentityAndDestinationRequired")
 	}
 	payloads := make(map[string][]byte)
 	folded := make(map[string]bool)
 	total := int64(0)
 	add := func(name string, data []byte) error {
 		if !safePath(name) || folded[strings.ToLower(name)] || len(payloads) >= MaxFiles-1 || len(data) > MaxFileBytes {
-			return errors.New("bundle: invalid, duplicate, or oversized entry")
+			return i18n.Errorf("bundle.errorBundleInvalidDuplicateOrOversizedEntry")
 		}
 		total += int64(len(data))
 		if total > MaxTotalBytes {
-			return errors.New("bundle: total content too large")
+			return i18n.Errorf("bundle.errorBundleTotalContentTooLarge")
 		}
 		folded[strings.ToLower(name)] = true
 		payloads[name] = data
@@ -125,7 +125,7 @@ func Export(ctx context.Context, destination string, id *identity.Identity, cont
 	slugs := make(map[string]bool)
 	for _, site := range content.Sites {
 		if !safeSlug(site.Slug) || slugs[site.Slug] || len(site.Files) == 0 {
-			return errors.New("bundle: invalid or duplicate site slug or empty site")
+			return i18n.Errorf("bundle.errorBundleInvalidOrDuplicateSiteSlugOrEmptySite")
 		}
 		slugs[site.Slug] = true
 		for name, data := range site.Files {
@@ -133,7 +133,7 @@ func Export(ctx context.Context, destination string, id *identity.Identity, cont
 				return err
 			}
 			if !safePath(name) {
-				return errors.New("bundle: invalid site path")
+				return i18n.Errorf("bundle.errorBundleInvalidSitePath")
 			}
 			if err := add("sites/"+site.Slug+"/"+name, data); err != nil {
 				return err
@@ -141,7 +141,7 @@ func Export(ctx context.Context, destination string, id *identity.Identity, cont
 		}
 	}
 	if len(payloads) == 0 {
-		return errors.New("bundle: empty content")
+		return i18n.Errorf("bundle.errorBundleEmptyContent")
 	}
 	names := make([]string, 0, len(payloads))
 	for name := range payloads {
@@ -161,7 +161,7 @@ func Export(ctx context.Context, destination string, id *identity.Identity, cont
 		created = time.Now()
 	}
 	if created.Unix() < 0 {
-		return errors.New("bundle: invalid snapshot time")
+		return i18n.Errorf("bundle.errorBundleInvalidSnapshotTime")
 	}
 	proof := nostr.Event{Kind: 30078, CreatedAt: nostr.Timestamp(created.Unix()), Tags: nostr.Tags{{"d", manifestDomain}}, Content: string(encoded)}
 	if err := id.Signer().SignEvent(ctx, &proof); err != nil {
@@ -169,7 +169,7 @@ func Export(ctx context.Context, destination string, id *identity.Identity, cont
 	}
 	proofBytes := []byte(proof.String())
 	if len(proofBytes) > maxManifestBytes || total+int64(len(proofBytes)) > MaxTotalBytes {
-		return errors.New("bundle: manifest or total too large")
+		return i18n.Errorf("bundle.errorBundleManifestOrTotalTooLarge")
 	}
 	// Validate our own layout too, including file/directory prefix collisions.
 	if _, err := validateManifest(proofBytes); err != nil {
@@ -211,7 +211,7 @@ func Export(ctx context.Context, destination string, id *identity.Identity, cont
 		return err
 	}
 	if info.Size() > MaxArchiveBytes {
-		return errors.New("bundle: archive too large")
+		return i18n.Errorf("bundle.errorBundleArchiveTooLarge")
 	}
 	if err := f.Close(); err != nil {
 		return err
@@ -233,14 +233,14 @@ func Import(ctx context.Context, archivePath, cacheRoot string) (Result, error) 
 		return zero, err
 	}
 	if archivePath == "" || cacheRoot == "" {
-		return zero, errors.New("bundle: archive and private cache root required")
+		return zero, i18n.Errorf("bundle.errorBundleArchiveAndPrivateCacheRootRequired")
 	}
 	info, err := os.Lstat(archivePath)
 	if err != nil {
 		return zero, err
 	}
 	if !info.Mode().IsRegular() || info.Size() > MaxArchiveBytes {
-		return zero, errors.New("bundle: archive must be bounded regular file")
+		return zero, i18n.Errorf("bundle.errorBundleArchiveMustBeBoundedRegularFile")
 	}
 	f, err := os.Open(archivePath) // #nosec G304 -- Explicit caller-selected archive, Lstat/handle identity checked and read-only.
 	if err != nil {
@@ -252,14 +252,14 @@ func Import(ctx context.Context, archivePath, cacheRoot string) (Result, error) 
 		return zero, err
 	}
 	if !os.SameFile(info, opened) || opened.Size() != info.Size() {
-		return zero, errors.New("bundle: archive changed while opening")
+		return zero, i18n.Errorf("bundle.errorBundleArchiveChangedWhileOpening")
 	}
 	zr, err := zip.NewReader(f, opened.Size())
 	if err != nil {
 		return zero, err
 	}
 	if len(zr.File) == 0 || len(zr.File) > MaxFiles {
-		return zero, errors.New("bundle: invalid entry count")
+		return zero, i18n.Errorf("bundle.errorBundleInvalidEntryCount")
 	}
 	files := make(map[string]*zip.File, len(zr.File))
 	folded := make(map[string]bool)
@@ -269,18 +269,18 @@ func Import(ctx context.Context, archivePath, cacheRoot string) (Result, error) 
 			return zero, err
 		}
 		if !safePath(zf.Name) || !zf.Mode().IsRegular() || zf.Flags&1 != 0 || folded[strings.ToLower(zf.Name)] || zf.UncompressedSize64 > MaxFileBytes {
-			return zero, errors.New("bundle: unsafe, duplicate, or oversized ZIP entry")
+			return zero, i18n.Errorf("bundle.errorBundleUnsafeDuplicateOrOversizedZIPEntry")
 		}
 		claimed += zf.UncompressedSize64
 		if claimed > MaxTotalBytes {
-			return zero, errors.New("bundle: ZIP content too large")
+			return zero, i18n.Errorf("bundle.errorBundleZIPContentTooLarge")
 		}
 		folded[strings.ToLower(zf.Name)] = true
 		files[zf.Name] = zf
 	}
 	proofFile := files[manifestName]
 	if proofFile == nil {
-		return zero, errors.New("bundle: missing manifest")
+		return zero, i18n.Errorf("bundle.errorBundleMissingManifest")
 	}
 	proofBytes, err := readEntry(ctx, proofFile, maxManifestBytes)
 	if err != nil {
@@ -291,7 +291,7 @@ func Import(ctx context.Context, archivePath, cacheRoot string) (Result, error) 
 		return zero, err
 	}
 	if len(files) != len(verified.Entries)+1 {
-		return zero, errors.New("bundle: unexpected or missing entries")
+		return zero, i18n.Errorf("bundle.errorBundleUnexpectedOrMissingEntries")
 	}
 	var proof nostr.Event
 	if err := json.Unmarshal(proofBytes, &proof); err != nil {
@@ -304,7 +304,7 @@ func Import(ctx context.Context, archivePath, cacheRoot string) (Result, error) 
 	for _, e := range verified.Entries {
 		zf := files[e.Path]
 		if zf == nil {
-			return zero, errors.New("bundle: missing signed entry")
+			return zero, i18n.Errorf("bundle.errorBundleMissingSignedEntry")
 		}
 		data, err := readEntry(ctx, zf, e.Size)
 		if err != nil {
@@ -312,7 +312,7 @@ func Import(ctx context.Context, archivePath, cacheRoot string) (Result, error) 
 		}
 		actual += int64(len(data))
 		if actual > MaxTotalBytes || int64(len(data)) != e.Size || digest(data) != e.SHA256 {
-			return zero, errors.New("bundle: content size or SHA-256 mismatch")
+			return zero, i18n.Errorf("bundle.errorBundleContentSizeOrSHA256Mismatch")
 		}
 		if strings.HasPrefix(e.Path, "events/") {
 			event, err := ciphertextEvent(data)
@@ -320,7 +320,7 @@ func Import(ctx context.Context, archivePath, cacheRoot string) (Result, error) 
 				return zero, err
 			}
 			if e.Path != "events/"+event.ID.Hex()+".json" {
-				return zero, errors.New("bundle: ciphertext event ID/path mismatch")
+				return zero, i18n.Errorf("bundle.errorBundleCiphertextEventIDPathMismatch")
 			}
 			result.CiphertextEvents = append(result.CiphertextEvents, data)
 		}
@@ -337,7 +337,7 @@ func Import(ctx context.Context, archivePath, cacheRoot string) (Result, error) 
 		return zero, err
 	}
 	if err := ensurePrivateDir(root); err != nil {
-		return zero, fmt.Errorf("bundle: private cache root: %w", err)
+		return zero, i18n.Errorf("bundle.errorBundlePrivateCacheRoot", err)
 	}
 	bundles := filepath.Join(root, "bundles")
 	if err := ensurePrivateDir(bundles); err != nil {
@@ -400,7 +400,7 @@ func Import(ctx context.Context, archivePath, cacheRoot string) (Result, error) 
 	// even on Unix. Concurrent importers validate the winning complete copy.
 	if err := publishDirectory(ctx, tmp, result.Directory); err != nil {
 		if verifyErr := verifyExisting(ctx, result.Directory, payloads); verifyErr != nil {
-			return zero, fmt.Errorf("bundle: publish: %w", errors.Join(err, fmt.Errorf("verify published copy: %w", verifyErr)))
+			return zero, i18n.Errorf("bundle.errorBundlePublish", i18n.Join(err, i18n.Errorf("bundle.errorVerifyPublishedCopy", verifyErr)))
 		}
 		result.AlreadyImported = true
 	}
@@ -414,13 +414,13 @@ func validateManifest(data []byte) (manifest, error) {
 		return m, err
 	}
 	if proof.Kind != 30078 || proof.CreatedAt < 0 || len(proof.Tags) != 1 || len(proof.Tags[0]) != 2 || proof.Tags[0][0] != "d" || proof.Tags[0][1] != manifestDomain {
-		return m, errors.New("bundle: incorrect manifest domain or kind")
+		return m, i18n.Errorf("bundle.errorBundleIncorrectManifestDomainOrKind")
 	}
 	if err := strictJSON([]byte(proof.Content), &m); err != nil {
 		return m, err
 	}
 	if m.Version != Version || len(m.Entries) == 0 || len(m.Entries) >= MaxFiles {
-		return m, errors.New("bundle: unsupported version or entry count")
+		return m, i18n.Errorf("bundle.errorBundleUnsupportedVersionOrEntryCount")
 	}
 	seen := make(map[string]bool)
 	spellings := make(map[string]string)
@@ -431,26 +431,26 @@ func validateManifest(data []byte) (manifest, error) {
 		valid := len(parts) == 2 && parts[0] == "events" && len(parts[1]) == 69 && strings.HasSuffix(parts[1], ".json") && lowerHex(strings.TrimSuffix(parts[1], ".json"))
 		valid = valid || (len(parts) == 3 && parts[0] == "sites" && safeSlug(parts[1]) && safePath(parts[2]))
 		if !valid || !safePath(e.Path) || e.Path <= previous || seen[strings.ToLower(e.Path)] || e.Size < 0 || e.Size > MaxFileBytes || !lowerHex(e.SHA256) || (strings.HasPrefix(e.Path, "events/") && e.Size > MaxEventBytes) {
-			return m, errors.New("bundle: invalid manifest entry")
+			return m, i18n.Errorf("bundle.errorBundleInvalidManifestEntry")
 		}
 		previous = e.Path
 		seen[strings.ToLower(e.Path)] = true
 		for prefix := e.Path; prefix != "."; prefix = path.Dir(prefix) {
 			folded := strings.ToLower(prefix)
 			if spelling, exists := spellings[folded]; exists && spelling != prefix {
-				return m, errors.New("bundle: inconsistent path component casing")
+				return m, i18n.Errorf("bundle.errorBundleInconsistentPathComponentCasing")
 			}
 			spellings[folded] = prefix
 		}
 		total += e.Size
 		if total > MaxTotalBytes {
-			return m, errors.New("bundle: manifest total too large")
+			return m, i18n.Errorf("bundle.errorBundleManifestTotalTooLarge")
 		}
 	}
 	for name := range seen {
 		for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
 			if seen[parent] {
-				return m, errors.New("bundle: file/directory collision")
+				return m, i18n.Errorf("bundle.errorBundleFileDirectoryCollision")
 			}
 		}
 	}
@@ -463,12 +463,12 @@ func ciphertextEvent(data []byte) (nostr.Event, error) {
 		return e, err
 	}
 	if e.Kind != 1059 || len(e.Tags) != 1 || len(e.Tags[0]) != 2 || e.Tags[0][0] != "p" || !lowerHex(e.Tags[0][1]) {
-		return e, errors.New("bundle: only recipient-tagged NIP-59 ciphertext allowed")
+		return e, i18n.Errorf("bundle.errorBundleOnlyRecipientTaggedNIP59CiphertextAllowed")
 	}
 	// Envelope validation only: deliberately no decryption or recipient keys.
 	decoded, err := base64.StdEncoding.Strict().DecodeString(e.Content)
 	if err != nil || len(decoded) < 99 || decoded[0] != 2 || base64.StdEncoding.EncodeToString(decoded) != e.Content {
-		return e, errors.New("bundle: malformed NIP-44 v2 envelope")
+		return e, i18n.Errorf("bundle.errorBundleMalformedNIP44V2Envelope")
 	}
 	return e, nil
 }
@@ -476,25 +476,25 @@ func ciphertextEvent(data []byte) (nostr.Event, error) {
 func signedEvent(data []byte, limit int) (nostr.Event, error) {
 	var e nostr.Event
 	if len(data) == 0 || len(data) > limit {
-		return e, errors.New("bundle: event size limit")
+		return e, i18n.Errorf("bundle.errorBundleEventSizeLimit")
 	}
 	var fields map[string]json.RawMessage
 	if err := strictJSON(data, &fields); err != nil {
 		return e, err
 	}
 	if len(fields) != 7 {
-		return e, errors.New("bundle: unexpected event fields")
+		return e, i18n.Errorf("bundle.errorBundleUnexpectedEventFields")
 	}
 	for _, key := range []string{"id", "pubkey", "created_at", "kind", "tags", "content", "sig"} {
 		if fields[key] == nil {
-			return e, errors.New("bundle: missing event field")
+			return e, i18n.Errorf("bundle.errorBundleMissingEventField")
 		}
 	}
 	if err := json.Unmarshal(data, &e); err != nil {
 		return e, err
 	}
 	if !e.CheckID() || !e.VerifySignature() {
-		return e, errors.New("bundle: event ID or signature invalid")
+		return e, i18n.Errorf("bundle.errorBundleEventIDOrSignatureInvalid")
 	}
 	return e, nil
 }
@@ -518,7 +518,7 @@ func strictJSON(data []byte, target any) error {
 				}
 				s, ok := key.(string)
 				if !ok || keys[s] {
-					return errors.New("bundle: duplicate JSON key")
+					return i18n.Errorf("bundle.errorBundleDuplicateJSONKey")
 				}
 				keys[s] = true
 				if err := scan(); err != nil {
@@ -542,7 +542,7 @@ func strictJSON(data []byte, target any) error {
 		return err
 	}
 	if _, err := d.Token(); err != io.EOF {
-		return errors.New("bundle: trailing JSON")
+		return i18n.Errorf("bundle.errorBundleTrailingJSON")
 	}
 	d = json.NewDecoder(bytes.NewReader(data))
 	d.DisallowUnknownFields()
@@ -608,7 +608,7 @@ func (r *contextReader) Read(p []byte) (int, error) {
 
 func readEntry(ctx context.Context, f *zip.File, limit int64) ([]byte, error) {
 	if limit < 0 || limit > MaxFileBytes {
-		return nil, errors.New("bundle: invalid read bound")
+		return nil, i18n.Errorf("bundle.errorBundleInvalidReadBound")
 	}
 	r, err := f.Open()
 	if err != nil {
@@ -620,7 +620,7 @@ func readEntry(ctx context.Context, f *zip.File, limit int64) ([]byte, error) {
 		return nil, err
 	}
 	if int64(len(data)) > limit {
-		return nil, errors.New("bundle: actual decompressed size exceeds limit")
+		return nil, i18n.Errorf("bundle.errorBundleActualDecompressedSizeExceedsLimit")
 	}
 	return data, nil
 }
@@ -630,7 +630,7 @@ func noSymlinkParents(name string) error {
 		info, err := os.Lstat(current)
 		if err == nil {
 			if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-				return errors.New("bundle: cache ancestor is not a real directory")
+				return i18n.Errorf("bundle.errorBundleCacheAncestorIsNotARealDirectory")
 			}
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return err
@@ -650,7 +650,7 @@ func ensurePrivateDir(name string) error {
 		return err
 	}
 	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return errors.New("bundle: cache directory is a link or non-directory")
+		return i18n.Errorf("bundle.errorBundleCacheDirectoryIsALinkOrNonDirectory")
 	}
 	return checkPrivateDir(name, info)
 }
@@ -692,7 +692,7 @@ func verifyExisting(ctx context.Context, directory string, expected map[string][
 			return err
 		}
 		if d.Type()&os.ModeSymlink != 0 {
-			return errors.New("bundle: cached symlink")
+			return i18n.Errorf("bundle.errorBundleCachedSymlink")
 		}
 		if d.IsDir() {
 			return ensureExistingPrivateDir(name)
@@ -703,7 +703,7 @@ func verifyExisting(ctx context.Context, directory string, expected map[string][
 		}
 		want, ok := expected[filepath.ToSlash(rel)]
 		if !ok || !d.Type().IsRegular() {
-			return errors.New("bundle: unexpected cached file")
+			return i18n.Errorf("bundle.errorBundleUnexpectedCachedFile")
 		}
 		f, err := root.Open(rel)
 		if err != nil {
@@ -718,13 +718,13 @@ func verifyExisting(ctx context.Context, directory string, expected map[string][
 			return closeErr
 		}
 		if !bytes.Equal(got, want) {
-			return errors.New("bundle: existing cache content differs; refusing overwrite")
+			return i18n.Errorf("bundle.errorBundleExistingCacheContentDiffersRefusingOverwrite")
 		}
 		count++
 		return nil
 	})
 	if err == nil && count != len(expected) {
-		return errors.New("bundle: incomplete existing cache")
+		return i18n.Errorf("bundle.errorBundleIncompleteExistingCache")
 	}
 	return err
 }
@@ -735,7 +735,7 @@ func ensureExistingPrivateDir(name string) error {
 		return err
 	}
 	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return errors.New("bundle: existing bundle is not a private directory")
+		return i18n.Errorf("bundle.errorBundleExistingBundleIsNotAPrivateDirectory")
 	}
 	return checkPrivateDir(name, info)
 }

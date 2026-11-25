@@ -3,8 +3,6 @@ package links
 import (
 	"bytes"
 	"context"
-	"errors"
-	"fmt"
 	"math"
 	"net"
 	"net/netip"
@@ -19,6 +17,7 @@ import (
 	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/libp2p/go-libp2p/core/record"
 	ma "github.com/multiformats/go-multiaddr"
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
 )
 
@@ -59,7 +58,7 @@ type datagramScope struct {
 
 func discoveryPacket(id *identity.Identity, addresses []ma.Multiaddr, now time.Time) ([]byte, error) {
 	if id == nil || len(addresses) == 0 || len(addresses) > maxPublicAddresses || now.UnixNano() <= 0 {
-		return nil, errors.New("links: invalid discovery introduction")
+		return nil, i18n.Errorf("transport.errorLinksInvalidDiscoveryIntroduction")
 	}
 	rec := &peer.PeerRecord{PeerID: id.PeerID(), Addrs: addresses, Seq: uint64(now.UnixNano())} // #nosec G115 -- nonnegative UnixNano checked above.
 	envelope, err := record.Seal(rec, id.Libp2pPrivateKey())
@@ -72,7 +71,7 @@ func discoveryPacket(id *identity.Identity, addresses []ma.Multiaddr, now time.T
 	}
 	packet := append([]byte(discoveryMagic), encoded...)
 	if len(packet) > maxDiscoveryPacket {
-		return nil, errors.New("links: discovery packet exceeds 1200 bytes")
+		return nil, i18n.Errorf("transport.errorLinksDiscoveryPacketExceeds1200Bytes")
 	}
 	return packet, nil
 }
@@ -93,7 +92,7 @@ func (g *lanGater) onLinkIP(ip netip.Addr) bool {
 }
 
 func decodeDiscovery(packet []byte, source netip.Addr, gater *lanGater, now time.Time) (peer.AddrInfo, uint64, error) {
-	invalid := errors.New("links: invalid signed LAN announcement")
+	invalid := i18n.Errorf("transport.errorLinksInvalidSignedLANAnnouncement")
 	if len(packet) > maxDiscoveryPacket || !bytes.HasPrefix(packet, []byte(discoveryMagic)) || !source.Is4() || !gater.onLinkIP(source) {
 		return peer.AddrInfo{}, 0, invalid
 	}
@@ -140,7 +139,7 @@ func decodeDiscovery(packet []byte, source netip.Addr, gater *lanGater, now time
 }
 
 func decodeLegacy(packet []byte, source netip.Addr, gater *lanGater, now time.Time) (LegacyPeer, error) {
-	invalid := errors.New("links: invalid legacy LAN observation")
+	invalid := i18n.Errorf("transport.errorLinksInvalidLegacyLANObservation")
 	if len(packet) > maxLegacyPacket || !source.Is4() || !gater.onLinkIP(source) || !utf8.Valid(packet) {
 		return LegacyPeer{}, invalid
 	}
@@ -289,7 +288,7 @@ func listenDatagram(ctx context.Context, address string) (*net.UDPConn, error) {
 	udp, ok := connection.(*net.UDPConn)
 	if !ok {
 		_ = connection.Close()
-		return nil, errors.New("links: discovery requires UDP")
+		return nil, i18n.Errorf("transport.errorLinksDiscoveryRequiresUDP")
 	}
 	return udp, nil
 }
@@ -301,12 +300,12 @@ func (s *Service) startDatagrams(r *serviceScope) error {
 	}
 	modern, err := listenDatagram(r.ctx, settings.modern)
 	if err != nil {
-		return fmt.Errorf("links signed UDP listener: %w", err)
+		return i18n.Errorf("transport.errorLinksSignedUDPListener", err)
 	}
 	legacy, err := listenDatagram(r.ctx, settings.legacy)
 	if err != nil {
 		_ = modern.Close()
-		return fmt.Errorf("links legacy UDP listener: %w", err)
+		return i18n.Errorf("transport.errorLinksLegacyUDPListener", err)
 	}
 	d := &datagramScope{modern: modern, legacy: legacy, gater: r.gater, seen: make(map[peer.ID]discoverySeen), legacyPeers: make(map[string]LegacyPeer)}
 	r.datagrams = d
@@ -317,7 +316,7 @@ func (s *Service) startDatagrams(r *serviceScope) error {
 			defer func() {
 				if failure := recover(); failure != nil {
 					select {
-					case r.failures <- fmt.Errorf("links discovery worker panicked: %v", failure):
+					case r.failures <- i18n.Errorf("transport.errorLinksDiscoveryWorkerPanicked", failure):
 					default:
 					}
 				}

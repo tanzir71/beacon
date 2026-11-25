@@ -4,8 +4,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"iter"
 	"log"
@@ -20,6 +18,7 @@ import (
 	"fiatjaf.com/nostr"
 	"fiatjaf.com/nostr/eventstore"
 	"fiatjaf.com/nostr/khatru"
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 const maxRelayConnections = 8
@@ -51,23 +50,23 @@ func (s *Service) serveRelay(w http.ResponseWriter, r *http.Request) {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	ip, parseErr := netip.ParseAddr(host)
 	if err != nil || parseErr != nil || !ip.Unmap().IsLoopback() || !localRelayHost(r.Host) {
-		http.Error(w, "The message relay is available on this computer only.", http.StatusForbidden)
+		http.Error(w, i18n.Text(i18n.Select(r), "message.httpLocalOnly"), http.StatusForbidden)
 		return
 	}
 	if origin := r.Header.Get("Origin"); origin != "" {
 		u, err := url.Parse(origin)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || !strings.EqualFold(u.Host, r.Host) || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
-			http.Error(w, "Use the local Beacon origin to access messages.", http.StatusForbidden)
+			http.Error(w, i18n.Text(i18n.Select(r), "message.httpSameOrigin"), http.StatusForbidden)
 			return
 		}
 	}
 	if r.Method != http.MethodGet || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
-		http.Error(w, "This relay accepts local GET and WebSocket requests only.", http.StatusForbidden)
+		http.Error(w, i18n.Text(i18n.Select(r), "message.httpGetOnly"), http.StatusForbidden)
 		return
 	}
 	a, ctx, release, err := s.acquire(r.Context())
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusServiceUnavailable)
+		http.Error(w, i18n.ErrorText(i18n.Select(r), err), http.StatusServiceUnavailable)
 		return
 	}
 	defer release()
@@ -75,7 +74,7 @@ func (s *Service) serveRelay(w http.ResponseWriter, r *http.Request) {
 	select {
 	case state.slots <- struct{}{}:
 	default:
-		http.Error(w, ErrBusy.Error(), http.StatusTooManyRequests)
+		http.Error(w, i18n.ErrorText(i18n.Select(r), ErrBusy), http.StatusTooManyRequests)
 		return
 	}
 	var once sync.Once
@@ -114,7 +113,7 @@ type relayResponse struct {
 func (w *relayResponse) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	h, ok := w.ResponseWriter.(http.Hijacker)
 	if !ok {
-		return nil, nil, errors.New("websocket upgrades are unavailable")
+		return nil, nil, i18n.Errorf("message.errorWebsocketUpgradesAreUnavailable")
 	}
 	conn, buffered, err := h.Hijack()
 	if err != nil {
@@ -174,12 +173,12 @@ func (s *Service) newRelay(a *invocation) *relayRuntime {
 	r.relay.WriteWait = 2 * time.Second
 	r.relay.PongWait = 30 * time.Second
 	r.relay.PingPeriod = 20 * time.Second
-	r.relay.Info.Name = "Beacon local recipient relay"
+	r.relay.Info.Name = i18n.Text("en", "message.protocolName")
 	r.relay.Info.SupportedNIPs = []any{1, 11, 17, 59}
 	r.relay.OnEvent = func(_ context.Context, event nostr.Event) (bool, string) {
 		payload, err := json.Marshal(event)
 		if err != nil || len(payload) > MaxPayloadBytes || !s.validOuter(event, true) {
-			return true, "invalid: only signed gift wraps to this installation are accepted"
+			return true, i18n.Text("en", "message.protocolSignedOnly")
 		}
 		return false, ""
 	}
@@ -193,18 +192,18 @@ func (s *Service) newRelay(a *invocation) *relayRuntime {
 		}
 		conn := khatru.GetConnection(ctx)
 		if conn == nil {
-			return true, "blocked: local relay connection required"
+			return true, i18n.Text("en", "message.protocolLocalConnection")
 		}
 		lease, _ := conn.Request.Context().Value(relayLeaseKey{}).(*relayLease)
 		if lease == nil {
-			return true, "blocked: local relay connection required"
+			return true, i18n.Text("en", "message.protocolLocalConnection")
 		}
 		lease.mu.Lock()
 		defer lease.mu.Unlock()
 		// A lifetime budget also covers concurrently arriving REQs/multi-filters;
 		// it cannot race the SDK's later subscription registration.
 		if lease.filters >= maxRelayFilters {
-			return true, "rate-limited: reconnect after eight query filters"
+			return true, i18n.Text("en", "message.protocolQueryQuota")
 		}
 		lease.filters++
 		return false, ""
@@ -229,11 +228,11 @@ func (s *Service) validOuter(event nostr.Event, toUs bool) bool {
 
 func (s *Service) validateRelayFilter(f nostr.Filter) error {
 	if len(f.IDs) > QueryLimit || len(f.Authors) > 32 || len(f.Kinds) > 1 || (len(f.Kinds) == 1 && f.Kinds[0] != nostr.KindGiftWrap) || f.Search != "" || f.Limit < 0 || f.Limit > QueryLimit || len(f.Tags) > 1 {
-		return errors.New("invalid: query only bounded recipient gift wraps")
+		return i18n.Errorf("message.errorInvalidQueryOnlyBoundedRecipientGiftWraps")
 	}
 	for key, values := range f.Tags {
 		if key != "p" || len(values) != 1 || values[0] != s.options.Identity.NostrPublicKey().Hex() {
-			return errors.New("invalid: query only this installation's recipient")
+			return i18n.Errorf("message.errorInvalidQueryOnlyThisInstallationSRecipient")
 		}
 	}
 	return nil
@@ -252,10 +251,10 @@ var _ eventstore.Store = (*relayStore)(nil)
 func (r *relayStore) Init() error { return nil }
 func (r *relayStore) Close()      {} // Run exclusively owns and closes the database.
 func (r *relayStore) DeleteEvent(nostr.ID) error {
-	return errors.New("blocked: deletion is not enabled on this recipient relay")
+	return i18n.Errorf("message.errorBlockedDeletionIsNotEnabledOnThisRecipientRelay")
 }
 func (r *relayStore) ReplaceEvent(nostr.Event) ([]nostr.Event, error) {
-	return nil, errors.New("blocked: replaceable events are not accepted")
+	return nil, i18n.Errorf("message.errorBlockedReplaceableEventsAreNotAccepted")
 }
 func (r *relayStore) SaveEvent(event nostr.Event) error { return r.save(r.active.ctx, event) }
 func (r *relayStore) save(ctx context.Context, event nostr.Event) error {
@@ -354,7 +353,7 @@ func (s *Service) WrappedEvents(ctx context.Context) ([][]byte, error) {
 		}
 		var event nostr.Event
 		if len(payload) > MaxPayloadBytes || json.Unmarshal(payload, &event) != nil || !s.validOuter(event, false) {
-			return nil, fmt.Errorf("export wrapped events: %w", ErrStore)
+			return nil, i18n.Errorf("message.errorExportWrappedEvents", ErrStore)
 		}
 		result = append(result, payload)
 	}

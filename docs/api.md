@@ -57,6 +57,13 @@ bindings survive the optional internal cache metadata; older cache/provider
 entries without descriptors keep their original fallback. Reads do not restart
 services, rewrite the cache or change a site's files.
 
+Owned transport/message/bundle and SQLite diagnostics retain language bindings
+through the same presentation boundary. SQLite driver details remain raw; a
+browse failure retains 422 and does not repair the source database. Local relay
+HTTP refusals localize owned text, while NIP-01/NIP-11 protocol output keeps its
+existing default form. Generated static directory/not-found pages select the
+request language without translating filenames or ordinary file content.
+
 ## Mutations
 
 | Method | Path | JSON body |
