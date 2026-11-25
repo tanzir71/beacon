@@ -3,10 +3,11 @@
 package systemmemory
 
 import (
-	"fmt"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 type memoryStatusEx struct {
@@ -28,7 +29,7 @@ func totalBytes() (uint64, error) {
 	// #nosec G103 -- GlobalMemoryStatusEx requires a pointer to this fixed Windows ABI structure.
 	result, _, callErr := procedure.Call(uintptr(unsafe.Pointer(&status)))
 	if result == 0 {
-		return 0, fmt.Errorf("GlobalMemoryStatusEx: %w", callErr)
+		return 0, i18n.Errorf("platform.errorGlobalMemoryStatusEx", callErr)
 	}
 	return status.TotalPhysical, nil
 }

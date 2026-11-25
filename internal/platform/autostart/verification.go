@@ -1,14 +1,14 @@
 package autostart
 
-import "fmt"
+import "github.com/tanzir71/beacon/internal/i18n"
 
-func verifyEnabled(name string, status func() (bool, error)) error {
+func verifyEnabled(name any, status func() (bool, error)) error {
 	enabled, err := status()
 	if err != nil {
-		return fmt.Errorf("verify %s: %w", name, err)
+		return i18n.Errorf("platform.errorVerify", name, err)
 	}
 	if !enabled {
-		return fmt.Errorf("verify %s: registration was created but is not enabled", name)
+		return i18n.Errorf("platform.errorVerifyRegistrationWasCreatedButIsNotEnabled", name)
 	}
 	return nil
 }

@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 const maximumEventClients = 64
@@ -22,21 +24,21 @@ func newEventHub() *eventHub {
 func (hub *eventHub) serveHTTP(response http.ResponseWriter, request *http.Request) {
 	if request.Method != http.MethodGet {
 		response.Header().Set("Allow", http.MethodGet)
-		http.Error(response, "Use GET to open the Beacon event stream.", http.StatusMethodNotAllowed)
+		writeControlError(response, request, "service.httpStreamUseGET", http.StatusMethodNotAllowed)
 		return
 	}
 	flusher, supported := response.(http.Flusher)
 	if !supported {
-		http.Error(response, "Streaming is not supported by this HTTP connection.", http.StatusInternalServerError)
+		writeControlError(response, request, "service.httpStreamUnsupported", http.StatusInternalServerError)
 		return
 	}
 	if err := http.NewResponseController(response).SetWriteDeadline(time.Time{}); err != nil && !errors.Is(err, http.ErrNotSupported) {
-		http.Error(response, "Beacon could not prepare the live dashboard stream.", http.StatusInternalServerError)
+		writeControlError(response, request, "service.httpStreamPrepareFailed", http.StatusInternalServerError)
 		return
 	}
 	client, registered := hub.register()
 	if !registered {
-		http.Error(response, "Beacon has reached its live-dashboard connection limit.", http.StatusServiceUnavailable)
+		writeControlError(response, request, "service.httpStreamLimit", http.StatusServiceUnavailable)
 		return
 	}
 	defer hub.unregister(client)
@@ -90,4 +92,12 @@ func (hub *eventHub) unregister(client chan struct{}) {
 	hub.mu.Lock()
 	delete(hub.clients, client)
 	hub.mu.Unlock()
+}
+
+// HTTP refusals are human-facing; successful event names and payloads stay wire data.
+func writeControlError(response http.ResponseWriter, request *http.Request, key string, status int) {
+	locale := i18n.Select(request)
+	response.Header().Set("Content-Language", i18n.Language(locale))
+	response.Header().Add("Vary", "Accept-Language")
+	http.Error(response, i18n.Text(locale, key), status)
 }

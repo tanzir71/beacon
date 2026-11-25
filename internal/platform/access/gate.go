@@ -2,12 +2,12 @@
 package access
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
-	"fmt"
-	"html"
+	"html/template"
 	"io"
 	"net"
 	"net/http"
@@ -16,6 +16,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/ui/resources"
 )
 
 const sessionCookie = "beacon_session"
@@ -51,7 +54,7 @@ func (gate *Gate) Update(enabled bool, pinHash string) error {
 	if enabled {
 		decoded, err := hex.DecodeString(strings.TrimSpace(pinHash))
 		if err != nil || len(decoded) != sha256.Size {
-			return fmt.Errorf("PIN hash must be a 64-character SHA-256 hex digest")
+			return i18n.Errorf("platform.errorPINHashMustBeA64CharacterSHA256HexDigest")
 		}
 		copy(current.pinHash[:], decoded)
 		current.key = sha256.Sum256(append([]byte("beacon-session-v1:"), decoded...))
@@ -85,18 +88,18 @@ func (gate *Gate) serveLogin(response http.ResponseWriter, request *http.Request
 	}
 	if request.Method != http.MethodPost {
 		response.Header().Set("Allow", "GET, HEAD, POST")
-		http.Error(response, "Method not allowed", http.StatusMethodNotAllowed)
+		http.Error(response, i18n.Text(i18n.Select(request), "service.httpMethodNotAllowed"), http.StatusMethodNotAllowed)
 		return
 	}
 	request.Body = http.MaxBytesReader(response, request.Body, 4<<10)
 	if err := request.ParseForm(); err != nil {
-		gate.writeLogin(response, request, "/", "Enter the six-digit PIN.", http.StatusBadRequest)
+		gate.writeLogin(response, request, "/", "access.enterPIN", http.StatusBadRequest)
 		return
 	}
 	pin := request.PostForm.Get("pin")
 	digest := sha256.Sum256([]byte(pin))
 	if !sixDigits(pin) || subtle.ConstantTimeCompare(digest[:], current.pinHash[:]) != 1 {
-		gate.writeLogin(response, request, safeReturnTo(request.PostForm.Get("return_to")), "That PIN did not match.", http.StatusUnauthorized)
+		gate.writeLogin(response, request, safeReturnTo(request.PostForm.Get("return_to")), "access.wrongPIN", http.StatusUnauthorized)
 		return
 	}
 	expires := gate.now().Add(sessionLifetime).UTC()
@@ -168,19 +171,33 @@ func safeReturnTo(value string) string {
 	return value
 }
 
-func (gate *Gate) writeLogin(response http.ResponseWriter, request *http.Request, returnTo, message string, status int) {
-	returnTo = safeReturnTo(returnTo)
-	messageHTML := ""
-	if message != "" {
-		messageHTML = `<p role="alert" class="error">` + html.EscapeString(message) + `</p>`
+var loginPage = template.Must(template.New("login").Parse(`<!doctype html><html lang="{{.Language}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{.Title}}</title><style>{{.Theme}}
+*{box-sizing:border-box}body{min-height:100vh;margin:0;padding:24px 16px;display:grid;place-items:center;background:var(--bg-canvas);color:var(--text-primary)}main{width:min(100%,400px);min-width:0;padding:24px;border:1px solid var(--line-hairline);border-radius:var(--radius-panel);background:var(--bg-surface);overflow-wrap:anywhere}h1{margin-top:0;line-height:1.2}p{color:var(--text-secondary);line-height:1.5}.error{color:var(--signal-negative)}label{display:block;font-weight:700}input{width:100%;margin:8px 0 18px;padding:12px;border:1px solid var(--text-secondary);border-radius:var(--radius-control);background:var(--bg-sunken);color:var(--text-primary);font:22px ui-monospace,monospace;letter-spacing:.3em}button{width:100%;min-height:44px;padding:11px;border:0;border-radius:var(--radius-pill);color:var(--text-on-accent);background:var(--signal-accent);font:inherit;font-weight:700;cursor:pointer}input:focus-visible,button:focus-visible{outline:2px solid var(--text-accent);outline-offset:3px}
+</style></head><body><main><h1>{{.Title}}</h1><p>{{.Intro}}</p>{{if .Message}}<p role="alert" class="error">{{.Message}}</p>{{end}}<form method="post" action="{{.Action}}"><input type="hidden" name="return_to" value="{{.ReturnTo}}"><label for="pin">{{.Label}}</label><input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" autofocus required><button type="submit">{{.Submit}}</button></form></main></body></html>`))
+
+func (gate *Gate) writeLogin(response http.ResponseWriter, request *http.Request, returnTo, messageKey string, status int) {
+	locale := i18n.Select(request)
+	message := ""
+	if messageKey != "" {
+		message = i18n.Text(locale, messageKey)
 	}
-	content := `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Unlock Beacon</title><style>html{color-scheme:light dark;font-family:system-ui,sans-serif}body{min-height:100vh;margin:0;display:grid;place-items:center;background:#f3f6f4;color:#18201e}main{width:min(360px,calc(100% - 32px));padding:28px;border:1px solid #dce3df;border-radius:20px;background:white;box-shadow:0 18px 50px #16302718}h1{margin-top:0}p{color:#66716d;line-height:1.5}.error{color:#9b2c2c}label{display:block;font-weight:700}input{box-sizing:border-box;width:100%;margin:8px 0 18px;padding:12px;border:1px solid #9baba4;border-radius:10px;font:22px ui-monospace,monospace;letter-spacing:.3em}button{width:100%;padding:11px;border:0;border-radius:999px;color:white;background:#156b50;font-weight:750}@media(prefers-color-scheme:dark){body{background:#111815;color:#edf3f0}main{border-color:#33413c;background:#1b2622}p{color:#aab7b1}}</style><main><h1>Unlock Beacon</h1><p>This computer asks for its six-digit PIN before sharing apps over the network.</p>` + messageHTML + `<form method="post" action="/_beacon/login"><input type="hidden" name="return_to" value="` + html.EscapeString(returnTo) + `"><label for="pin">PIN</label><input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" autofocus required><button type="submit">Unlock for 30 days</button></form></main></html>`
+	var content bytes.Buffer
+	if err := loginPage.Execute(&content, struct {
+		Language, Title, Intro, Message, Action, ReturnTo, Label, Submit string
+		Theme                                                            template.CSS
+	}{i18n.Language(locale), i18n.Text(locale, "access.unlockTitle"), i18n.Text(locale, "access.unlockIntro"), message,
+		"/_beacon/login?lang=" + locale, safeReturnTo(returnTo), i18n.Text(locale, "access.pinLabel"), i18n.Text(locale, "access.unlockAction"), resources.InlineThemeCSS()}); err != nil {
+		http.Error(response, i18n.Text(locale, "access.unlockTitle"), http.StatusInternalServerError)
+		return
+	}
 	response.Header().Set("Content-Type", "text/html; charset=utf-8")
+	response.Header().Set("Content-Language", i18n.Language(locale))
+	response.Header().Add("Vary", "Accept-Language")
 	response.Header().Set("Cache-Control", "no-store")
 	response.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
-	response.Header().Set("Content-Length", strconv.Itoa(len(content)))
+	response.Header().Set("Content-Length", strconv.Itoa(content.Len()))
 	response.WriteHeader(status)
 	if request.Method != http.MethodHead {
-		_, _ = io.WriteString(response, content)
+		_, _ = response.Write(content.Bytes())
 	}
 }

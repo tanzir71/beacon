@@ -3,8 +3,6 @@ package ports
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"net"
 	"strconv"
 
@@ -39,23 +37,27 @@ func Acquire(ctx context.Context, bind string, preferred int) (net.Listener, Sel
 	var failures []error
 	var listenConfig net.ListenConfig
 	for _, candidate := range candidates {
+		if err := ctx.Err(); err != nil {
+			failures = append(failures, err)
+			break
+		}
 		attempts = append(attempts, candidate)
 		address := net.JoinHostPort(bind, strconv.Itoa(candidate))
 		listener, err := listenConfig.Listen(ctx, "tcp", address)
 		if err != nil {
-			failures = append(failures, fmt.Errorf("%s: %w", address, err))
+			failures = append(failures, i18n.Errorf("platform.errorContext", address, err))
 			continue
 		}
 		_, portText, err := net.SplitHostPort(listener.Addr().String())
 		if err != nil {
 			_ = listener.Close()
-			failures = append(failures, fmt.Errorf("read selected listener %q: %w", listener.Addr(), err))
+			failures = append(failures, i18n.Errorf("platform.errorReadSelectedListener", listener.Addr(), err))
 			continue
 		}
 		port, err := strconv.Atoi(portText)
 		if err != nil {
 			_ = listener.Close()
-			failures = append(failures, fmt.Errorf("read selected port %q: %w", portText, err))
+			failures = append(failures, i18n.Errorf("platform.errorReadSelectedPort", portText, err))
 			continue
 		}
 		selection := Selection{Port: port, Attempted: attempts}
@@ -71,5 +73,5 @@ func Acquire(ctx context.Context, bind string, preferred int) (net.Listener, Sel
 		}
 		return listener, selection, nil
 	}
-	return nil, Selection{Attempted: attempts}, fmt.Errorf("no HTTP port was available: %w", errors.Join(failures...))
+	return nil, Selection{Attempted: attempts}, i18n.Errorf("platform.errorNoHTTPPortWasAvailable", i18n.Join(failures...))
 }

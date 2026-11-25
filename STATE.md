@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
-**Iterations completed:** 43
+**Iterations completed:** 44
 
 ## Milestone Progress
 
@@ -2062,6 +2062,57 @@
   human read-aloud and milestone/field/release gaps remain. Local main commit
   only: no PR, Actions, push, tag, publication or remote configuration change.
 
+### 44: Localized Access and Platform Control Copy
+
+- Read STATE and completed a fresh full isolated Linux baseline gate from
+  a9f5a55 before changing code. PIN/startup/port/stream/PHP regressions were red
+  first. Kept the existing native whole-suite timing blocker open.
+- Moved 58 owned error formats in access/startup/launch/update/memory/first-run,
+  watcher and port paths into structured platform diagnostics. Preserve default
+  English, nested/grouped causes and raw OS/path data. Startup action labels keep
+  their own language binding; rendering never reruns the registration probe.
+  Systemd's display description now names Blackout Beacon; unit IDs/args stay
+  intact. Added 93 matching keys, totaling 1256 per locale, outside the unchanged
+  initial dashboard catalog/budgets. Source/printf guards cover tagged producers.
+- PIN pages select request language and retain it through submission and wrong
+  PINs. Contextual templates escape return paths/text. PIN/PHP pages share the
+  canonical day/night palette without font faces or protected asset requests.
+  Hash/key/constant-time check, bypasses, 4 KiB form cap, safe return path and
+  signed 30-day cookie construction/flags are unchanged. Rejections set no cookie.
+- Localized stream/log/body-limit refusals and empty PHP-pool guidance; wire SSE
+  names/frames, JSON/state, statuses, methods, bounds/caps and deadlines remain
+  intact. The PHP-needed page now has localized metadata, responsive styling
+  and an empty HEAD body with the GET representation length.
+- A pre-cancelled numeric-IP probe unexpectedly bound port 80. Check cancellation
+  before each candidate and preserve its cause; the new regression requires zero
+  attempts and closes any unexpected listener. Active-context ladder is unchanged.
+- Native affected races passed: i18n 3.599s, access 1.186s, autostart 1.196s,
+  updatecheck 1.224s, first-run 1.710s, ports 1.127s, watcher 1.195s, PHP 1.580s,
+  resources 1.052s, landing 1.300s. Launch/memory compile; targeted server
+  body-limit/SSE/log/PHP/reconcile/close tests passed 3.168s. Full native lint:
+  zero issues. No unchanged retry of the known native whole-suite blocker.
+- Race-built real PIN browser flow passed both languages/themes at 320px, axe AA
+  on initial and wrong-PIN states, correct-PIN redirect to the protected app,
+  signed HttpOnly/Strict 30-day cookie and zero asset/outside requests. Actual
+  Go-rendered status/static/PHP pages also passed both languages/themes, 320px,
+  inert data and axe on stable pages; starting retains its real refresh. Inspected
+  screenshots: C:\Users\tanzir\AppData\Local\Temp\kilo\beacon-control44-browser.
+- Final review caught an edit-script encoding error in existing punctuation.
+  Intentionally stopped that obsolete candidate (container exit 143, no OOM),
+  restored explicit UTF-8 and verified all 1163 prior values in each locale match
+  HEAD. It was never counted as a passing gate.
+- Corrected full isolated Linux gate exited 0: lint zero issues; complete races
+  (command 15.573s, app 5.742s, bundle 17.004s, events 36.903s, links 65.162s,
+  i18n 3.058s, server 14.148s, dashboard 2.314s), version injection, three zero-CGO
+  builds, optional tray and shipped scan. Validated source tree:
+  f34082c1ef3950c5734b87e324a0507f83a314f3. Only evidence text changed afterward.
+  All handles were terminal before removing the two exit-0 containers, the
+  intentionally stopped candidate and their internal network; shared cache and
+  browser artifacts remain. ADR-043 and API/contribution docs record the decision.
+- Local main commit only. No PR, Actions, push, tag, release, publication, remote
+  configuration or installed startup/trust change. Human/read-aloud, installer,
+  field, native acceptance and remaining milestone requirements stay open.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -2107,6 +2158,10 @@
   relay protocol defaults stay stable, and generated-page links preserve literal
   filenames and accessible contrast (ADR-042).
 
+- PIN/PHP pages select language without protected asset exceptions; startup and
+  platform failures preserve bindings, and cancelled port acquisition avoids a
+  bind while keeping its cause (ADR-043).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -2124,9 +2179,13 @@
 
 ## Next Target
 
-Continue U1/B1 application acceptance: audit and finish remaining owned copy in
-access control, startup/launch/update and site watcher/port response paths.
-Preserve upstream SDK/OS output as raw data. Transport/message/bundle/SQLite/static
+Continue U1/B1 application acceptance with the remaining CLI/service integration:
+network and bundle flows plus address-book/invite dependencies still need their
+real behavior and end-to-end proof before the CLI criterion can be ticked.
+Access/PIN, startup/launch/update, watcher/port and PHP/stream presentation now have
+scoped native/browser and whole isolated Linux evidence. Preserve upstream SDK/OS
+output as raw data; human Banglish review and native whole-suite acceptance remain
+open. Transport/message/bundle/SQLite/static
 diagnostics now retain selected copy while protocol defaults and validation
 policies stay intact. Service failures and detection explanations retain language
 bindings through snapshots, publication/cache, API/doctor and status pages;

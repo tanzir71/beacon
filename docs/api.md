@@ -88,6 +88,14 @@ Every mutation requires both:
 
 When PIN lock is enabled, a non-loopback client must first authenticate at `/_beacon/login`; the API then also requires its signed session cookie. The local `beacon` CLI obtains the current token and sends the matching origin automatically.
 
+PIN, PHP-needed and stream-refusal presentation selects a supported `lang` query
+before `Accept-Language`. The PIN form retains its selected language on submission;
+its 4 KiB form bound, digest check, safe return path and signed 30-day cookie are
+unchanged. Successful event names, JSON payloads and SSE frames remain wire data.
+Generated PHP-needed pages return the same representation metadata and no body
+for HEAD. An already-cancelled HTTP port acquisition returns cancellation before
+attempting a bind; the active-context fallback ladder is unchanged.
+
 ## Operator authorization and message evidence
 
 Message access and site registration additionally require a loopback connection

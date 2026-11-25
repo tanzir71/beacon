@@ -8,13 +8,14 @@ import (
 	"encoding/binary"
 	"encoding/xml"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"os/user"
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 const taskName = "Beacon"
@@ -91,7 +92,7 @@ type taskExecAction struct {
 func Enable(executable string) error {
 	currentUser, err := user.Current()
 	if err != nil {
-		return fmt.Errorf("find the current Windows user: %w", err)
+		return i18n.Errorf("platform.errorFindTheCurrentWindowsUser", err)
 	}
 	taskXML, err := makeTaskXML(currentUser.Username, executable)
 	if err != nil {
@@ -100,7 +101,7 @@ func Enable(executable string) error {
 
 	taskFile, err := os.CreateTemp("", "beacon-autostart-*.xml")
 	if err != nil {
-		return fmt.Errorf("create temporary task XML: %w", err)
+		return i18n.Errorf("platform.errorCreateTemporaryTaskXML", err)
 	}
 	taskPath := taskFile.Name()
 	defer func() {
@@ -108,17 +109,17 @@ func Enable(executable string) error {
 	}()
 	if _, err := taskFile.Write(encodeTaskFile(taskXML)); err != nil {
 		_ = taskFile.Close()
-		return fmt.Errorf("write temporary task XML: %w", err)
+		return i18n.Errorf("platform.errorWriteTemporaryTaskXML", err)
 	}
 	if err := taskFile.Close(); err != nil {
-		return fmt.Errorf("close temporary task XML: %w", err)
+		return i18n.Errorf("platform.errorCloseTemporaryTaskXML", err)
 	}
 
 	output, err := runTaskCommand("/Create", "/XML", taskPath, "/TN", taskName, "/F")
 	if err != nil {
-		return commandError("create the Windows Scheduled Task", output, err)
+		return commandError(i18n.NewNotice("notice.autostartCreateTheWindowsScheduledTask"), output, err)
 	}
-	return verifyEnabled("Windows Scheduled Task", Enabled)
+	return verifyEnabled(i18n.NewNotice("notice.autostartWindowsScheduledTask"), Enabled)
 }
 
 // Disable removes the current user's Beacon logon task. It is idempotent.
@@ -139,7 +140,7 @@ func Disable() error {
 	if statusErr == nil && !enabled {
 		return nil
 	}
-	return commandError("delete the Windows Scheduled Task", output, deleteErr)
+	return commandError(i18n.NewNotice("notice.autostartDeleteTheWindowsScheduledTask"), output, deleteErr)
 }
 
 // Enabled reports the actual presence of Beacon's Windows Scheduled Task.
@@ -152,7 +153,7 @@ func Enabled() (bool, error) {
 	if errors.As(err, &exitErr) {
 		return false, nil
 	}
-	return false, commandError("query the Windows Scheduled Task", output, err)
+	return false, commandError(i18n.NewNotice("notice.autostartQueryTheWindowsScheduledTask"), output, err)
 }
 
 func makeTaskXML(userName, executable string) ([]byte, error) {
@@ -202,7 +203,7 @@ func makeTaskXML(userName, executable string) ([]byte, error) {
 	}
 	data, err := xml.MarshalIndent(document, "", "  ")
 	if err != nil {
-		return nil, fmt.Errorf("encode Windows Scheduled Task XML: %w", err)
+		return nil, i18n.Errorf("platform.errorEncodeWindowsScheduledTaskXML", err)
 	}
 	return data, nil
 }
@@ -225,15 +226,15 @@ func runTaskCommand(arguments ...string) ([]byte, error) {
 	command := exec.CommandContext(ctx, "schtasks.exe", arguments...) // #nosec G204 -- executable is fixed and arguments are package-controlled task operations and paths.
 	output, err := command.CombinedOutput()
 	if ctx.Err() != nil {
-		return output, fmt.Errorf("schtasks timed out: %w", ctx.Err())
+		return output, i18n.Errorf("platform.errorSchtasksTimedOut", ctx.Err())
 	}
 	return output, err
 }
 
-func commandError(action string, output []byte, err error) error {
+func commandError(action any, output []byte, err error) error {
 	detail := strings.TrimSpace(string(output))
 	if detail == "" {
-		return fmt.Errorf("%s: %w", action, err)
+		return i18n.Errorf("platform.errorContext", action, err)
 	}
-	return fmt.Errorf("%s: %w: %s", action, err, detail)
+	return i18n.Errorf("platform.errorContextWithOutput", action, err, detail)
 }

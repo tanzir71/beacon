@@ -4,14 +4,14 @@ package updatecheck
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 
 	"golang.org/x/mod/semver"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // LatestReleaseAPI is the only endpoint used by the update checker.
@@ -42,11 +42,11 @@ type Notification struct {
 func Check(ctx context.Context, options Options) (Notification, error) {
 	current := normalizeVersion(options.CurrentVersion)
 	if !semver.IsValid(current) {
-		return Notification{}, fmt.Errorf("current Beacon version %q is not semantic", options.CurrentVersion)
+		return Notification{}, i18n.Errorf("platform.errorCurrentBeaconVersionIsNotSemantic", options.CurrentVersion)
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, LatestReleaseAPI, nil)
 	if err != nil {
-		return Notification{}, fmt.Errorf("create update request: %w", err)
+		return Notification{}, i18n.Errorf("platform.errorCreateUpdateRequest", err)
 	}
 	request.Header.Set("Accept", "application/vnd.github+json")
 	request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
@@ -57,12 +57,12 @@ func Check(ctx context.Context, options Options) (Notification, error) {
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		return Notification{}, fmt.Errorf("check for a Beacon release: %w", err)
+		return Notification{}, i18n.Errorf("platform.errorCheckForABeaconRelease", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4<<10))
-		return Notification{}, fmt.Errorf("check for a Beacon release: GitHub returned %s", response.Status)
+		return Notification{}, i18n.Errorf("platform.errorCheckForABeaconReleaseGitHubReturned", response.Status)
 	}
 	var latest struct {
 		TagName string `json:"tag_name"`
@@ -70,11 +70,11 @@ func Check(ctx context.Context, options Options) (Notification, error) {
 	}
 	decoder := json.NewDecoder(io.LimitReader(response.Body, maximumResponseBytes+1))
 	if err := decoder.Decode(&latest); err != nil {
-		return Notification{}, fmt.Errorf("read latest Beacon release: %w", err)
+		return Notification{}, i18n.Errorf("platform.errorReadLatestBeaconRelease", err)
 	}
 	version := normalizeVersion(latest.TagName)
 	if !semver.IsValid(version) {
-		return Notification{}, fmt.Errorf("latest Beacon release tag %q is not semantic", latest.TagName)
+		return Notification{}, i18n.Errorf("platform.errorLatestBeaconReleaseTagIsNotSemantic", latest.TagName)
 	}
 	if semver.Compare(version, current) <= 0 {
 		return Notification{}, nil
@@ -97,14 +97,14 @@ func normalizeVersion(value string) string {
 func safeReleaseURL(value string) (string, error) {
 	parsed, err := url.Parse(value)
 	if err != nil {
-		return "", fmt.Errorf("parse latest release link: %w", err)
+		return "", i18n.Errorf("platform.errorParseLatestReleaseLink", err)
 	}
 	const releaseTagPrefix = "/tanzir71/beacon/releases/tag/"
 	releaseTag := strings.TrimPrefix(parsed.EscapedPath(), releaseTagPrefix)
 	if parsed.Scheme != "https" || !strings.EqualFold(parsed.Host, "github.com") || parsed.User != nil ||
 		releaseTag == parsed.EscapedPath() || releaseTag == "" || strings.Contains(releaseTag, "/") ||
 		parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", errors.New("latest release link is not a Beacon GitHub release page")
+		return "", i18n.Errorf("platform.errorLatestReleaseLinkIsNotABeaconGitHubReleasePage")
 	}
 	return parsed.String(), nil
 }

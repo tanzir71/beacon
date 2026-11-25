@@ -142,7 +142,7 @@ func newWithManager(options Options, newManager func(supervisor.Options) *superv
 	handler := http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		const maximumRequestBody = 64 << 20
 		if request.ContentLength > maximumRequestBody {
-			http.Error(response, "Beacon accepts request bodies up to 64 MB.", http.StatusRequestEntityTooLarge)
+			writeControlError(response, request, "service.httpBodyLimit", http.StatusRequestEntityTooLarge)
 			return
 		}
 		request.Body = http.MaxBytesReader(response, request.Body, maximumRequestBody)
@@ -554,17 +554,10 @@ func (server *Server) dashboardOptions() dashboard.Options {
 	}
 }
 
-func needsPHPRuntimeHandler() http.Handler {
-	return http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
-		response.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = response.Write([]byte(`<!doctype html><html lang="en"><meta charset="utf-8"><title>PHP needed · Beacon</title><body><main><h1>This app needs PHP.</h1><p>Install the optional PHP pack from Beacon Add-ons, then try again.</p></main></body></html>`))
-	})
-}
-
 func (server *Server) serveCommandLogs(response http.ResponseWriter, request *http.Request) {
 	if request.Method != http.MethodGet && request.Method != http.MethodHead {
 		response.Header().Set("Allow", "GET, HEAD")
-		http.Error(response, "Method not allowed", http.StatusMethodNotAllowed)
+		writeControlError(response, request, "service.httpMethodNotAllowed", http.StatusMethodNotAllowed)
 		return
 	}
 	slug := strings.TrimPrefix(request.URL.Path, "/_beacon/api/logs/")
@@ -584,18 +577,18 @@ func (server *Server) serveCommandLogs(response http.ResponseWriter, request *ht
 	response.Header().Set("Content-Type", "application/json; charset=utf-8")
 	response.Header().Set("Cache-Control", "no-store")
 	if err := json.NewEncoder(response).Encode(commandState); err != nil {
-		http.Error(response, "Beacon could not encode these logs.", http.StatusInternalServerError)
+		writeControlError(response, request, "service.httpEncodeLogsFailed", http.StatusInternalServerError)
 	}
 }
 
 func (server *Server) streamCommandLogs(response http.ResponseWriter, request *http.Request, slug string, initial supervisor.Snapshot) {
 	flusher, ok := response.(http.Flusher)
 	if !ok {
-		http.Error(response, "Live logs are not available.", http.StatusInternalServerError)
+		writeControlError(response, request, "service.httpLiveLogsUnavailable", http.StatusInternalServerError)
 		return
 	}
 	if err := http.NewResponseController(response).SetWriteDeadline(time.Time{}); err != nil && !errors.Is(err, http.ErrNotSupported) {
-		http.Error(response, "Beacon could not prepare the live log stream.", http.StatusInternalServerError)
+		writeControlError(response, request, "service.httpLogStreamPrepareFailed", http.StatusInternalServerError)
 		return
 	}
 	if request.Method != http.MethodHead {
@@ -603,7 +596,7 @@ func (server *Server) streamCommandLogs(response http.ResponseWriter, request *h
 		case server.logClients <- struct{}{}:
 			defer func() { <-server.logClients }()
 		default:
-			http.Error(response, "Beacon has reached its live-log connection limit.", http.StatusServiceUnavailable)
+			writeControlError(response, request, "service.httpLogStreamLimit", http.StatusServiceUnavailable)
 			return
 		}
 	}

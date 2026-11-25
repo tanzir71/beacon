@@ -15,7 +15,7 @@ import (
 func TestWarningProducerBindingsResolveInBothLanguages(t *testing.T) {
 	t.Parallel()
 	seen := make(map[string]bool)
-	for _, name := range []string{"internal/sites/scanner/scanner.go", "internal/sites/app/detect.go", "internal/sites/indexer/indexer.go", "internal/sites/server/server.go", "internal/sites/ports/ports.go", "cmd/beacon/main.go", "internal/links/discovery/tailscale.go", "internal/links/discovery/tailscale_probe.go", "internal/links/discovery/sharing.go"} {
+	for _, name := range []string{"internal/platform/autostart/autostart_linux.go", "internal/platform/autostart/autostart_darwin.go", "internal/platform/autostart/autostart_windows.go", "internal/sites/scanner/scanner.go", "internal/sites/app/detect.go", "internal/sites/indexer/indexer.go", "internal/sites/server/server.go", "internal/sites/ports/ports.go", "cmd/beacon/main.go", "internal/links/discovery/tailscale.go", "internal/links/discovery/tailscale_probe.go", "internal/links/discovery/sharing.go"} {
 		set := token.NewFileSet()
 		file, err := parser.ParseFile(set, filepath.Join("../..", name), nil, 0)
 		if err != nil {

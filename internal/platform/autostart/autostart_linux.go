@@ -6,12 +6,13 @@ package autostart
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 const systemdUnitName = "beacon.service"
@@ -26,12 +27,12 @@ func Enable(executable string) error {
 		return err
 	}
 	if output, err := runSystemctl("--user", "daemon-reload"); err != nil {
-		return commandError("reload the systemd user manager", output, err)
+		return commandError(i18n.NewNotice("notice.autostartReloadTheSystemdUserManager"), output, err)
 	}
 	if output, err := runSystemctl("--user", "enable", "--now", systemdUnitName); err != nil {
-		return commandError("enable the systemd user service", output, err)
+		return commandError(i18n.NewNotice("notice.autostartEnableTheSystemdUserService"), output, err)
 	}
-	return verifyEnabled("systemd user service", Enabled)
+	return verifyEnabled(i18n.NewNotice("notice.autostartSystemdUserService"), Enabled)
 }
 
 // Disable stops, disables, and removes the current user's Beacon service.
@@ -43,13 +44,13 @@ func Disable() error {
 	output, disableErr := runSystemctl("--user", "disable", "--now", systemdUnitName)
 	var exitErr *exec.ExitError
 	if disableErr != nil && !errors.As(disableErr, &exitErr) {
-		return commandError("disable the systemd user service", output, disableErr)
+		return commandError(i18n.NewNotice("notice.autostartDisableTheSystemdUserService"), output, disableErr)
 	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("remove systemd user unit: %w", err)
+		return i18n.Errorf("platform.errorRemoveSystemdUserUnit", err)
 	}
 	if output, err := runSystemctl("--user", "daemon-reload"); err != nil {
-		return commandError("reload the systemd user manager", output, err)
+		return commandError(i18n.NewNotice("notice.autostartReloadTheSystemdUserManager"), output, err)
 	}
 	return nil
 }
@@ -64,13 +65,13 @@ func Enabled() (bool, error) {
 	if errors.As(err, &exitErr) {
 		return false, nil
 	}
-	return false, commandError("query the systemd user service", output, err)
+	return false, commandError(i18n.NewNotice("notice.autostartQueryTheSystemdUserService"), output, err)
 }
 
 func systemdUnitPath() (string, error) {
 	configDirectory, err := os.UserConfigDir()
 	if err != nil {
-		return "", fmt.Errorf("find the user configuration folder: %w", err)
+		return "", i18n.Errorf("platform.errorFindTheUserConfigurationFolder", err)
 	}
 	return filepath.Join(configDirectory, "systemd", "user", systemdUnitName), nil
 }
@@ -78,11 +79,11 @@ func systemdUnitPath() (string, error) {
 func writeSystemdUnit(path string, data []byte) error {
 	directory := filepath.Dir(path)
 	if err := os.MkdirAll(directory, 0o750); err != nil {
-		return fmt.Errorf("create systemd user directory: %w", err)
+		return i18n.Errorf("platform.errorCreateSystemdUserDirectory", err)
 	}
 	temporary, err := os.CreateTemp(directory, ".beacon.service-*")
 	if err != nil {
-		return fmt.Errorf("create temporary systemd user unit: %w", err)
+		return i18n.Errorf("platform.errorCreateTemporarySystemdUserUnit", err)
 	}
 	temporaryPath := temporary.Name()
 	defer func() {
@@ -90,17 +91,17 @@ func writeSystemdUnit(path string, data []byte) error {
 	}()
 	if err := temporary.Chmod(0o644); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("set systemd user unit permissions: %w", err)
+		return i18n.Errorf("platform.errorSetSystemdUserUnitPermissions", err)
 	}
 	if _, err := temporary.Write(data); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("write systemd user unit: %w", err)
+		return i18n.Errorf("platform.errorWriteSystemdUserUnit", err)
 	}
 	if err := temporary.Close(); err != nil {
-		return fmt.Errorf("close systemd user unit: %w", err)
+		return i18n.Errorf("platform.errorCloseSystemdUserUnit", err)
 	}
 	if err := os.Rename(temporaryPath, path); err != nil {
-		return fmt.Errorf("install systemd user unit: %w", err)
+		return i18n.Errorf("platform.errorInstallSystemdUserUnit", err)
 	}
 	return nil
 }
@@ -111,15 +112,15 @@ func runSystemctl(arguments ...string) ([]byte, error) {
 	command := exec.CommandContext(ctx, "systemctl", arguments...) // #nosec G204 -- executable and arguments are fixed package-controlled systemd operations.
 	output, err := command.CombinedOutput()
 	if ctx.Err() != nil {
-		return output, fmt.Errorf("systemctl timed out: %w", ctx.Err())
+		return output, i18n.Errorf("platform.errorSystemctlTimedOut", ctx.Err())
 	}
 	return output, err
 }
 
-func commandError(action string, output []byte, err error) error {
+func commandError(action any, output []byte, err error) error {
 	detail := strings.TrimSpace(string(output))
 	if detail == "" {
-		return fmt.Errorf("%s: %w", action, err)
+		return i18n.Errorf("platform.errorContext", action, err)
 	}
-	return fmt.Errorf("%s: %w: %s", action, err, detail)
+	return i18n.Errorf("platform.errorContextWithOutput", action, err, detail)
 }

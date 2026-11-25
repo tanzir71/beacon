@@ -3,7 +3,6 @@ package watcher
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 const (
@@ -76,7 +76,7 @@ type Watcher struct {
 // New starts watching all existing configured roots.
 func New(options Options) (*Watcher, error) {
 	if options.Reconcile == nil {
-		return nil, errors.New("watcher reconcile callback is required")
+		return nil, i18n.Errorf("platform.errorWatcherReconcileCallbackIsRequired")
 	}
 	if options.Debounce <= 0 {
 		options.Debounce = defaultDebounce
@@ -246,7 +246,7 @@ func (watcher *Watcher) refreshWatches() error {
 	var failures error
 	for _, root := range watcher.roots {
 		if err := watcher.refreshRoot(root); err != nil {
-			failures = errors.Join(failures, fmt.Errorf("watch Apps folder %q: %w", root, err))
+			failures = i18n.Join(failures, i18n.Errorf("platform.errorWatchAppsFolder", root, err))
 		}
 	}
 	return failures
@@ -283,7 +283,7 @@ func (watcher *Watcher) refreshRoot(root string) error {
 			continue
 		}
 		if err := watcher.addAppTree(filepath.Join(root, entry.Name())); err != nil {
-			failures = errors.Join(failures, err)
+			failures = i18n.Join(failures, err)
 		}
 	}
 	return failures
@@ -294,7 +294,7 @@ func (watcher *Watcher) addAppTree(appRoot string) error {
 	var failures error
 	err := filepath.WalkDir(appRoot, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
-			failures = errors.Join(failures, walkErr)
+			failures = i18n.Join(failures, walkErr)
 			if entry != nil && entry.IsDir() {
 				return filepath.SkipDir
 			}
@@ -321,13 +321,13 @@ func (watcher *Watcher) addAppTree(appRoot string) error {
 			return filepath.SkipDir
 		}
 		if err := watcher.add(path); err != nil {
-			failures = errors.Join(failures, fmt.Errorf("watch site directory %q: %w", path, err))
+			failures = i18n.Join(failures, i18n.Errorf("platform.errorWatchSiteDirectory", path, err))
 			return filepath.SkipDir
 		}
 		watchCount++
 		return nil
 	})
-	return errors.Join(failures, err)
+	return i18n.Join(failures, err)
 }
 
 func (watcher *Watcher) add(path string) error {

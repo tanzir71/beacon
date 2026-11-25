@@ -197,7 +197,10 @@ func (pool *Pool) Handler(documentRoot, slug string) http.Handler {
 	}
 	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		if len(handlers) == 0 {
-			http.Error(response, "Start PHP in Beacon Add-ons, then try again.", http.StatusBadGateway)
+			locale := i18n.Select(request)
+			response.Header().Set("Content-Language", i18n.Language(locale))
+			response.Header().Add("Vary", "Accept-Language")
+			http.Error(response, i18n.Text(locale, "runtime.httpStartPHPAddon"), http.StatusBadGateway)
 			return
 		}
 		index := (pool.next.Add(1) - 1) % uint64(len(handlers))

@@ -22,8 +22,13 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
       env: { ...process.env, BEACON_TEST_STATIC_PAGES: directory },
       stdio: 'pipe',
     });
+    execFileSync('go', ['test', '-race', './internal/sites/server', '-run', '^TestStreamAndPHPRefusalsUseRequestLanguage$', '-count=1'], {
+      cwd: path.resolve(__dirname, '../../..'),
+      env: { ...process.env, BEACON_TEST_PHP_PAGES: directory },
+      stdio: 'pipe',
+    });
     const pages = new Map();
-    for (const kind of ['starting', 'runtime', 'crashed', 'directory', 'notfound']) {
+    for (const kind of ['starting', 'runtime', 'crashed', 'directory', 'notfound', 'php']) {
       for (const language of ['en', 'bn']) {
         const name = `${kind}-${language}.html`;
         pages.set('/' + name, await fs.readFile(path.join(directory, name)));
@@ -37,6 +42,7 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     browser = await chromium.launch({ headless: true });
     const colors = new Set();
+    const phpColors = new Set();
     for (const scheme of ['light', 'dark']) {
       const context = await browser.newContext({ viewport: { width: 320, height: 720 }, isMobile: true, colorScheme: scheme });
       const page = await context.newPage();
@@ -55,7 +61,7 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
           color: getComputedStyle(document.body).color,
         }));
         assert.equal(facts.language, name.includes('-bn.') ? 'bn-Latn' : 'en');
-        if (!name.startsWith('/directory-') && !name.startsWith('/notfound-')) assert.ok(facts.heading.includes('raw %v {0} <script>window.injected=true</script>'));
+        if (!name.startsWith('/directory-') && !name.startsWith('/notfound-') && !name.startsWith('/php-')) assert.ok(facts.heading.includes('raw %v {0} <script>window.injected=true</script>'));
         if (name.startsWith('/directory-')) assert.ok((await page.locator('main').innerText()).includes('raw & %v {0} বাংলা.txt'));
         assert.equal(facts.scripts, 0);
         assert.equal(facts.injected, false);
@@ -63,7 +69,7 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
         assert.equal(facts.width, 320, `${name} must use the mobile viewport`);
         assert.ok(facts.scrollWidth <= 320, `${name} horizontally overflows: ${facts.scrollWidth}`);
         assert.deepEqual(errors, []);
-        colors.add(facts.color);
+        (name.startsWith('/php-') ? phpColors : colors).add(facts.color);
         // Starting retains its real one-second refresh. Stable pages also run
         // the accessibility analysis without racing that navigation.
         if (process.env.BEACON_AXE && !name.startsWith('/starting-')) {
@@ -77,7 +83,8 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
       await context.close();
     }
     assert.equal(colors.size, 2, 'system light/dark preferences must affect page colors');
-    console.log('PASS actual Go status/static pages: both languages/themes, raw data visible and inert, 320px layout, language/landmark semantics; axe AA on stable pages; starting retains refresh');
+    assert.equal(phpColors.size, 2, 'PHP page must follow system light/dark preferences');
+    console.log('PASS actual Go status/static/PHP pages: both languages/themes, raw data visible and inert, 320px layout, language/landmark semantics; axe AA on stable pages; starting retains refresh');
   } finally {
     if (browser) await browser.close();
     if (server) await new Promise(resolve => server.close(resolve));

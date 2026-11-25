@@ -4,12 +4,13 @@
 package autostart
 
 import (
-	"errors"
 	"runtime"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 func unsupportedError() error {
-	return errors.New("autostart is not implemented on " + runtime.GOOS)
+	return i18n.Errorf("platform.errorAutostartIsNotImplementedOn", runtime.GOOS)
 }
 
 // Enable creates or replaces the current user's Beacon startup entry.

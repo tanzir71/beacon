@@ -173,3 +173,22 @@ After changing `assets/favicon.svg`, run `make landing-icons` with the existing
 Playwright toolchain and Python Pillow to regenerate the 16/32/48px ICO. Normal
 `make landing` copies the checked-in icon into both publication trees and their
 project-root fallback paths; it needs neither image tool at runtime.
+
+
+Access-control pages use `access.` copy and the request language; their form
+retains that language through a wrong PIN. Standalone PIN/PHP pages inline the
+bundled theme without font faces so protected assets need no policy exception.
+Startup/launch/update, watcher and port diagnostics use `platform.`; nested OS
+action labels retain Notice bindings while OS output stays raw. See
+[ADR-043](docs/adr/043-localized-access-and-platform-control-copy.md).
+
+The opt-in real PIN browser flow uses the existing local Playwright/axe overrides:
+
+```sh
+go test -race -c ./internal/platform/access -o /tmp/beacon-pin.test
+BEACON_PIN_BROWSER_TEST_BINARY=/tmp/beacon-pin.test node internal/platform/access/localization.browser.cjs
+```
+
+It exercises the real gate with a test-only non-loopback address wrapper, both
+languages/themes, wrong and correct PINs, cookie properties and the protected app.
+The status/static browser command also covers the PHP-needed page.

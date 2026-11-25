@@ -5,7 +5,6 @@ import (
 	"context"
 	"embed"
 	"errors"
-	"fmt"
 	"html/template"
 	"net"
 	"net/http"
@@ -13,6 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/platform/state"
@@ -66,10 +66,10 @@ func Needed(statePath string) (bool, error) {
 		return true, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("inspect first-run state %q: %w", statePath, err)
+		return false, i18n.Errorf("platform.errorInspectFirstRunState", statePath, err)
 	}
 	if info.IsDir() {
-		return false, fmt.Errorf("first-run state path %q is a directory", statePath)
+		return false, i18n.Errorf("platform.errorFirstRunStatePathIsADirectory", statePath)
 	}
 	return false, nil
 }
@@ -82,7 +82,7 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		return Result{}, err
 	}
 	if options.OpenBrowser == nil {
-		return Result{}, errors.New("first-run browser opener is not configured")
+		return Result{}, i18n.Errorf("platform.errorFirstRunBrowserOpenerIsNotConfigured")
 	}
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
@@ -91,7 +91,7 @@ func Run(ctx context.Context, options Options) (Result, error) {
 	var listenConfig net.ListenConfig
 	listener, err := listenConfig.Listen(ctx, "tcp4", "127.0.0.1:0")
 	if err != nil {
-		return Result{}, fmt.Errorf("start first-run screen: %w", err)
+		return Result{}, i18n.Errorf("platform.errorStartFirstRunScreen", err)
 	}
 	completed := make(chan completion, 1)
 	origin := "http://" + listener.Addr().String()
@@ -114,7 +114,7 @@ func Run(ctx context.Context, options Options) (Result, error) {
 	address := "http://" + listener.Addr().String() + "/"
 	if err := options.OpenBrowser(address); err != nil {
 		_ = server.Close()
-		return Result{}, fmt.Errorf("open first-run screen: %w", err)
+		return Result{}, i18n.Errorf("platform.errorOpenFirstRunScreen", err)
 	}
 
 	select {
@@ -122,7 +122,7 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		shutdownContext, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := server.Shutdown(shutdownContext); err != nil {
-			return Result{}, fmt.Errorf("close first-run screen: %w", err)
+			return Result{}, i18n.Errorf("platform.errorCloseFirstRunScreen", err)
 		}
 		return outcome.result, outcome.err
 	case err := <-serveResult:
@@ -151,10 +151,10 @@ func completeWithPreferences(ctx context.Context, options Options, displayName, 
 	if appsRoot != "" {
 		info, err := os.Stat(appsRoot) // #nosec G703 -- The loopback, exact-Origin/Host setup form explicitly selects this absolute folder; Stat only checks existence/type without writing it.
 		if err != nil {
-			return false, fmt.Errorf("open site folder: %w", err)
+			return false, i18n.Errorf("platform.errorOpenSiteFolder", err)
 		}
 		if !info.IsDir() {
-			return false, errors.New("choose an existing site folder, not a file")
+			return false, i18n.Errorf("platform.errorChooseAnExistingSiteFolderNotAFile")
 		}
 	}
 	configuration, err := config.Load(options.ConfigPath)
@@ -183,17 +183,17 @@ func completeWithPreferences(ctx context.Context, options Options, displayName, 
 		return false, err
 	}
 	if _, err := identity.Open(filepath.Join(filepath.Dir(options.StatePath), "identity.key")); err != nil {
-		return false, fmt.Errorf("open installation identity: %w", err)
+		return false, i18n.Errorf("platform.errorOpenInstallationIdentity", err)
 	}
 	if err := config.Save(options.ConfigPath, configuration); err != nil {
 		return false, err
 	}
 	if startAtLogin {
 		if options.EnableAutostart == nil {
-			return false, errors.New("start-at-login support is not configured")
+			return false, i18n.Errorf("platform.errorStartAtLoginSupportIsNotConfigured")
 		}
 		if err := options.EnableAutostart(options.Executable); err != nil {
-			return false, fmt.Errorf("enable start at login: %w", err)
+			return false, i18n.Errorf("platform.errorEnableStartAtLogin", err)
 		}
 	}
 	if err := ctx.Err(); err != nil {
