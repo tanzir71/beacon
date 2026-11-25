@@ -24,7 +24,9 @@ represented consistently are refused before any artifact upload.
 
 The release workflow first runs the full gate on Windows and Linux, then
 produces this shared plan.
-Semantic tags use GoReleaser's normal release path. Milestones use its documented
+Semantic tags use GoReleaser's normal validated packaging path with
+[publishing disabled](https://www.goreleaser.com/getting-started/quick-start/).
+Milestones use its documented
 [snapshot packaging mode](https://goreleaser.com/customization/publish/snapshots/)
 with the explicit planned version; artifacts are uploaded to a draft for the
 actual milestone tag. Snapshot mode does not replace the full gate. Windows
@@ -35,7 +37,7 @@ Releases are serialized so one release cannot overwrite another's shared
 checksums or metadata. The final publication path must keep uploads/signatures
 ahead of promotion, prove anonymous asset access, use the strict metadata
 producer, commit the exact generated file and verify its published bytes.
-Current draft creation is not itself a completed publication implementation.
+An empty draft alone is not a completed publication.
 
 [GitHub documents](https://docs.github.com/en/actions/concepts/security/github_token)
 that GITHUB_TOKEN pushes do not automatically cause a Pages build. Therefore
@@ -45,7 +47,7 @@ The [Pages build API](https://docs.github.com/en/rest/pages/pages#request-a-gith
 supports an explicit request with Pages write permission. This neither changes
 the publishing source nor authorizes running it during the current hold.
 
-## Publication helper, not yet connected to the workflow
+## Publication helper and final workflow job
 
 `scripts/releasepublish` implements the final sequence using compiled
 scripts/releases and scripts/releaseplan helpers, Git, the authenticated gh CLI
@@ -94,10 +96,41 @@ TLS-server tests exercise anonymous headers, redirect restrictions, response
 bounds and cancellation. These are offline proofs, not evidence of a real GitHub
 release or Pages publication.
 
-The workflow intentionally does not invoke this helper yet. Archive-job draft
-creation/upload guards and safe draft reruns still precede the final job.
-Installer shelves and all milestone acceptance proofs remain separate unfinished
-work.
+The final publish job depends on Windows finalization and the shared validated
+plan. It builds both local helpers under RUNNER_TEMP, retaining a clean source
+checkout, and invokes releasepublish with contents and Pages write permissions.
+Failed builders, signing, installer checks or provenance steps prevent that job
+from starting. This is local workflow implementation, not permission to run it
+or proof of a real GitHub/Pages publication. Installer shelves and all milestone
+acceptance proofs remain separate unfinished work.
+
+## Draft creation, guards and reruns
+
+`scripts/releasedraft` uses the GitHub CLI's documented
+[paginated, slurped REST output](https://cli.github.com/manual/gh_api) to inspect
+every release page. A successful complete list must prove the tag absent before
+--create can create a draft with explicit prerelease, not-latest and verify-tag
+options. Creation is rechecked. An existing matching draft is reused, preserving
+notes and allowing artifact replacement on a draft rerun. A public release,
+missing/duplicate/unknown state, malformed or oversized listing, authentication
+error or network error is a failure; none becomes an invented absence.
+
+The archive job creates/proves that draft before packaging. GoReleaser never
+uploads release assets itself; both semantic and milestone artifacts use the
+same explicit guarded upload. Another guard runs immediately before the Sigstore
+bundle upload. The shared plan controls prerelease state, including major-zero
+semantic versions, so GoReleaser defaults cannot silently change it. Windows
+already checks draft state before processing and its final replacement upload.
+The workflow remains serialized. Guards are read-before-write checks; GitHub
+does not provide an atomic draft-only asset-upload operation.
+
+Unit tests exercise all pages, creation postconditions, draft reruns, public and
+unknown states, bad input, output bounds and command failures. An isolated
+integration fixture executes the actual Bash workflow bodies with real compiled
+Go helpers and GoReleaser packaging; GitHub and signing commands are replaced by
+fixtures. It proves guarded creation/upload order, complete file arguments,
+draft rerun behavior and refusal after publication/API failure. These fixtures
+perform no real GitHub or Sigstore mutation.
 
 ## Final Windows archive bytes
 

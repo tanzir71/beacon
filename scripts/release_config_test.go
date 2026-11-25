@@ -98,6 +98,32 @@ func TestWindowsWorkflowFinalizesArchivesBeforeInstallerAndUpload(t *testing.T) 
 	}
 }
 
+func TestReleaseWorkflowGuardsUploadsAndPublishesOnlyAfterWindows(t *testing.T) {
+	data, err := os.ReadFile("../.github/workflows/release.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	workflow := string(data)
+	start, end := strings.Index(workflow, "  archives:\n"), strings.Index(workflow, "  windows-installer:\n")
+	if start < 0 || end < start {
+		t.Fatal("missing archive job")
+	}
+	archives := workflow[start:end]
+	if !strings.Contains(archives, "args: release --skip=publish --clean") || strings.Contains(archives, "gh release create") || strings.Count(archives, "go run ./scripts/releasedraft") != 3 {
+		t.Fatal("archive publishing bypasses the draft guard")
+	}
+	start = strings.Index(workflow, "  publish:\n")
+	if start < end {
+		t.Fatal("missing final publication job")
+	}
+	publication := workflow[start:]
+	for _, marker := range []string{"needs: [windows-installer, plan-and-check]", "contents: write", "pages: write", "go build -o \"$RUNNER_TEMP/beacon-release-tools/releases\" ./scripts/releases", "go run ./scripts/releasepublish --metadata-tool"} {
+		if !strings.Contains(publication, marker) {
+			t.Fatalf("publication job missing %q", marker)
+		}
+	}
+}
+
 func TestWindowsUninstallerRemovesOnlyBeaconOwnedData(t *testing.T) {
 	t.Parallel()
 	installer, err := os.ReadFile("../packaging/windows/beacon.iss") // #nosec G304 -- fixed checked-in installer definition.

@@ -1,6 +1,6 @@
 // Command releasepublish promotes an already checked release and proves its
-// landing metadata. It is deliberately not wired into the workflow until every
-// builder has finalized its signatures. Do not run it during a publication hold.
+// landing metadata as the final job after all builders/signers succeed.
+// Do not run it during a publication hold.
 package main
 
 import (

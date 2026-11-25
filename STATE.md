@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 24
+**Iterations completed:** 25
 
 ## Milestone Progress
 
@@ -1028,6 +1028,59 @@
   Product metadata stays null. No Action, remote push, product tag, release,
   project signing identity or host OS integration was executed.
 
+### 25: Guarded Draft Reruns And Final Publication Job
+
+- Prior goal turn made authoritative progress in 10aafeb. Re-read STATE and
+  verified the clean checkout; a fresh isolated Linux baseline gate exited 0.
+  New failing tests first proved the absent draft guard and missing final
+  workflow wiring. No milestone was marked complete.
+- Added scripts/releasedraft. It requires a successful complete paginated release
+  listing before proving absence, creates only a draft for an existing verified
+  tag, and rechecks its planned draft/prerelease state. Existing matching drafts
+  are reused without replacing release notes. Published, duplicate, unknown or
+  malformed state, absent drafts without --create, failed creation/postconditions,
+  authentication/network errors and oversized output fail closed. Command stdout
+  is bounded and diagnostics omit credentials/output/arguments.
+- Archive workflow now proves/creates the draft before packaging and rechecks it
+  immediately before both artifact and Sigstore-bundle uploads. Both semantic
+  and milestone packaging feed the same guarded explicit upload. Semantic
+  GoReleaser uses --skip=publish, preserving its ordinary tag validation while
+  disabling its own upload path; snapshots remain milestone-only. The shared
+  plan controls prerelease state, including major-zero semantic versions.
+- Connected the existing tested publication helper as the final workflow job,
+  depending on Windows finalization and the validated plan. Helpers build under
+  RUNNER_TEMP so source remains clean. The job has explicit contents/Pages write
+  permissions, proves anonymous artifacts, commits exact generated metadata,
+  requests Pages and compares its expected commit/live bytes. Failed upstream
+  builders/signers/installer checks/provenance prevent promotion. ADR-025 records
+  the read-before-write guard limitation and separate publication transactions.
+- Guard tests cover later pages, safe reruns, creation postconditions, malformed
+  and unknown pages/tags, public releases, wrong prerelease flags, command/API
+  failures and output limits. Native race checks passed (guard 1.118s, scripts
+  1.435s). Existing publication tests retain real local Git/push-conflict and
+  anonymous TLS boundary proofs; no real GitHub boundary is claimed verified.
+- In a disposable source copy on an internal-only Docker network, actual normal
+  semantic GoReleaser packaging for a fixture v0.1.0 tag passed with publishing
+  disabled and tag validation enabled: eight binaries, six archives, four Linux
+  packages, ten SBOMs and twenty verified checksums, in 51s. actionlint and
+  goreleaser check passed. The fixture commit/tag existed only in the container.
+- That integration also executed the actual archive Bash workflow bodies with
+  real Go helpers and fake GitHub/Sigstore executables. Exactly one verified
+  draft was created; archive and signature uploads each received all twenty-one
+  expected file paths. A draft rerun reused it. Changing the fake release to
+  public stopped upload, and an API failure could not create a draft. No real
+  GitHub or Sigstore call was made. A slow source-copy observation was followed
+  through the same live handle; no replacement process was started.
+- Final full isolated Linux gate exited 0: lint 0 issues, all race tests (guard
+  1.573s, scripts 1.693s), version injection, three zero-CGO targets, optional tray
+  and shipped scan. Whole fixture suites ran sequentially; no limits weakened.
+  Current source metadata is still null, and the workflow was only edited/tested
+  locally. No Action, remote push, product tag, release or host integration ran.
+- Real certificate signing, installer coexistence/lifecycle, native whole-suite
+  timing acceptance, installer shelves and milestone/publication proofs remain
+  open. The acceptance audit also confirms docs/status.json is still absent;
+  add an honest feature ledger before any milestone/landing completion claim.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1052,16 +1105,15 @@
 
 ## Next Target
 
-Add archive-job draft creation/upload guards and safe draft reruns, then connect
-the tested publication helper as the final job with the required Pages
-permission. Windows finalization already requires a draft before processing and
-upload. Preserve failure behavior and the hold on Actions, pushes, product tags
-and releases; prepare/test code locally, never advertise draft URLs as public
-downloads. Installer shelves remain a separate release gap.
-Remaining CLI workflows need their actual services before the whole CLI
-criterion can be ticked.
-Then finish B0 and B1 acceptance in ladder order. Keep the native timing blocker
-open until its exit evidence is supplied; run whole suites sequentially.
+Return to U1/B1 application acceptance: inspect production discovery against the
+signed broadcast, legacy listener and WAN-policy requirements, and implement the
+lowest missing service behavior with failing tests first. Remaining CLI flows
+need their actual services before the whole CLI criterion can be ticked. Add the
+missing docs/status.json with only proved feature states before milestone claims.
+Installer shelves and real signing/install/publication proofs remain release
+gaps. Preserve the hold on Actions, pushes, product tags and releases. Then finish
+B0 and B1 acceptance in ladder order; keep the native timing blocker open until
+its exit evidence is supplied, and run whole suites sequentially.
 Production event sync, internet multipath, guest identities, bundle integration
 and the later milestones remain unfinished. Never call a partial preview the
 full app or publish a milestone release without every required proof. No GitHub
