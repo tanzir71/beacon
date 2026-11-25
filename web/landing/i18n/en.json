@@ -95,7 +95,7 @@
   "footer.license": "Open source · MIT license",
   "footer.checksums": "Checksums",
   "footer.otherLang": "Banglish",
-  "footer.privacy": "Language uses your browser or your saved choice. No analytics, tracking or country lookup. Fonts and scripts are served from this site.",
+  "footer.privacy": "To pick a language, this page asks one outside service for your country, once. It stops when you choose a language yourself. There is no tracking.",
   "demo.label": "Demo with sample data",
   "hero.mobile.sub": "One app for messages, people and sites. Over the internet when it is up, over Beacon's own network when it is not. With no internet at all, a single hotspot is enough.",
   "faq.6.q": "Is it useful while the internet works?",

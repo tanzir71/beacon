@@ -18,6 +18,7 @@
 </head>
 <body>
 <a class="skip" href="#main">{{t "site.skip"}}</a>
+<noscript><p class="wrap">{{if eq .Locale "bn"}}<a href="{{.Base}}en/" lang="en">English</a>{{else}}<a href="{{.Base}}bn/" lang="bn-Latn">Banglish</a>{{end}}</p></noscript>
 <header class="wrap navigation">
   <a class="brand" href="{{.Base}}" aria-label="Blackout Beacon">
     <svg viewBox="0 0 120 120" aria-hidden="true"><path d="M52 66L88 10L110 34Z"/><circle cx="36" cy="84" r="17"/></svg>
@@ -83,6 +84,6 @@
   <section class="wrap section questions" id="questions"><p class="eyebrow">{{t "site.design"}}</p><h2>{{t "faq.h"}}</h2>{{range seq 6}}<details><summary>{{t (printf "faq.%d.q" .)}}</summary><p>{{t (printf "faq.%d.a" .)}}</p></details>{{end}}</section>
   <section class="band section final"><div class="wrap"><svg class="final-mark" viewBox="0 0 120 120" aria-hidden="true"><path d="M52 66L88 10L110 34Z"/><circle cx="36" cy="84" r="17"/></svg><h2>{{t "final.h"}}</h2><p>{{t "site.no.download"}}</p><a class="button primary" href="{{.GitHub}}">{{t "final.cta2"}} <span aria-hidden="true">↗</span></a></div></section>
 </main>
-<footer class="wrap"><div class="footer-line"><a href="{{.GitHub}}/blob/main/LICENSE">{{t "footer.license"}}</a><a href="{{.GitHub}}">GitHub</a><a href="{{.Base}}en/" lang="en">English</a><a href="{{.Base}}bn/" lang="bn-Latn">Banglish</a></div><p>{{t "footer.privacy"}}</p></footer>
+<footer class="wrap"><div class="footer-line"><a href="{{.GitHub}}/blob/main/LICENSE">{{t "footer.license"}}</a><a href="{{.GitHub}}">GitHub</a><a data-language="en" href="{{.Base}}en/" lang="en">English</a><a data-language="bn" href="{{.Base}}bn/" lang="bn-Latn">Banglish</a></div><p>{{t "footer.privacy"}}</p></footer>
 </body>
 </html>

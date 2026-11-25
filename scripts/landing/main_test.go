@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -10,6 +11,45 @@ import (
 func TestPublishedLandingIsCurrent(t *testing.T) {
 	if err := generate("../..", true); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDefaultLandingStartsInBanglish(t *testing.T) {
+	content, err := os.ReadFile("../../index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(content), `<html lang="bn-Latn" data-locale="bn"`) {
+		t.Fatal("the default document must start in Banglish before JavaScript or a country lookup")
+	}
+}
+
+func TestLandingLoadsOnlyLocalResourcesAndOneLookup(t *testing.T) {
+	externalResource := regexp.MustCompile(`(?is)<(?:script|img|source|video|audio|iframe)\b[^>]*\bsrc\s*=\s*["'](?:https?:)?//`)
+	externalLink := regexp.MustCompile(`(?is)<link\b[^>]*\brel=["'](?:stylesheet|preload|preconnect|dns-prefetch)["'][^>]*\bhref=["'](?:https?:)?//`)
+	for _, file := range []string{"index.html", "en/index.html", "bn/index.html"} {
+		content, err := os.ReadFile(filepath.Join("../..", file)) // #nosec G304 -- fixed generated landing outputs.
+		if err != nil {
+			t.Fatal(err)
+		}
+		if externalResource.Match(content) || externalLink.Match(content) {
+			t.Errorf("%s loads an outside resource", file)
+		}
+	}
+	content, err := os.ReadFile("../../assets/landing.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	urls := regexp.MustCompile(`https?://[^"'\s]+`).FindAllString(string(content), -1)
+	if len(urls) != 1 || urls[0] != "https://get.geojs.io/v1/ip/country.json" {
+		t.Fatalf("landing script must keep one country endpoint: %v", urls)
+	}
+	content, err = os.ReadFile("../../assets/landing.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if regexp.MustCompile(`(?i)(?:https?:)?//`).Match(content) {
+		t.Fatal("landing CSS references an outside resource")
 	}
 }
 

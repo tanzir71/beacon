@@ -1,4 +1,4 @@
-.PHONY: check build test lint run clean landing
+.PHONY: check build test lint run clean landing landing-browser
 
 REPO_SLUG := tanzir71/beacon
 
@@ -22,3 +22,6 @@ clean:
 
 landing:
 	go run ./scripts/landing
+
+landing-browser:
+	node scripts/landing/language.browser.cjs

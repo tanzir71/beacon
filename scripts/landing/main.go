@@ -53,7 +53,7 @@ func generate(root string, check bool) error {
 		return errors.New("landing keys differ between English and Banglish")
 	}
 	for _, output := range []struct{ path, locale, base string }{
-		{"index.html", "en", "./"}, {"en/index.html", "en", "../"}, {"bn/index.html", "bn", "../"},
+		{"index.html", "bn", "./"}, {"en/index.html", "en", "../"}, {"bn/index.html", "bn", "../"},
 	} {
 		text := locales[output.locale]
 		page, err := template.New("landing.html").Funcs(template.FuncMap{

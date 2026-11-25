@@ -62,6 +62,12 @@ The bilingual website is a development preview, not a claim that
 planned messaging or off-grid features have shipped. `make landing` regenerates
 the root, English and Banglish Pages entrypoints from one template and local
 copy dictionaries. Pages publishes `main /` with no external font or script CDN.
+The landing page starts in Banglish, respects `?lang` and `beacon.lang`, then
+uses one country request with a 1.5-second local fallback; the footer explains
+that request. S6 evidence is in [ADR-016](docs/adr/016-landing-country-lookup.md).
+For its browser regressions, install the test dependencies in
+`scripts/accessibility` and Playwright Chromium, then run `make landing-browser`.
+`BEACON_PLAYWRIGHT` and `BEACON_CHROMIUM` can select existing test installations.
 
 ## Safety And Honest Limits
 

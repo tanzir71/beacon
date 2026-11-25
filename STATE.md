@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 18
+**Iterations completed:** 19
 
 ## Milestone Progress
 
@@ -39,10 +39,10 @@
 - [ ] Beacon install/uninstall preserves an existing Dropserve installation.
 - [x] Landing translations have identical keys; generated pages are current.
 - [x] HTML validation, 150 KB budget, and outside-resource checks pass.
-- [ ] Browser language precedence and privacy tests pass.
+- [x] Browser language precedence and privacy tests pass.
 - [x] Both languages and themes pass axe AA and the 320 px layout check.
 - [ ] Empty release metadata produces no dead download links.
-- [ ] ADR-015, ADR-016 (S6) and ADR-017 (delivery paths) are written with verified evidence.
+- [x] ADR-015, ADR-016 (S6) and ADR-017 (delivery paths) are written with verified evidence.
 - [x] Published Pages URL returns HTTP 200.
 - [ ] Demo transcript, commit, milestone tag, push, and binary pre-release exist.
 
@@ -749,6 +749,50 @@
 - U1 remains open for the complete CLI and I1-I5 acceptance with native timing
   proof. No dependencies, Actions, remote source, pushes, tags or releases changed.
 
+### 19: B0 Country-Based Language Choice And Browser Privacy Proof
+
+- Re-read STATE at `48a08ec`; the fresh isolated Linux baseline gate exited 0.
+  The new browser regression failed first because the default/no-JavaScript
+  document was English. Existing code also omitted the required country request,
+  Dhaka fallback, canonical preference key and explicit no-JavaScript link.
+- The default document now starts in Banglish. Query then beacon.lang wins,
+  persists explicit choices and skips the lookup. Otherwise the default entry
+  document makes one country request: BD stays Banglish; other countries use
+  location.replace to English. Direct localized documents make no extra lookup.
+- The request omits credentials and Referer, disables cache and refuses redirects.
+  Its 1,500 ms controller covers fetch and body reading. Failure, malformed data,
+  bad status or timeout uses Asia/Dhaka or a Bengali browser, then English.
+  Storage denial leaves the page working; choosing a language cancels pending
+  inference. Navigation and footer choices both persist. No inferred location or
+  visitor IP is saved. One endpoint constant is confined to the landing script.
+- S6 real-browser proof: normal Chromium loaded the live Pages origin with HTTP
+  200, then read GeoJS's country JSON as a CORS response with HTTP 200 (BD).
+  First request took 404 ms; the header-capture request took 77 ms and confirmed
+  Access-Control-Allow-Origin *, the actual Pages Origin, and no Cookie/Referer.
+  Only the country and protocol facts were recorded, not the visitor's IP.
+  ADR-016 links primary provider documentation and records scope/limitations.
+  ADR-015/017 remain the app/path decisions; B2/B5 implementation is not implied.
+- Added make landing-browser, using actual generated pages beneath a project
+  path. Seventeen response/preference/failure cases plus no-JavaScript and
+  navigation/footer checks passed. They intercept the lookup and refuse every
+  other outside request; verify omit/no-referrer/no-store/redirect-error, zero
+  cookies, exactly one or zero lookups, cancellation timing, no page errors and
+  saved choices. These regression runs themselves make no real country request.
+- Restored the supplied bilingual privacy footer, generated all three pages and
+  kept the owner's configured main / publication layout. New source audits
+  cover local resources and the one endpoint. Focused native race/generation
+  checks passed; initial complete asset sizes are 76,417/76,813/76,433 bytes.
+- Final full isolated Linux gate exited 0: full lint, all race tests, generated
+  page/byte checks, version injection, three zero-CGO targets, tray and shipped
+  scan. Then html-validate 11.22.1 passed all pages, and Playwright/axe AA passed
+  both locales, both themes and 1440/320 px with no overflow, script error or
+  outside request on localized documents. Inspected the Banglish mobile render.
+  The preview server/browser closed; suites remained sequential.
+- Browser language and S6 evidence are complete locally; these changes are not
+  published. U1, all milestones, installer coexistence, native timing, downloads
+  metadata and later protocol acceptance remain open. No dependency, Actions,
+  push, tag or release changed.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -773,10 +817,9 @@
 
 ## Next Target
 
-Finish the B0 landing language/privacy behavior against section 9.2: current
-code only uses browser language and does not implement the country lookup or
-Asia/Dhaka fallback. Add browser regressions before fixing it, verify the one
-lookup candidate from a real Pages-origin browser, and record S6 evidence.
+Finish B0 download-metadata behavior: the development preview has no release
+reader or releases.json yet. Prove empty/missing metadata leaves no dead binary
+links, and implement the same-origin metadata path without inventing releases.
 Remaining CLI workflows need their actual services before the whole CLI
 criterion can be ticked.
 Then finish B0 and B1 acceptance in ladder order. Keep the native timing blocker

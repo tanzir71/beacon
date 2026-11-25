@@ -1,23 +1,30 @@
 (() => {
   "use strict";
+  const COUNTRY_LOOKUP = "https://get.geojs.io/v1/ip/country.json";
   const page = document.documentElement;
   const root = new URL(page.dataset.root, location.href);
   const valid = value => value === "en" || value === "bn";
   const get = key => { try { return localStorage.getItem(key); } catch { return null; } };
   const set = (key, value) => { try { localStorage.setItem(key, value); } catch { /* Preferences are optional. */ } };
   const explicit = new URLSearchParams(location.search).get("lang");
-  if (valid(explicit)) set("beacon.language", explicit);
-  let choice = valid(explicit) ? explicit : null;
-  if (!choice && page.dataset.landingRoot === "true") {
-    const stored = get("beacon.language");
-    choice = valid(stored) ? stored : (navigator.languages || [navigator.language]).some(language => /^bn(?:-|$)/i.test(language)) ? "bn" : "en";
-  }
+  if (valid(explicit)) set("beacon.lang", explicit);
+  const stored = get("beacon.lang");
+  const choice = valid(explicit) ? explicit : valid(stored) ? stored : null;
+  const applyLanguage = language => {
+    if (language !== page.dataset.locale) location.replace(new URL(`${language}/`, root).href);
+  };
   if (choice && choice !== page.dataset.locale) {
-    location.replace(new URL(`${choice}/`, root).href);
+    applyLanguage(choice);
     return;
   }
+  let manualChoice = Boolean(choice);
+  let lookupController;
   document.querySelectorAll("[data-language]").forEach(link => {
-    link.addEventListener("click", () => set("beacon.language", link.dataset.language));
+    link.addEventListener("click", () => {
+      manualChoice = true;
+      set("beacon.lang", link.dataset.language);
+      lookupController?.abort();
+    });
   });
   const savedTheme = get("beacon.theme");
   if (savedTheme === "day" || savedTheme === "night") page.dataset.theme = savedTheme;
@@ -44,4 +51,32 @@
       if (error.name !== "AbortError") location.href = `mailto:?subject=Blackout%20Beacon&body=${encodeURIComponent(url)}`;
     }
   });
+  if (!choice && page.dataset.landingRoot === "true") {
+    const fallbackLanguage = () => {
+      try {
+        if (Intl.DateTimeFormat().resolvedOptions().timeZone === "Asia/Dhaka") return "bn";
+      } catch { /* Browser language still works when time-zone detection is unavailable. */ }
+      return (navigator.languages || [navigator.language]).some(language => /^bn(?:-|$)/i.test(language)) ? "bn" : "en";
+    };
+    lookupController = new AbortController();
+    const timeout = setTimeout(() => lookupController.abort(), 1500);
+    (async () => {
+      let language;
+      try {
+        const response = await fetch(COUNTRY_LOOKUP, {
+          credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store",
+          redirect: "error", signal: lookupController.signal,
+        });
+        if (!response.ok) throw new Error("Country lookup unavailable");
+        const result = await response.json();
+        if (typeof result?.country !== "string" || !/^[A-Z]{2}$/.test(result.country)) throw new Error("Invalid country response");
+        language = result.country === "BD" ? "bn" : "en";
+      } catch {
+        language = fallbackLanguage();
+      } finally {
+        clearTimeout(timeout);
+      }
+      if (!manualChoice) applyLanguage(language);
+    })();
+  }
 })();
