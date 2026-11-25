@@ -114,7 +114,16 @@ func generate(root string, check bool) error {
 			}
 		}
 	}
-	for _, name := range []string{"assets/landing.js", "assets/landing.css", "assets/anek-latin.woff2", "assets/favicon.svg", "assets/OFL-Anek-Latin.txt", "web/landing/i18n/en.json", "web/landing/i18n/bn.json"} {
+	icon, err := os.ReadFile(filepath.Join(root, "assets/favicon.ico")) // #nosec G304 -- fixed source asset under the explicitly supplied repository root.
+	if err != nil {
+		return err
+	}
+	for _, name := range []string{"favicon.ico", "docs/favicon.ico"} {
+		if err := writeGenerated(root, name, icon, check); err != nil {
+			return err
+		}
+	}
+	for _, name := range []string{"assets/landing.js", "assets/landing.css", "assets/anek-latin.woff2", "assets/favicon.svg", "assets/favicon.ico", "assets/OFL-Anek-Latin.txt", "web/landing/i18n/en.json", "web/landing/i18n/bn.json"} {
 		data, err := os.ReadFile(filepath.Join(root, name)) // #nosec G304 -- fixed source assets for the /docs publication tree.
 		if err != nil {
 			return err

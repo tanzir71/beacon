@@ -9,7 +9,7 @@ const axePath = process.env.BEACON_AXE || require.resolve('axe-core/axe.min.js',
 
 (async () => {
   const requests = [], errors = [], outside = [];
-  const landingFiles = new Set(['index.html', 'en/index.html', 'bn/index.html', 'releases.json', ...['landing.js', 'landing.css', 'anek-latin.woff2', 'favicon.svg'].map(name => 'assets/' + name)]);
+  const landingFiles = new Set(['index.html', 'en/index.html', 'bn/index.html', 'favicon.ico', 'releases.json', ...['landing.js', 'landing.css', 'anek-latin.woff2', 'favicon.svg', 'favicon.ico'].map(name => 'assets/' + name)]);
   const files = new Set(['index.html', 'demo.js', 'demo.css', 'fixtures.json', 'site.html', ...['app.js', 'chat.js', 'sites.js', 'app.css', 'beam.svg', 'anek-latin.woff2', 'jetbrains-mono.woff2', 'OFL-Anek-Latin.txt', 'OFL-JetBrains-Mono.txt', 'i18n/en.json', 'i18n/bn.json'].map(name => '_beacon/' + name)]);
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://fixture.test');
@@ -22,7 +22,7 @@ const axePath = process.env.BEACON_AXE || require.resolve('axe-core/axe.min.js',
     let landingFile = url.pathname.startsWith('/beacon/') ? url.pathname.slice('/beacon/'.length) : '';
     if (!landingFile || landingFile.endsWith('/')) landingFile += 'index.html';
     if (url.pathname.startsWith('/beacon/') && landingFiles.has(landingFile)) {
-      res.setHeader('Content-Type', { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }[path.extname(landingFile)]);
+      res.setHeader('Content-Type', { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.ico': 'image/vnd.microsoft.icon', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }[path.extname(landingFile)]);
       res.end(await fs.readFile(path.join(__dirname, '../../docs', landingFile)));
       return;
     }
@@ -30,7 +30,7 @@ const axePath = process.env.BEACON_AXE || require.resolve('axe-core/axe.min.js',
     let file = url.pathname.slice(prefix.length) || 'index.html';
     if (!url.pathname.startsWith(prefix) || !files.has(file)) { res.writeHead(404); res.end(); return; }
     try {
-      res.setHeader('Content-Type', { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain' }[path.extname(file)]);
+      res.setHeader('Content-Type', { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.ico': 'image/vnd.microsoft.icon', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain' }[path.extname(file)]);
       res.end(await fs.readFile(path.join(__dirname, '../../docs/demo', file)));
     } catch (error) { errors.push(String(error)); res.writeHead(500); res.end(); }
   });

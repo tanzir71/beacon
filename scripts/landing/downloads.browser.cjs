@@ -13,7 +13,7 @@ const sha256 = crypto.createHash('sha256').update(payload).digest('hex');
 const repository = 'https://github.com/tanzir71/beacon';
 const asset = (os, arch, kind, extension) => ({ os, arch, kind, size: payload.length, sha256, url: `${repository}/releases/download/v0.1.0/` + (kind === 'installer' ? `beacon-0.1.0-${os}-${arch}-setup.exe` : `beacon_0.1.0_${os}_${arch}.${extension}`) });
 const release = { version: '0.1.0', date: '2026-11-25', assets: [asset('windows', 'amd64', 'installer', 'exe'), asset('windows', 'arm64', 'archive', 'zip'), asset('linux', 'amd64', 'archive', 'tar.gz'), asset('linux', 'arm64', 'deb', 'deb'), asset('linux', 'amd64', 'rpm', 'rpm'), asset('darwin', 'arm64', 'archive', 'tar.gz')] };
-const files = new Set(['index.html', 'en/index.html', 'bn/index.html', ...['landing.js', 'landing.css', 'anek-latin.woff2', 'favicon.svg'].map(file => 'assets/' + file)]);
+const files = new Set(['index.html', 'en/index.html', 'bn/index.html', 'favicon.ico', ...['landing.js', 'landing.css', 'anek-latin.woff2', 'favicon.svg', 'favicon.ico'].map(file => 'assets/' + file)]);
 let metadata = { body: 'null' };
 let reads = [];
 
@@ -53,7 +53,7 @@ let reads = [];
       let file = pathname.startsWith('/beacon/') ? pathname.slice(8) : '';
       if (!file || file.endsWith('/')) file += 'index.html';
       if (!files.has(file)) { response.writeHead(404); response.end(); return; }
-      response.setHeader('Content-Type', { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' }[path.extname(file)]);
+      response.setHeader('Content-Type', { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.ico': 'image/vnd.microsoft.icon', '.svg': 'image/svg+xml' }[path.extname(file)]);
       response.end(await fs.readFile(path.join(__dirname, '../../docs', file)));
     } catch (error) { response.writeHead(500); response.end(error.message); }
   });

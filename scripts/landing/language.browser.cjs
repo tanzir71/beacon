@@ -7,7 +7,7 @@ const path = require('node:path');
 const { chromium } = require(process.env.BEACON_PLAYWRIGHT || require.resolve('@playwright/test', { paths: [path.join(__dirname, '../accessibility')] }));
 
 const lookup = 'https://get.geojs.io/v1/ip/country.json';
-const files = new Set(['index.html', 'en/index.html', 'bn/index.html', 'releases.json', ...['landing.js', 'landing.css', 'anek-latin.woff2', 'favicon.svg'].map(file => 'assets/' + file)]);
+const files = new Set(['index.html', 'en/index.html', 'bn/index.html', 'favicon.ico', 'releases.json', ...['landing.js', 'landing.css', 'anek-latin.woff2', 'favicon.svg', 'favicon.ico'].map(file => 'assets/' + file)]);
 
 (async () => {
   const server = http.createServer(async (request, response) => {
@@ -16,7 +16,7 @@ const files = new Set(['index.html', 'en/index.html', 'bn/index.html', 'releases
       let file = url.pathname.startsWith('/beacon/') ? url.pathname.slice('/beacon/'.length) : '';
       if (!file || file.endsWith('/')) file += 'index.html';
       if (!files.has(file)) { response.writeHead(404); response.end(); return; }
-      const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' }[path.extname(file)];
+      const type = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.ico': 'image/vnd.microsoft.icon', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' }[path.extname(file)];
       response.setHeader('Content-Type', type);
       response.end(await fs.readFile(path.join(__dirname, '../../docs', file)));
     } catch (error) { response.writeHead(500); response.end(error.message); }
@@ -123,8 +123,29 @@ const files = new Set(['index.html', 'en/index.html', 'bn/index.html', 'releases
     await page.waitForURL(origin + '/beacon/bn/');
     assert.equal(await page.evaluate(() => localStorage.getItem('beacon.lang')), 'bn');
     assert.equal(lookups, 0, 'explicit language navigation made an outside request');
+    // Privacy routing is fully checked above. Chromium's intercepted ICO image
+    // transport fails even when every route continues; use its native transport
+    // for the separate same-origin favicon decoding proof.
+    await context.unroute('**/*');
+    const declaredIconURL = await page.locator('link[rel="icon"][type="image/x-icon"]').evaluate(link => link.href);
+    const fallback = await page.request.get(declaredIconURL);
+    assert.equal(fallback.status(), 200, 'the declared favicon URL must return an image');
+    assert.match(fallback.headers()['content-type'], /icon/);
+    const icon = await page.evaluate(async () => {
+      const link = document.querySelector('link[rel="icon"][type="image/x-icon"]');
+      const image = new Image();
+      image.src = link.href;
+      await image.decode();
+      return { url: link.href, width: image.naturalWidth, height: image.naturalHeight };
+    });
+    assert.equal(new URL(icon.url).pathname, '/beacon/assets/favicon.ico');
+    assert.equal(icon.width, icon.height);
+    assert.ok([16, 32, 48].includes(icon.width), 'Chromium must decode a real ICO image');
+    const rootIcon = await page.request.get(origin + '/beacon/favicon.ico');
+    assert.equal(rootIcon.status(), 200);
+    assert.deepEqual(await rootIcon.body(), await fallback.body(), 'project-root discovery must serve the same favicon');
     await context.close();
-    console.log('PASS nav/footer language choices persist without lookup');
+    console.log('PASS nav/footer language choices persist without lookup; SVG/ICO metadata, real browser ICO decode and project-root fallback resolve');
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));

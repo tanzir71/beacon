@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
-**Iterations completed:** 31
+**Iterations completed:** 32
 
 ## Milestone Progress
 
@@ -1436,6 +1436,50 @@
   under bn-Latn before closing localization. Commit locally to main without PRs;
   no Action, push, product tag, release, signing, host integration or publication.
 
+### 32: Landing Favicon Delivery And Conventional Fallback
+
+- The owner reported the missing favicon while iteration 31 was finishing.
+  Committed that verified UI work as 2789b1c on main, then started this fix from
+  a clean checkout. The new full isolated Linux baseline passed with reaping init.
+- Read-only public HTTP checks confirmed the live page returned 200 with no icon
+  metadata, while /beacon/assets/favicon.svg and /beacon/favicon.ico returned 404.
+  Local generated pages already had the SVG link; the older deployment had not
+  received it. No remote source/configuration/publication action was taken.
+- Added a failing regression for all six locale/publication pages, genuine ICO
+  frames, and generated fallback copies. It failed on missing metadata and the
+  missing ICO asset before implementation. Kept the canonical SVG and added a
+  real 16/32/48px ICO generated from it with the existing Chromium renderer and
+  Pillow 11.3.0. The optional make landing-icons helper requires no runtime tool
+  or application module. Normal landing generation copies the source icon to
+  /docs/assets and both project-root favicon.ico aliases.
+- All locale pages now declare the ICO fallback alongside the SVG. Source ICO
+  SHA-256: 404d2dd14e300a5e1fb97fe21384da4099a54f41ec93018f8a09e39d7e8387b5;
+  canonical SVG SHA-256: b8af0dad907a772c1467fb2b182429fc49a53717ec058a774246bbdbf7784430.
+  The 4,233-byte ICO decodes at all three resolutions and retains the amber dot
+  and white beam. Aliases are byte-identical. The encoder's PNG-backed frames
+  follow the documented Pillow ICO format:
+  https://pillow.readthedocs.io/en/stable/handbook/image-file-formats.html#ico
+- Browser tests prove declared project-path URLs return icon data with the proper
+  MIME type, Chromium decodes the real ICO, and the root fallback is identical.
+  Controlled diagnostics found Playwright interception broke ICO transport even
+  with an unconditional continue. Existing language/privacy routing and every
+  assertion complete first; the separate same-origin image proof uses native
+  transport afterward. No lookup assertion or deadline was relaxed.
+- Full language/privacy and release-download browser suites pass, including
+  precedence/fallback/privacy, refused malformed metadata, checksums, platforms,
+  and phone sharing. Updated all affected static fixture MIME/file allowlists.
+  Native landing race tests passed in 1.253s; html-validate 11.10.0 passed all six
+  pages. Largest conservative initial landing load, including both icon formats,
+  is 91,635 bytes, below the unchanged 150 KiB bound.
+- Final full isolated Linux gate exited 0: lint 0 issues; race suite (server
+  10.752s, scripts 1.663s, demo 1.084s, landing 1.142s; unchanged packages cached),
+  version injection, all three zero-CGO targets, tray and shipped scan. Fixtures
+  ran sequentially, all live handles reached terminal results, and the owned
+  container/network were removed after exit 0. Shared build cache remains.
+- The fix is local to main as requested, without a PR. Live publication and all
+  milestone closure remain pending under the no-Actions/no-push/publication hold.
+  No tag, release, signing, OS change or remote configuration change occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1468,8 +1512,10 @@
 Continue U1/B1 application acceptance: finish full interface localization through
 internal/i18n for first-run/CLI and backend-provided diagnostics; dashboard/help
 bindings, static fallback and both bundled interface fonts are now implemented.
-Verify Latin date formatting before claiming full localization. Address the
-reported landing favicon gap next. S4 has actual-binary size/residency evidence and its scoped ADR;
+Verify Latin date formatting before claiming full localization. The landing
+favicon fix is ready locally; live verification waits for publication permission.
+The tray icon still uses the earlier glyph and needs the specified mark.
+S4 has actual-binary size/residency evidence and its scoped ADR;
 later Windows/macOS/load acceptance remains separate. Home uses
 fresh real LAN evidence within the core UI budget. The labelled demo and honest
 status ledger are ready locally; main /docs deployment and the live-demo URL

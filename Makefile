@@ -1,4 +1,4 @@
-.PHONY: check build test lint run clean landing landing-browser demo demo-browser footprint-build footprint-test
+.PHONY: check build test lint run clean landing landing-icons landing-browser demo demo-browser footprint-build footprint-test
 
 REPO_SLUG := tanzir71/beacon
 
@@ -21,6 +21,10 @@ clean:
 	go clean ./...
 
 landing:
+	go run ./scripts/landing
+
+landing-icons:
+	node scripts/landing/favicon.cjs
 	go run ./scripts/landing
 
 landing-browser:

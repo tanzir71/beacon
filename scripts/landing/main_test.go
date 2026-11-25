@@ -98,7 +98,7 @@ func TestPagesRootHasAnActualBilingualLanding(t *testing.T) {
 			t.Errorf("%s lacks its relative SVG favicon link", path)
 		}
 		total := len(data)
-		for _, asset := range []string{"assets/landing.css", "assets/landing.js", "assets/anek-latin.woff2", "assets/favicon.svg", "docs/releases.json"} {
+		for _, asset := range []string{"assets/landing.css", "assets/landing.js", "assets/anek-latin.woff2", "assets/favicon.svg", "assets/favicon.ico", "docs/releases.json"} {
 			if strings.HasPrefix(path, "docs/") && asset != "docs/releases.json" {
 				asset = "docs/" + asset
 			}

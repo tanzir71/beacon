@@ -28,7 +28,7 @@ func TestFeatureLedgerAndVisibleComingLabels(t *testing.T) {
 }
 
 func TestDocsPagesSourceIsSelfContained(t *testing.T) {
-	for _, name := range []string{"index.html", "en/index.html", "bn/index.html", ".nojekyll", "i18n/en.json", "i18n/bn.json", "assets/landing.js", "assets/landing.css", "assets/anek-latin.woff2", "assets/favicon.svg", "assets/OFL-Anek-Latin.txt"} {
+	for _, name := range []string{"index.html", "en/index.html", "bn/index.html", ".nojekyll", "i18n/en.json", "i18n/bn.json", "assets/landing.js", "assets/landing.css", "assets/anek-latin.woff2", "assets/favicon.svg", "assets/favicon.ico", "favicon.ico", "assets/OFL-Anek-Latin.txt"} {
 		if _, err := os.Stat("../../docs/" + name); err != nil {
 			t.Errorf("missing /docs publication input %s: %v", name, err)
 		}

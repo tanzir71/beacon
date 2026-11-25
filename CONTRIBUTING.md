@@ -65,3 +65,8 @@ server-rendered fallback. CSS must not inject words. Keep both the core-asset
 and complete first-load budgets below 100,000 bytes. See
 [ADR-031](docs/adr/031-shared-interface-catalogs.md) for rendering, lazy scripts
 and the bundled code-font provenance.
+
+After changing `assets/favicon.svg`, run `make landing-icons` with the existing
+Playwright toolchain and Python Pillow to regenerate the 16/32/48px ICO. Normal
+`make landing` copies the checked-in icon into both publication trees and their
+project-root fallback paths; it needs neither image tool at runtime.
