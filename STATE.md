@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 23
+**Iterations completed:** 24
 
 ## Milestone Progress
 
@@ -970,6 +970,64 @@
   acceptance and milestone proofs remain open. No Action, remote push, product
   tag, release, signing trust or host integration was executed.
 
+### 24: Final Windows ZIP Bytes, Installer Reuse And Updated Proof Files
+
+- Prior goal turn made authoritative progress in 544b219. Re-read STATE and
+  confirmed a clean checkout; a fresh isolated Linux baseline gate exited 0.
+  New failing tests first proved the missing Windows archive finalizer,
+  missing signer manifest interface and absent workflow ordering.
+- Added scripts/releasewindows. It verifies the original checksums against all
+  regular downloaded files, extracts only the four expected files in each
+  architecture's wrapper directory, signs the two EXEs per architecture, repacks
+  the ZIPs, regenerates SPDX SBOMs with Syft and replaces ZIP/SBOM checksum rows.
+  Non-executable document bytes are preserved and signer sidecars are excluded.
+  Output is promoted from owned staging only after success; existing output and
+  original downloads are preserved on failure.
+- Archive tests reject traversal, absent wrappers, symlinks, duplicate paths,
+  unexpected executables, missing/bad/duplicate/unsafe checksum records, signer
+  and Syft failures, changed documents and invalid regenerated SBOMs. A new
+  missing-wrapper regression first exposed an acceptance gap and then passed
+  after requiring the exact prefix. Decompression and file reads are bounded.
+- Extended sign-windows.ps1 with mutually exclusive direct-file and bounded
+  JSON-manifest parameter sets. Password may come from SIGNING_PASSWORD, keeping
+  it out of Go child-process arguments. Manifest paths must be absolute .exe
+  files; both interfaces reject duplicate/non-regular/reparse-point inputs and
+  empty/oversized lists before certificate access. Existing project certificate,
+  embedded signer and signtool verification remain the signing boundary.
+- Windows workflow now preflights authenticated draft downloads, finalizes both
+  ZIP architectures, and uses the exact signed amd64 EXEs as installer inputs.
+  After installer checks, new installer/SBOM hashes replace previous checksum
+  rows instead of appending duplicates. The changed ZIPs, SBOMs, installer and
+  final checksum file receive fresh Sigstore bundles and provenance. Only the
+  final checksum file is uploaded; Windows processing/upload refuse public or
+  unknown release state.
+- Native tests execute the actual PowerShell workflow bodies with fake external
+  tools: checksum replacement preserves unchanged rows, all fifteen upload files
+  and seven new bundles are present, and a public release never reaches upload.
+  Separate actual PowerShell signer-interface tests reject unsafe manifests
+  before any certificate access; valid fixture paths reach only a deliberately
+  nonexistent PFX. Parsed the signer and all eleven PowerShell workflow steps
+  without executing host integration. No trust store was changed.
+- Reverified cached official GoReleaser 2.20.3, actionlint 1.7.12 and Syft 1.51.1
+  archive digests. actionlint and goreleaser check pass. On an internal-only
+  Docker network, actual snapshot packaging built eight binaries, six archives,
+  four Linux packages and ten SBOMs in 47s. The fixture commit/tag existed solely
+  inside the disposable copy. The finalizer consumed the actual Windows ZIPs
+  with a marker-appending fixture signer and real Syft: both new SPDX documents
+  include the changed hashes of all four EXEs, installer sources match their
+  ZIP bytes, and all twenty final checksum entries match. This is archive/data
+  proof, not an Authenticode or real Sigstore signing proof.
+- Native race suites passed (finalizer 6.526s, scripts 1.555s). Final full isolated
+  Linux gate exited 0: lint 0 issues, all race tests (finalizer 1.181s, scripts
+  1.394s), version injection, three zero-CGO targets, tray and shipped scan.
+  Whole fixture suites were sequential. Native whole-suite timing acceptance,
+  project-certificate signing, installer lifecycle and coexistence proofs remain
+  open; no existing limits or assertions were weakened.
+- Archive-job draft creation/upload guards and safe reruns still precede final
+  publication wiring. Installer shelves and full milestone proofs remain open.
+  Product metadata stays null. No Action, remote push, product tag, release,
+  project signing identity or host OS integration was executed.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -994,12 +1052,12 @@
 
 ## Next Target
 
-Repair Windows ZIP signing and regenerate final SBOMs/checksums, Sigstore bundles
-and provenance before promotion. Add draft-only upload guards and safe draft
-reruns, then connect the tested publication helper as the final job, with the
-required Pages permission. Preserve failure behavior and the hold on Actions,
-pushes, product tags and releases; prepare/test code locally, never advertise
-draft URLs as public downloads. Installer shelves remain a separate release gap.
+Add archive-job draft creation/upload guards and safe draft reruns, then connect
+the tested publication helper as the final job with the required Pages
+permission. Windows finalization already requires a draft before processing and
+upload. Preserve failure behavior and the hold on Actions, pushes, product tags
+and releases; prepare/test code locally, never advertise draft URLs as public
+downloads. Installer shelves remain a separate release gap.
 Remaining CLI workflows need their actual services before the whole CLI
 criterion can be ticked.
 Then finish B0 and B1 acceptance in ladder order. Keep the native timing blocker

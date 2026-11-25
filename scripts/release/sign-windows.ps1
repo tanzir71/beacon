@@ -1,16 +1,42 @@
+[CmdletBinding(DefaultParameterSetName = 'Files')]
 param(
     [Parameter(Mandatory = $true)]
     [string]$Pfx,
-    [Parameter(Mandatory = $true)]
-    [string]$Password,
-    [Parameter(Mandatory = $true)]
+    [string]$Password = $env:SIGNING_PASSWORD,
+    [Parameter(Mandatory = $true, ParameterSetName = 'Files')]
     [string[]]$Files,
+    [Parameter(Mandatory = $true, ParameterSetName = 'Manifest')]
+    [string]$FilesManifest,
     [switch]$SkipTrustVerification
 )
 
 $ErrorActionPreference = 'Stop'
+if ($PSCmdlet.ParameterSetName -eq 'Manifest') {
+    $manifestPath = (Resolve-Path -LiteralPath $FilesManifest).Path
+    $manifestInfo = Get-Item -LiteralPath $manifestPath
+    if ($manifestInfo -isnot [System.IO.FileInfo] -or $manifestInfo.Length -gt 65536 -or ($manifestInfo.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+        throw 'signing manifest must be a regular file of at most 64 KiB'
+    }
+    $document = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($manifestPath)) -NoEnumerate
+    if ($document -isnot [array]) { throw 'signing manifest must be a JSON array' }
+    foreach ($entry in $document) {
+        if ($entry -isnot [string] -or ![System.IO.Path]::IsPathFullyQualified($entry) -or [System.IO.Path]::GetExtension($entry) -ne '.exe') {
+            throw 'signing manifest requires absolute .exe paths'
+        }
+    }
+    $Files = @($document)
+}
+if ($Files.Count -lt 1 -or $Files.Count -gt 32) { throw 'signing requires 1 to 32 files' }
+if ([string]::IsNullOrWhiteSpace($Password)) { throw 'signing password is required via Password or SIGNING_PASSWORD' }
+$seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+$resolvedFiles = @($Files | ForEach-Object {
+    $item = Get-Item -LiteralPath $_
+    if ($item -isnot [System.IO.FileInfo] -or $item.Extension -ne '.exe' -or ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -or !$seen.Add($item.FullName)) {
+        throw 'signing requires distinct regular .exe files without reparse points'
+    }
+    $item.FullName
+})
 $pfxPath = (Resolve-Path -LiteralPath $Pfx).Path
-$resolvedFiles = @($Files | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
 $signtool = Get-ChildItem -LiteralPath 'C:\Program Files (x86)\Windows Kits' -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
     Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
     Sort-Object FullName -Descending |

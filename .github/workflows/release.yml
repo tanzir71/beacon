@@ -156,14 +156,19 @@ jobs:
         with:
           syft-version: v1.51.1
       - uses: sigstore/cosign-installer@v4.1.2
-      - name: Build release binaries
+      - name: Verify draft and download original release artifacts
         shell: pwsh
         run: |
-          $version = $env:BEACON_RELEASE_VERSION
-          $env:VERSION = $version
-          $env:COMMIT = $env:GITHUB_SHA
-          go run ./scripts/gate.go build
-      - name: Restore signing identity and sign binaries
+          $draft = gh release view $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --json isDraft --jq .isDraft
+          if ($LASTEXITCODE -ne 0 -or $draft -ne 'true') { throw 'Windows finalization requires an existing draft release' }
+          New-Item -ItemType Directory -Path ./dist/source -Force | Out-Null
+          gh release download $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --dir ./dist/source
+          if ($LASTEXITCODE -ne 0) { throw 'original release artifact download failed' }
+          gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$env:GITHUB_REF_NAME" > ./dist/release.json
+          if ($LASTEXITCODE -ne 0) { throw 'release record download failed' }
+          go run ./scripts/releases --preflight --release ./dist/release.json --artifacts ./dist/source --repository "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY" --tag $env:GITHUB_REF_NAME
+          if ($LASTEXITCODE -ne 0) { throw 'original draft artifact preflight failed' }
+      - name: Restore signing identity
         shell: pwsh
         run: |
           if ([string]::IsNullOrWhiteSpace($env:SIGNING_PFX_BASE64) -or [string]::IsNullOrWhiteSpace($env:SIGNING_PASSWORD)) {
@@ -171,7 +176,12 @@ jobs:
           }
           $pfx = Join-Path $env:RUNNER_TEMP 'beacon-signing.pfx'
           [System.IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNING_PFX_BASE64))
-          ./scripts/release/sign-windows.ps1 -Pfx $pfx -Password $env:SIGNING_PASSWORD -Files ./bin/beacon.exe,./bin/beacon-cli.exe
+      - name: Sign both archive architectures and regenerate their SBOMs and checksums
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'beacon-signing.pfx'
+          go run ./scripts/releasewindows --artifacts ./dist/source --output ./dist/windows --version $env:BEACON_RELEASE_VERSION --pfx $pfx --syft '${{ steps.syft-installer.outputs.cmd }}'
+          if ($LASTEXITCODE -ne 0) { throw 'Windows archive finalization failed' }
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup --no-progress -y
@@ -182,7 +192,7 @@ jobs:
           if ($null -eq $iscc) { throw 'ISCC.exe was not installed' }
           $version = $env:BEACON_RELEASE_VERSION
           $numericVersion = $env:BEACON_NUMERIC_VERSION
-          $sourceDir = (Resolve-Path bin).Path
+          $sourceDir = (Resolve-Path ./dist/windows/bin).Path
           $outputDir = Join-Path (Resolve-Path .).Path 'dist\installer'
           New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
           & $iscc.FullName "/DSourceDir=$sourceDir" "/DOutputDir=$outputDir" "/DAppVersion=$version" "/DNumericVersion=$numericVersion" /Q packaging/windows/beacon.iss
@@ -194,7 +204,7 @@ jobs:
           $installers = @(Get-ChildItem -LiteralPath ./dist/installer -Filter '*-setup.exe')
           if ($installers.Count -ne 1) { throw "expected one installer, found $($installers.Count)" }
           $installer = $installers[0]
-          ./scripts/release/sign-windows.ps1 -Pfx $pfx -Password $env:SIGNING_PASSWORD -Files $installer.FullName
+          ./scripts/release/sign-windows.ps1 -Pfx $pfx -Files $installer.FullName
       - name: Silent installer lifecycle
         shell: pwsh
         run: |
@@ -205,25 +215,34 @@ jobs:
         run: |
           $installer = Get-ChildItem -LiteralPath ./dist/installer -Filter '*-setup.exe' | Select-Object -First 1
           ./scripts/release/m10-fresh-machine.ps1 -Installer $installer.FullName
-      - name: Generate installer SBOM and extend release checksums
+      - name: Generate installer SBOM and finalize release checksums
         shell: pwsh
         run: |
-          gh release download $env:GITHUB_REF_NAME --pattern checksums.txt --dir ./dist/installer
           $installer = Get-ChildItem -LiteralPath ./dist/installer -Filter '*-setup.exe' | Select-Object -First 1
           $sbom = "$($installer.FullName).sbom.json"
           & '${{ steps.syft-installer.outputs.cmd }}' $installer.FullName --output "spdx-json=$sbom"
           if ($LASTEXITCODE -ne 0) { throw "syft exited $LASTEXITCODE" }
+          $hashes = [System.Collections.Generic.Dictionary[string,string]]::new([System.StringComparer]::Ordinal)
+          foreach ($line in [System.IO.File]::ReadAllLines((Resolve-Path ./dist/windows/checksums.txt).Path)) {
+            if ($line -notmatch '^([0-9a-f]{64})  ([A-Za-z0-9][A-Za-z0-9._+-]*)$') { throw 'invalid finalized archive checksum line' }
+            if ($hashes.ContainsKey($Matches[2])) { throw 'duplicate finalized archive checksum' }
+            $hashes.Add($Matches[2], $Matches[1])
+          }
           foreach ($artifact in @($installer.FullName, $sbom)) {
             $hash = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
             $name = Split-Path -Leaf $artifact
-            Add-Content -LiteralPath ./dist/installer/checksums.txt -Value "$hash  $name" -Encoding ascii
+            $hashes[$name] = $hash
           }
-      - name: Keylessly sign installer artifacts
+          $lines = @($hashes.Keys | Sort-Object -CaseSensitive | ForEach-Object { "$($hashes[$_])  $_" })
+          [System.IO.File]::WriteAllText((Join-Path (Resolve-Path ./dist/installer).Path 'checksums.txt'), ([string]::Join("`n", $lines) + "`n"), [System.Text.Encoding]::ASCII)
+      - name: Keylessly sign all changed Windows artifacts
         shell: pwsh
         run: |
           $installer = Get-ChildItem -LiteralPath ./dist/installer -Filter '*-setup.exe' | Select-Object -First 1
           $sbom = "$($installer.FullName).sbom.json"
-          foreach ($artifact in @($installer.FullName, $sbom, (Resolve-Path ./dist/installer/checksums.txt).Path)) {
+          $archives = @(Get-ChildItem -LiteralPath ./dist/windows -File | Where-Object { $_.Name -match '\.zip(?:\.sbom\.json)?$' } | ForEach-Object { $_.FullName })
+          if ($archives.Count -ne 4) { throw 'expected two signed ZIPs and their two regenerated SBOMs' }
+          foreach ($artifact in (@($installer.FullName, $sbom, (Resolve-Path ./dist/installer/checksums.txt).Path) + $archives)) {
             & cosign sign-blob --yes "--bundle=$artifact.sigstore.json" $artifact
             if ($LASTEXITCODE -ne 0) { throw "cosign exited $LASTEXITCODE for $artifact" }
           }
@@ -233,14 +252,21 @@ jobs:
       - uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-path: |
+            dist/windows/*.zip
+            dist/windows/*.sbom.json
             dist/installer/*-setup.exe
             dist/installer/*.sbom.json
             dist/installer/checksums.txt
-      - name: Upload installer and final checksums
+      - name: Upload signed Windows artifacts and final checksums
         shell: pwsh
         run: |
-          $installer = Get-ChildItem -LiteralPath ./dist/installer -Filter '*-setup.exe' | Select-Object -First 1
-          gh release upload $env:GITHUB_REF_NAME $installer.FullName "$($installer.FullName).sha256" ./dist/installer/*.sbom.json ./dist/installer/*.sigstore.json ./dist/installer/checksums.txt --clobber
+          $draft = gh release view $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --json isDraft --jq .isDraft
+          if ($LASTEXITCODE -ne 0 -or $draft -ne 'true') { throw 'refusing to overwrite artifacts of a published release' }
+          $windows = @(Get-ChildItem -LiteralPath ./dist/windows -File | Where-Object { $_.Name -ne 'checksums.txt' } | ForEach-Object { $_.FullName })
+          $installerFiles = @(Get-ChildItem -LiteralPath ./dist/installer -File | ForEach-Object { $_.FullName })
+          if ($windows.Count -ne 8 -or $installerFiles.Count -ne 7) { throw 'Windows finalization artifact inventory is incomplete' }
+          gh release upload $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY @windows @installerFiles --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'signed Windows artifact upload failed' }
       - name: Remove restored signing key
         if: always()
         shell: pwsh

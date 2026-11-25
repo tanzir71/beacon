@@ -94,8 +94,46 @@ TLS-server tests exercise anonymous headers, redirect restrictions, response
 bounds and cancellation. These are offline proofs, not evidence of a real GitHub
 release or Pages publication.
 
-The workflow intentionally does not invoke this helper yet. Windows ZIP contents
-still require Authenticode signing followed by regenerated SBOMs, checksums,
-Sigstore bundles and provenance, with draft-only upload guards. Complete those
-builder steps and their local tests before connecting the final job. Installer
-shelves and all milestone acceptance proofs remain separate unfinished work.
+The workflow intentionally does not invoke this helper yet. Archive-job draft
+creation/upload guards and safe draft reruns still precede the final job.
+Installer shelves and all milestone acceptance proofs remain separate unfinished
+work.
+
+## Final Windows archive bytes
+
+`scripts/releasewindows` verifies every original checksums.txt entry against a
+regular downloaded file, including both Windows ZIPs and their original SBOMs.
+It accepts only the expected wrapper directory, beacon.exe, beacon-cli.exe,
+LICENSE and README.md. Duplicate paths, traversal, symlinks, extra executables,
+missing files and oversized entries fail before signing. The signer receives
+four absolute EXE paths in a bounded JSON manifest, with its password inherited
+from SIGNING_PASSWORD. The existing signtool/project-certificate verification
+remains the cryptographic signing boundary; no replacement signing algorithm is
+implemented.
+
+Both GUI and CLI executables in both architectures are signed before repacking.
+The original archive names, layout and document bytes are retained, and signer
+sidecars are omitted. Syft regenerates each ZIP's SPDX document after repacking,
+with file metadata enabled and update checks disabled. New ZIP/SBOM hashes
+replace their original checksum rows. An isolated output directory is promoted
+only when all these steps succeed; original downloads and existing final output
+are never overwritten on failure.
+
+The Windows workflow consumes the signed amd64 archive's exact EXE bytes for
+Inno Setup, rather than independently rebuilding installer inputs. After the
+installer checks, its new EXE/SBOM rows replace any previous rows in the final
+checksum map, so draft reruns cannot append duplicates. The two ZIPs, their two
+regenerated SBOMs, installer, installer SBOM and final checksum file receive
+fresh Sigstore bundles and provenance. Only that final checksum file is uploaded.
+Windows processing and the final replacement upload both require an existing
+draft; a published or unknown release state fails closed.
+
+Offline tests exercise extraction, signing inputs, signed-byte propagation,
+unchanged documents, actual workflow checksum/signature/upload blocks and public
+release refusal. The workflow block tests replace external tools with fixtures;
+they prove invocation/inventory and failure behavior, not signing validity.
+The separate isolated packaging check uses actual GoReleaser 2.20.3 archives
+and Syft 1.51.1: both regenerated SPDX documents contain the modified hashes for
+all four fixture EXEs, all twenty checksum entries match, and installer source
+matches its ZIP. A fixture signer appends an explicit test marker. No certificate
+or trust store is accessed, and no real Authenticode/Sigstore proof is claimed.

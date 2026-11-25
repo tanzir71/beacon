@@ -81,6 +81,23 @@ func TestReleaseWorkflowSignsEveryArtifactKeylessly(t *testing.T) {
 	}
 }
 
+func TestWindowsWorkflowFinalizesArchivesBeforeInstallerAndUpload(t *testing.T) {
+	data, err := os.ReadFile("../.github/workflows/release.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	workflow := string(data)
+	for _, pair := range [][2]string{{"go run ./scripts/releasewindows", "Compile installer"}, {"dist/windows/bin", "Generate installer SBOM"}, {"dist/windows/*.zip", "Upload signed Windows artifacts"}} {
+		a, b := strings.Index(workflow, pair[0]), strings.Index(workflow, pair[1])
+		if a < 0 || b < 0 || a >= b {
+			t.Fatalf("missing or unordered Windows finalization %v", pair)
+		}
+	}
+	if strings.Contains(workflow, "go run ./scripts/gate.go build") {
+		t.Fatal("installer independently rebuilds binaries instead of consuming signed archive bytes")
+	}
+}
+
 func TestWindowsUninstallerRemovesOnlyBeaconOwnedData(t *testing.T) {
 	t.Parallel()
 	installer, err := os.ReadFile("../packaging/windows/beacon.iss") // #nosec G304 -- fixed checked-in installer definition.
