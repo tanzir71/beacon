@@ -7,6 +7,8 @@ import (
 	"sync"
 
 	"github.com/libp2p/zeroconf/v2"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // MDNSResponder is the lifecycle surface returned by the selected zeroconf
@@ -110,12 +112,12 @@ func (manager *Manager) StartMDNS() {
 	manager.mu.Unlock()
 
 	if len(registration.Addresses) == 0 {
-		manager.logf("mDNS unavailable: no verified LAN address to advertise")
+		manager.logf(i18n.Text("en", "discovery.logMDNSUnavailableNoVerifiedLANAddressToAdvertise"))
 		return
 	}
 	responder, err := manager.registerMDNS(registration)
 	if err != nil {
-		manager.logf("mDNS unavailable: %v", err)
+		manager.logf(i18n.Text("en", "discovery.logMDNSUnavailable"), err)
 		return
 	}
 
@@ -135,6 +137,7 @@ func (manager *Manager) Snapshot() Snapshot {
 	manager.mu.RLock()
 	defer manager.mu.RUnlock()
 	snapshot := manager.snapshot
+	snapshot.Tailscale.Copy = snapshot.Tailscale.Copy.Clone()
 	if snapshot.LANChange != nil {
 		change := *snapshot.LANChange
 		snapshot.LANChange = &change
@@ -159,7 +162,7 @@ func (manager *Manager) UpdateLANIP(address netip.Addr) {
 		manager.lastLANIP = address.String()
 	}
 	if err := manager.saveNetworkStateLocked(); err != nil {
-		manager.logf("persist LAN address change: %v", err)
+		manager.logf(i18n.Text("en", "discovery.logPersistLANAddressChange"), err)
 	}
 	responder := manager.responder
 	manager.responder = nil
@@ -182,6 +185,7 @@ func (manager *Manager) UpdateTailscale(status TailscaleStatus) {
 		manager.mu.Unlock()
 		return
 	}
+	status.Copy = status.Copy.Clone()
 	manager.snapshot.Tailscale = status
 	manager.mu.Unlock()
 }

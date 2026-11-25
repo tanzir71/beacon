@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
-**Iterations completed:** 37
+**Iterations completed:** 38
 
 ## Milestone Progress
 
@@ -1756,6 +1756,74 @@
   milestone gaps remain open. The earlier favicon fix is local; publication
   remains held. Local main commit only: no PR, Action, push, tag or release.
 
+### 38: Localized HTTPS/Discovery Diagnostics and Honest Trust Status
+
+- Started clean on local main at `2293326`; full isolated Linux baseline gate
+  exited 0. The existing native whole-suite timing blocker was not retried or
+  declared repaired. Whole fixtures continued sequentially.
+- New HTTPS status and parsed Tailscale endpoint regressions failed first on
+  English text in Banglish requests. A monitor regression failed first on joined
+  recovery errors losing language bindings. All now preserve selected copy,
+  original wrapped causes and literal OS/command/path percent/braces/script data.
+- Added 92 matching catalog entries: 37 `platform.` TLS/trust entries, 47
+  `discovery.` error/log entries and eight `notice.` Tailscale explanations,
+  giving 731 keys per language. Moved 73 distinct diagnostic formats without
+  changing their English Error text, plus seven existing English log formats.
+  Printf/key/argument guards include Windows-tagged producers. Initial UI
+  catalogs/assets retain their unchanged strict sub-100,000-byte assertions.
+- `i18n.Join` preserves ordered multi-error rendering and errors.Join's English
+  text/Is/As chains, including independent input/unwrap collections. The monitor
+  retains several owned errors through the final language boundary. Foreign
+  diagnostics remain raw data; background logs keep their existing English text.
+- HTTPS stores the diagnostic error until request rendering, with a private
+  JSON-excluded field and the existing string Warning fallback. A failed trust
+  action while TLS is healthy now says it needs attention instead of claiming
+  HTTPS is off. Unexpected listener closure has its own localized explanation.
+  Failed root/trust reads do not reuse a cached positive trust claim. A normal
+  never-enabled installation with no root stays quiet.
+- Actual local TLS keeps serving after an explicitly requested injected trust
+  failure. Actual HTTP status alternates languages without repeating trust calls
+  or changing certificate inventory/bytes/modes/timestamps. Broken existing keys
+  are not replaced and no leaf is issued on their parse failure. No private-key
+  bytes or internal error field reach JSON. Trust mutation and Tailscale execution
+  tests use controlled boundaries, not actual OS trust/config changes.
+- Tailscale notices survive publication/snapshot/endpoint cloning. Missing,
+  stopped, login, starting, no-address, IP fallback, verified and unverified Serve
+  cases retain URL/kind/state facts. CLI status preserves raw machine State/Host,
+  selected Message, read-only arguments, exit status and foreign error detail.
+- The browser regression failed on the missing Banglish install link before the
+  UI changed. Advertised URLs now carry optional backend `state`, and the control
+  uses `NotInstalled` rather than English diagnostic matching. The full existing
+  shell/domain/registration browser fixture then passed with axe, keyboard/focus,
+  both themes/languages, 320px layout, the refreshed HTTPS warning and unchanged
+  prior assertions. Diagnostic words cannot create an installation action.
+  The checked-in lazy Sites module and labelled demo were regenerated.
+- Native affected-package race tests passed: command 11.075s, tlsca 1.284s,
+  HTTP transport 1.240s, discovery 1.131s, dashboard 1.930s, i18n 1.161s and
+  scripts 2.772s. After the endpoint/UI change, discovery 1.113s, dashboard
+  1.662s, scripts 1.594s and demo 1.184s passed. Full native lint: 0 issues.
+- The first final isolated Linux gate passed, then final review added a
+  disappearing-root regression. It failed first on TrustInstalled=true with no
+  root/diagnostic. Status now verifies rather than trusting action history;
+  the missing file remains absent. Focused native trust/listener tests passed
+  in 1.223s, full native lint still reports 0 issues, and a fresh full gate
+  validated this revised source rather than reusing the earlier candidate.
+- The final full isolated Linux gate exited 0: lint 0 issues; complete race
+  suite (command 11.556s, i18n 1.314s, discovery 1.175s, doctor 1.499s,
+  server 16.042s, dashboard 2.696s, scripts 2.540s, demo 1.165s, landing
+  1.236s; unchanged packages reused Go's test cache); version injection; three
+  zero-CGO builds; optional tray; shipped scan. Validated source tree:
+  `9626658d84e985dacba20837dd0a5f90b999ed8b`. No assertion, bound, deadline or
+  scheduling option changed. All live handles and container states were terminal
+  exit 0 before the three owned containers/network were removed. Shared build
+  cache and artifacts remain; unrelated containers were untouched.
+- ADR-037, API documentation and CONTRIBUTING record display/diagnostic/control
+  boundaries. Certificate subjects, cryptographic construction, trust-store
+  calls, private-file modes/retries and Tailscale mutation arguments are intact.
+  Remaining runtime/add-on/inspection/config diagnostics and broader milestone
+  acceptance are open. No milestone, shipped ID, release metadata or remote state
+  changed. Local main commit only: no PR, Action, push, tag, release or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1782,6 +1850,9 @@
 - Stored/published warning copy retains catalog keys and raw arguments until
   rendering; legacy/unknown descriptors keep their fallback and language changes
   do not rewrite state (ADR-036).
+- HTTPS/discovery retain owned diagnostic bindings and error groups; trust facts
+  require current readable evidence, and controls consume machine state rather
+  than translated message text (ADR-037).
 
 ## Open Human Work
 
@@ -1800,11 +1871,13 @@
 
 ## Next Target
 
-Continue U1/B1 application acceptance: finish remaining platform/discovery copy,
-including local HTTPS/trust status, Tailscale endpoint messages and nested owned
-inspection/runtime diagnostics. Stored scanner/manifest/handler/port/add-on
-warning copy now survives publication and persistence through dashboard, command
-and doctor language boundaries with native/API/browser regression evidence.
+Continue U1/B1 application acceptance: finish remaining owned runtime/add-on
+presentation and nested inspection/config/state diagnostics. HTTPS/trust status,
+certificate errors, discovery/recovery diagnostics and Tailscale explanations now
+retain selected copy through native/API/browser boundaries. Trust errors cannot
+claim a running listener is off or reuse stale positive trust without a readable
+root, and the missing-client control uses machine state. Stored scanner/manifest/
+handler/port/add-on warnings already retain copy through publication/persistence.
 Doctor's owned copy, optional-site semantics, identity-file facts and four-service
 lifecycle probe now have native binary, live-runtime, read-only and language tests.
 Tray copy/mark/state selection and setup-language handoff now have scoped native

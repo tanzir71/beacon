@@ -3,12 +3,12 @@ package tlsca
 import (
 	"crypto/x509"
 	"encoding/pem"
-	"errors"
-	"fmt"
 	"os"
 	"time"
 
 	"github.com/smallstep/truststore"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // IsTrusted asks the operating system whether the exact persisted Beacon
@@ -16,19 +16,19 @@ import (
 func IsTrusted(rootPath string) (bool, error) {
 	content, err := os.ReadFile(rootPath) // #nosec G304 -- caller supplies Beacon's fixed root path.
 	if err != nil {
-		return false, fmt.Errorf("read Beacon local root: %w", err)
+		return false, i18n.Errorf("platform.errorReadBeaconLocalRoot", err)
 	}
 	block, _ := pem.Decode(content)
 	if block == nil || block.Type != "CERTIFICATE" {
-		return false, errors.New("beacon local root is not a PEM certificate")
+		return false, i18n.Errorf("platform.errorBeaconLocalRootIsNotAPEMCertificate")
 	}
 	certificate, err := x509.ParseCertificate(block.Bytes)
 	if err != nil {
-		return false, fmt.Errorf("parse Beacon local root: %w", err)
+		return false, i18n.Errorf("platform.errorParseBeaconLocalRoot", err)
 	}
 	roots, err := x509.SystemCertPool()
 	if err != nil {
-		return false, fmt.Errorf("read system trust roots: %w", err)
+		return false, i18n.Errorf("platform.errorReadSystemTrustRoots", err)
 	}
 	_, err = certificate.Verify(x509.VerifyOptions{
 		Roots:       roots,
@@ -65,7 +65,7 @@ func NewTrustController(rootPath string, store TrustStore) *TrustController {
 // Install explicitly adds the local root to this machine's trust store.
 func (controller *TrustController) Install() error {
 	if err := controller.store.InstallFile(controller.rootPath); err != nil {
-		return fmt.Errorf("install Beacon local trust: %w", err)
+		return i18n.Errorf("platform.errorInstallBeaconLocalTrust", err)
 	}
 	return nil
 }
@@ -73,7 +73,7 @@ func (controller *TrustController) Install() error {
 // Uninstall explicitly removes the local root from this machine's trust store.
 func (controller *TrustController) Uninstall() error {
 	if err := controller.store.UninstallFile(controller.rootPath); err != nil {
-		return fmt.Errorf("remove Beacon local trust: %w", err)
+		return i18n.Errorf("platform.errorRemoveBeaconLocalTrust", err)
 	}
 	return nil
 }

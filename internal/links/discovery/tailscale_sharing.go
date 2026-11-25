@@ -3,10 +3,11 @@ package discovery
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net"
 	"strconv"
 	"strings"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // ProbeTailscaleServe reads the client's persisted Serve configuration and
@@ -15,11 +16,11 @@ func ProbeTailscaleServe(ctx context.Context, mainPort int, probes TailscaleProb
 	probes = defaultTailscaleProbes(probes)
 	binary := locateTailscale(probes)
 	if binary == "" {
-		return false, fmt.Errorf("the Tailscale CLI is not installed")
+		return false, i18n.Errorf("discovery.errorTheTailscaleCLIIsNotInstalled")
 	}
 	output, err := probes.Run(ctx, binary, "serve", "status", "--json")
 	if err != nil {
-		return false, fmt.Errorf("read tailscale serve status: %w", err)
+		return false, i18n.Errorf("discovery.errorReadTailscaleServeStatus", err)
 	}
 	var status struct {
 		Web map[string]struct {
@@ -29,7 +30,7 @@ func ProbeTailscaleServe(ctx context.Context, mainPort int, probes TailscaleProb
 		} `json:"Web"`
 	}
 	if err := json.Unmarshal(output, &status); err != nil {
-		return false, fmt.Errorf("decode tailscale serve status: %w", err)
+		return false, i18n.Errorf("discovery.errorDecodeTailscaleServeStatus", err)
 	}
 	target := "http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(mainPort))
 	for address, web := range status.Web {
@@ -51,11 +52,11 @@ func TailscaleFunnelExecutor(mainPort int, probes TailscaleProbes) func(context.
 	probes = defaultTailscaleProbes(probes)
 	return func(ctx context.Context, action FunnelAction) error {
 		if !validAppSlug(action.Slug) {
-			return fmt.Errorf("invalid app slug %q", action.Slug)
+			return i18n.Errorf("discovery.errorInvalidAppSlug", action.Slug)
 		}
 		binary := locateTailscale(probes)
 		if binary == "" {
-			return fmt.Errorf("the Tailscale CLI is not installed")
+			return i18n.Errorf("discovery.errorTheTailscaleCLIIsNotInstalled")
 		}
 		mount := "--set-path=/" + action.Slug
 		arguments := []string{"funnel", "--https=443", mount}
@@ -75,7 +76,7 @@ func SetTailscaleServe(ctx context.Context, mainPort int, enable bool, probes Ta
 	probes = defaultTailscaleProbes(probes)
 	binary := locateTailscale(probes)
 	if binary == "" {
-		return fmt.Errorf("the Tailscale CLI is not installed")
+		return i18n.Errorf("discovery.errorTheTailscaleCLIIsNotInstalled")
 	}
 	arguments := []string{"serve", "--https=443", "off"}
 	if enable {
@@ -92,9 +93,9 @@ func runTailscaleSharing(ctx context.Context, probes TailscaleProbes, binary str
 	}
 	detail := strings.TrimSpace(string(output))
 	if detail == "" {
-		return fmt.Errorf("run tailscale %s: %w", arguments[0], err)
+		return i18n.Errorf("discovery.errorRunTailscale", arguments[0], err)
 	}
-	return fmt.Errorf("run tailscale %s: %w: %s", arguments[0], err, detail)
+	return i18n.Errorf("discovery.errorRunTailscaleWithOutput", arguments[0], err, detail)
 }
 
 func validAppSlug(slug string) bool {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -39,7 +40,7 @@ type localHTTPSController struct {
 	listener       net.Listener
 	port           int
 	trustInstalled bool
-	warning        string
+	warning        error
 }
 
 func newLocalHTTPSController(options localHTTPSOptions) *localHTTPSController {
@@ -51,17 +52,33 @@ func (controller *localHTTPSController) Status() dashboard.LocalHTTPSStatus {
 	defer controller.mu.RUnlock()
 	enabled := controller.runtime != nil && controller.runtime.Healthy()
 	warning := controller.warning
-	if controller.runtime != nil && !enabled && controller.runtime.LastError() != nil {
-		warning = "The local HTTPS listener stopped: " + controller.runtime.LastError().Error()
+	if warning != nil {
+		key := "platform.errorHTTPSOff"
+		if enabled {
+			key = "platform.errorHTTPSAttention"
+		}
+		warning = i18n.Errorf(key, warning)
+	}
+	if controller.runtime != nil && !enabled {
+		if failure := controller.runtime.LastError(); failure != nil {
+			warning = i18n.Errorf("platform.errorHTTPSListenerStopped", failure)
+		}
 	}
 	rootAvailable := false
 	trustInstalled := controller.trustInstalled
 	if controller.options.StateDirectory != "" {
 		_, rootErr := os.Stat(controller.rootPath())
 		rootAvailable = rootErr == nil
-		if rootAvailable && controller.options.TrustStore == nil {
-			if installed, trustErr := tlsca.IsTrusted(controller.rootPath()); trustErr == nil {
-				trustInstalled = installed
+		if controller.options.TrustStore == nil {
+			// Memory of an earlier action cannot verify a missing or unreadable
+			// root. An installation that has never enabled HTTPS stays quiet.
+			trustInstalled = false
+			if rootAvailable || controller.trustInstalled || !errors.Is(rootErr, os.ErrNotExist) {
+				if installed, trustErr := tlsca.IsTrusted(controller.rootPath()); trustErr == nil {
+					trustInstalled = installed
+				} else if warning == nil {
+					warning = i18n.Errorf("platform.errorReadLocalTrustStatus", trustErr)
+				}
 			}
 		}
 	}
@@ -70,7 +87,8 @@ func (controller *localHTTPSController) Status() dashboard.LocalHTTPSStatus {
 		Port:           controller.port,
 		TrustInstalled: trustInstalled,
 		RootAvailable:  rootAvailable,
-		Warning:        warning,
+		Warning:        i18n.ErrorText("en", warning),
+		Diagnostic:     warning,
 	}
 }
 
@@ -134,7 +152,7 @@ func (controller *localHTTPSController) enableLocked(ctx context.Context) error 
 	controller.listener = listener
 	controller.port = port
 	controller.options.PreferredPort = port
-	controller.warning = ""
+	controller.warning = nil
 	return nil
 }
 
@@ -150,7 +168,7 @@ func (controller *localHTTPSController) disableLocked() error {
 	controller.listener = nil
 	controller.port = 0
 	controller.options.PreferredPort = 0
-	controller.warning = ""
+	controller.warning = nil
 	if listener != nil {
 		_ = listener.Close()
 	}
@@ -185,7 +203,7 @@ func (controller *localHTTPSController) SetTrust(installed bool) error {
 		return controller.failLocked(err)
 	}
 	controller.trustInstalled = installed
-	controller.warning = ""
+	controller.warning = nil
 	return nil
 }
 
@@ -235,7 +253,7 @@ func (controller *localHTTPSController) rootPath() string {
 }
 
 func (controller *localHTTPSController) failLocked(err error) error {
-	controller.warning = "Local HTTPS is off: " + err.Error()
+	controller.warning = err
 	return err
 }
 

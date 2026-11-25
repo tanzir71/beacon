@@ -1,6 +1,10 @@
 package i18n
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
 
 // Localized is implemented by diagnostics that retain their catalog key until
 // they reach a user's language boundary. OS errors and user data remain intact.
@@ -61,4 +65,37 @@ func (diagnostic *diagnostic) Localize(locale string) string {
 		owned[index] = localizedArgument(locale, value)
 	}
 	return fmt.Errorf(Text(locale, diagnostic.key), owned...).Error()
+}
+
+type joinedDiagnostic struct {
+	causes []error
+	joined error
+}
+
+// Join preserves errors.Join's ordering, English text and error chains while
+// retaining each owned diagnostic's language binding for the final boundary.
+func Join(causes ...error) error {
+	joined := errors.Join(causes...)
+	if joined == nil {
+		return nil
+	}
+	owned := make([]error, 0, len(causes))
+	for _, cause := range causes {
+		if cause != nil {
+			owned = append(owned, cause)
+		}
+	}
+	return &joinedDiagnostic{causes: owned, joined: joined}
+}
+
+func (diagnostic *joinedDiagnostic) Error() string { return diagnostic.joined.Error() }
+func (diagnostic *joinedDiagnostic) Unwrap() []error {
+	return append([]error(nil), diagnostic.causes...)
+}
+func (diagnostic *joinedDiagnostic) Localize(locale string) string {
+	parts := make([]string, len(diagnostic.causes))
+	for index, cause := range diagnostic.causes {
+		parts[index] = ErrorText(locale, cause)
+	}
+	return strings.Join(parts, "\n")
 }

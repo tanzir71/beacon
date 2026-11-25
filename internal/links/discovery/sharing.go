@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // Snapshot is the currently verified address surface. Optional fields remain
@@ -24,8 +26,10 @@ type LANChange struct {
 // Endpoint is one verified address suitable for display, copying, or QR use.
 type Endpoint struct {
 	Kind    string
+	State   string // Tailscale's machine state, independent of display copy.
 	URL     string
 	Message string
+	Copy    i18n.Copy
 }
 
 // Endpoints returns only usable addresses. Loopback is the honest fallback
@@ -45,11 +49,12 @@ func (snapshot Snapshot) Endpoints(scheme string, port int) []Endpoint {
 		})
 	}
 	if snapshot.Tailscale.BackendState != "" {
-		endpoint := Endpoint{Kind: "tailscale", Message: snapshot.Tailscale.Message}
+		endpoint := Endpoint{Kind: "tailscale", State: snapshot.Tailscale.BackendState, Message: snapshot.Tailscale.Message, Copy: snapshot.Tailscale.Copy.Clone()}
 		if snapshot.Tailscale.Host != "" {
 			if snapshot.Tailscale.ServeEnabled {
 				endpoint.URL = addressURL("https", snapshot.Tailscale.Host, 443)
-				endpoint.Message = "Tailnet-only HTTPS is active."
+				notice := i18n.NewNotice("notice.tailnetHTTPSActive")
+				endpoint.Message, endpoint.Copy = notice.Message, notice.Copy
 			} else {
 				endpoint.URL = addressURL(scheme, snapshot.Tailscale.Host, port)
 			}
@@ -64,4 +69,9 @@ func addressURL(scheme, host string, port int) string {
 		return fmt.Sprintf("%s://%s/", scheme, host)
 	}
 	return fmt.Sprintf("%s://%s/", scheme, net.JoinHostPort(host, fmt.Sprintf("%d", port)))
+}
+
+// Localize renders endpoint explanation copy without changing its URL or kind.
+func (endpoint Endpoint) Localize(locale string) string {
+	return endpoint.Copy.Text(locale, endpoint.Message)
 }

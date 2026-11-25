@@ -2,11 +2,12 @@ package discovery
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/exec"
 	"runtime"
 	"time"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // TailscaleProbes makes CLI discovery deterministic in tests.
@@ -23,14 +24,11 @@ func ProbeTailscale(ctx context.Context, probes TailscaleProbes) (TailscaleStatu
 	probes = defaultTailscaleProbes(probes)
 	binary := locateTailscale(probes)
 	if binary == "" {
-		return TailscaleStatus{
-			BackendState: "NotInstalled",
-			Message:      "Tailscale is not installed. Install it to reach Beacon through your tailnet.",
-		}, nil
+		return (TailscaleStatus{BackendState: "NotInstalled"}).WithNotice("notice.tailscaleNotInstalled"), nil
 	}
 	output, err := probes.Run(ctx, binary, "status", "--json")
 	if err != nil {
-		return TailscaleStatus{}, fmt.Errorf("read Tailscale status: %w", err)
+		return TailscaleStatus{}, i18n.Errorf("discovery.errorReadTailscaleStatus", err)
 	}
 	return ParseTailscaleStatus(output)
 }

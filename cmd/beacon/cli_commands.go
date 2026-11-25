@@ -301,13 +301,17 @@ func restartCommand(arguments []string, stdout, stderr io.Writer) int {
 }
 
 func tailscaleCommand(arguments []string, stdout, stderr io.Writer) int {
+	return tailscaleCommandWithProbes(arguments, stdout, stderr, discovery.TailscaleProbes{})
+}
+
+func tailscaleCommandWithProbes(arguments []string, stdout, stderr io.Writer, probes discovery.TailscaleProbes) int {
 	if len(arguments) == 0 || len(arguments) > 2 {
 		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.useBeaconTailscaleStatusServeUnserveFunnelSlugUnfunnel"))
 		return 2
 	}
 	action := arguments[0]
 	if len(arguments) == 1 && action == "status" {
-		status, err := discovery.ProbeTailscale(context.Background(), discovery.TailscaleProbes{})
+		status, err := discovery.ProbeTailscale(context.Background(), probes)
 		if err != nil {
 			_, _ = commandPrintf(stderr, "cli.beaconCouldNotReadTailscaleStatus", err)
 			return 1
@@ -316,7 +320,7 @@ func tailscaleCommand(arguments []string, stdout, stderr io.Writer) int {
 			State   string `json:"state"`
 			Host    string `json:"host,omitempty"`
 			Message string `json:"message,omitempty"`
-		}{State: status.BackendState, Host: status.Host, Message: status.Message}
+		}{State: status.BackendState, Host: status.Host, Message: status.Localize(commandLocale(stdout))}
 		if err := json.NewEncoder(stdout).Encode(output); err != nil {
 			return 1
 		}

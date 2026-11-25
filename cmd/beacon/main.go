@@ -505,7 +505,7 @@ func serveCommandContextWithReady(
 		}
 		serveEnabled, serveErr := discovery.ProbeTailscaleServe(probeContext, mainPort, tailscaleProbes)
 		if serveErr != nil {
-			status.Message = "Tailscale is running, but Beacon could not verify tailnet HTTPS."
+			status = status.WithNotice("notice.tailscaleServeUnverified")
 			_, _ = commandPrintf(stderr, "cli.beaconCouldNotReadTailscaleServeStatus", serveErr)
 			return status, nil
 		}

@@ -34,6 +34,13 @@ keep their original message. CLI status warnings retain their machine-readable
 codes and may include optional `copy` metadata. Consumers should use codes rather
 than parsing human-readable messages. Language selection does not rewrite state.
 
+Local HTTPS `warning` and advertised-URL `message` text also use the selected
+language. Tailscale URL entries include optional raw backend `state`; use
+`state == "NotInstalled"` for the missing-client action, regardless of message
+text. A failed trust-status read produces a warning without a verified positive
+trust claim, including when a previously used root file has disappeared. Status
+reads do not change certificates, trust or listeners.
+
 ## Mutations
 
 | Method | Path | JSON body |

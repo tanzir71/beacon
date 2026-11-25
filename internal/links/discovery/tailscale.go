@@ -2,9 +2,10 @@ package discovery
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/netip"
 	"strings"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // TailscaleStatus is the user-facing result of `tailscale status --json`.
@@ -12,6 +13,7 @@ type TailscaleStatus struct {
 	BackendState string
 	Host         string
 	Message      string
+	Copy         i18n.Copy
 	ServeEnabled bool
 }
 
@@ -25,7 +27,7 @@ func ParseTailscaleStatus(data []byte) (TailscaleStatus, error) {
 		} `json:"Self"`
 	}
 	if err := json.Unmarshal(data, &payload); err != nil {
-		return TailscaleStatus{}, fmt.Errorf("decode Tailscale status: %w", err)
+		return TailscaleStatus{}, i18n.Errorf("discovery.errorDecodeTailscaleStatus", err)
 	}
 	status := TailscaleStatus{BackendState: payload.BackendState}
 	switch strings.ToLower(payload.BackendState) {
@@ -35,20 +37,32 @@ func ParseTailscaleStatus(data []byte) (TailscaleStatus, error) {
 			for _, candidate := range payload.Self.TailscaleIPs {
 				if address, err := netip.ParseAddr(candidate); err == nil && !address.IsUnspecified() {
 					status.Host = address.String()
-					status.Message = "MagicDNS is unavailable, so this uses the Tailscale IP."
+					status = status.WithNotice("notice.tailscaleIPFallback")
 					break
 				}
 			}
 		}
 		if status.Host == "" {
-			status.Message = "Tailscale is running but has no reachable address yet."
+			status = status.WithNotice("notice.tailscaleNoAddress")
 		}
 	case "stopped":
-		status.Message = "Tailscale is stopped. Start it to reach Beacon through your tailnet."
+		status = status.WithNotice("notice.tailscaleStopped")
 	case "needslogin":
-		status.Message = "Sign in to Tailscale to reach Beacon through your tailnet."
+		status = status.WithNotice("notice.tailscaleLogin")
 	default:
-		status.Message = "Tailscale is not ready yet."
+		status = status.WithNotice("notice.tailscaleNotReady")
 	}
 	return status, nil
+}
+
+// WithNotice retains owned explanation copy without changing verified state.
+func (status TailscaleStatus) WithNotice(key string) TailscaleStatus {
+	notice := i18n.NewNotice(key)
+	status.Message, status.Copy = notice.Message, notice.Copy
+	return status
+}
+
+// Localize renders owned explanation copy while keeping raw messages intact.
+func (status TailscaleStatus) Localize(locale string) string {
+	return status.Copy.Text(locale, status.Message)
 }

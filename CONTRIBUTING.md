@@ -123,6 +123,14 @@ or report boundary. Unknown/old descriptors keep their original message without
 matching English strings or rewriting state. See
 [ADR-036](docs/adr/036-localized-stored-warnings.md).
 
+TLS/trust diagnostics use `platform.`, discovery/recovery diagnostics use
+`discovery.`, and Tailscale explanations use `notice.`. Preserve wrapped causes
+with `i18n.Errorf` and error groups with `i18n.Join`; keep raw OS/command output
+intact. Controls must use machine facts instead of matching translated messages.
+Keep the HTTPS status Diagnostic private to Go and render its Warning only at
+the request boundary. See
+[ADR-037](docs/adr/037-localized-https-and-discovery-diagnostics.md).
+
 After changing `assets/favicon.svg`, run `make landing-icons` with the existing
 Playwright toolchain and Python Pillow to regenerate the 16/32/48px ICO. Normal
 `make landing` copies the checked-in icon into both publication trees and their

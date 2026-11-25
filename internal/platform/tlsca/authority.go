@@ -11,7 +11,6 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
-	"fmt"
 	"math/big"
 	"net"
 	"net/netip"
@@ -21,6 +20,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 const (
@@ -48,7 +49,7 @@ type Authority struct {
 // New loads or creates the local root and issues a leaf for the current host.
 func New(options Options) (*Authority, error) {
 	if strings.TrimSpace(options.Directory) == "" {
-		return nil, errors.New("CA directory is required")
+		return nil, i18n.Errorf("platform.errorCADirectoryIsRequired")
 	}
 	if options.Clock == nil {
 		options.Clock = time.Now
@@ -58,7 +59,7 @@ func New(options Options) (*Authority, error) {
 	}
 	options.Addresses = normalizeAddresses(options.Addresses)
 	if err := os.MkdirAll(options.Directory, 0o700); err != nil {
-		return nil, fmt.Errorf("create CA directory: %w", err)
+		return nil, i18n.Errorf("platform.errorCreateCADirectory", err)
 	}
 	rootCert, rootKey, err := loadOrCreateRoot(options)
 	if err != nil {
@@ -97,7 +98,7 @@ func (authority *Authority) TLSCertificate() (tls.Certificate, error) {
 	defer authority.mu.RUnlock()
 	certificate, err := tls.LoadX509KeyPair(authority.LeafCertificatePath(), authority.LeafKeyPath())
 	if err != nil {
-		return tls.Certificate{}, fmt.Errorf("load Beacon leaf certificate: %w", err)
+		return tls.Certificate{}, i18n.Errorf("platform.errorLoadBeaconLeafCertificate", err)
 	}
 	return certificate, nil
 }
@@ -129,25 +130,25 @@ func loadOrCreateRoot(options Options) (*x509.Certificate, *ecdsa.PrivateKey, er
 	if certificateErr == nil && keyErr == nil {
 		certificate, err := parseCertificatePEM(certificateData)
 		if err != nil {
-			return nil, nil, fmt.Errorf("parse local root certificate: %w", err)
+			return nil, nil, i18n.Errorf("platform.errorParseLocalRootCertificate", err)
 		}
 		key, err := parseECKeyPEM(keyData)
 		if err != nil {
-			return nil, nil, fmt.Errorf("parse local root key: %w", err)
+			return nil, nil, i18n.Errorf("platform.errorParseLocalRootKey", err)
 		}
 		return certificate, key, nil
 	}
 	if (!errors.Is(certificateErr, os.ErrNotExist) && certificateErr != nil) ||
 		(!errors.Is(keyErr, os.ErrNotExist) && keyErr != nil) {
-		return nil, nil, fmt.Errorf("read local root: %w", errors.Join(certificateErr, keyErr))
+		return nil, nil, i18n.Errorf("platform.errorReadLocalRoot", errors.Join(certificateErr, keyErr))
 	}
 	if (certificateErr == nil) != (keyErr == nil) {
-		return nil, nil, errors.New("local root certificate and key are incomplete")
+		return nil, nil, i18n.Errorf("platform.errorLocalRootCertificateAndKeyAreIncomplete")
 	}
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
-		return nil, nil, fmt.Errorf("generate local root key: %w", err)
+		return nil, nil, i18n.Errorf("platform.errorGenerateLocalRootKey", err)
 	}
 	now := options.Clock().UTC()
 	template := &x509.Certificate{
@@ -161,15 +162,15 @@ func loadOrCreateRoot(options Options) (*x509.Certificate, *ecdsa.PrivateKey, er
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
 	if err != nil {
-		return nil, nil, fmt.Errorf("issue local root certificate: %w", err)
+		return nil, nil, i18n.Errorf("platform.errorIssueLocalRootCertificate", err)
 	}
 	certificate, err := x509.ParseCertificate(der)
 	if err != nil {
-		return nil, nil, fmt.Errorf("parse generated local root: %w", err)
+		return nil, nil, i18n.Errorf("platform.errorParseGeneratedLocalRoot", err)
 	}
 	encodedKey, err := x509.MarshalECPrivateKey(key)
 	if err != nil {
-		return nil, nil, fmt.Errorf("encode local root key: %w", err)
+		return nil, nil, i18n.Errorf("platform.errorEncodeLocalRootKey", err)
 	}
 	if err := writePrivatePEM(keyPath, "EC PRIVATE KEY", encodedKey); err != nil {
 		return nil, nil, err
@@ -183,7 +184,7 @@ func loadOrCreateRoot(options Options) (*x509.Certificate, *ecdsa.PrivateKey, er
 func (authority *Authority) issueLeaf(addresses []netip.Addr) error {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
-		return fmt.Errorf("generate leaf key: %w", err)
+		return i18n.Errorf("platform.errorGenerateLeafKey", err)
 	}
 	hostname := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(authority.options.Hostname)), ".")
 	dnsNames := uniqueStrings([]string{"localhost", hostname, hostname + ".local", "beacon.local"})
@@ -206,11 +207,11 @@ func (authority *Authority) issueLeaf(addresses []netip.Addr) error {
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, authority.rootCert, &key.PublicKey, authority.rootKey)
 	if err != nil {
-		return fmt.Errorf("issue local leaf certificate: %w", err)
+		return i18n.Errorf("platform.errorIssueLocalLeafCertificate", err)
 	}
 	encodedKey, err := x509.MarshalECPrivateKey(key)
 	if err != nil {
-		return fmt.Errorf("encode local leaf key: %w", err)
+		return i18n.Errorf("platform.errorEncodeLocalLeafKey", err)
 	}
 	authority.mu.Lock()
 	defer authority.mu.Unlock()
@@ -227,7 +228,7 @@ func (authority *Authority) issueLeaf(addresses []netip.Addr) error {
 func parseCertificatePEM(data []byte) (*x509.Certificate, error) {
 	block, _ := pem.Decode(data)
 	if block == nil || block.Type != "CERTIFICATE" {
-		return nil, errors.New("missing CERTIFICATE PEM block")
+		return nil, i18n.Errorf("platform.errorMissingCERTIFICATEPEMBlock")
 	}
 	return x509.ParseCertificate(block.Bytes)
 }
@@ -235,7 +236,7 @@ func parseCertificatePEM(data []byte) (*x509.Certificate, error) {
 func parseECKeyPEM(data []byte) (*ecdsa.PrivateKey, error) {
 	block, _ := pem.Decode(data)
 	if block == nil || block.Type != "EC PRIVATE KEY" {
-		return nil, errors.New("missing EC PRIVATE KEY PEM block")
+		return nil, i18n.Errorf("platform.errorMissingECPRIVATEKEYPEMBlock")
 	}
 	return x509.ParseECPrivateKey(block.Bytes)
 }
@@ -252,13 +253,13 @@ func writeBytes(path string, mode os.FileMode, data []byte) error {
 	directory := filepath.Dir(path)
 	temporary, err := os.CreateTemp(directory, "certificate-*.tmp")
 	if err != nil {
-		return fmt.Errorf("create temporary certificate file: %w", err)
+		return i18n.Errorf("platform.errorCreateTemporaryCertificateFile", err)
 	}
 	temporaryPath := temporary.Name()
 	defer func() { _ = os.Remove(temporaryPath) }()
 	if err := temporary.Chmod(mode); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("protect certificate file: %w", err)
+		return i18n.Errorf("platform.errorProtectCertificateFile", err)
 	}
 	private := mode.Perm() == 0o600
 	if private {
@@ -269,25 +270,25 @@ func writeBytes(path string, mode os.FileMode, data []byte) error {
 	}
 	if _, err := temporary.Write(data); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("write certificate file: %w", err)
+		return i18n.Errorf("platform.errorWriteCertificateFile", err)
 	}
 	if err := temporary.Sync(); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("sync certificate file: %w", err)
+		return i18n.Errorf("platform.errorSyncCertificateFile", err)
 	}
 	if err := temporary.Close(); err != nil {
-		return fmt.Errorf("close certificate file: %w", err)
+		return i18n.Errorf("platform.errorCloseCertificateFile", err)
 	}
 	backup := path + ".bak"
 	if err := retryCertificateFilesystem(func() error { return os.Remove(backup) }); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("remove stale certificate backup: %w", err)
+		return i18n.Errorf("platform.errorRemoveStaleCertificateBackup", err)
 	}
 	if err := retryCertificateFilesystem(func() error { return os.Rename(path, backup) }); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("back up certificate file: %w", err)
+		return i18n.Errorf("platform.errorBackUpCertificateFile", err)
 	}
 	if err := retryCertificateFilesystem(func() error { return os.Rename(temporaryPath, path) }); err != nil {
 		_ = retryCertificateFilesystem(func() error { return os.Rename(backup, path) })
-		return fmt.Errorf("replace certificate file: %w", err)
+		return i18n.Errorf("platform.errorReplaceCertificateFile", err)
 	}
 	_ = retryCertificateFilesystem(func() error { return os.Remove(backup) })
 	if private {

@@ -3,15 +3,15 @@
 package tlsca
 
 import (
-	"fmt"
-
 	"golang.org/x/sys/windows"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 func protectPrivateFile(path string) error {
 	user, err := windows.GetCurrentProcessToken().GetTokenUser()
 	if err != nil {
-		return fmt.Errorf("read current Windows user: %w", err)
+		return i18n.Errorf("platform.errorReadCurrentWindowsUser", err)
 	}
 	acl, err := windows.ACLFromEntries([]windows.EXPLICIT_ACCESS{{
 		AccessPermissions: windows.GENERIC_ALL,
@@ -23,7 +23,7 @@ func protectPrivateFile(path string) error {
 		},
 	}}, nil)
 	if err != nil {
-		return fmt.Errorf("build private-file ACL: %w", err)
+		return i18n.Errorf("platform.errorBuildPrivateFileACL", err)
 	}
 	if err := windows.SetNamedSecurityInfo(
 		path,
@@ -34,7 +34,7 @@ func protectPrivateFile(path string) error {
 		acl,
 		nil,
 	); err != nil {
-		return fmt.Errorf("protect private-file ACL: %w", err)
+		return i18n.Errorf("platform.errorProtectPrivateFileACL", err)
 	}
 	return nil
 }

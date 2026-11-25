@@ -15,7 +15,7 @@ import (
 func TestWarningProducerBindingsResolveInBothLanguages(t *testing.T) {
 	t.Parallel()
 	seen := make(map[string]bool)
-	for _, name := range []string{"internal/sites/scanner/scanner.go", "internal/sites/app/detect.go", "internal/sites/server/server.go", "internal/sites/ports/ports.go", "cmd/beacon/main.go"} {
+	for _, name := range []string{"internal/sites/scanner/scanner.go", "internal/sites/app/detect.go", "internal/sites/server/server.go", "internal/sites/ports/ports.go", "cmd/beacon/main.go", "internal/links/discovery/tailscale.go", "internal/links/discovery/tailscale_probe.go", "internal/links/discovery/sharing.go"} {
 		set := token.NewFileSet()
 		file, err := parser.ParseFile(set, filepath.Join("../..", name), nil, 0)
 		if err != nil {
@@ -31,7 +31,7 @@ func TestWarningProducerBindingsResolveInBothLanguages(t *testing.T) {
 			case *ast.SelectorExpr:
 				if function.Sel.Name == "warn" {
 					keyIndex = 2
-				} else if function.Sel.Name != "NewNotice" {
+				} else if function.Sel.Name != "NewNotice" && function.Sel.Name != "WithNotice" {
 					return true
 				}
 			case *ast.Ident:

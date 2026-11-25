@@ -2,11 +2,11 @@ package discovery
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log"
 	"net/netip"
 	"time"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // MonitorOptions supplies network probing and listener recovery boundaries.
@@ -52,7 +52,7 @@ func (monitor *Monitor) Run(ctx context.Context) {
 		case <-ticker.C:
 		}
 		if err := monitor.Check(ctx); err != nil {
-			monitor.options.Logf("network recovery check failed: %v", err)
+			monitor.options.Logf(i18n.Text("en", "discovery.logNetworkRecoveryCheckFailed"), err)
 		}
 	}
 }
@@ -60,12 +60,12 @@ func (monitor *Monitor) Run(ctx context.Context) {
 // Check performs one re-probe and listener-health pass.
 func (monitor *Monitor) Check(ctx context.Context) error {
 	if monitor.options.ProbeLANIP == nil {
-		return fmt.Errorf("LAN probe is not configured")
+		return i18n.Errorf("discovery.errorLANProbeIsNotConfigured")
 	}
 	var failures []error
 	address, err := monitor.options.ProbeLANIP()
 	if err != nil {
-		failures = append(failures, fmt.Errorf("probe LAN address: %w", err))
+		failures = append(failures, i18n.Errorf("discovery.errorProbeLANAddress", err))
 	} else {
 		if monitor.options.Manager != nil {
 			monitor.options.Manager.UpdateLANIP(address)
@@ -76,29 +76,29 @@ func (monitor *Monitor) Check(ctx context.Context) error {
 				addresses = append(addresses, address)
 			}
 			if updateErr := monitor.options.UpdateTLSAddresses(addresses); updateErr != nil {
-				failures = append(failures, fmt.Errorf("reissue HTTPS certificate: %w", updateErr))
+				failures = append(failures, i18n.Errorf("discovery.errorReissueHTTPSCertificate", updateErr))
 			}
 		}
 	}
 	if monitor.options.Manager != nil && monitor.options.ProbeTailscale != nil {
 		status, probeErr := monitor.options.ProbeTailscale(ctx)
 		if probeErr != nil {
-			monitor.options.Logf("Tailscale status refresh failed: %v", probeErr)
+			monitor.options.Logf(i18n.Text("en", "discovery.logTailscaleStatusRefreshFailed"), probeErr)
 		} else {
 			monitor.options.Manager.UpdateTailscale(status)
 		}
 	}
 	if monitor.options.ListenerHealthy != nil && !monitor.options.ListenerHealthy() {
 		if monitor.options.RecoverListener == nil {
-			failures = append(failures, fmt.Errorf("HTTP listener is down and recovery is not configured"))
+			failures = append(failures, i18n.Errorf("discovery.errorHTTPListenerIsDownAndRecoveryIsNotConfigured"))
 		} else if recoverErr := monitor.options.RecoverListener(ctx); recoverErr != nil {
-			failures = append(failures, fmt.Errorf("recover HTTP listener: %w", recoverErr))
+			failures = append(failures, i18n.Errorf("discovery.errorRecoverHTTPListener", recoverErr))
 		}
 	}
 	if monitor.options.ExpireFunnels != nil {
 		if expireErr := monitor.options.ExpireFunnels(ctx); expireErr != nil {
-			failures = append(failures, fmt.Errorf("expire public sharing: %w", expireErr))
+			failures = append(failures, i18n.Errorf("discovery.errorExpirePublicSharing", expireErr))
 		}
 	}
-	return errors.Join(failures...)
+	return i18n.Join(failures...)
 }

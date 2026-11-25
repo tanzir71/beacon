@@ -407,7 +407,7 @@ function hostingSharingRow(item) {
     const message = document.createElement('p');
     message.textContent = item.message || text('uiThisSharingOptionIsNotAvailableYet');
     details.append(message);
-    if (item.kind === 'tailscale' && item.message?.toLowerCase().includes('not installed')) {
+    if (item.kind === 'tailscale' && item.state === 'NotInstalled') {
       const install = document.createElement('a');
       install.href = 'https://tailscale.com/download';
       install.target = '_blank';

@@ -3,9 +3,10 @@ package discovery
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 type networkDiskState struct {
@@ -19,7 +20,7 @@ func (manager *Manager) initializeNetworkState() {
 	}
 	state, err := loadNetworkState(manager.noticePath)
 	if err != nil {
-		manager.logf("load LAN address history: %v", err)
+		manager.logf(i18n.Text("en", "discovery.logLoadLANAddressHistory"), err)
 		return
 	}
 	current := ""
@@ -35,7 +36,7 @@ func (manager *Manager) initializeNetworkState() {
 		manager.lastLANIP = current
 	}
 	if err := manager.saveNetworkStateLocked(); err != nil {
-		manager.logf("persist LAN address history: %v", err)
+		manager.logf(i18n.Text("en", "discovery.logPersistLANAddressHistory"), err)
 	}
 }
 
@@ -56,11 +57,11 @@ func loadNetworkState(path string) (networkDiskState, error) {
 		return networkDiskState{}, nil
 	}
 	if err != nil {
-		return networkDiskState{}, fmt.Errorf("read LAN address history: %w", err)
+		return networkDiskState{}, i18n.Errorf("discovery.errorReadLANAddressHistory", err)
 	}
 	var state networkDiskState
 	if err := json.Unmarshal(data, &state); err != nil {
-		return networkDiskState{}, fmt.Errorf("parse LAN address history: %w", err)
+		return networkDiskState{}, i18n.Errorf("discovery.errorParseLANAddressHistory", err)
 	}
 	return state, nil
 }
@@ -68,42 +69,42 @@ func loadNetworkState(path string) (networkDiskState, error) {
 func saveNetworkState(path string, state networkDiskState) error {
 	data, err := json.MarshalIndent(state, "", "  ")
 	if err != nil {
-		return fmt.Errorf("encode LAN address history: %w", err)
+		return i18n.Errorf("discovery.errorEncodeLANAddressHistory", err)
 	}
 	data = append(data, '\n')
 	directory := filepath.Dir(path)
 	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return fmt.Errorf("create LAN address state directory: %w", err)
+		return i18n.Errorf("discovery.errorCreateLANAddressStateDirectory", err)
 	}
 	temporary, err := os.CreateTemp(directory, "network-*.tmp")
 	if err != nil {
-		return fmt.Errorf("create temporary LAN address state: %w", err)
+		return i18n.Errorf("discovery.errorCreateTemporaryLANAddressState", err)
 	}
 	temporaryPath := temporary.Name()
 	defer func() { _ = os.Remove(temporaryPath) }()
 	if err := temporary.Chmod(0o600); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("protect temporary LAN address state: %w", err)
+		return i18n.Errorf("discovery.errorProtectTemporaryLANAddressState", err)
 	}
 	if _, err := temporary.Write(data); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("write temporary LAN address state: %w", err)
+		return i18n.Errorf("discovery.errorWriteTemporaryLANAddressState", err)
 	}
 	if err := temporary.Sync(); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("sync temporary LAN address state: %w", err)
+		return i18n.Errorf("discovery.errorSyncTemporaryLANAddressState", err)
 	}
 	if err := temporary.Close(); err != nil {
-		return fmt.Errorf("close temporary LAN address state: %w", err)
+		return i18n.Errorf("discovery.errorCloseTemporaryLANAddressState", err)
 	}
 	backup := path + ".bak"
 	_ = os.Remove(backup)
 	if err := os.Rename(path, backup); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("back up LAN address state: %w", err)
+		return i18n.Errorf("discovery.errorBackUpLANAddressState", err)
 	}
 	if err := os.Rename(temporaryPath, path); err != nil {
 		_ = os.Rename(backup, path)
-		return fmt.Errorf("replace LAN address state: %w", err)
+		return i18n.Errorf("discovery.errorReplaceLANAddressState", err)
 	}
 	_ = os.Remove(backup)
 	return nil

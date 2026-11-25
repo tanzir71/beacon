@@ -2,10 +2,11 @@ package discovery
 
 import (
 	"context"
-	"fmt"
 	"net"
 	"net/netip"
 	"time"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // ProbeLANIP selects the primary private IPv4 from the host's current network
@@ -14,7 +15,7 @@ func ProbeLANIP() (netip.Addr, error) {
 	defaultAddress := defaultRouteAddress()
 	interfaces, err := net.Interfaces()
 	if err != nil {
-		return netip.Addr{}, fmt.Errorf("list network interfaces: %w", err)
+		return netip.Addr{}, i18n.Errorf("discovery.errorListNetworkInterfaces", err)
 	}
 	adapters := make([]Adapter, 0, len(interfaces))
 	for _, iface := range interfaces {

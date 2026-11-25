@@ -73,6 +73,7 @@ type LocalHTTPSStatus struct {
 	TrustInstalled bool   `json:"trust_installed"`
 	RootAvailable  bool   `json:"root_available"`
 	Warning        string `json:"warning,omitempty"`
+	Diagnostic     error  `json:"-"` // Retained until the request's language boundary.
 }
 
 // AddonStatus is the dashboard-safe state of one optional runtime pack.
@@ -761,6 +762,9 @@ func (dashboard *handler) serveStatus(response http.ResponseWriter, request *htt
 	httpsStatus := LocalHTTPSStatus{}
 	if dashboard.localHTTPSStatus != nil {
 		httpsStatus = dashboard.localHTTPSStatus()
+		if httpsStatus.Diagnostic != nil {
+			httpsStatus.Warning = localizedDiagnostic(request, httpsStatus.Diagnostic)
+		}
 	}
 	var discoverySnapshot discovery.Snapshot
 	if dashboard.discovery != nil {
@@ -864,6 +868,7 @@ func (dashboard *handler) serveAppDetail(response http.ResponseWriter, request *
 
 type advertisedURL struct {
 	Kind    string `json:"kind"`
+	State   string `json:"state,omitempty"`
 	URL     string `json:"url,omitempty"`
 	Message string `json:"message,omitempty"`
 }
@@ -878,7 +883,7 @@ func (dashboard *handler) serveAdvertisedURLs(response http.ResponseWriter, requ
 		endpoints := snapshot.Endpoints(scheme, requestHTTPPort(request))
 		advertised := make([]advertisedURL, 0, len(endpoints)+2)
 		for _, endpoint := range endpoints {
-			advertised = append(advertised, advertisedURL{Kind: endpoint.Kind, URL: endpoint.URL, Message: endpoint.Message})
+			advertised = append(advertised, advertisedURL{Kind: endpoint.Kind, State: endpoint.State, URL: endpoint.URL, Message: endpoint.Localize(i18n.Select(request))})
 		}
 		if dashboard.localHTTPSStatus != nil {
 			status := dashboard.localHTTPSStatus()
@@ -890,7 +895,7 @@ func (dashboard *handler) serveAdvertisedURLs(response http.ResponseWriter, requ
 					advertised = append(advertised, advertisedURL{
 						Kind:    "https-" + endpoint.Kind,
 						URL:     endpoint.URL,
-						Message: endpoint.Message,
+						Message: endpoint.Localize(i18n.Select(request)),
 					})
 				}
 			}

@@ -19,6 +19,7 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
   let registrationCalls = 0;
   let appsReads = 0;
   let localizedStatusNotice = false;
+  let sharingBackendState = 'NotInstalled';
   let currentCSRF = 'fixture-csrf';
   const operatorNonce = '1234'.repeat(16);
   const received = [];
@@ -104,8 +105,8 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
         if (failApps) { res.writeHead(503); res.end('fixture outage'); return; }
         return json(entries);
       }
-      if (url.pathname === '/_beacon/api/status') return json({ csrf_token: currentCSRF, ports: { http: 7777 }, network: { lan_ip: '192.168.1.7' }, https: {}, sharing: { public: [] }, warnings: localizedStatusNotice ? ['public_sharing_active: ' + (req.headers['accept-language']?.startsWith('bn') ? 'Fixture internet-e shobar jonno khola.' : 'Fixture public sharing is active.')] : [] });
-      if (url.pathname === '/_beacon/api/urls') return json([{ kind: 'current', url: `http://127.0.0.1:${server.address().port}/` }]);
+      if (url.pathname === '/_beacon/api/status') return json({ csrf_token: currentCSRF, ports: { http: 7777 }, network: { lan_ip: '192.168.1.7' }, https: localizedStatusNotice ? { warning: req.headers['accept-language']?.startsWith('bn') ? 'Fixture HTTPS-er dike nojor din.' : 'Fixture HTTPS needs attention.' } : {}, sharing: { public: [] }, warnings: localizedStatusNotice ? ['public_sharing_active: ' + (req.headers['accept-language']?.startsWith('bn') ? 'Fixture internet-e shobar jonno khola.' : 'Fixture public sharing is active.')] : [] });
+      if (url.pathname === '/_beacon/api/urls') return json([{ kind: 'current', url: `http://127.0.0.1:${server.address().port}/` }, ...(localizedStatusNotice ? [{ kind: 'tailscale', state: sharingBackendState, message: sharingBackendState === 'Stopped' ? 'Fixture not installed words are diagnostic data.' : req.headers['accept-language']?.startsWith('bn') ? 'Fixture Tailscale install kora nei.' : 'Fixture Tailscale is not installed.' }] : [])]);
       if (url.pathname === '/_beacon/api/addons') return json([{ name: 'php', title: 'PHP', available: true, installed: false }]);
       if (url.pathname.startsWith('/_beacon/api/logs/')) return json({ status: 'crashed', logs: 'fixture command output', attempts: 5 });
       if (url.pathname.startsWith('/_beacon/api/databases/')) return json({ tables: [{ name: 'notes', columns: ['id'], rows: [[1]] }] });
@@ -250,6 +251,17 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
     await page.locator('#app-grid[aria-busy="false"]').waitFor();
     assert.equal(await page.locator('#app-search').getAttribute('placeholder'), 'Local site khujun');
     assert.equal(await page.locator('#sharing-toggle').getAttribute('aria-label'), 'Share korar option khulun');
+    await page.locator('#sharing-toggle').click();
+    await page.locator('#sharing-urls').getByText('Fixture Tailscale install kora nei.').waitFor();
+    assert.equal(await page.locator('#sharing-urls a[href="https://tailscale.com/download"]').count(), 1, 'Banglish missing-client state must retain the install action');
+    await page.waitForFunction(() => document.querySelector('#local-https-state').textContent.includes('Fixture HTTPS-er dike nojor din.'));
+    sharingBackendState = 'Stopped';
+    await page.evaluate(() => refreshSharing());
+    assert.equal(await page.locator('#sharing-urls a[href="https://tailscale.com/download"]').count(), 0, 'diagnostic words must not determine machine state');
+    sharingBackendState = 'NotInstalled';
+    await page.evaluate(() => refreshSharing());
+    await page.locator('#sharing-close').click();
+
     await page.locator('.card-actions-toggle').first().click();
     await page.locator('.card-actions').first().getByRole('button', { name: 'Folder khulun', exact: true }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'Banglish action labels must fit at 320px');

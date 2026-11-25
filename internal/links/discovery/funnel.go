@@ -4,18 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 const defaultFunnelLifetime = 8 * time.Hour
 
 // ErrFunnelConfirmation means the typed confirmation did not exactly match
 // the app slug.
-var ErrFunnelConfirmation = errors.New("type the app name shown in the confirmation box exactly")
+var ErrFunnelConfirmation = i18n.Errorf("discovery.errorTypeTheAppNameShownInTheConfirmationBoxExactly")
 
 // FunnelAction describes one requested Tailscale CLI transition.
 type FunnelAction struct {
@@ -83,7 +84,7 @@ func (manager *FunnelManager) Enable(ctx context.Context, slug, confirmation str
 		return ErrFunnelConfirmation
 	}
 	if manager == nil || manager.execute == nil {
-		return errors.New("Tailscale Funnel is not configured") //nolint:staticcheck // Product name begins the user-facing error.
+		return i18n.Errorf("discovery.errorTailscaleFunnelIsNotConfigured")
 	}
 	manager.mu.Lock()
 	if entry, found := manager.entries[slug]; found && manager.clock().Before(entry.ExpiresAt) {
@@ -116,7 +117,7 @@ func (manager *FunnelManager) Enable(ctx context.Context, slug, confirmation str
 // one click away.
 func (manager *FunnelManager) Disable(ctx context.Context, slug string) error {
 	if manager == nil || manager.execute == nil {
-		return errors.New("Tailscale Funnel is not configured") //nolint:staticcheck // Product name begins the user-facing error.
+		return i18n.Errorf("discovery.errorTailscaleFunnelIsNotConfigured")
 	}
 	manager.mu.Lock()
 	entry, found := manager.entries[slug]
@@ -173,7 +174,7 @@ func (manager *FunnelManager) ActiveEntries() map[string]FunnelEntry {
 // Expire disables and removes every share whose lifetime elapsed.
 func (manager *FunnelManager) Expire(ctx context.Context) error {
 	if manager == nil || manager.execute == nil {
-		return errors.New("Tailscale Funnel is not configured") //nolint:staticcheck // Product name begins the user-facing error.
+		return i18n.Errorf("discovery.errorTailscaleFunnelIsNotConfigured")
 	}
 	manager.mu.Lock()
 	now := manager.clock()
@@ -186,7 +187,7 @@ func (manager *FunnelManager) Expire(ctx context.Context) error {
 	manager.mu.Unlock()
 	for _, slug := range expired {
 		if err := manager.execute(ctx, FunnelAction{Slug: slug, Enable: false}); err != nil {
-			return fmt.Errorf("disable expired Funnel for %s: %w", slug, err)
+			return i18n.Errorf("discovery.errorDisableExpiredFunnelFor", slug, err)
 		}
 		manager.mu.Lock()
 		delete(manager.entries, slug)
@@ -218,10 +219,10 @@ func loadFunnelState(path string) (map[string]FunnelEntry, error) {
 		return entries, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read Funnel state: %w", err)
+		return nil, i18n.Errorf("discovery.errorReadFunnelState", err)
 	}
 	if err := json.Unmarshal(data, &entries); err != nil {
-		return nil, fmt.Errorf("parse Funnel state: %w", err)
+		return nil, i18n.Errorf("discovery.errorParseFunnelState", err)
 	}
 	return entries, nil
 }
@@ -232,42 +233,42 @@ func saveFunnelState(path string, entries map[string]FunnelEntry) error {
 	}
 	data, err := json.MarshalIndent(entries, "", "  ")
 	if err != nil {
-		return fmt.Errorf("encode Funnel state: %w", err)
+		return i18n.Errorf("discovery.errorEncodeFunnelState", err)
 	}
 	data = append(data, '\n')
 	directory := filepath.Dir(path)
 	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return fmt.Errorf("create Funnel state directory: %w", err)
+		return i18n.Errorf("discovery.errorCreateFunnelStateDirectory", err)
 	}
 	temporary, err := os.CreateTemp(directory, "funnel-*.tmp")
 	if err != nil {
-		return fmt.Errorf("create temporary Funnel state: %w", err)
+		return i18n.Errorf("discovery.errorCreateTemporaryFunnelState", err)
 	}
 	temporaryPath := temporary.Name()
 	defer func() { _ = os.Remove(temporaryPath) }()
 	if err := temporary.Chmod(0o600); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("protect temporary Funnel state: %w", err)
+		return i18n.Errorf("discovery.errorProtectTemporaryFunnelState", err)
 	}
 	if _, err := temporary.Write(data); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("write temporary Funnel state: %w", err)
+		return i18n.Errorf("discovery.errorWriteTemporaryFunnelState", err)
 	}
 	if err := temporary.Sync(); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("sync temporary Funnel state: %w", err)
+		return i18n.Errorf("discovery.errorSyncTemporaryFunnelState", err)
 	}
 	if err := temporary.Close(); err != nil {
-		return fmt.Errorf("close temporary Funnel state: %w", err)
+		return i18n.Errorf("discovery.errorCloseTemporaryFunnelState", err)
 	}
 	backup := path + ".bak"
 	_ = os.Remove(backup)
 	if err := os.Rename(path, backup); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("back up Funnel state: %w", err)
+		return i18n.Errorf("discovery.errorBackUpFunnelState", err)
 	}
 	if err := os.Rename(temporaryPath, path); err != nil {
 		_ = os.Rename(backup, path)
-		return fmt.Errorf("replace Funnel state: %w", err)
+		return i18n.Errorf("discovery.errorReplaceFunnelState", err)
 	}
 	_ = os.Remove(backup)
 	return nil
