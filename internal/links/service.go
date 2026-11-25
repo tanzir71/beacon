@@ -76,26 +76,73 @@ type Service struct {
 	running bool
 	scope   *serviceScope
 	// Package-private test injection; production always enables local mDNS.
-	listenForTest      []ma.Multiaddr
-	disableMDNSForTest bool
-	mdnsServiceForTest string
-	datagramsForTest   *datagramSettings
-	lastBroadcast      time.Time
+	listenForTest        []ma.Multiaddr
+	disableMDNSForTest   bool
+	mdnsServiceForTest   string
+	datagramsForTest     *datagramSettings
+	resourceTraceForTest rcmgr.TraceReporter
+	lastBroadcast        time.Time
 }
 
 type serviceScope struct {
-	ctx       context.Context
-	localID   peer.ID
-	h         host.Host
-	gater     *lanGater
-	mu        sync.Mutex
-	closing   bool
-	wg        sync.WaitGroup
-	requests  chan struct{}
-	found     chan peer.AddrInfo
-	peers     map[string]Peer
-	datagrams *datagramScope
-	failures  chan error
+	ctx           context.Context
+	localID       peer.ID
+	h             host.Host
+	gater         *lanGater
+	mu            sync.Mutex
+	closing       bool
+	wg            sync.WaitGroup
+	requests      chan struct{}
+	found         chan peer.AddrInfo
+	peers         map[string]Peer
+	datagrams     *datagramScope
+	failures      chan error
+	introductions map[peer.ID]*pendingIntroduction
+}
+
+type pendingIntroduction struct {
+	cancel   context.CancelFunc
+	done     chan struct{}
+	explicit bool
+}
+
+func (r *serviceScope) beginIntroduction(ctx context.Context, id peer.ID, explicit bool) (context.Context, func(), error) {
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, nil, err
+		}
+		r.mu.Lock()
+		active := r.introductions[id]
+		if active == nil {
+			if r.introductions == nil {
+				r.introductions = make(map[peer.ID]*pendingIntroduction)
+			}
+			owned, cancel := context.WithCancel(ctx)
+			active = &pendingIntroduction{cancel: cancel, done: make(chan struct{}), explicit: explicit}
+			r.introductions[id] = active
+			r.mu.Unlock()
+			return owned, func() {
+				cancel()
+				r.mu.Lock()
+				defer r.mu.Unlock()
+				delete(r.introductions, id)
+				close(active.done)
+			}, nil
+		}
+		if !explicit {
+			r.mu.Unlock()
+			return nil, nil, ErrBusy
+		}
+		if !active.explicit {
+			active.cancel()
+		}
+		r.mu.Unlock()
+		select {
+		case <-active.done:
+		case <-ctx.Done():
+			return nil, nil, ctx.Err()
+		}
+	}
 }
 
 // NewService does not open sockets, start workers, or mutate the identity.
@@ -214,7 +261,7 @@ func (s *Service) Peers() []Peer {
 	return result
 }
 
-func newResourceManager() (network.ResourceManager, error) {
+func newResourceManager(extra ...rcmgr.Option) (network.ResourceManager, error) {
 	limit := rcmgr.ResourceLimits{Conns: MaxConnections, ConnsInbound: MaxConnections, ConnsOutbound: MaxConnections,
 		Streams: maxStreams, StreamsInbound: maxStreams, StreamsOutbound: maxStreams, FD: 64, Memory: 32 << 20}
 	limits := rcmgr.PartialLimitConfig{
@@ -222,7 +269,7 @@ func newResourceManager() (network.ResourceManager, error) {
 		PeerDefault:     rcmgr.ResourceLimits{Conns: 2, ConnsInbound: 2, ConnsOutbound: 2, Streams: 8, StreamsInbound: 8, StreamsOutbound: 8},
 		ProtocolDefault: rcmgr.ResourceLimits{Streams: maxStreams, StreamsInbound: maxStreams, StreamsOutbound: maxStreams},
 	}.Build(rcmgr.DefaultLimits.AutoScale())
-	return rcmgr.NewResourceManager(rcmgr.NewFixedLimiter(limits), rcmgr.WithMetricsDisabled())
+	return rcmgr.NewResourceManager(rcmgr.NewFixedLimiter(limits), append([]rcmgr.Option{rcmgr.WithMetricsDisabled()}, extra...)...)
 }
 
 // Run owns and joins the host, local mDNS, discovery worker, and requests.
@@ -252,7 +299,11 @@ func (s *Service) Run(ctx context.Context) error {
 		gater.prefixes = nil
 		gater.broadcastPrefixes = nil
 	}
-	rm, err := newResourceManager()
+	var resourceOptions []rcmgr.Option
+	if s.resourceTraceForTest != nil {
+		resourceOptions = append(resourceOptions, rcmgr.WithTraceReporter(s.resourceTraceForTest))
+	}
+	rm, err := newResourceManager(resourceOptions...)
 	if err != nil {
 		return err
 	}
@@ -442,16 +493,48 @@ func (s *Service) introduce(ctx context.Context, r *serviceScope, info peer.Addr
 		}
 		cancel()
 	}()
-	if explicit {
-		// The installation peer ID survives restarts but listener ports do not.
-		// Explicit fresh addresses replace, rather than append to, the cached
-		// address set so stale QUIC endpoints cannot delay this introduction.
-		r.h.Peerstore().ClearAddrs(info.ID)
-	}
-	if err := r.h.Connect(ctx, filtered); err != nil {
+	ctx, finishIntroduction, err := r.beginIntroduction(ctx, info.ID, explicit)
+	if err != nil {
 		return err
 	}
-	stream, err := r.h.NewStream(ctx, info.ID, deliveryProtocol)
+	defer finishIntroduction()
+	if explicit {
+		// The installation peer ID survives restarts but listener ports do not.
+		// Retire connections to superseded endpoints before Connect can reuse
+		// them. A delayed disconnect must not authenticate the old listener or
+		// consume the peer's two connection slots during the replacement dial.
+		for _, conn := range r.h.Network().ConnsToPeer(info.ID) {
+			current := false
+			for _, addr := range filtered.Addrs {
+				if conn.RemoteMultiaddr().Equal(addr) {
+					current = true
+					break
+				}
+			}
+			if !current {
+				_ = conn.Close()
+			}
+		}
+		// Replace, rather than append to, cached listener addresses too.
+		r.h.Peerstore().ClearAddrs(info.ID)
+	}
+	// A reciprocal authenticated connection can arrive while the swarm is
+	// still dialing a stale address. Stop that dial and use the available
+	// connection instead of filling the peer cap or waiting for its timeout.
+	dialContext, stopDial := context.WithCancel(ctx)
+	connected := &network.NotifyBundle{ConnectedF: func(_ network.Network, conn network.Conn) {
+		if conn.RemotePeer() == info.ID {
+			stopDial()
+		}
+	}}
+	r.h.Network().Notify(connected)
+	connectErr := r.h.Connect(dialContext, filtered)
+	r.h.Network().StopNotify(connected)
+	stopDial()
+	if connectErr != nil && (ctx.Err() != nil || r.h.Network().Connectedness(info.ID) != network.Connected) {
+		return connectErr
+	}
+	stream, err := r.h.NewStream(network.WithNoDial(ctx, "authenticated LAN introduction"), info.ID, deliveryProtocol)
 	if err != nil {
 		return err
 	}

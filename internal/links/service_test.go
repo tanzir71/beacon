@@ -17,9 +17,11 @@ import (
 	"time"
 
 	"fiatjaf.com/nostr"
+	"github.com/libp2p/go-libp2p/core/host"
 	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/libp2p/go-libp2p/core/transport"
+	rcmgr "github.com/libp2p/go-libp2p/p2p/host/resource-manager"
 	ma "github.com/multiformats/go-multiaddr"
 	"github.com/tanzir71/beacon/internal/identity"
 )
@@ -187,9 +189,160 @@ func TestLANServicesAuthenticatedDeliveryACK(t *testing.T) {
 	}
 }
 
+func TestExplicitIntroductionReplacesSupersededListener(t *testing.T) {
+	var oldReceives, newReceives atomic.Int32
+	a := loopbackService(t, "tcp", nil)
+	old := loopbackService(t, "tcp", func(context.Context, string, []byte) error {
+		oldReceives.Add(1)
+		return nil
+	})
+	startTestService(t, a)
+	startTestService(t, old)
+	introduceTestPeer(t, a, old)
+	connection := a.scope.h.Network().ConnsToPeer(old.opts.Identity.PeerID())[0]
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if err := a.ConnectLAN(ctx, old.opts.Identity.PeerID().String(), old.Addresses()); err != nil {
+		t.Fatal(err)
+	}
+	if connection.IsClosed() {
+		t.Fatal("unchanged listener introduction closed its healthy connection")
+	}
+	// Keep the old transport alive to model delayed disconnect observation. The
+	// installation identity is stable, while its replacement has a new listener.
+	replacement := NewService(Options{Identity: old.opts.Identity, Receive: func(context.Context, string, []byte) error {
+		newReceives.Add(1)
+		return nil
+	}})
+	replacement.listenForTest = []ma.Multiaddr{ma.StringCast("/ip4/127.0.0.1/tcp/0")}
+	replacement.disableMDNSForTest = true
+	startTestService(t, replacement)
+	if err := a.ConnectLAN(ctx, replacement.opts.Identity.PeerID().String(), replacement.Addresses()); err != nil {
+		t.Fatal(err)
+	}
+	if !connection.IsClosed() || len(replacement.Peers()) != 1 {
+		t.Fatal("fresh introduction authenticated the superseded listener instead of its replacement")
+	}
+	if err := a.Send(ctx, replacement.opts.Identity.NostrPublicKey().Hex(), signedTestPayload(t, a.opts.Identity)); err != nil {
+		t.Fatal(err)
+	}
+	if oldReceives.Load() != 0 || newReceives.Load() != 1 {
+		t.Fatalf("delivery used the superseded listener: old=%d new=%d", oldReceives.Load(), newReceives.Load())
+	}
+}
+
+func TestFreshIntroductionCancelsAndJoinsStaleDiscovery(t *testing.T) {
+	a, b := loopbackService(t, "tcp", nil), loopbackService(t, "tcp", nil)
+	startTestService(t, a)
+	startTestService(t, b)
+	var streams atomic.Int32
+	entered := make(chan struct{})
+	b.scope.h.SetStreamHandler(deliveryProtocol, func(stream network.Stream) {
+		if !b.scope.admit() {
+			_ = stream.Reset()
+			return
+		}
+		defer b.scope.release()
+		if streams.Add(1) != 1 {
+			b.receive(b.scope, stream)
+			return
+		}
+		defer func() { _ = stream.Close() }()
+		var header [5]byte
+		if _, err := io.ReadFull(stream, header[:]); err != nil {
+			return
+		}
+		close(entered)
+		_, _ = io.Copy(io.Discard, stream)
+	})
+	info, err := peer.AddrInfoFromP2pAddr(ma.StringCast(b.Addresses()[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	stale := make(chan error, 1)
+	go func() { stale <- a.introduce(ctx, a.scope, *info, false) }()
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("discovery did not reach the stalled handshake")
+	}
+	if err := a.ConnectLAN(ctx, b.opts.Identity.PeerID().String(), b.Addresses()); err != nil {
+		t.Fatal("fresh introduction did not supersede discovery", err)
+	}
+	select {
+	case err := <-stale:
+		if err == nil {
+			t.Fatal("unacknowledged discovery reported success")
+		}
+	case <-time.After(100 * time.Millisecond):
+		t.Fatal("fresh introduction left stale discovery running")
+	}
+	if len(a.Peers()) != 1 || len(b.Peers()) != 1 {
+		t.Fatal("fresh introduction lost reciprocal authenticated evidence")
+	}
+}
+
+type stalledConnectHost struct {
+	host.Host
+	entered chan struct{}
+}
+
+func (wrapper stalledConnectHost) Connect(ctx context.Context, _ peer.AddrInfo) error {
+	select {
+	case wrapper.entered <- struct{}{}:
+	default:
+	}
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func TestIntroductionUsesArrivingAuthenticatedConnection(t *testing.T) {
+	a, b := loopbackService(t, "tcp", nil), loopbackService(t, "tcp", nil)
+	startTestService(t, a)
+	startTestService(t, b)
+	entered := make(chan struct{}, 1)
+	a.scope.h = stalledConnectHost{Host: a.scope.h, entered: entered}
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	result := make(chan error, 1)
+	go func() { result <- a.ConnectLAN(ctx, b.opts.Identity.PeerID().String(), b.Addresses()) }()
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("outgoing connection did not stall")
+	}
+	if err := b.ConnectLAN(ctx, a.opts.Identity.PeerID().String(), a.Addresses()); err != nil {
+		t.Fatal("reciprocal introduction", err)
+	}
+	select {
+	case err := <-result:
+		if err != nil {
+			t.Fatal("pending introduction ignored the authenticated incoming connection", err)
+		}
+	case <-ctx.Done():
+		t.Fatal("pending dial blocked an authenticated incoming connection")
+	}
+	if len(a.Peers()) != 1 || len(b.Peers()) != 1 {
+		t.Fatal("arriving connection did not establish reciprocal evidence")
+	}
+}
+
+type connectionTrace func(rcmgr.TraceEvt)
+
+func (trace connectionTrace) ConsumeEvent(event rcmgr.TraceEvt) { trace(event) }
+
 func TestNormalMDNSHostsExplicitIntroductionAndRestart(t *testing.T) {
 	a := NewService(Options{Identity: testIdentity(t), Receive: func(context.Context, string, []byte) error { return nil }})
 	b := NewService(Options{Identity: testIdentity(t), Receive: func(context.Context, string, []byte) error { return nil }})
+	for label, service := range map[string]*Service{"a": a, "b": b} {
+		service.resourceTraceForTest = connectionTrace(func(event rcmgr.TraceEvt) {
+			if strings.HasPrefix(event.Name, "peer:") && (event.Type == rcmgr.TraceAddConnEvt || event.Type == rcmgr.TraceRemoveConnEvt || event.Type == rcmgr.TraceBlockAddConnEvt) {
+				t.Logf("%s %s %s inbound=%d outbound=%d deltaIn=%d deltaOut=%d", label, event.Type, event.Name, event.ConnsIn, event.ConnsOut, event.DeltaIn, event.DeltaOut)
+			}
+		})
+	}
 	startTestService(t, a)
 	stopB, doneB := startTestService(t, b)
 	connect := func() {

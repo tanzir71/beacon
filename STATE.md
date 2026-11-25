@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
-**Iterations completed:** 39
+**Iterations completed:** 40
 
 ## Milestone Progress
 
@@ -1885,6 +1885,37 @@
   diagnostics, native timing, human read-aloud and milestone/release gaps remain
   open. Local main commit only: no PR, Action, push, tag, release or publication.
 
+### 40: Gate Repair for LAN Introduction Replacement
+
+- The iteration began at `a00d7dd` with a green isolated Linux baseline. During
+  final validation of pending file/inspection localization work, the unchanged
+  normal-mDNS restart test failed with a remote QUIC resource-limit closure.
+  Localization work was held while the gate repair was isolated.
+- Focused diagnostic runs reproduced peer connection-slot exhaustion. New
+  controlled tests failed first on a fresh introduction using the superseded
+  listener and on a pending dial ignoring an authenticated incoming connection.
+  Earlier partial repairs stayed red and were not treated as acceptance.
+- Introduction ownership now coalesces background work per peer. Explicit fresh
+  requests cancel and join stale discovery, retire superseded connections and
+  replace cached endpoints. A newly authenticated connection cancels the stale
+  dial; the Beacon stream uses that connection with dialing disabled and still
+  requires reciprocal authentication/ACK. Send has no new retry.
+- Existing peer/global connection, stream, request and dial limits, protocol,
+  LAN policy, assertions and deadlines remain unchanged. Ownership records are
+  removed on completion; cancellation and service shutdown still join work.
+- All five selected Linux race tests passed twenty times (100 results, 13.539s),
+  including normal mDNS/restart and hard caps; no resource-limit block was logged.
+  Full native lint: 0 issues. Complete native links races passed in 65.099s.
+- A repair-only candidate passed the full isolated Linux gate, exit 0: lint,
+  complete race suite (links 63.228s, command 10.044s, dashboard 1.687s,
+  landing 1.138s; unchanged packages reused Go's cache), version injection,
+  three zero-CGO builds, optional tray and shipped scan. Validated tree:
+  `62a5d82b251f82d6c4ba6dab20ec11b35759bcc4`. Its container exited 0 without OOM.
+- ADR-040 records the ownership/connection decision and scoped evidence. Native
+  whole-suite timing and all milestone/field/release gaps remain open. Pending
+  localization changes are separate from this repair and will receive their own
+  final gate and local commit. No PR, Actions, push, tag, release or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1917,6 +1948,9 @@
 - Runtime/PHP failures retain causes through background work and status adapters;
   descriptions/errors render on owned UI collections, and integrity evidence
   wraps without truncation at 320px (ADR-038).
+- Fresh LAN introductions own and supersede stale discovery; arriving authenticated
+  connections end pending dials without adding event retries or raising limits
+  (ADR-040).
 
 ## Open Human Work
 
