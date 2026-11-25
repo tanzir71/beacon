@@ -86,7 +86,7 @@
   "faq.4.q": "Taka lagbe?",
   "faq.4.a": "Na. Free, open source, MIT license.",
   "faq.5.q": "Windows warning dekhacche keno?",
-  "faq.5.a": "Notun app e SmartScreen warning aste pare. Chalanor age publisher ar checksum miliye nao. Sign kora thakleo warning aste pare; Windows protection bondho koro na.",
+  "faq.5.a": "Notun app e SmartScreen warning aste pare, sign thakleo. Age release er SHA-256 ar publisher miliye nao. Je build ta nite cheyechho oitai hole More info, tarpor Run anyway diye chalao. Windows protection bondho koro na.",
   "final.h": "Net jawar age-i namiye rakho.",
   "final.cta2": "GitHub e code dekho",
   "dl.sha": "SHA-256",
@@ -130,5 +130,10 @@
   "preview.delivery": "Line e ache",
   "preview.phone": "Browser ei tomar phone",
   "site.reach.demo": "Sample reach level dekho",
-  "site.no.download": "Public download ekhono nai. GitHub e toirir khobor dekho."
+  "site.no.download": "Public download ekhono nai. GitHub e toirir khobor dekho.",
+  "download.title": "Download",
+  "download.unavailable": "Download er khobor ekhon ana jacche na. Ektu pore abar dekho.",
+  "download.preview": "Niche ekta build ache. Oitar release note dekho; ei page e konta toiri hocche ar konta porikolpona, alada kore deya ache.",
+  "download.help": "Tomar computer er build bachho, chalanor age SHA-256 miliye nao. Intel/AMD computer e amd64, ARM ba Apple silicon e arm64. Windows installer er sheshe .exe thake; archive age khulte hobe.",
+  "download.verify": "SHA-256 melate FILE er jaygay download kora file er naam dao. Windows PowerShell: Get-FileHash -Algorithm SHA256 FILE. Linux: sha256sum FILE. macOS: shasum -a 256 FILE."
 }

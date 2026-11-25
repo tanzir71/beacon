@@ -68,6 +68,10 @@ that request. S6 evidence is in [ADR-016](docs/adr/016-landing-country-lookup.md
 For its browser regressions, install the test dependencies in
 `scripts/accessibility` and Playwright Chromium, then run `make landing-browser`.
 `BEACON_PLAYWRIGHT` and `BEACON_CHROMIUM` can select existing test installations.
+The same browser target checks release metadata, download links/checksums and
+phone sharing; `BEACON_AXE` can select an existing axe-core script. Downloads
+remain disabled while `docs/releases.json` is empty. A future release producer
+must fill it from real artifacts using [ADR-024](docs/adr/024-release-metadata.md).
 
 ## Safety And Honest Limits
 

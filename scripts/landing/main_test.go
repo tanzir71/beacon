@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -21,6 +22,27 @@ func TestDefaultLandingStartsInBanglish(t *testing.T) {
 	}
 	if !strings.Contains(string(content), `<html lang="bn-Latn" data-locale="bn"`) {
 		t.Fatal("the default document must start in Banglish before JavaScript or a country lookup")
+	}
+}
+
+func TestReleaseMetadataAndStaticDownloadFallback(t *testing.T) {
+	content, err := os.ReadFile("../../docs/releases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var metadata any
+	if err := json.Unmarshal(content, &metadata); err != nil {
+		t.Fatalf("release metadata is not JSON: %v", err)
+	}
+	for _, file := range []string{"index.html", "en/index.html", "bn/index.html"} {
+		content, err := os.ReadFile(filepath.Join("../..", file)) // #nosec G304 -- fixed generated landing files.
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(content)
+		if !strings.Contains(text, "data-download-primary disabled") || !strings.Contains(text, "data-release-options hidden") || strings.Contains(text, "data-release-asset") {
+			t.Errorf("%s invents a release before metadata is loaded", file)
+		}
 	}
 }
 
@@ -75,8 +97,8 @@ func TestPagesRootHasAnActualBilingualLanding(t *testing.T) {
 			t.Errorf("%s lacks its relative SVG favicon link", path)
 		}
 		total := len(data)
-		for _, asset := range []string{"landing.css", "landing.js", "anek-latin.woff2", "favicon.svg"} {
-			info, err := os.Stat(filepath.Join("../../assets", asset))
+		for _, asset := range []string{"assets/landing.css", "assets/landing.js", "assets/anek-latin.woff2", "assets/favicon.svg", "docs/releases.json"} {
+			info, err := os.Stat(filepath.Join("../..", asset))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -85,6 +107,6 @@ func TestPagesRootHasAnActualBilingualLanding(t *testing.T) {
 		if total > 150*1024 {
 			t.Errorf("%s initial assets = %d bytes, over 150 KiB", path, total)
 		}
-		t.Logf("%s initial HTML, CSS, JS, font and favicon: %d bytes", path, total)
+		t.Logf("%s initial HTML, CSS, JS, font, favicon and metadata: %d bytes", path, total)
 	}
 }

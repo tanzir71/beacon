@@ -86,7 +86,7 @@
   "faq.4.q": "Does it cost anything?",
   "faq.4.a": "No. It is free and open source under the MIT license.",
   "faq.5.q": "Why does Windows show a warning?",
-  "faq.5.a": "New apps can trigger SmartScreen. Verify the publisher and checksum before running a build. Signing does not guarantee a warning-free download; do not turn Windows protection off.",
+  "faq.5.a": "New apps can trigger SmartScreen, even when signed. Verify the release's SHA-256 and publisher first. If they match the build you meant to install, choose More info, then Run anyway. Do not turn Windows protection off.",
   "final.h": "Install it before you need it.",
   "final.cta2": "Read the code on GitHub",
   "dl.sha": "SHA-256",
@@ -130,5 +130,10 @@
   "preview.delivery": "Queued",
   "preview.phone": "Your phone, in the browser",
   "site.reach.demo": "Explore an example reach level",
-  "site.no.download": "Public downloads are not available yet. Follow development on GitHub."
+  "site.no.download": "Public downloads are not available yet. Follow development on GitHub.",
+  "download.title": "Downloads",
+  "download.unavailable": "Download information is unavailable right now. Please try again later.",
+  "download.preview": "A build is available below. Check its release notes; the feature labels on this page still distinguish current work from plans.",
+  "download.help": "Choose the build for your computer and compare its SHA-256 before running it. amd64 is for Intel/AMD computers; arm64 is for ARM computers, including Apple silicon. Windows installers end in .exe; archives must be unpacked.",
+  "download.verify": "To compare SHA-256, replace FILE with the downloaded filename. Windows PowerShell: Get-FileHash -Algorithm SHA256 FILE. Linux: sha256sum FILE. macOS: shasum -a 256 FILE."
 }

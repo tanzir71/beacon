@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 19
+**Iterations completed:** 20
 
 ## Milestone Progress
 
@@ -41,7 +41,7 @@
 - [x] HTML validation, 150 KB budget, and outside-resource checks pass.
 - [x] Browser language precedence and privacy tests pass.
 - [x] Both languages and themes pass axe AA and the 320 px layout check.
-- [ ] Empty release metadata produces no dead download links.
+- [x] Empty release metadata produces no dead download links.
 - [x] ADR-015, ADR-016 (S6) and ADR-017 (delivery paths) are written with verified evidence.
 - [x] Published Pages URL returns HTTP 200.
 - [ ] Demo transcript, commit, milestone tag, push, and binary pre-release exist.
@@ -793,6 +793,53 @@
   metadata and later protocol acceptance remain open. No dependency, Actions,
   push, tag or release changed.
 
+### 20: Release Metadata Reader And Honest Download States
+
+- Re-read STATE at `f2b3ef4`; the preceding goal turn made progress and the fresh
+  isolated Linux baseline gate exited 0. New browser regressions failed first
+  because the page had neither an explicit disabled download control nor a
+  release reader. Absent downloads by omission did not exercise section 9.3.
+- Added same-origin docs/releases.json, currently JSON null. The static and
+  no-JavaScript documents have disabled Coming soon controls and no binary link.
+  Browser reads omit credentials/Referer, disable cache, refuse redirects and
+  enforce a 3-second/128 KiB bound. There is no view-time GitHub API call or
+  artifact probe. Missing/empty data preserves the fallback; failures are honest.
+- A complete manifest supplies version/date and OS, architecture, kind, URL,
+  byte size and SHA-256 for every asset. Validate the whole document before
+  exposing links: this repository's HTTPS/versioned release path, matching tag
+  and platform filename, supported kind/architecture, real date, positive safe
+  size, full hash, unique URLs and at most 32 assets. No partial bad release is
+  rendered. Existing archive/package and Windows setup naming are supported.
+- Desktop primary actions name the OS and lead to its options; every artifact
+  row shows architecture/kind, size and the full checksum. No CPU architecture
+  is guessed from an ambiguous browser platform. Missing OS builds remain
+  disabled. Phones get the computer-link share action and a clipboard fallback;
+  Android is not assigned a Linux installer. Added checksum comparison commands
+  and conditional SmartScreen instructions in both languages. Banglish read-aloud
+  remains human-owned. Version metadata does not imply planned features shipped.
+- Additional regression caught the release renderer overwriting its honest
+  feature-status explanation with the version. Separated that update and kept
+  the assertion. Static accessibility no longer depends on a never-ending busy
+  state. SHA strings wrap at mobile widths; no site or app runtime files changed.
+- Browser regressions passed ten empty/error/timeout cases, eleven invalid-asset
+  cases, four invalid-manifest cases, all three desktop OS choices, Banglish,
+  a missing platform, phone share/copy and no JavaScript. An actual downloaded
+  intercepted fixture matched the displayed SHA-256 via Node's standard library.
+  Fixtures publish nothing and are absent from product metadata. Valid download
+  pages pass axe AA in both themes, including English/Banglish at 320 px.
+  The existing language/privacy suite also remains green.
+- Focused native race/generation tests passed (1.112s). Full isolated Linux gate
+  exited 0: full lint, race suite (landing 1.105s), version injection, three
+  zero-CGO targets, tray and shipped scan. Then html-validate 11.22.1 passed all
+  outputs; shipping empty-state pages passed axe AA in both locales/themes at
+  1440/320 px with no overflow, script errors or outside requests. Inspected
+  the English mobile-width render. Initial complete assets, including metadata,
+  are 85,920/86,330/85,936 bytes. All suites ran sequentially; preview closed.
+- ADR-024 specifies the reader/schema/platform choice. The artifact producer
+  and release workflow update are still missing; no actual release availability,
+  signed artifact or complete B0/U1 proof is claimed. No dependencies, Actions,
+  source push, tag, release or OS integration changed. Native timing stays open.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -817,9 +864,10 @@
 
 ## Next Target
 
-Finish B0 download-metadata behavior: the development preview has no release
-reader or releases.json yet. Prove empty/missing metadata leaves no dead binary
-links, and implement the same-origin metadata path without inventing releases.
+Build and verify a deterministic release-metadata producer from actual artifact
+bytes, then wire the tag-only release workflow to update the file and fail if
+that update is absent. Preserve draft/publication honesty and the existing hold
+on Actions, pushes, tags and releases; test the producer locally with fixtures.
 Remaining CLI workflows need their actual services before the whole CLI
 criterion can be ticked.
 Then finish B0 and B1 acceptance in ladder order. Keep the native timing blocker

@@ -25,3 +25,4 @@ landing:
 
 landing-browser:
 	node scripts/landing/language.browser.cjs
+	node scripts/landing/downloads.browser.cjs
