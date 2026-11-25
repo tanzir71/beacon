@@ -20,6 +20,8 @@ type Detection struct {
 	Command          []string
 	Runtime          string
 	Reason           string
+	ReasonCopy       i18n.Copy `json:"-"`
+	reasonNotice     i18n.Notice
 	Name             string
 	Description      string
 	Icon             string
@@ -84,20 +86,20 @@ func Detect(root string) (Detection, error) {
 		}
 		if manifest.Scripts.Start != "" {
 			return withManifestSettings(Detection{
-				Kind:      KindCommand,
-				Command:   packageStartCommand(root),
-				Runtime:   "node",
-				Reason:    "Node app from package.json start script",
-				Autostart: true,
+				Kind:         KindCommand,
+				Command:      packageStartCommand(root),
+				Runtime:      "node",
+				reasonNotice: i18n.NewNotice("inspection.detectNodeStart"),
+				Autostart:    true,
 			}, settings), nil
 		}
 		if entry, reason := packageNodeEntry(root, manifest.Main); entry != "" {
 			return withManifestSettings(Detection{
-				Kind:      KindCommand,
-				Command:   []string{"node", entry},
-				Runtime:   "node",
-				Reason:    reason,
-				Autostart: true,
+				Kind:         KindCommand,
+				Command:      []string{"node", entry},
+				Runtime:      "node",
+				reasonNotice: reason,
+				Autostart:    true,
 			}, settings), nil
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -109,21 +111,21 @@ func Detect(root string) (Detection, error) {
 	}
 	if php {
 		return withManifestSettings(Detection{
-			Kind:      KindPHP,
-			Runtime:   "php",
-			Reason:    "PHP app from PHP entry file",
-			Autostart: true,
+			Kind:         KindPHP,
+			Runtime:      "php",
+			reasonNotice: i18n.NewNotice("inspection.detectPHP"),
+			Autostart:    true,
 		}, settings), nil
 	}
 	for _, candidate := range []string{"app.py", "main.py", "server.py", "wsgi.py"} {
 		info, statErr := os.Stat(filepath.Join(root, candidate))
 		if statErr == nil && info.Mode().IsRegular() {
 			return withManifestSettings(Detection{
-				Kind:      KindCommand,
-				Command:   []string{"python", candidate},
-				Runtime:   "python",
-				Reason:    "Python app from " + candidate,
-				Autostart: true,
+				Kind:         KindCommand,
+				Command:      []string{"python", candidate},
+				Runtime:      "python",
+				reasonNotice: i18n.NewNotice("inspection.detectPython", candidate),
+				Autostart:    true,
 			}, settings), nil
 		}
 		if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
@@ -134,10 +136,10 @@ func Detect(root string) (Detection, error) {
 		return Detection{}, executableErr
 	} else if found {
 		return withManifestSettings(Detection{
-			Kind:      KindCommand,
-			Command:   []string{executable},
-			Reason:    "Command app from single executable " + filepath.Base(executable),
-			Autostart: true,
+			Kind:         KindCommand,
+			Command:      []string{executable},
+			reasonNotice: i18n.NewNotice("inspection.detectExecutable", filepath.Base(executable)),
+			Autostart:    true,
 		}, settings), nil
 	}
 
@@ -193,11 +195,11 @@ func detectProcfile(root string) (Detection, bool, error) {
 			continue
 		}
 		return Detection{
-			Kind:      KindCommand,
-			Command:   command,
-			Runtime:   commandRuntime(command[0]),
-			Reason:    "Command app from Procfile web entry",
-			Autostart: true,
+			Kind:         KindCommand,
+			Command:      command,
+			Runtime:      commandRuntime(command[0]),
+			reasonNotice: i18n.NewNotice("inspection.detectProcfile"),
+			Autostart:    true,
 		}, true, nil
 	}
 	if err := scanner.Err(); err != nil {
@@ -206,19 +208,19 @@ func detectProcfile(root string) (Detection, bool, error) {
 	return Detection{}, false, nil
 }
 
-func packageNodeEntry(root, mainEntry string) (string, string) {
+func packageNodeEntry(root, mainEntry string) (string, i18n.Notice) {
 	if mainEntry != "" {
 		entry := filepath.Clean(filepath.FromSlash(mainEntry))
 		if isRegularFile(filepath.Join(root, entry)) {
-			return entry, "Node app from package.json main entry"
+			return entry, i18n.NewNotice("inspection.detectNodeMain")
 		}
 	}
 	for _, candidate := range []string{"index.js", "server.js"} {
 		if isRegularFile(filepath.Join(root, candidate)) {
-			return candidate, "Node app from " + candidate
+			return candidate, i18n.NewNotice("inspection.detectNodeFile", candidate)
 		}
 	}
-	return "", ""
+	return "", i18n.Notice{}
 }
 
 func singleExecutable(root string) (string, bool, error) {
@@ -415,12 +417,12 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 			detection.Kind = KindStatic
 			detection.Command = nil
 			detection.Runtime = ""
-			detection.Reason = "Static site from manifest type override"
+			detection.reasonNotice = i18n.NewNotice("inspection.detectStaticOverride")
 		case KindPHP:
 			detection.Kind = KindPHP
 			detection.Command = nil
 			detection.Runtime = "php"
-			detection.Reason = "PHP site from manifest type override"
+			detection.reasonNotice = i18n.NewNotice("inspection.detectPHPOverride")
 		case KindCommand:
 			command := manifestCommand
 			if len(command) == 0 && detection.Kind != KindCommand {
@@ -431,7 +433,7 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 					detection.Command = command
 					detection.Runtime = commandRuntime(command[0])
 				}
-				detection.Reason = "Command site from manifest type override"
+				detection.reasonNotice = i18n.NewNotice("inspection.detectCommandOverride")
 			}
 		default:
 			detection.Warnings = append(detection.Warnings, manifestWarning("manifest_type", "manifestType", strconv.Quote(settings.Type)))
@@ -439,7 +441,11 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 	} else if command := manifestCommand; len(command) != 0 && detection.Kind == KindCommand {
 		detection.Command = command
 		detection.Runtime = commandRuntime(command[0])
-		detection.Reason = "Command site with manifest command override"
+		detection.reasonNotice = i18n.NewNotice("inspection.detectCommandSetting")
+	}
+	if detection.reasonNotice.Message != "" {
+		detection.Reason = detection.reasonNotice.Message
+		detection.ReasonCopy = detection.reasonNotice.Copy.Clone()
 	}
 	return detection
 }

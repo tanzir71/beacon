@@ -3,7 +3,6 @@ package ui
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"path/filepath"
 	"sort"
@@ -96,11 +95,11 @@ func (view *SiteView) publishLocked(data indexer.Snapshot, options dashboard.Opt
 		options.BrowseDatabase = func(ctx context.Context, slug, file string) (sqlitebrowser.Snapshot, error) {
 			files, found := data.Databases[slug]
 			if !found {
-				return sqlitebrowser.Snapshot{}, errors.New("app has no discovered databases")
+				return sqlitebrowser.Snapshot{}, i18n.Errorf("service.errorAppHasNoDiscoveredDatabases")
 			}
 			path, found := files[file]
 			if !found {
-				return sqlitebrowser.Snapshot{}, errors.New("database was not discovered in this app")
+				return sqlitebrowser.Snapshot{}, i18n.Errorf("service.errorDatabaseWasNotDiscoveredInThisApp")
 			}
 			return sqlitebrowser.Browse(ctx, path)
 		}
@@ -122,7 +121,7 @@ func (view *SiteView) publishLocked(data indexer.Snapshot, options dashboard.Opt
 func (view *SiteView) ServeHTTP(response http.ResponseWriter, request *http.Request) {
 	current := view.current.Load()
 	if current == nil {
-		http.Error(response, "Beacon is preparing the interface.", http.StatusServiceUnavailable)
+		http.Error(response, i18n.Text(i18n.Select(request), "service.httpInterfacePreparing"), http.StatusServiceUnavailable)
 		return
 	}
 	current.handler.ServeHTTP(response, request)
@@ -142,7 +141,7 @@ func (view *SiteView) updatePreferences(slug string, change func() error) error 
 	current := view.current.Load()
 	if view.preferences == nil || current == nil {
 		view.mu.Unlock()
-		return errors.New("interface preferences are unavailable")
+		return i18n.Errorf("service.errorInterfacePreferencesAreUnavailable")
 	}
 	found := false
 	for _, entry := range current.data.Entries {

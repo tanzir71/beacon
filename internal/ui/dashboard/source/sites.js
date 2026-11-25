@@ -525,7 +525,9 @@ async function hostingRefreshSharing() {
   const response = await apiFetch('/_beacon/api/urls');
   if (!response.ok) throw new Error(text('uiBeaconCouldNotLoadSharingAddressesTry'));
   const items = await response.json();
-  sharingURLs.replaceChildren(...items.map(hostingSharingRow));
+  const rows = items.map(hostingSharingRow);
+  if (rows.length === sharingURLs.childNodes.length && rows.every((row, index) => row.isEqualNode(sharingURLs.childNodes[index]))) return;
+  sharingURLs.replaceChildren(...rows);
 }
 
 async function hostingReloadSharingState() {

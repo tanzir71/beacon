@@ -294,6 +294,14 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
     await page.locator('#sharing-toggle').click();
     await page.locator('#sharing-urls').getByText('Ekhonkar address', { exact: true }).waitFor();
     await page.locator('#sharing-urls').getByRole('button', { name: 'Copy korun', exact: true }).waitFor();
+    const stableSharing = await page.evaluate(async () => {
+      const link = document.querySelector('#sharing-urls a.network-address');
+      const copy = document.querySelector('#sharing-urls button');
+      copy.focus();
+      await window.beaconSites.refreshSharing();
+      return { sameLink: link === document.querySelector('#sharing-urls a.network-address'), sameFocus: copy === document.activeElement };
+    });
+    assert.deepEqual(stableSharing, { sameLink: true, sameFocus: true }, 'unchanged address refresh must retain its visible link and keyboard focus');
     assert.match(await page.locator('#sharing-urls a.network-address').evaluate(node => getComputedStyle(node).fontFamily), /JetBrains Mono/);
     assert.equal(await page.locator('#local-https-toggle').textContent(), 'Local HTTPS chalu korun');
     await page.locator('#funnel-apps').getByRole('button', { name: 'Share korun…', exact: true }).first().click();

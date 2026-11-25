@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -147,7 +146,7 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 	script, _ := assets.ReadFile("assets/app.js")
 	tokenBytes := make([]byte, 32)
 	if _, err := rand.Read(tokenBytes); err != nil {
-		return nil, fmt.Errorf("create dashboard security token: %w", err)
+		return nil, i18n.Errorf("service.errorCreateDashboardSecurityToken", err)
 	}
 	title := strings.TrimSpace(options.Title)
 	if title == "" {
@@ -162,12 +161,12 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 	for _, locale := range []string{"en", "bn"} {
 		page, err := RenderIndex(locale, title, theme)
 		if err != nil {
-			return nil, fmt.Errorf("render dashboard %s: %w", locale, err)
+			return nil, i18n.Errorf("service.errorRenderDashboard", locale, err)
 		}
 		localizedIndex[locale] = page
 		help, err := renderPage("assets/dhcp.html", locale, title, theme)
 		if err != nil {
-			return nil, fmt.Errorf("render dashboard help %s: %w", locale, err)
+			return nil, i18n.Errorf("service.errorRenderDashboardHelp", locale, err)
 		}
 		localizedHelp[locale] = help
 	}
@@ -177,7 +176,7 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		stylesheet:           stylesheet,
 		script:               script,
 		localizedHelp:        localizedHelp,
-		apps:                 append([]indexer.Entry{}, applications...),
+		apps:                 indexer.CloneEntries(applications),
 		appWarnings:          cloneAppWarnings(options.AppWarnings),
 		started:              time.Now(),
 		csrfToken:            hex.EncodeToString(tokenBytes),
@@ -333,10 +332,10 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		response.Header().Set("Vary", "Accept-Language")
 		content = dashboard.localizedHelp[locale]
 	case "/_beacon/api/apps":
-		dashboard.serveJSON(response, request, dashboard.visibleApps(request.URL.Query().Get("include_hidden") == "1"))
+		dashboard.serveJSON(response, request, localizedEntries(request, dashboard.visibleApps(request.URL.Query().Get("include_hidden") == "1")))
 		return
 	case "/_beacon/api/search":
-		dashboard.serveJSON(response, request, indexer.Search(dashboard.visibleApps(false), request.URL.Query().Get("q")))
+		dashboard.serveJSON(response, request, localizedEntries(request, indexer.Search(dashboard.visibleApps(false), request.URL.Query().Get("q"))))
 		return
 	case "/_beacon/api/urls":
 		dashboard.serveAdvertisedURLs(response, request)
@@ -865,6 +864,7 @@ func (dashboard *handler) serveAppDetail(response http.ResponseWriter, request *
 	}
 	for _, entry := range dashboard.apps {
 		if entry.Slug == slug {
+			entry.Detection = entry.DetectionCopy.Text(i18n.Select(request), entry.Detection)
 			warnings := i18n.NoticeTexts(dashboard.appWarnings[slug], i18n.Select(request))
 			payload := struct {
 				indexer.Entry

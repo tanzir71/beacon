@@ -15,7 +15,7 @@ import (
 func TestWarningProducerBindingsResolveInBothLanguages(t *testing.T) {
 	t.Parallel()
 	seen := make(map[string]bool)
-	for _, name := range []string{"internal/sites/scanner/scanner.go", "internal/sites/app/detect.go", "internal/sites/server/server.go", "internal/sites/ports/ports.go", "cmd/beacon/main.go", "internal/links/discovery/tailscale.go", "internal/links/discovery/tailscale_probe.go", "internal/links/discovery/sharing.go"} {
+	for _, name := range []string{"internal/sites/scanner/scanner.go", "internal/sites/app/detect.go", "internal/sites/indexer/indexer.go", "internal/sites/server/server.go", "internal/sites/ports/ports.go", "cmd/beacon/main.go", "internal/links/discovery/tailscale.go", "internal/links/discovery/tailscale_probe.go", "internal/links/discovery/sharing.go"} {
 		set := token.NewFileSet()
 		file, err := parser.ParseFile(set, filepath.Join("../..", name), nil, 0)
 		if err != nil {
@@ -70,6 +70,11 @@ func TestWarningProducerBindingsResolveInBothLanguages(t *testing.T) {
 			t.Errorf("warning catalog key has no producer binding: %s", key)
 		}
 	}
+	for key := range TableFor("en", "inspection") {
+		if strings.HasPrefix(key, "detect") && !seen["inspection."+key] {
+			t.Errorf("detection catalog key has no producer binding: %s", key)
+		}
+	}
 }
 
 func TestNoticeRoundTripPreservesDataAndFallback(t *testing.T) {
@@ -112,6 +117,8 @@ func TestNoticeUnknownOrIncompleteCopyKeepsLegacyMessage(t *testing.T) {
 	for _, descriptor := range []Copy{
 		{}, {Key: "notice.future"}, {Key: "setup.heading"},
 		{Key: "notice.rootMissing"}, {Key: "notice.rootMissing", Arguments: []string{"one", "extra"}},
+		{Key: "inspection.detectNodeFile"}, {Key: "inspection.detectNodeFile", Arguments: []string{"one", "extra"}},
+		{Key: "inspection.errorParse", Arguments: []string{"one", "two"}}, {Key: "service.pageStartingTitle", Arguments: []string{"one"}},
 	} {
 		if got := (Notice{Message: "original %v {0} বাংলা", Copy: descriptor}).Localize("bn"); got != "original %v {0} বাংলা" {
 			t.Fatalf("%#v: %q", descriptor, got)

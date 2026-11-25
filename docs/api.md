@@ -50,6 +50,13 @@ Owned configuration/state/identity and nested site-inspection diagnostics retain
 their causes until presentation. Public warnings stay strings; internal error
 graphs are not JSON fields. Rendering never repairs or rewrites rejected files.
 
+Service `LastError` and owned app `detection` explanations also use the selected
+language. Service state/counters, app kind/runtime and user data retain their raw
+values. Private error/copy bindings are excluded from these responses. Detection
+bindings survive the optional internal cache metadata; older cache/provider
+entries without descriptors keep their original fallback. Reads do not restart
+services, rewrite the cache or change a site's files.
+
 ## Mutations
 
 | Method | Path | JSON body |

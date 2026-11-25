@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
-**Iterations completed:** 41
+**Iterations completed:** 42
 
 ## Milestone Progress
 
@@ -1961,6 +1961,59 @@
   read-aloud and milestone/field/release gaps remain open. No PR, Actions, push,
   tag, release, publication or remote configuration change.
 
+### 42: Localized Service, Detection and Command-App Status Copy
+
+- Started clean at `b42e0a0`; full isolated Linux baseline gate exited 0. The
+  existing native whole-suite acceptance limitation was not retried unchanged.
+- New tests failed first on flattened service errors, English UI outages and
+  detection explanations, and command-app status text. A stopped-page fixture
+  exposed a comment terminator becoming executable HTML. The actual Go-rendered
+  browser fixture also failed first on a 980px mobile layout.
+- Added 112 matching keys: 98 `service.` diagnostic/page entries and 14
+  `inspection.detect*` explanations, totaling 1021 per locale. Moved 79 distinct
+  diagnostic formats while preserving default English, printf verbs/order,
+  wrapped/grouped causes and foreign data. Source/arity guards cover tagged
+  producers; the initial dashboard catalog and byte limits remain unchanged.
+- Services API reads render private retained diagnostics on copied snapshots,
+  preserving state/counters and the supervisor's English fallback. Application,
+  UI, command lifecycle and preferences/port/index errors retain nested causes.
+  Port allocation, process isolation, retry/health/shutdown, listener, permission
+  and crypto rules are unchanged.
+- Detection bindings survive scanner/indexer, publication, list/detail/search
+  and doctor. Entry clones own metadata arguments. Version-1 caches add optional
+  `detection_copy`, excluded from public JSON; older entries keep fallback text.
+  Only detection templates join the Copy allowlist; unrelated printf keys and
+  incomplete descriptors retain fallback. Reads leave cache/site bytes, raw
+  user descriptions and percent/braces/Bengali-script filenames unchanged.
+- Command status pages localize and escape interpolated names/diagnostics, with
+  mobile wrapping and system themes. HTTP statuses, empty HEAD, Retry-After and
+  real one-second starting refresh remain intact. Both languages/themes pass
+  actual-renderer browser checks; stable pages pass axe AA. Inspected images:
+  `C:\Users\tanzir\AppData\Local\Temp\kilo\beacon-interface42-browser`.
+- The shell fixture exposed a detached sharing link. A new assertion failed on
+  both replaced links and lost keyboard focus before the fix. Identical rows now
+  remain connected; changed facts/language still render. All prior shell/domain/
+  registration font/layout/language/operator/focus/axe assertions passed. Lazy
+  Sites and the labelled demo were regenerated; core JS/CSS are unchanged.
+- Full native lint: 0 issues. Affected races passed command 12.713s, app 5.152s,
+  detection 1.855s, scanner 1.981s, indexer 1.634s, command supervisor 1.883s,
+  UI 2.727s, dashboard 3.311s, preferences 1.429s, doctor 1.866s, i18n 3.228s
+  and scripts/demo/landing. Server failed its unchanged persisted-port assertion
+  (7402 after restart, expected 7400; package 16.130s). BLOCKED-U1 records this;
+  no cause/repair is inferred and no unchanged retry occurred. After the asset
+  change, dashboard 2.639s, scripts 2.522s and demo 1.612s passed.
+- Full final isolated Linux gate exited 0: lint 0 issues; complete races
+  (command 11.964s, app 4.103s, i18n 2.072s, links 64.473s, server 11.958s,
+  dashboard 1.996s, scripts 1.805s, demo 1.138s, landing 1.186s), version
+  injection, three zero-CGO builds, optional tray and shipped scan. Validated
+  tree: `b96943f1a3ddbdb91c453ddd12eec5e1e3482a7d`. Whole fixtures ran sequentially;
+  no previous assertion, bound, deadline or scheduling option changed. Both
+  containers stopped at exit 0 without OOM before their removal with the owned
+  internal network. Shared cache/artifacts and unrelated containers remain.
+- ADR-041 and API/contribution docs record compatibility and evidence. Native
+  acceptance, other owned diagnostics, human read-aloud and milestone/field/
+  release gaps stay open. Local main only; no PR, Actions, push, tag or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1999,6 +2052,9 @@
 - File/inspection causes retain owned language bindings through one live Notice
   carrier; serialized warnings keep their fallback without storing error graphs
   or changing files during presentation (ADR-039).
+- Service errors and cached detection explanations render at their language
+  boundary; command status pages escape diagnostics, and unchanged sharing rows
+  retain keyboard focus during refresh (ADR-041).
 
 ## Open Human Work
 
@@ -2017,10 +2073,13 @@
 
 ## Next Target
 
-Continue U1/B1 application acceptance: finish remaining interface, service and
-supervisor diagnostics and app detection explanations. Config/state/identity and
-inspection errors now retain nested language bindings through commands, watcher,
-registration, doctor and Sites/UI publication, with file nonmutation evidence.
+Continue U1/B1 application acceptance: finish remaining owned links/events/bundle,
+database-browse and static-response diagnostics. Preserve upstream SDK/OS output
+as raw data. Service failures and detection explanations now retain language
+bindings through snapshots, publication/cache, API/doctor and status pages;
+unchanged sharing refreshes retain focus. Config/state/identity and inspection
+errors retain bindings through commands, watcher, registration, doctor and
+Sites/UI publication, with file nonmutation evidence.
 Runtime/add-on descriptions, asynchronous terminal failures and nested
 preparation errors now retain selected copy through real API/browser boundaries;
 integrity diagnostics wrap with complete evidence at 320px. HTTPS/trust status,

@@ -14,15 +14,10 @@ type Snapshot struct {
 // Clone gives a consumer exclusive ownership of every mutable collection.
 func (snapshot Snapshot) Clone() Snapshot {
 	cloned := Snapshot{
-		Entries:     append([]Entry(nil), snapshot.Entries...),
+		Entries:     CloneEntries(snapshot.Entries),
 		Warnings:    i18n.CloneNotices(snapshot.Warnings),
 		AppWarnings: make(map[string][]i18n.Notice, len(snapshot.AppWarnings)),
 		Databases:   make(map[string]map[string]string, len(snapshot.Databases)),
-	}
-	for index := range cloned.Entries {
-		cloned.Entries[index].Tags = append([]string(nil), snapshot.Entries[index].Tags...)
-		cloned.Entries[index].Databases = append([]string(nil), snapshot.Entries[index].Databases...)
-		cloned.Entries[index].fileNames = append([]string(nil), snapshot.Entries[index].fileNames...)
 	}
 	for slug, warnings := range snapshot.AppWarnings {
 		cloned.AppWarnings[slug] = i18n.CloneNotices(warnings)
@@ -32,6 +27,22 @@ func (snapshot Snapshot) Clone() Snapshot {
 		for name, path := range paths {
 			cloned.Databases[slug][name] = path
 		}
+	}
+	return cloned
+}
+
+// CloneEntries gives a consumer its own metadata, including detection arguments.
+func CloneEntries(source []Entry) []Entry {
+	if source == nil {
+		return nil
+	}
+	cloned := make([]Entry, len(source))
+	copy(cloned, source)
+	for index := range cloned {
+		cloned[index].DetectionCopy = source[index].DetectionCopy.Clone()
+		cloned[index].Tags = append([]string(nil), source[index].Tags...)
+		cloned[index].Databases = append([]string(nil), source[index].Databases...)
+		cloned[index].fileNames = append([]string(nil), source[index].fileNames...)
 	}
 	return cloned
 }

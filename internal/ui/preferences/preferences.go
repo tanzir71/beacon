@@ -5,11 +5,12 @@ package preferences
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // App is one app's durable dashboard presentation state.
@@ -39,11 +40,11 @@ func Open(path string) (*Store, error) {
 		return store, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read dashboard preferences: %w", err)
+		return nil, i18n.Errorf("service.errorReadDashboardPreferences", err)
 	}
 	var saved diskState
 	if err := json.Unmarshal(content, &saved); err != nil {
-		return nil, fmt.Errorf("parse dashboard preferences: %w", err)
+		return nil, i18n.Errorf("service.errorParseDashboardPreferences", err)
 	}
 	if saved.Apps != nil {
 		store.apps = saved.Apps
@@ -97,43 +98,43 @@ func (store *Store) Touch(slug string) error {
 func (store *Store) saveLocked() error {
 	content, err := json.MarshalIndent(diskState{Apps: store.apps}, "", "  ")
 	if err != nil {
-		return fmt.Errorf("encode dashboard preferences: %w", err)
+		return i18n.Errorf("service.errorEncodeDashboardPreferences", err)
 	}
 	content = append(content, '\n')
 	directory := filepath.Dir(store.path)
 	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return fmt.Errorf("create dashboard preferences directory: %w", err)
+		return i18n.Errorf("service.errorCreateDashboardPreferencesDirectory", err)
 	}
 	temporary, err := os.CreateTemp(directory, "dashboard-*.tmp")
 	if err != nil {
-		return fmt.Errorf("create dashboard preferences file: %w", err)
+		return i18n.Errorf("service.errorCreateDashboardPreferencesFile", err)
 	}
 	temporaryPath := temporary.Name()
 	defer func() { _ = os.Remove(temporaryPath) }()
 	if err := temporary.Chmod(0o600); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("protect dashboard preferences: %w", err)
+		return i18n.Errorf("service.errorProtectDashboardPreferences", err)
 	}
 	if _, err := temporary.Write(content); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("write dashboard preferences: %w", err)
+		return i18n.Errorf("service.errorWriteDashboardPreferences", err)
 	}
 	if err := temporary.Sync(); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("sync dashboard preferences: %w", err)
+		return i18n.Errorf("service.errorSyncDashboardPreferences", err)
 	}
 	if err := temporary.Close(); err != nil {
-		return fmt.Errorf("close dashboard preferences: %w", err)
+		return i18n.Errorf("service.errorCloseDashboardPreferences", err)
 	}
 	if err := os.Rename(temporaryPath, store.path); err != nil {
 		backupPath := store.path + ".bak"
 		_ = os.Remove(backupPath)
 		if backupErr := os.Rename(store.path, backupPath); backupErr != nil && !errors.Is(backupErr, os.ErrNotExist) {
-			return fmt.Errorf("protect existing dashboard preferences: %w", backupErr)
+			return i18n.Errorf("service.errorProtectExistingDashboardPreferences", backupErr)
 		}
 		if replaceErr := os.Rename(temporaryPath, store.path); replaceErr != nil {
 			_ = os.Rename(backupPath, store.path)
-			return fmt.Errorf("replace dashboard preferences: %w", replaceErr)
+			return i18n.Errorf("service.errorReplaceDashboardPreferences", replaceErr)
 		}
 		_ = os.Remove(backupPath)
 	}

@@ -1,6 +1,8 @@
 // Package app defines the immutable description of a discovered Beacon app.
 package app
 
+import "github.com/tanzir71/beacon/internal/i18n"
+
 // Kind identifies how an app is served.
 type Kind string
 
@@ -30,6 +32,7 @@ type App struct {
 	Command          []string
 	Runtime          string
 	Detection        string
+	DetectionCopy    i18n.Copy `json:"-"`
 	HealthPath       string
 	PortEnv          string
 	Environment      map[string]string
@@ -42,4 +45,9 @@ type App struct {
 	Port             int
 	PrefersOwnPort   bool
 	Databases        []string
+}
+
+// DetectionNotice retains owned explanation bindings through reports/indexing.
+func (application App) DetectionNotice() i18n.Notice {
+	return i18n.Notice{Message: application.Detection, Copy: application.DetectionCopy.Clone()}
 }

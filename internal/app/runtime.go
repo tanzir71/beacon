@@ -6,7 +6,6 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"net"
 	"net/http"
 	"net/netip"
@@ -14,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/sites/indexer"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
 	beaconr "github.com/tanzir71/beacon/internal/sites/server"
@@ -73,7 +73,7 @@ type Runtime struct {
 // NewRuntime creates the application without scanning, binding or starting work.
 func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 	if options.Sites == nil {
-		return nil, errors.New("the Sites resource factory is required")
+		return nil, i18n.Errorf("service.errorTheSitesResourceFactoryIsRequired")
 	}
 	runtime := &Runtime{}
 	var operator [32]byte
@@ -94,7 +94,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 			current.RestartApp = func(_ context.Context, slug string) error {
 				active := runtime.sites.acquire()
 				if active == nil {
-					return errors.New("the Sites service is unavailable")
+					return i18n.Errorf("service.errorTheSitesServiceIsUnavailable")
 				}
 				defer active.requests.Done()
 				return active.backend.Restart(slug)
@@ -127,26 +127,33 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 	runtime.http = http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		const maximumBody = 64 << 20
 		if request.ContentLength > maximumBody {
-			http.Error(response, "Beacon accepts request bodies up to 64 MB.", http.StatusRequestEntityTooLarge)
+			http.Error(response, i18n.Text(i18n.Select(request), "service.httpBodyLimit"), http.StatusRequestEntityTooLarge)
 			return
 		}
 		request.Body = http.MaxBytesReader(response, request.Body, maximumBody)
 		switch {
 		case request.URL.Path == "/_beacon/relay":
 			if runtime.relay == nil {
-				http.Error(response, "The local event relay is unavailable.", http.StatusServiceUnavailable)
+				http.Error(response, i18n.Text(i18n.Select(request), "service.httpRelayUnavailable"), http.StatusServiceUnavailable)
 				return
 			}
 			runtime.relay.ServeHTTP(response, request)
 		case (strings.HasPrefix(request.URL.Path, "/_beacon/api/messages") || request.URL.Path == "/_beacon/api/sites") && !runtime.operatorAuthorized(request):
-			http.Error(response, "Operator messages are available only on this computer. Remote browser identities require an explicitly authorized guest session.", http.StatusForbidden)
+			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)
 		case request.URL.Path == "/_beacon/api/services":
 			if request.Method != http.MethodGet {
 				response.WriteHeader(http.StatusMethodNotAllowed)
 				return
 			}
 			response.Header().Set("Content-Type", "application/json")
-			if err := json.NewEncoder(response).Encode(supervisor.Snapshot()); err != nil {
+			statuses := supervisor.Snapshot()
+			for name, status := range statuses {
+				if status.diagnostic != nil {
+					status.LastError = i18n.ErrorText(i18n.Select(request), status.diagnostic)
+					statuses[name] = status
+				}
+			}
+			if err := json.NewEncoder(response).Encode(statuses); err != nil {
 				return
 			}
 		case request.URL.Path == "/_beacon/health", request.URL.Path == "/_beacon/healthz":
@@ -187,7 +194,7 @@ func (runtime *Runtime) Start(ctx context.Context) error {
 	runtime.mu.Lock()
 	defer runtime.mu.Unlock()
 	if runtime.cancel != nil {
-		return errors.New("the application is already started")
+		return i18n.Errorf("service.errorTheApplicationIsAlreadyStarted")
 	}
 	ctx, runtime.cancel = context.WithCancel(ctx)
 	runtime.done = make(chan struct{})
@@ -250,7 +257,7 @@ func (runtime *Runtime) Scan() scanner.Result {
 func (runtime *Runtime) Reconcile() error {
 	active := runtime.sites.acquire()
 	if active == nil {
-		return errors.New("the Sites service is unavailable")
+		return i18n.Errorf("service.errorTheSitesServiceIsUnavailable")
 	}
 	defer active.requests.Done()
 	return active.backend.Reconcile()
@@ -260,7 +267,7 @@ func (runtime *Runtime) Reconcile() error {
 func (runtime *Runtime) UpdateConfiguration(options scanner.Options, title, theme, pin string, first, last int) error {
 	active := runtime.sites.acquire()
 	if active == nil {
-		return errors.New("the Sites service is unavailable")
+		return i18n.Errorf("service.errorTheSitesServiceIsUnavailable")
 	}
 	defer active.requests.Done()
 	if err := active.backend.UpdateConfiguration(options, title, theme, pin, first, last); err != nil {
@@ -272,7 +279,7 @@ func (runtime *Runtime) UpdateConfiguration(options scanner.Options, title, them
 
 func (service *sitesService) Run(ctx context.Context) (runErr error) {
 	if !service.runMu.TryLock() {
-		return errors.New("the Sites service is already running")
+		return i18n.Errorf("service.errorTheSitesServiceIsAlreadyRunning")
 	}
 	defer service.runMu.Unlock()
 	ctx, cancel := context.WithCancel(ctx)
@@ -282,7 +289,7 @@ func (service *sitesService) Run(ctx context.Context) (runErr error) {
 	}
 	resources, err := service.factory(ctx)
 	if resources.Close != nil {
-		defer func() { runErr = errors.Join(runErr, resources.Close()) }()
+		defer func() { runErr = i18n.Join(runErr, resources.Close()) }()
 	}
 	if err != nil {
 		return err
@@ -318,7 +325,7 @@ func (service *sitesService) Run(ctx context.Context) (runErr error) {
 		stopped = true
 		service.publish(indexer.Snapshot{})
 		publishMu.Unlock()
-		runErr = errors.Join(runErr, backend.Close())
+		runErr = i18n.Join(runErr, backend.Close())
 		active.requests.Wait()
 	}()
 	if ctx.Err() != nil {
@@ -340,7 +347,7 @@ func (service *sitesService) Run(ctx context.Context) (runErr error) {
 		if open && failure != nil {
 			return failure
 		}
-		return errors.New("the Sites background worker stopped unexpectedly")
+		return i18n.Errorf("service.errorTheSitesBackgroundWorkerStoppedUnexpectedly")
 	}
 }
 
@@ -361,7 +368,7 @@ func (service *sitesService) acquire() *siteInvocation {
 func (service *sitesService) ServeHTTP(response http.ResponseWriter, request *http.Request) {
 	active := service.acquire()
 	if active == nil {
-		http.Error(response, "Beacon's Sites service is unavailable.", http.StatusServiceUnavailable)
+		http.Error(response, i18n.Text(i18n.Select(request), "service.httpSitesUnavailable"), http.StatusServiceUnavailable)
 		return
 	}
 	defer active.requests.Done()

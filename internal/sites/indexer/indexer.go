@@ -14,6 +14,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/sites/app"
 )
 
@@ -25,30 +26,31 @@ type URLs struct {
 
 // Entry is the stable public dashboard representation of one app.
 type Entry struct {
-	Slug           string   `json:"slug"`
-	Name           string   `json:"name"`
-	Path           string   `json:"path"`
-	Description    string   `json:"description"`
-	Tags           []string `json:"tags,omitempty"`
-	Visibility     string   `json:"visibility"`
-	Title          string   `json:"title,omitempty"`
-	Heading        string   `json:"heading,omitempty"`
-	Type           string   `json:"type"`
-	Runtime        string   `json:"runtime,omitempty"`
-	Status         string   `json:"status"`
-	Detection      string   `json:"detection"`
-	URLs           URLs     `json:"urls"`
-	Icon           string   `json:"icon,omitempty"`
-	IconKind       string   `json:"icon_kind"`
-	IconColor      string   `json:"icon_color,omitempty"`
-	Size           int64    `json:"size"`
-	MTime          int64    `json:"mtime"`
-	Port           int      `json:"port,omitempty"`
-	PrefersOwnPort bool     `json:"prefers_own_port,omitempty"`
-	Databases      []string `json:"databases,omitempty"`
-	Pinned         bool     `json:"pinned,omitempty"`
-	Hidden         bool     `json:"hidden,omitempty"`
-	LastUsed       int64    `json:"last_used,omitempty"`
+	Slug           string    `json:"slug"`
+	Name           string    `json:"name"`
+	Path           string    `json:"path"`
+	Description    string    `json:"description"`
+	Tags           []string  `json:"tags,omitempty"`
+	Visibility     string    `json:"visibility"`
+	Title          string    `json:"title,omitempty"`
+	Heading        string    `json:"heading,omitempty"`
+	Type           string    `json:"type"`
+	Runtime        string    `json:"runtime,omitempty"`
+	Status         string    `json:"status"`
+	Detection      string    `json:"detection"`
+	DetectionCopy  i18n.Copy `json:"-"`
+	URLs           URLs      `json:"urls"`
+	Icon           string    `json:"icon,omitempty"`
+	IconKind       string    `json:"icon_kind"`
+	IconColor      string    `json:"icon_color,omitempty"`
+	Size           int64     `json:"size"`
+	MTime          int64     `json:"mtime"`
+	Port           int       `json:"port,omitempty"`
+	PrefersOwnPort bool      `json:"prefers_own_port,omitempty"`
+	Databases      []string  `json:"databases,omitempty"`
+	Pinned         bool      `json:"pinned,omitempty"`
+	Hidden         bool      `json:"hidden,omitempty"`
+	LastUsed       int64     `json:"last_used,omitempty"`
 	fileNames      []string
 }
 
@@ -108,6 +110,7 @@ func BuildWithOptions(applications []app.App, options BuildOptions) []Entry {
 		if description == "" {
 			description = readDescription(files, application.Path, application.LooseFile)
 		}
+		explanation := detectionReason(application)
 		entry := Entry{
 			Slug:           application.Slug,
 			Name:           application.Name,
@@ -120,7 +123,8 @@ func BuildWithOptions(applications []app.App, options BuildOptions) []Entry {
 			Type:           string(application.Kind),
 			Runtime:        application.Runtime,
 			Status:         status,
-			Detection:      detectionReason(application),
+			Detection:      explanation.Message,
+			DetectionCopy:  explanation.Copy.Clone(),
 			URLs:           urls,
 			Icon:           icon,
 			IconKind:       iconKind,
@@ -139,17 +143,17 @@ func BuildWithOptions(applications []app.App, options BuildOptions) []Entry {
 	return entries
 }
 
-func detectionReason(application app.App) string {
+func detectionReason(application app.App) i18n.Notice {
 	if application.Detection != "" {
-		return application.Detection
+		return application.DetectionNotice()
 	}
 	if application.LooseFile {
-		return "Static HTML file"
+		return i18n.NewNotice("inspection.detectLooseHTML")
 	}
 	if application.Index != "" {
-		return "Static files with " + application.Index
+		return i18n.NewNotice("inspection.detectStaticIndex", application.Index)
 	}
-	return "Static files with directory listing"
+	return i18n.NewNotice("inspection.detectDirectory")
 }
 
 // Search returns matching entries ordered by weighted field relevance.

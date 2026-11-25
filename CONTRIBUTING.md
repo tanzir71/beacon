@@ -145,6 +145,23 @@ File/config/state/identity diagnostics use `platform.` and site inspection uses
 only owned context at the boundary. Serialized live notices retain their English
 fallback; persistent key/string descriptors keep their existing language data.
 
+Application/UI/command-app lifecycle copy uses `service.`. Keep service state and
+counters as raw facts and retain private causes until requests render a copied
+snapshot. Detection explanations use serializable `inspection.detect*` templates;
+clone their arguments with index entries and persist their optional descriptor
+only in the cache, excluding it from public Entry JSON. See
+[ADR-041](docs/adr/041-localized-service-and-detection-copy.md).
+
+The command-app status-page browser check uses the actual Go renderer:
+
+```sh
+node internal/sites/supervisor/localization.browser.cjs
+```
+
+It uses the existing Playwright/axe environment overrides and the installed Go
+race toolchain. Stable pages run axe; the starting page keeps its real refresh.
+Optional screenshots use `BEACON_SCREENSHOTS`, as in the shell browser check.
+
 After changing `assets/favicon.svg`, run `make landing-icons` with the existing
 Playwright toolchain and Python Pillow to regenerate the 16/32/48px ICO. Normal
 `make landing` copies the checked-in icon into both publication trees and their

@@ -110,3 +110,21 @@ This supplies Linux evidence, not Windows acceptance or milestone completion.
 Machine-local transcripts are `beacon-integration-native-race.log` (overlapping
 comparison), `beacon-integration-native-sequential.log` and
 `beacon-integration-linux-gate.log` under the approved temporary `kilo` folder.
+
+## Iteration 42 Native Affected-Package Evidence, 2026-11-26
+
+Full native lint passed. A default-scheduled affected-package race run passed
+command, app supervisor, app detection, scanner/indexer/command supervisor,
+UI/dashboard/preferences, doctor, i18n and scripts/demo/landing. Server failed
+`TestAssignedCommandPortPersistsAcrossBeaconRestart`: first port 7400, replacement
+port 7402 (test 2.15s; package 16.130s). Its assertion and scheduling are unchanged.
+
+The port-registry diff changes diagnostic constructors only. The current policy
+still prefers a saved port only when it can claim and bind that port; no port
+allocation, persistence, listener or process-tree behavior changed in this work.
+After the run, 7400-7408 had no listening sockets; a later observation found one
+7403 TimeWait socket. Those observations cannot establish ownership/availability
+of 7400 at the failure. Contention, transient OS state and child teardown remain
+unseparated possibilities. No cause or repair is claimed, and the failed fixture
+was not retried unchanged to obtain a green result. This adds native evidence;
+it does not close or broaden Linux evidence into Windows acceptance.

@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // Person contains only facts supplied by the links/address-book owner.
@@ -65,7 +67,7 @@ func (dashboard *handler) decodeMutation(response http.ResponseWriter, request *
 		if trailing := decoder.Decode(&extra); !errors.Is(trailing, io.EOF) {
 			err = trailing
 			if err == nil {
-				err = errors.New("trailing JSON value")
+				err = i18n.Errorf("service.errorTrailingJSONValue")
 			}
 		}
 	}

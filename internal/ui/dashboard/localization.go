@@ -2,12 +2,12 @@ package dashboard
 
 import (
 	"bytes"
-	"fmt"
 	"html/template"
 	"net/http"
 	"strings"
 
 	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/sites/indexer"
 )
 
 func localizedMessage(request *http.Request, key string, arguments ...any) string {
@@ -16,6 +16,14 @@ func localizedMessage(request *http.Request, key string, arguments ...any) strin
 
 func localizedDiagnostic(request *http.Request, err error) string {
 	return i18n.ErrorText(i18n.Select(request), err)
+}
+
+func localizedEntries(request *http.Request, entries []indexer.Entry) []indexer.Entry {
+	owned := indexer.CloneEntries(entries)
+	for index := range owned {
+		owned[index].Detection = owned[index].DetectionCopy.Text(i18n.Select(request), owned[index].Detection)
+	}
+	return owned
 }
 
 // RenderIndex renders all fallback copy and the active catalog from one source.
@@ -35,7 +43,7 @@ func renderPage(name, locale, title, theme string) ([]byte, error) {
 			if value, ok := translations[key]; ok {
 				return value, nil
 			}
-			return "", fmt.Errorf("missing %s interface key %q", locale, key)
+			return "", i18n.Errorf("service.errorMissingInterfaceKey", locale, key)
 		},
 	}).Parse(string(markup))
 	if err != nil {

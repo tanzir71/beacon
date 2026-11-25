@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Copy retains owned warning copy across storage and publication. Arguments are
+// Copy retains owned notice copy across storage and publication. Arguments are
 // data, never format strings. A zero or unrecognised descriptor uses its fallback.
 type Copy struct {
 	Key       string   `json:"key"`
@@ -15,10 +15,10 @@ type Copy struct {
 
 var noticeArgument = regexp.MustCompile(`\{(\d+)\}`)
 
-// Text accepts only complete descriptors from the warning namespace. Old state
+// Text accepts complete notice and app-detection descriptors. Old state
 // and descriptors from a newer binary keep their original human-readable text.
 func (descriptor Copy) Text(locale, fallback string) string {
-	if !strings.HasPrefix(descriptor.Key, "notice.") {
+	if !strings.HasPrefix(descriptor.Key, "notice.") && !strings.HasPrefix(descriptor.Key, "inspection.detect") {
 		return fallback
 	}
 	english, ok := tables["en"][descriptor.Key]

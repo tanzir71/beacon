@@ -3,14 +3,14 @@ package app
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"sync"
 	"time"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // ErrNotRunning rejects lifecycle commands outside the application's lifetime.
-var ErrNotRunning = errors.New("the application supervisor is not running")
+var ErrNotRunning = i18n.Errorf("service.errorTheApplicationSupervisorIsNotRunning")
 
 // Service owns its resources until Run returns. It must honor cancellation and
 // join its workers before returning; worker failures must be returned to Run,
@@ -33,11 +33,12 @@ type Options struct {
 
 // Status describes lifecycle facts, not network reachability or readiness.
 type Status struct {
-	Enabled   bool
-	State     string
-	Starts    uint64
-	Failures  uint64
-	LastError string
+	Enabled    bool
+	State      string
+	Starts     uint64
+	Failures   uint64
+	LastError  string
+	diagnostic error
 }
 
 type worker struct {
@@ -58,7 +59,7 @@ type Supervisor struct {
 // New requires exactly the four service areas and takes its own service map.
 func New(services map[string]Service, options Options) (*Supervisor, error) {
 	if options.MinBackoff < 0 || options.MaxBackoff < 0 {
-		return nil, errors.New("service backoff cannot be negative")
+		return nil, i18n.Errorf("service.errorServiceBackoffCannotBeNegative")
 	}
 	if options.MinBackoff == 0 {
 		options.MinBackoff = time.Second
@@ -67,16 +68,16 @@ func New(services map[string]Service, options Options) (*Supervisor, error) {
 		options.MaxBackoff = 30 * time.Second
 	}
 	if options.MaxBackoff < options.MinBackoff {
-		return nil, errors.New("maximum service backoff is below its minimum")
+		return nil, i18n.Errorf("service.errorMaximumServiceBackoffIsBelowItsMinimum")
 	}
 	if len(services) != 4 {
-		return nil, errors.New("exactly sites, links, events and ui services are required")
+		return nil, i18n.Errorf("service.errorExactlySitesLinksEventsAndUiServicesAreRequired")
 	}
 	supervisor := &Supervisor{workers: make(map[string]*worker, 4), options: options}
 	for _, name := range []string{"sites", "links", "events", "ui"} {
 		service, found := services[name]
 		if !found || service == nil {
-			return nil, fmt.Errorf("the %s service is required", name)
+			return nil, i18n.Errorf("service.errorTheServiceIsRequired", name)
 		}
 		supervisor.workers[name] = &worker{
 			service: service,
@@ -93,7 +94,7 @@ func (supervisor *Supervisor) Run(ctx context.Context) error {
 	supervisor.mu.Lock()
 	if supervisor.ctx != nil {
 		supervisor.mu.Unlock()
-		return errors.New("the application supervisor is already running")
+		return i18n.Errorf("service.errorTheApplicationSupervisorIsAlreadyRunning")
 	}
 	supervisor.ctx = ctx
 	var workers sync.WaitGroup
@@ -131,7 +132,7 @@ func (supervisor *Supervisor) control(name string, enabled, restart bool) error 
 	}
 	worker, found := supervisor.workers[name]
 	if !found {
-		return fmt.Errorf("unknown service %q", name)
+		return i18n.Errorf("service.errorUnknownService", name)
 	}
 	if worker.status.Enabled == enabled && !restart {
 		return nil
@@ -203,6 +204,7 @@ func (supervisor *Supervisor) runWorker(ctx context.Context, worker *worker) {
 		}
 		worker.status.Failures++
 		worker.status.LastError = err.Error()
+		worker.status.diagnostic = err
 		worker.status.State = "backoff"
 		supervisor.mu.Unlock()
 
@@ -232,11 +234,11 @@ func backoffAfterRun(delay, runFor time.Duration, options Options) (time.Duratio
 func runService(ctx context.Context, service Service) (err error) {
 	defer func() {
 		if failure := recover(); failure != nil {
-			err = fmt.Errorf("service panicked: %v", failure)
+			err = i18n.Errorf("service.errorServicePanicked", failure)
 		}
 	}()
 	if err = service.Run(ctx); err == nil {
-		return errors.New("service exited before shutdown")
+		return i18n.Errorf("service.errorServiceExitedBeforeShutdown")
 	}
 	return err
 }

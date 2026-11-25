@@ -2,12 +2,11 @@ package ui
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"net/http"
 	"sync"
 	"sync/atomic"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/sites/indexer"
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
@@ -66,7 +65,7 @@ func (service *Service) Refresh() {
 // admitted requests before another invocation can start.
 func (service *Service) Run(ctx context.Context) error {
 	if !service.runMu.TryLock() {
-		return errors.New("the interface service is already running")
+		return i18n.Errorf("service.errorTheInterfaceServiceIsAlreadyRunning")
 	}
 	defer service.runMu.Unlock()
 	if ctx.Err() != nil {
@@ -74,7 +73,7 @@ func (service *Service) Run(ctx context.Context) error {
 	}
 	view, err := NewSiteView(service.options.IndexPath, service.options.OnChange)
 	if err != nil {
-		return fmt.Errorf("start interface: %w", err)
+		return i18n.Errorf("service.errorStartInterface", err)
 	}
 	runContext, cancel := context.WithCancel(ctx)
 	active := &runningUI{ctx: runContext, view: view}
@@ -101,7 +100,7 @@ func (service *Service) Run(ctx context.Context) error {
 			options = service.options.Dashboard()
 		}
 		if err := view.Publish(data, options); err != nil {
-			return fmt.Errorf("publish interface: %w", err)
+			return i18n.Errorf("service.errorPublishInterface", err)
 		}
 		if runContext.Err() != nil {
 			return nil
@@ -136,7 +135,7 @@ func (service *Service) CaughtUp() bool {
 func (service *Service) ServeHTTP(response http.ResponseWriter, request *http.Request) {
 	active := service.acquire()
 	if active == nil {
-		http.Error(response, "Beacon's interface is unavailable.", http.StatusServiceUnavailable)
+		http.Error(response, i18n.Text(i18n.Select(request), "service.httpInterfaceUnavailable"), http.StatusServiceUnavailable)
 		return
 	}
 	defer active.requests.Done()
@@ -151,7 +150,7 @@ func (service *Service) ServeHTTP(response http.ResponseWriter, request *http.Re
 func (service *Service) Touch(slug string) error {
 	active := service.acquire()
 	if active == nil {
-		return errors.New("the interface is unavailable")
+		return i18n.Errorf("service.errorTheInterfaceIsUnavailable")
 	}
 	defer active.requests.Done()
 	return active.view.Touch(slug)

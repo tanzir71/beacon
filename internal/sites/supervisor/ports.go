@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net"
 	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 const (
@@ -46,10 +47,10 @@ func newPortRegistry(path string, first, last int) (*portRegistry, error) {
 		return registry, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read app ports: %w", err)
+		return nil, i18n.Errorf("service.errorReadAppPorts", err)
 	}
 	if err := json.Unmarshal(content, &registry.assigned); err != nil {
-		return nil, fmt.Errorf("parse app ports: %w", err)
+		return nil, i18n.Errorf("service.errorParseAppPorts", err)
 	}
 	for slug, port := range registry.assigned {
 		if port < registry.first || port > registry.last {
@@ -84,7 +85,7 @@ func (registry *portRegistry) assign(slug string) (int, error) {
 		}
 		return port, nil
 	}
-	return 0, fmt.Errorf("no app port is available from %d through %d", registry.first, registry.last)
+	return 0, i18n.Errorf("service.errorNoAppPortIsAvailableFromThrough", registry.first, registry.last)
 }
 
 func (registry *portRegistry) canClaim(port int) bool {
@@ -108,16 +109,16 @@ func (registry *portRegistry) save() error {
 	}
 	content, err := json.MarshalIndent(registry.assigned, "", "  ")
 	if err != nil {
-		return fmt.Errorf("encode app ports: %w", err)
+		return i18n.Errorf("service.errorEncodeAppPorts", err)
 	}
 	content = append(content, '\n')
 	directory := filepath.Dir(registry.path)
 	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return fmt.Errorf("create app-port state directory: %w", err)
+		return i18n.Errorf("service.errorCreateAppPortStateDirectory", err)
 	}
 	temporary, err := os.CreateTemp(directory, "ports-*.tmp")
 	if err != nil {
-		return fmt.Errorf("create temporary app ports: %w", err)
+		return i18n.Errorf("service.errorCreateTemporaryAppPorts", err)
 	}
 	temporaryPath := temporary.Name()
 	defer func() {
@@ -125,27 +126,27 @@ func (registry *portRegistry) save() error {
 	}()
 	if err := temporary.Chmod(0o600); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("protect temporary app ports: %w", err)
+		return i18n.Errorf("service.errorProtectTemporaryAppPorts", err)
 	}
 	if _, err := temporary.Write(content); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("write temporary app ports: %w", err)
+		return i18n.Errorf("service.errorWriteTemporaryAppPorts", err)
 	}
 	if err := temporary.Sync(); err != nil {
 		_ = temporary.Close()
-		return fmt.Errorf("sync temporary app ports: %w", err)
+		return i18n.Errorf("service.errorSyncTemporaryAppPorts", err)
 	}
 	if err := temporary.Close(); err != nil {
-		return fmt.Errorf("close temporary app ports: %w", err)
+		return i18n.Errorf("service.errorCloseTemporaryAppPorts", err)
 	}
 	backup := registry.path + ".bak"
 	_ = os.Remove(backup)
 	if err := os.Rename(registry.path, backup); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("back up app ports: %w", err)
+		return i18n.Errorf("service.errorBackUpAppPorts", err)
 	}
 	if err := os.Rename(temporaryPath, registry.path); err != nil {
 		_ = os.Rename(backup, registry.path)
-		return fmt.Errorf("replace app ports: %w", err)
+		return i18n.Errorf("service.errorReplaceAppPorts", err)
 	}
 	_ = os.Remove(backup)
 	return nil

@@ -320,7 +320,7 @@ func addAppChecks(report *Report, result scanner.Result) {
 		report.add(severityWarning, message("sites"), message("noneDetected"), false)
 	}
 	for _, application := range result.Apps {
-		detail := message("siteDetected", application.Kind, application.Path, application.Detection)
+		detail := message("siteDetected", application.Kind, application.Path, application.DetectionNotice())
 		if application.Runtime != "" {
 			detail = message("siteRuntime", detail, application.Runtime)
 		}

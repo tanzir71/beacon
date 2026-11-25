@@ -13,7 +13,7 @@ func TestPrintfCatalogsRetainVerbsAndWrapping(t *testing.T) {
 	t.Parallel()
 	verbs := regexp.MustCompile(`%([-+#0 .0-9\[\]]*[a-zA-Z%])`)
 	for key, english := range Table("en") {
-		if !strings.HasPrefix(key, "cli.") && !strings.HasPrefix(key, "doctor.error") && !strings.HasPrefix(key, "platform.") && !strings.HasPrefix(key, "discovery.") && !strings.HasPrefix(key, "runtime.") && !strings.HasPrefix(key, "inspection.") {
+		if !strings.HasPrefix(key, "cli.") && !strings.HasPrefix(key, "doctor.error") && !strings.HasPrefix(key, "platform.") && !strings.HasPrefix(key, "discovery.") && !strings.HasPrefix(key, "runtime.") && !strings.HasPrefix(key, "inspection.") && !strings.HasPrefix(key, "service.") {
 			continue
 		}
 		left, right := verbs.FindAllString(english, -1), verbs.FindAllString(Text("bn", key), -1)

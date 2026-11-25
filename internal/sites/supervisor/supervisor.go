@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/sites/app"
 )
 
@@ -141,7 +142,7 @@ func (manager *Manager) Handler(application app.App) (http.Handler, error) {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 	if manager.closed || manager.ctx.Err() != nil {
-		return nil, errors.New("command-app manager is closed")
+		return nil, i18n.Errorf("service.errorCommandAppManagerIsClosed")
 	}
 	if process, found := manager.processes[key]; found {
 		return process.Handler(), nil
@@ -163,7 +164,7 @@ func (manager *Manager) HandlerAsync(application app.App) (http.Handler, error) 
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 	if manager.closed || manager.ctx.Err() != nil {
-		return nil, errors.New("command-app manager is closed")
+		return nil, i18n.Errorf("service.errorCommandAppManagerIsClosed")
 	}
 	if process, found := manager.processes[key]; found {
 		return process.Handler(), nil
@@ -180,7 +181,7 @@ func (manager *Manager) HandlerAsync(application app.App) (http.Handler, error) 
 	}
 	port, err := manager.ports.assign(application.Slug)
 	if err != nil {
-		return nil, fmt.Errorf("assign port for %s: %w", application.Slug, err)
+		return nil, i18n.Errorf("service.errorAssignPortFor", application.Slug, err)
 	}
 	if len(application.Command) != 0 {
 		if _, err := exec.LookPath(application.Command[0]); err != nil {
@@ -193,7 +194,7 @@ func (manager *Manager) HandlerAsync(application app.App) (http.Handler, error) 
 	}
 	logs, err := newLogSink(manager.options.LogDirectory, application.Slug)
 	if err != nil {
-		return nil, fmt.Errorf("prepare logs for %s: %w", application.Slug, err)
+		return nil, i18n.Errorf("service.errorPrepareLogsFor", application.Slug, err)
 	}
 	startupContext, cancelStartup := context.WithCancel(manager.ctx)
 	starting := newProcess(application)
@@ -223,7 +224,7 @@ func (manager *Manager) startLocked(
 	}
 	port, err := manager.ports.assign(application.Slug)
 	if err != nil {
-		return nil, fmt.Errorf("assign port for %s: %w", application.Slug, err)
+		return nil, i18n.Errorf("service.errorAssignPortFor", application.Slug, err)
 	}
 	if len(application.Command) != 0 {
 		if _, err := exec.LookPath(application.Command[0]); err != nil {
@@ -236,7 +237,7 @@ func (manager *Manager) startLocked(
 	}
 	logs, err := newLogSink(manager.options.LogDirectory, application.Slug)
 	if err != nil {
-		return nil, fmt.Errorf("prepare logs for %s: %w", application.Slug, err)
+		return nil, i18n.Errorf("service.errorPrepareLogsFor", application.Slug, err)
 	}
 	var lastError error
 	attemptLimit := maximumStartAttempts - len(failureTimes)
@@ -259,7 +260,7 @@ func (manager *Manager) startLocked(
 		}
 		lastError = err
 		if err := manager.ctx.Err(); err != nil {
-			return nil, errors.Join(err, logs.Close())
+			return nil, i18n.Join(err, logs.Close())
 		}
 		if attempt < attemptLimit {
 			delayIndex := attempt - 1
@@ -270,7 +271,7 @@ func (manager *Manager) startLocked(
 			select {
 			case <-manager.ctx.Done():
 				timer.Stop()
-				return nil, errors.Join(manager.ctx.Err(), logs.Close())
+				return nil, i18n.Join(manager.ctx.Err(), logs.Close())
 			case <-timer.C:
 			}
 		}
@@ -405,7 +406,7 @@ func (manager *Manager) runNotifications() {
 func callNotification(callback func()) (err error) {
 	defer func() {
 		if failure := recover(); failure != nil {
-			err = fmt.Errorf("change notification panicked: %v", failure)
+			err = i18n.Errorf("service.errorChangeNotificationPanicked", failure)
 		}
 	}()
 	callback()
@@ -517,7 +518,7 @@ func (manager *Manager) monitor(process *Process) {
 	if len(failureTimes) >= maximumStartAttempts {
 		process.status = "crashed"
 		process.attempts = len(failureTimes)
-		process.proxy = crashedHandler(process.application, fmt.Errorf("exited after becoming healthy: %w", exitError))
+		process.proxy = crashedHandler(process.application, i18n.Errorf("service.errorExitedAfterBecomingHealthy", exitError))
 		process.mount.Set(process.proxy)
 		_ = process.Close()
 		manager.mu.Unlock()
@@ -564,7 +565,7 @@ type lazyHandler struct {
 func (handler *lazyHandler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
 	proxy, err := handler.manager.startLazy(handler.application, handler.placeholder)
 	if err != nil {
-		http.Error(response, "Beacon could not start this app: "+err.Error(), http.StatusInternalServerError)
+		http.Error(response, i18n.Format(i18n.Select(request), "service.httpAppStartFailed", err), http.StatusInternalServerError)
 		return
 	}
 	proxy.ServeHTTP(response, request)
@@ -590,7 +591,7 @@ func (handler *managedHandler) ServeHTTP(response http.ResponseWriter, request *
 	target := handler.target
 	handler.mu.RUnlock()
 	if target == nil {
-		http.Error(response, "Beacon is preparing this app.", http.StatusServiceUnavailable)
+		http.Error(response, i18n.Text(i18n.Select(request), "service.httpAppPreparing"), http.StatusServiceUnavailable)
 		return
 	}
 	target.ServeHTTP(response, request)
@@ -614,7 +615,7 @@ func (manager *Manager) Restart(slug string) error {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
 	if manager.closed {
-		return errors.New("command-app manager is closed")
+		return i18n.Errorf("service.errorCommandAppManagerIsClosed")
 	}
 	var key string
 	var current *Process
@@ -626,15 +627,15 @@ func (manager *Manager) Restart(slug string) error {
 		}
 	}
 	if current == nil {
-		return fmt.Errorf("command app %q was not found", slug)
+		return i18n.Errorf("service.errorCommandAppWasNotFound", slug)
 	}
 	if current.status == "starting" {
-		return fmt.Errorf("command app %s is still starting", slug)
+		return i18n.Errorf("service.errorCommandAppIsStillStarting", slug)
 	}
 	application := current.application
 	mount := current.mount
 	if err := current.Close(); err != nil {
-		return fmt.Errorf("stop command app %s: %w", slug, err)
+		return i18n.Errorf("service.errorStopCommandApp", slug, err)
 	}
 	delete(manager.processes, key)
 	if _, err := manager.startLocked(application, mount, nil); err != nil {
@@ -642,7 +643,7 @@ func (manager *Manager) Restart(slug string) error {
 		failed.status = "crashed"
 		failed.proxy = crashedHandler(application, err)
 		manager.publishLocked(key, failed, mount)
-		return fmt.Errorf("restart command app %s: %w", slug, err)
+		return i18n.Errorf("service.errorRestartCommandApp", slug, err)
 	}
 	return nil
 }
@@ -667,7 +668,7 @@ func (manager *Manager) Reconcile(applications []app.App) error {
 		}
 		delete(manager.processes, key)
 	}
-	return errors.Join(stopErrors...)
+	return i18n.Join(stopErrors...)
 }
 
 // Close stops every process and joins startup, monitor and notification work.
@@ -702,7 +703,7 @@ func (manager *Manager) Close() error {
 			stopErrors = append(stopErrors, *failure)
 		}
 		close(manager.notificationErrors)
-		manager.closeErr = errors.Join(stopErrors...)
+		manager.closeErr = i18n.Join(stopErrors...)
 	})
 	return manager.closeErr
 }
@@ -742,7 +743,7 @@ func (process *Process) Start() error {
 // while it is waiting for the app's health endpoint.
 func (process *Process) StartContext(ctx context.Context) error {
 	if len(process.application.Command) == 0 {
-		return errors.New("command app has no command")
+		return i18n.Errorf("service.errorCommandAppHasNoCommand")
 	}
 	port := process.port
 	if port == 0 {
@@ -755,7 +756,7 @@ func (process *Process) StartContext(ctx context.Context) error {
 	process.port = port
 	control, err := newProcessControl()
 	if err != nil {
-		return fmt.Errorf("prepare process isolation for %s: %w", process.application.Slug, err)
+		return i18n.Errorf("service.errorPrepareProcessIsolationFor", process.application.Slug, err)
 	}
 	command := exec.CommandContext(context.WithoutCancel(ctx), process.application.Command[0], process.application.Command[1:]...) // #nosec G204 -- command comes from local app detection/configuration.
 	control.configure(command)
@@ -765,14 +766,14 @@ func (process *Process) StartContext(ctx context.Context) error {
 	command.Stderr = process.output
 	if err := command.Start(); err != nil {
 		_ = control.close()
-		return fmt.Errorf("start %s: %w", process.application.Slug, err)
+		return i18n.Errorf("service.errorStart", process.application.Slug, err)
 	}
 	process.command = command
 	process.control = control
 	if err := control.attach(command); err != nil {
 		_ = command.Process.Kill()
 		_ = control.close()
-		return fmt.Errorf("isolate %s process tree: %w", process.application.Slug, err)
+		return i18n.Errorf("service.errorIsolateProcessTree", process.application.Slug, err)
 	}
 	process.done = make(chan error, 1)
 	go func() {
@@ -786,7 +787,7 @@ func (process *Process) StartContext(ctx context.Context) error {
 	target, err := url.Parse("http://127.0.0.1:" + strconv.Itoa(port))
 	if err != nil {
 		_ = process.Close()
-		return fmt.Errorf("create proxy target: %w", err)
+		return i18n.Errorf("service.errorCreateProxyTarget", err)
 	}
 	proxy := &httputil.ReverseProxy{}
 	proxy.Rewrite = func(request *httputil.ProxyRequest) {
@@ -816,8 +817,8 @@ func (process *Process) StartContext(ctx context.Context) error {
 		}
 		return rewriteHTMLResponse(response, prefix, process.application.BaseHref)
 	}
-	proxy.ErrorHandler = func(response http.ResponseWriter, _ *http.Request, proxyErr error) {
-		http.Error(response, "Beacon could not reach this app: "+proxyErr.Error(), http.StatusBadGateway)
+	proxy.ErrorHandler = func(response http.ResponseWriter, request *http.Request, proxyErr error) {
+		http.Error(response, i18n.Format(i18n.Select(request), "service.httpAppReachFailed", proxyErr), http.StatusBadGateway)
 	}
 	process.proxy = proxy
 	process.prefersOwnPort = probeRootAbsoluteReferences(target.String())
@@ -876,7 +877,7 @@ func (process *Process) Close() error {
 			case <-time.After(5 * time.Second):
 				_ = process.command.Process.Kill()
 				if process.closeErr == nil {
-					process.closeErr = errors.New("process did not exit within five seconds")
+					process.closeErr = i18n.Errorf("service.errorProcessDidNotExitWithinFiveSeconds")
 				}
 			}
 		}
@@ -901,9 +902,9 @@ func (process *Process) waitHealthy(ctx context.Context) error {
 	for {
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("%s startup canceled: %w", process.application.Slug, ctx.Err())
+			return i18n.Errorf("service.errorStartupCanceled", process.application.Slug, ctx.Err())
 		case err := <-process.done:
-			return fmt.Errorf("%s exited before it became healthy: %w; logs: %s", process.application.Slug, err, process.logs.String())
+			return i18n.Errorf("service.errorExitedBeforeItBecameHealthyLogs", process.application.Slug, err, process.logs.String())
 		default:
 		}
 		dialer := net.Dialer{Timeout: 250 * time.Millisecond}
@@ -926,7 +927,7 @@ func (process *Process) waitHealthy(ctx context.Context) error {
 			}
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("%s did not become healthy within %s; logs: %s", process.application.Slug, healthDeadline, process.logs.String())
+			return i18n.Errorf("service.errorDidNotBecomeHealthyWithinLogs", process.application.Slug, healthDeadline, process.logs.String())
 		}
 		timer := time.NewTimer(delay)
 		select {
@@ -934,12 +935,12 @@ func (process *Process) waitHealthy(ctx context.Context) error {
 			if !timer.Stop() {
 				<-timer.C
 			}
-			return fmt.Errorf("%s startup canceled: %w", process.application.Slug, ctx.Err())
+			return i18n.Errorf("service.errorStartupCanceled", process.application.Slug, ctx.Err())
 		case err := <-process.done:
 			if !timer.Stop() {
 				<-timer.C
 			}
-			return fmt.Errorf("%s exited before it became healthy: %w; logs: %s", process.application.Slug, err, process.logs.String())
+			return i18n.Errorf("service.errorExitedBeforeItBecameHealthyLogs", process.application.Slug, err, process.logs.String())
 		case <-timer.C:
 		}
 		if delay < 2*time.Second {
@@ -955,7 +956,7 @@ func availablePort() (int, error) {
 	var listenConfig net.ListenConfig
 	listener, err := listenConfig.Listen(context.Background(), "tcp", "127.0.0.1:0")
 	if err != nil {
-		return 0, fmt.Errorf("allocate command-app port: %w", err)
+		return 0, i18n.Errorf("service.errorAllocateCommandAppPort", err)
 	}
 	defer func() {
 		_ = listener.Close()
@@ -1044,47 +1045,49 @@ func rewriteRootCookiePath(cookie, prefix string) string {
 	return strings.Join(attributes, ";")
 }
 
+const statusPageHead = `<!doctype html><html lang="%s"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><style>body{margin:1.5rem;font:1rem/1.5 system-ui,sans-serif}main{max-width:44rem;overflow-wrap:anywhere}</style>`
+
 func crashedHandler(application app.App, startError error) http.Handler {
-	name := html.EscapeString(application.Name)
 	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "text/html; charset=utf-8")
 		response.WriteHeader(http.StatusOK)
 		if request.Method == http.MethodHead {
 			return
 		}
+		locale := i18n.Select(request)
 		_, _ = fmt.Fprintf(
 			response,
-			"<!doctype html><title>%s stopped · Beacon</title><h1>%s stopped after five starts.</h1><p>Open its logs in Beacon to see the error.</p><!-- %s -->",
-			name,
-			name,
-			startError,
+			statusPageHead+"<title>%s</title><main><h1>%s</h1><p>%s</p></main><!-- %s -->",
+			html.EscapeString(i18n.Language(locale)),
+			html.EscapeString(i18n.Format(locale, "service.pageStoppedTitle", application.Name)),
+			html.EscapeString(i18n.Format(locale, "service.pageStoppedHeading", application.Name)),
+			html.EscapeString(i18n.Text(locale, "service.pageStoppedHelp")),
+			html.EscapeString(i18n.ErrorText(locale, startError)),
 		)
 	})
 }
 
 func needsRuntimeHandler(application app.App) http.Handler {
-	name := html.EscapeString(application.Name)
-	runtimeName := html.EscapeString(runtimeDisplayName(application))
 	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "text/html; charset=utf-8")
 		response.WriteHeader(http.StatusOK)
 		if request.Method == http.MethodHead {
 			return
 		}
+		locale := i18n.Select(request)
+		runtimeName := runtimeDisplayName(application, locale)
 		_, _ = fmt.Fprintf(
 			response,
-			"<!doctype html><title>%s needs %s · Beacon</title><h1>%s needs %s.</h1><p>To open this app, install %s and restart Beacon.</p>",
-			name,
-			runtimeName,
-			name,
-			runtimeName,
-			runtimeName,
+			statusPageHead+"<title>%s</title><main><h1>%s</h1><p>%s</p></main>",
+			html.EscapeString(i18n.Language(locale)),
+			html.EscapeString(i18n.Format(locale, "service.pageNeedsRuntimeTitle", application.Name, runtimeName)),
+			html.EscapeString(i18n.Format(locale, "service.pageNeedsRuntimeHeading", application.Name, runtimeName)),
+			html.EscapeString(i18n.Format(locale, "service.pageNeedsRuntimeHelp", runtimeName)),
 		)
 	})
 }
 
 func startingHandler(application app.App) http.Handler {
-	name := html.EscapeString(application.Name)
 	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Content-Type", "text/html; charset=utf-8")
 		response.Header().Set("Retry-After", "1")
@@ -1092,16 +1095,19 @@ func startingHandler(application app.App) http.Handler {
 		if request.Method == http.MethodHead {
 			return
 		}
+		locale := i18n.Select(request)
 		_, _ = fmt.Fprintf(
 			response,
-			"<!doctype html><meta http-equiv=\"refresh\" content=\"1\"><title>%s is starting · Beacon</title><h1>%s is starting…</h1><p>This page will try again in a moment.</p>",
-			name,
-			name,
+			statusPageHead+"<meta http-equiv=\"refresh\" content=\"1\"><title>%s</title><main><h1>%s</h1><p>%s</p></main>",
+			html.EscapeString(i18n.Language(locale)),
+			html.EscapeString(i18n.Format(locale, "service.pageStartingTitle", application.Name)),
+			html.EscapeString(i18n.Format(locale, "service.pageStartingHeading", application.Name)),
+			html.EscapeString(i18n.Text(locale, "service.pageStartingHelp")),
 		)
 	})
 }
 
-func runtimeDisplayName(application app.App) string {
+func runtimeDisplayName(application app.App, locale string) string {
 	switch strings.ToLower(application.Runtime) {
 	case "node":
 		return "Node.js"
@@ -1116,7 +1122,7 @@ func runtimeDisplayName(application app.App) string {
 	if len(application.Command) != 0 {
 		return application.Command[0]
 	}
-	return "its runtime"
+	return i18n.Text(locale, "service.pageItsRuntime")
 }
 
 type ringBuffer struct {
