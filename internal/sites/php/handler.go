@@ -3,13 +3,14 @@ package php
 
 import (
 	"bytes"
-	"fmt"
 	"net/http"
 	"path"
 	"path/filepath"
 	"strings"
 
 	"github.com/yookoala/gofast"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // New creates a file-routed PHP FastCGI handler. The FastCGI process is owned
@@ -104,11 +105,34 @@ func isFatalPHP(content []byte) bool {
 
 func newSession(documentRoot, slug string) gofast.SessionHandler {
 	return gofast.Chain(
+		localizeRequestErrors,
 		gofast.BasicParamsMap,
 		gofast.MapHeader,
 		mapPHPPaths(documentRoot, slug),
 	)(gofast.BasicSession)
 }
+
+// gofast logs Error() itself. Resolve owned diagnostics at this final HTTP
+// boundary while leaving PHP/protocol output intact and retaining the cause.
+func localizeRequestErrors(inner gofast.SessionHandler) gofast.SessionHandler {
+	return func(client gofast.Client, request *gofast.Request) (*gofast.ResponsePipe, error) {
+		response, err := inner(client, request)
+		if err == nil {
+			return response, nil
+		}
+		return response, requestDiagnostic{cause: err, locale: i18n.Select(request.Raw)}
+	}
+}
+
+type requestDiagnostic struct {
+	cause  error
+	locale string
+}
+
+func (diagnostic requestDiagnostic) Error() string {
+	return i18n.ErrorText(diagnostic.locale, diagnostic.cause)
+}
+func (diagnostic requestDiagnostic) Unwrap() error { return diagnostic.cause }
 
 func mapPHPPaths(documentRoot, slug string) gofast.Middleware {
 	root := filepath.Clean(documentRoot)
@@ -123,7 +147,7 @@ func mapPHPPaths(documentRoot, slug string) gofast.Middleware {
 			filename := filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(scriptPath, "/")))
 			relative, err := filepath.Rel(root, filename)
 			if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-				return nil, fmt.Errorf("PHP script path escapes the app root")
+				return nil, i18n.Errorf("runtime.errorPHPScriptPathEscapesTheAppRoot")
 			}
 
 			request.Params["PATH_INFO"] = pathInfo

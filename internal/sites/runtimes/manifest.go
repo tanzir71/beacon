@@ -1,10 +1,11 @@
 package runtimes
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 const (
@@ -48,7 +49,7 @@ func CurrentPHPPack() (Pack, error) {
 			return pack, nil
 		}
 	}
-	return Pack{}, fmt.Errorf("the Beacon PHP pack is not published for %s/%s yet", runtime.GOOS, runtime.GOARCH)
+	return Pack{}, i18n.Errorf("runtime.errorTheBeaconPHPPackIsNotPublishedForYet", runtime.GOOS, runtime.GOARCH)
 }
 
 // InstalledExecutable returns the verified manifest location when the pack exists.
@@ -59,10 +60,10 @@ func InstalledExecutable(root string, pack Pack) (string, bool, error) {
 		return path, false, nil
 	}
 	if err != nil {
-		return path, false, fmt.Errorf("inspect installed %s executable: %w", pack.Name, err)
+		return path, false, i18n.Errorf("runtime.errorInspectInstalledExecutable", pack.Name, err)
 	}
 	if !info.Mode().IsRegular() {
-		return path, false, fmt.Errorf("installed %s executable is not a regular file", pack.Name)
+		return path, false, i18n.Errorf("runtime.errorInstalledExecutableIsNotARegularFile", pack.Name)
 	}
 	return path, true, nil
 }

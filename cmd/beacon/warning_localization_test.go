@@ -60,7 +60,7 @@ func TestAcquiredPortWarningLocalizesLiveAndStoppedCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := dashboard.NewWithOptions(nil, dashboard.Options{Warnings: []i18n.Notice{i18n.NewNotice("notice.addonsUnavailable", "raw %v {0} বাংলা")}})
+	handler, err := dashboard.NewWithOptions(nil, dashboard.Options{WarningErrors: []error{i18n.Errorf("runtime.errorPrepareOptionalAddons", errors.New("raw %v {0} বাংলা"))}})
 	if err != nil {
 		t.Fatal(err)
 	}

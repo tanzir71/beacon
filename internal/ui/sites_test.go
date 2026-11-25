@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -28,11 +29,13 @@ func TestSiteViewOwnsPreferencesAndClonesPublishedData(t *testing.T) {
 	}}
 	data.Warnings = []i18n.Notice{i18n.NewNotice("notice.rootMissing", "original")}
 	data.AppWarnings = map[string][]i18n.Notice{"alpha": {i18n.NewNotice("notice.manifestUnknownKey", "original key")}}
-	if err := view.Publish(data, dashboard.Options{}); err != nil {
+	warningErrors := []error{i18n.Errorf("runtime.errorPrepareOptionalAddons", errors.New("original runtime cause"))}
+	if err := view.Publish(data, dashboard.Options{WarningErrors: warningErrors}); err != nil {
 		t.Fatal(err)
 	}
 	data.Entries[0].Tags[0] = "mutated"
 	data.Entries[0].Name = "Changed"
+	warningErrors[0] = errors.New("mutated runtime cause")
 	data.Warnings[0].Copy.Arguments[0] = "mutated warning"
 	data.AppWarnings["alpha"][0].Copy.Arguments[0] = "mutated key"
 	if err := view.Touch("zeta"); err != nil {

@@ -458,27 +458,12 @@ func serveCommandContextWithReady(
 		return 1
 	}
 	defer cleanupPeers()
-	var runtimeWarnings atomic.Pointer[[]i18n.Notice]
+	var runtimeWarnings atomic.Pointer[[]error]
 	var handler *application.Runtime
 	var servedHandler http.Handler
 	var updateNotice atomic.Pointer[dashboard.UpdateNotice]
 	var activeAddons atomic.Pointer[runtimes.Manager]
-	addons := func() []dashboard.AddonStatus {
-		manager := activeAddons.Load()
-		if manager == nil {
-			return nil
-		}
-		statuses := manager.Statuses()
-		result := make([]dashboard.AddonStatus, 0, len(statuses))
-		for _, status := range statuses {
-			result = append(result, dashboard.AddonStatus{
-				Name: status.Name, Title: status.Title, Version: status.Version, Description: status.Description,
-				Available: status.Available, Installed: status.Installed, Running: status.Running,
-				Busy: status.Busy, Progress: status.Progress, Connection: status.Connection, Message: status.Message,
-			})
-		}
-		return result
-	}
+	addons := func() []dashboard.AddonStatus { return runtimeAddonStatuses(activeAddons.Load()) }
 	changeAddon := func(ctx context.Context, name, action string) error {
 		manager := activeAddons.Load()
 		if manager == nil {
@@ -584,7 +569,7 @@ func serveCommandContextWithReady(
 		Sites: func(siteContext context.Context) (application.SitesResources, error) {
 			live := liveConfiguration.Load()
 			var manager *runtimes.Manager
-			var warnings []i18n.Notice
+			var warnings []error
 			if stateDirectory != "" {
 				var managerErr error
 				manager, managerErr = runtimes.NewManager(runtimes.ManagerOptions{
@@ -596,7 +581,7 @@ func serveCommandContextWithReady(
 					},
 				})
 				if managerErr != nil {
-					warnings = append(warnings, i18n.NewNotice("notice.addonsUnavailable", managerErr.Error()))
+					warnings = append(warnings, i18n.Errorf("runtime.errorPrepareOptionalAddons", managerErr))
 				}
 			}
 			runtimeWarnings.Store(&warnings)
@@ -647,13 +632,13 @@ func serveCommandContextWithReady(
 		}),
 		UI: ui.ServiceOptions{IndexPath: indexPath, Dashboard: func() dashboard.Options {
 			live := liveConfiguration.Load()
-			var warnings []i18n.Notice
+			var warnings []error
 			if current := runtimeWarnings.Load(); current != nil {
 				warnings = append(warnings, (*current)...)
 			}
 			return dashboard.Options{
 				People: peers.people, Messages: peers.messages, SendMessage: peers.send,
-				Title: live.Dashboard.Title, Theme: live.Dashboard.Theme, Language: live.People.Language, Warnings: warnings,
+				Title: live.Dashboard.Title, Theme: live.Dashboard.Theme, Language: live.People.Language, WarningErrors: warnings,
 				Discovery:            discoveryManager.Snapshot,
 				Funnel:               funnel,
 				SetTailscaleServe:    setTailscaleServe,

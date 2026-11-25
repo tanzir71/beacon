@@ -44,6 +44,7 @@ type handler struct {
 	started              time.Time
 	csrfToken            string
 	warnings             []i18n.Notice
+	warningErrors        []error
 	discovery            func() discovery.Snapshot
 	funnel               *discovery.FunnelManager
 	setTailscaleServe    func(context.Context, bool) error
@@ -78,17 +79,19 @@ type LocalHTTPSStatus struct {
 
 // AddonStatus is the dashboard-safe state of one optional runtime pack.
 type AddonStatus struct {
-	Name        string `json:"name"`
-	Title       string `json:"title"`
-	Version     string `json:"version"`
-	Description string `json:"description"`
-	Available   bool   `json:"available"`
-	Installed   bool   `json:"installed"`
-	Running     bool   `json:"running"`
-	Busy        bool   `json:"busy"`
-	Progress    int    `json:"progress,omitempty"`
-	Connection  string `json:"connection,omitempty"`
-	Message     string `json:"message,omitempty"`
+	Name           string `json:"name"`
+	Title          string `json:"title"`
+	Version        string `json:"version"`
+	Description    string `json:"description"`
+	Available      bool   `json:"available"`
+	Installed      bool   `json:"installed"`
+	Running        bool   `json:"running"`
+	Busy           bool   `json:"busy"`
+	Progress       int    `json:"progress,omitempty"`
+	Connection     string `json:"connection,omitempty"`
+	Message        string `json:"message,omitempty"`
+	DescriptionKey string `json:"-"`
+	Diagnostic     error  `json:"-"`
 }
 
 // UpdateNotice is a metadata-only link to a newer release.
@@ -110,6 +113,7 @@ type Options struct {
 	Title                string
 	Theme                string
 	Warnings             []i18n.Notice
+	WarningErrors        []error
 	AppWarnings          map[string][]i18n.Notice
 	Discovery            func() discovery.Snapshot
 	Funnel               *discovery.FunnelManager
@@ -180,6 +184,7 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		started:              time.Now(),
 		csrfToken:            hex.EncodeToString(tokenBytes),
 		warnings:             i18n.CloneNotices(options.Warnings),
+		warningErrors:        append([]error(nil), options.WarningErrors...),
 		discovery:            options.Discovery,
 		funnel:               options.Funnel,
 		setTailscaleServe:    options.SetTailscaleServe,
@@ -349,7 +354,16 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		if dashboard.addons == nil {
 			dashboard.serveJSON(response, request, []AddonStatus{})
 		} else {
-			dashboard.serveJSON(response, request, dashboard.addons())
+			values := append([]AddonStatus{}, dashboard.addons()...)
+			for index := range values {
+				if values[index].DescriptionKey != "" {
+					values[index].Description = i18n.Text(i18n.Select(request), values[index].DescriptionKey)
+				}
+				if values[index].Diagnostic != nil {
+					values[index].Message = localizedDiagnostic(request, values[index].Diagnostic)
+				}
+			}
+			dashboard.serveJSON(response, request, values)
 		}
 		return
 	case "/_beacon/api/https/root.pem":
@@ -776,6 +790,11 @@ func (dashboard *handler) serveStatus(response http.ResponseWriter, request *htt
 		sharing.TailscaleServeEnabled = discoverySnapshot.Tailscale.ServeEnabled
 	}
 	warnings := i18n.NoticeTexts(dashboard.warnings, i18n.Select(request))
+	for _, diagnostic := range dashboard.warningErrors {
+		if diagnostic != nil {
+			warnings = append(warnings, localizedDiagnostic(request, diagnostic))
+		}
+	}
 	if dashboard.funnel != nil {
 		active := dashboard.funnel.ActiveEntries()
 		slugs := make([]string, 0, len(active))

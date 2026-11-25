@@ -10,12 +10,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // Format names the supported runtime archive container.
@@ -69,14 +70,14 @@ func (installer Installer) Install(ctx context.Context, pack Pack) (Installation
 	}
 	expected, err := hex.DecodeString(pack.SHA256)
 	if err != nil || len(expected) != sha256.Size {
-		return Installation{}, fmt.Errorf("runtime pack %s has an invalid pinned SHA-256", pack.Name)
+		return Installation{}, i18n.Errorf("runtime.errorRuntimePackHasAnInvalidPinnedSHA256", pack.Name)
 	}
 	if err := os.MkdirAll(installer.Root, 0o700); err != nil {
-		return Installation{}, fmt.Errorf("create runtime directory: %w", err)
+		return Installation{}, i18n.Errorf("runtime.errorCreateRuntimeDirectory", err)
 	}
 	staging, err := os.MkdirTemp(installer.Root, "."+pack.Name+"-install-")
 	if err != nil {
-		return Installation{}, fmt.Errorf("create %s staging directory: %w", pack.Name, err)
+		return Installation{}, i18n.Errorf("runtime.errorCreateStagingDirectory", pack.Name, err)
 	}
 	defer func() { _ = os.RemoveAll(staging) }()
 	payloadPath := filepath.Join(staging, "download")
@@ -85,8 +86,7 @@ func (installer Installer) Install(ctx context.Context, pack Pack) (Installation
 		return Installation{}, err
 	}
 	if !bytes.Equal(actual, expected) {
-		return Installation{}, fmt.Errorf(
-			"runtime pack %s failed SHA-256 verification: expected %s, downloaded %s; the tampered download was deleted",
+		return Installation{}, i18n.Errorf("runtime.errorRuntimePackFailedSHA256VerificationExpectedDownloadedTheTamperedDownloadWasDeleted",
 			pack.Name,
 			hex.EncodeToString(expected),
 			hex.EncodeToString(actual),
@@ -94,32 +94,32 @@ func (installer Installer) Install(ctx context.Context, pack Pack) (Installation
 	}
 	contentPath := filepath.Join(staging, "content")
 	if err := os.Mkdir(contentPath, 0o700); err != nil {
-		return Installation{}, fmt.Errorf("create %s unpack directory: %w", pack.Name, err)
+		return Installation{}, i18n.Errorf("runtime.errorCreateUnpackDirectory", pack.Name, err)
 	}
 	if err := unpack(pack.Format, payloadPath, contentPath, pack.Executable); err != nil {
-		return Installation{}, fmt.Errorf("unpack runtime pack %s: %w", pack.Name, err)
+		return Installation{}, i18n.Errorf("runtime.errorUnpackRuntimePack", pack.Name, err)
 	}
 	if pack.Executable != "" {
 		executable := filepath.Join(contentPath, filepath.FromSlash(pack.Executable))
 		info, inspectErr := os.Stat(executable)
 		if inspectErr != nil {
-			return Installation{}, fmt.Errorf("runtime pack %s does not contain declared executable %q: %w", pack.Name, pack.Executable, inspectErr)
+			return Installation{}, i18n.Errorf("runtime.errorRuntimePackDoesNotContainDeclaredExecutable", pack.Name, pack.Executable, inspectErr)
 		}
 		if !info.Mode().IsRegular() {
-			return Installation{}, fmt.Errorf("runtime pack %s executable %q is not a regular file", pack.Name, pack.Executable)
+			return Installation{}, i18n.Errorf("runtime.errorRuntimePackExecutableIsNotARegularFile", pack.Name, pack.Executable)
 		}
 	}
 	destination := filepath.Join(installer.Root, pack.Name, pack.Version, pack.OS+"-"+pack.Arch)
 	if _, err := os.Stat(destination); err == nil {
 		return Installation{Pack: pack, Path: destination}, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return Installation{}, fmt.Errorf("inspect runtime destination: %w", err)
+		return Installation{}, i18n.Errorf("runtime.errorInspectRuntimeDestination", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(destination), 0o700); err != nil {
-		return Installation{}, fmt.Errorf("create runtime registration directory: %w", err)
+		return Installation{}, i18n.Errorf("runtime.errorCreateRuntimeRegistrationDirectory", err)
 	}
 	if err := os.Rename(contentPath, destination); err != nil {
-		return Installation{}, fmt.Errorf("register runtime pack %s: %w", pack.Name, err)
+		return Installation{}, i18n.Errorf("runtime.errorRegisterRuntimePack", pack.Name, err)
 	}
 	return Installation{Pack: pack, Path: destination}, nil
 }
@@ -132,18 +132,18 @@ func (installer Installer) Remove(pack Pack) error {
 	}
 	root, err := filepath.Abs(installer.Root)
 	if err != nil {
-		return fmt.Errorf("resolve runtime directory: %w", err)
+		return i18n.Errorf("runtime.errorResolveRuntimeDirectory", err)
 	}
 	target, err := filepath.Abs(filepath.Join(root, pack.Name, pack.Version, pack.OS+"-"+pack.Arch))
 	if err != nil {
-		return fmt.Errorf("resolve runtime pack %s: %w", pack.Name, err)
+		return i18n.Errorf("runtime.errorResolveRuntimePack", pack.Name, err)
 	}
 	relative, err := filepath.Rel(root, target)
 	if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		return fmt.Errorf("refuse to remove runtime pack %s outside the runtime directory", pack.Name)
+		return i18n.Errorf("runtime.errorRefuseToRemoveRuntimePackOutsideTheRuntimeDirectory", pack.Name)
 	}
 	if err := os.RemoveAll(target); err != nil {
-		return fmt.Errorf("remove runtime pack %s: %w", pack.Name, err)
+		return i18n.Errorf("runtime.errorRemoveRuntimePack", pack.Name, err)
 	}
 	// Prune only empty registration parents; other versions and platforms remain.
 	_ = os.Remove(filepath.Dir(target))
@@ -154,7 +154,7 @@ func (installer Installer) Remove(pack Pack) error {
 func (installer Installer) download(ctx context.Context, pack Pack, path string) ([]byte, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, pack.URL, nil)
 	if err != nil {
-		return nil, fmt.Errorf("create %s download request: %w", pack.Name, err)
+		return nil, i18n.Errorf("runtime.errorCreateDownloadRequest", pack.Name, err)
 	}
 	client := installer.Client
 	if client == nil {
@@ -162,15 +162,15 @@ func (installer Installer) download(ctx context.Context, pack Pack, path string)
 	}
 	response, err := client.Do(request) // #nosec G107 -- URL is selected from Beacon's pinned runtime manifest.
 	if err != nil {
-		return nil, fmt.Errorf("download runtime pack %s: %w", pack.Name, err)
+		return nil, i18n.Errorf("runtime.errorDownloadRuntimePack", pack.Name, err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return nil, fmt.Errorf("download runtime pack %s: server returned %s", pack.Name, response.Status)
+		return nil, i18n.Errorf("runtime.errorDownloadRuntimePackServerReturned", pack.Name, response.Status)
 	}
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) // #nosec G304 -- path is the installer's private staging filename.
 	if err != nil {
-		return nil, fmt.Errorf("create %s download: %w", pack.Name, err)
+		return nil, i18n.Errorf("runtime.errorCreateDownload", pack.Name, err)
 	}
 	hash := sha256.New()
 	reader := io.Reader(response.Body)
@@ -181,7 +181,7 @@ func (installer Installer) download(ctx context.Context, pack Pack, path string)
 	syncErr := file.Sync()
 	closeErr := file.Close()
 	if err := errors.Join(copyErr, syncErr, closeErr); err != nil {
-		return nil, fmt.Errorf("save runtime pack %s: %w", pack.Name, err)
+		return nil, i18n.Errorf("runtime.errorSaveRuntimePack", pack.Name, err)
 	}
 	return hash.Sum(nil), nil
 }
@@ -194,17 +194,17 @@ func validatePack(pack Pack) error {
 		portable := strings.ReplaceAll(pack.Executable, `\`, "/")
 		clean := filepath.Clean(filepath.FromSlash(portable))
 		if clean == "." || filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) || filepath.VolumeName(clean) != "" {
-			return fmt.Errorf("runtime pack %s has unsafe executable path %q", pack.Name, pack.Executable)
+			return i18n.Errorf("runtime.errorRuntimePackHasUnsafeExecutablePath", pack.Name, pack.Executable)
 		}
 	}
 	if pack.URL == "" {
-		return fmt.Errorf("runtime pack %s has no download URL", pack.Name)
+		return i18n.Errorf("runtime.errorRuntimePackHasNoDownloadURL", pack.Name)
 	}
 	switch pack.Format {
 	case FormatZIP, FormatTarGZ, FormatFile:
 		return nil
 	default:
-		return fmt.Errorf("runtime pack %s has unsupported format %q", pack.Name, pack.Format)
+		return i18n.Errorf("runtime.errorRuntimePackHasUnsupportedFormat", pack.Name, pack.Format)
 	}
 }
 
@@ -213,7 +213,7 @@ func validatePackIdentity(pack Pack) error {
 		"name": pack.Name, "version": pack.Version, "OS": pack.OS, "architecture": pack.Arch,
 	} {
 		if value == "" || value == "." || value == ".." || strings.ContainsAny(value, `/\\:`) {
-			return fmt.Errorf("runtime pack has an invalid %s %q", label, value)
+			return i18n.Errorf("runtime.errorRuntimePackHasAnInvalid", label, value)
 		}
 	}
 	return nil
@@ -245,7 +245,7 @@ func unpack(format Format, payloadPath, destination, executable string) error {
 		}
 		return copyRuntimeFile(payloadPath, filepath.Join(destination, filepath.Base(executable)), 0o700)
 	default:
-		return fmt.Errorf("unsupported archive format %q", format)
+		return i18n.Errorf("runtime.errorUnsupportedArchiveFormat", format)
 	}
 }
 
@@ -267,7 +267,7 @@ func unpackZIP(path, destination string) error {
 			continue
 		}
 		if !entry.Mode().IsRegular() {
-			return fmt.Errorf("archive entry %q is not a regular file", entry.Name)
+			return i18n.Errorf("runtime.errorArchiveEntryIsNotARegularFile", entry.Name)
 		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 			return err
@@ -322,7 +322,7 @@ func unpackTarGZ(path, destination string) error {
 				return err
 			}
 		default:
-			return fmt.Errorf("archive entry %q has unsupported type", header.Name)
+			return i18n.Errorf("runtime.errorArchiveEntryHasUnsupportedType", header.Name)
 		}
 	}
 }
@@ -331,12 +331,12 @@ func archiveTarget(root, name string) (string, error) {
 	portable := strings.ReplaceAll(name, `\`, "/")
 	clean := filepath.Clean(filepath.FromSlash(portable))
 	if clean == "." || filepath.IsAbs(clean) {
-		return "", fmt.Errorf("archive entry %q has an unsafe path", name)
+		return "", i18n.Errorf("runtime.errorArchiveEntryHasAnUnsafePath", name)
 	}
 	target := filepath.Join(root, clean)
 	relative, err := filepath.Rel(root, target)
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("archive entry %q escapes the runtime directory", name)
+		return "", i18n.Errorf("runtime.errorArchiveEntryEscapesTheRuntimeDirectory", name)
 	}
 	return target, nil
 }

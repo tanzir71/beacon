@@ -2,8 +2,6 @@ package runtimes
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -11,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	phpfastcgi "github.com/tanzir71/beacon/internal/sites/php"
 )
 
@@ -29,17 +28,19 @@ type DatabaseRuntime interface {
 
 // AddonStatus is the current dashboard-safe state of one optional pack.
 type AddonStatus struct {
-	Name        string
-	Title       string
-	Version     string
-	Description string
-	Available   bool
-	Installed   bool
-	Running     bool
-	Busy        bool
-	Progress    int
-	Connection  string
-	Message     string
+	Name           string
+	Title          string
+	Version        string
+	Description    string
+	DescriptionKey string `json:"-"`
+	Diagnostic     error  `json:"-"`
+	Available      bool
+	Installed      bool
+	Running        bool
+	Busy           bool
+	Progress       int
+	Connection     string
+	Message        string
 }
 
 // ManagerOptions configures optional runtimes below Beacon's state directory.
@@ -73,18 +74,18 @@ type Manager struct {
 	databases       map[string]DatabaseRuntime
 	busy            map[string]bool
 	progress        map[string]int
-	messages        map[string]string
+	diagnostics     map[string]error
 	closed          bool
 }
 
 // NewManager discovers already installed packs and starts an installed PHP pack.
 func NewManager(options ManagerOptions) (*Manager, error) {
 	if options.StateDirectory == "" {
-		return nil, errors.New("create add-on manager: state directory is required")
+		return nil, i18n.Errorf("runtime.errorCreateAddOnManagerStateDirectoryIsRequired")
 	}
 	root, err := filepath.Abs(options.StateDirectory)
 	if err != nil {
-		return nil, fmt.Errorf("create add-on manager: resolve state directory: %w", err)
+		return nil, i18n.Errorf("runtime.errorCreateAddOnManagerResolveStateDirectory", err)
 	}
 	parent := options.Context
 	if parent == nil {
@@ -100,7 +101,7 @@ func NewManager(options ManagerOptions) (*Manager, error) {
 		packs: make(map[string]Pack, len(packs)), client: options.Client, output: options.Output,
 		onChange: options.OnChange, phpStarter: options.PHPStarter, databaseStarter: options.DatabaseStarter,
 		databases: make(map[string]DatabaseRuntime), busy: make(map[string]bool),
-		progress: make(map[string]int), messages: make(map[string]string),
+		progress: make(map[string]int), diagnostics: make(map[string]error),
 	}
 	if manager.output == nil {
 		manager.output = io.Discard
@@ -114,11 +115,11 @@ func NewManager(options ManagerOptions) (*Manager, error) {
 	for _, pack := range packs {
 		if err := validatePack(pack); err != nil {
 			cancel()
-			return nil, fmt.Errorf("create add-on manager: %w", err)
+			return nil, i18n.Errorf("runtime.errorCreateAddOnManager", err)
 		}
 		if _, found := manager.packs[pack.Name]; found {
 			cancel()
-			return nil, fmt.Errorf("create add-on manager: duplicate pack %q", pack.Name)
+			return nil, i18n.Errorf("runtime.errorCreateAddOnManagerDuplicatePack", pack.Name)
 		}
 		manager.packs[pack.Name] = pack
 		manager.order = append(manager.order, pack.Name)
@@ -127,10 +128,10 @@ func NewManager(options ManagerOptions) (*Manager, error) {
 		_, installed, inspectErr := InstalledExecutable(manager.runtimeRoot, pack)
 		switch {
 		case inspectErr != nil:
-			manager.messages[pack.Name] = inspectErr.Error()
+			manager.diagnostics[pack.Name] = inspectErr
 		case installed:
 			if startErr := manager.start(pack); startErr != nil {
-				manager.messages[pack.Name] = "Beacon could not start PHP: " + startErr.Error()
+				manager.diagnostics[pack.Name] = i18n.Errorf("runtime.errorCouldNotStartPHP", startErr)
 			}
 		}
 	}
@@ -146,13 +147,14 @@ func (manager *Manager) Statuses() []AddonStatus {
 		pack := manager.packs[name]
 		_, installed, err := InstalledExecutable(manager.runtimeRoot, pack)
 		status := AddonStatus{
-			Name: name, Title: addonTitle(name), Version: pack.Version, Description: addonDescription(name),
+			Name: name, Title: addonTitle(name), Version: pack.Version, Description: i18n.Text("en", addonDescriptionKey(name)), DescriptionKey: addonDescriptionKey(name),
 			Available: true, Installed: installed, Busy: manager.busy[name], Progress: manager.progress[name],
-			Message: manager.messages[name],
+			Diagnostic: manager.diagnostics[name],
 		}
 		if err != nil {
-			status.Message = err.Error()
+			status.Diagnostic = err
 		}
+		status.Message = i18n.ErrorText("en", status.Diagnostic)
 		if name == "php" {
 			status.Running = manager.php != nil
 		} else if process := manager.databases[name]; process != nil {
@@ -193,25 +195,25 @@ func (manager *Manager) beginChange(name, action string) (Pack, error) {
 	switch action {
 	case "install", "remove", "start", "stop":
 	default:
-		return Pack{}, fmt.Errorf("unknown add-on action %q", action)
+		return Pack{}, i18n.Errorf("runtime.errorUnknownAddOnAction", action)
 	}
 	manager.mu.Lock()
 	pack, found := manager.packs[name]
 	if !found {
 		manager.mu.Unlock()
-		return Pack{}, fmt.Errorf("unknown add-on %q", name)
+		return Pack{}, i18n.Errorf("runtime.errorUnknownAddOn", name)
 	}
 	if manager.closed {
 		manager.mu.Unlock()
-		return Pack{}, errors.New("add-on manager is closed")
+		return Pack{}, i18n.Errorf("runtime.errorAddOnManagerIsClosed")
 	}
 	if manager.busy[name] {
 		manager.mu.Unlock()
-		return Pack{}, fmt.Errorf("add-on %s is already changing", name)
+		return Pack{}, i18n.Errorf("runtime.errorAddOnIsAlreadyChanging", name)
 	}
 	manager.busy[name] = true
 	manager.progress[name] = 0
-	manager.messages[name] = ""
+	manager.diagnostics[name] = nil
 	manager.changes.Add(1)
 	manager.mu.Unlock()
 	return pack, nil
@@ -222,7 +224,7 @@ func (manager *Manager) runChange(ctx context.Context, name, action string, pack
 		manager.mu.Lock()
 		manager.busy[name] = false
 		if changeErr != nil {
-			manager.messages[name] = changeErr.Error()
+			manager.diagnostics[name] = changeErr
 		}
 		manager.mu.Unlock()
 		manager.notify()
@@ -298,7 +300,7 @@ func (manager *Manager) start(pack Pack) error {
 		return err
 	}
 	if !installed {
-		return fmt.Errorf("install %s before starting it", addonTitle(pack.Name))
+		return i18n.Errorf("runtime.errorInstallBeforeStartingIt", addonTitle(pack.Name))
 	}
 	manager.mu.Lock()
 	if pack.Name == "php" && manager.php != nil {
@@ -360,31 +362,31 @@ func (manager *Manager) stop(name string) error {
 
 func (manager *Manager) removeDatabaseData(name string) error {
 	if name != "mariadb" && name != "postgres" {
-		return fmt.Errorf("refuse to remove data for unknown database engine %q", name)
+		return i18n.Errorf("runtime.errorRefuseToRemoveDataForUnknownDatabaseEngine", name)
 	}
 	dataRoot := filepath.Join(manager.stateDirectory, "databases")
 	target := filepath.Join(dataRoot, name)
 	relative, err := filepath.Rel(dataRoot, target)
 	if err != nil || relative == "." || filepath.IsAbs(relative) || relative == ".." {
-		return fmt.Errorf("refuse to remove database data outside the state directory")
+		return i18n.Errorf("runtime.errorRefuseToRemoveDatabaseDataOutsideTheStateDirectory")
 	}
 	if err := os.RemoveAll(target); err != nil {
-		return fmt.Errorf("remove %s data: %w", name, err)
+		return i18n.Errorf("runtime.errorRemoveData", name, err)
 	}
 	return nil
 }
 
 func (manager *Manager) removeManagedState(name string) error {
 	if name != "php" {
-		return fmt.Errorf("refuse to remove managed state for unknown add-on %q", name)
+		return i18n.Errorf("runtime.errorRefuseToRemoveManagedStateForUnknownAddOn", name)
 	}
 	target := filepath.Join(manager.stateDirectory, name)
 	relative, err := filepath.Rel(manager.stateDirectory, target)
 	if err != nil || relative != name {
-		return fmt.Errorf("refuse to remove add-on state outside the state directory")
+		return i18n.Errorf("runtime.errorRefuseToRemoveAddOnStateOutsideTheStateDirectory")
 	}
 	if err := os.RemoveAll(target); err != nil {
-		return fmt.Errorf("remove %s state: %w", name, err)
+		return i18n.Errorf("runtime.errorRemoveState", name, err)
 	}
 	return nil
 }
@@ -423,7 +425,7 @@ func (manager *Manager) Close() error {
 	for _, process := range processes {
 		closeErrors = append(closeErrors, process.Close())
 	}
-	return errors.Join(closeErrors...)
+	return i18n.Join(closeErrors...)
 }
 
 func startPHPRuntime(ctx context.Context, executable, iniPath string, output io.Writer) (PHPRuntime, error) {
@@ -443,15 +445,15 @@ func addonTitle(name string) string {
 	}
 }
 
-func addonDescription(name string) string {
+func addonDescriptionKey(name string) string {
 	switch name {
 	case "php":
-		return "Adds the PHP files Beacon needs to run PHP apps."
+		return "runtime.descriptionPHP"
 	case "mariadb":
-		return "Optional local MariaDB server with data stored by Beacon."
+		return "runtime.descriptionMariaDB"
 	case "postgres":
-		return "Optional local PostgreSQL server with data stored by Beacon."
+		return "runtime.descriptionPostgres"
 	default:
-		return "Optional files Beacon needs to run this kind of app."
+		return "runtime.descriptionOther"
 	}
 }

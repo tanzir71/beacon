@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 const databaseStartTimeout = 20 * time.Second
@@ -26,14 +28,14 @@ type childDatabase struct {
 
 func startDatabaseRuntime(ctx context.Context, pack Pack, executable, dataDirectory string, output io.Writer) (DatabaseRuntime, error) {
 	if pack.Name != "mariadb" && pack.Name != "postgres" {
-		return nil, fmt.Errorf("unsupported database add-on %q", pack.Name)
+		return nil, i18n.Errorf("runtime.errorUnsupportedDatabaseAddOn", pack.Name)
 	}
 	if err := initializeDatabase(ctx, pack.Name, executable, dataDirectory, output); err != nil {
 		return nil, err
 	}
 	port, err := availableDatabasePort(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("reserve %s port: %w", pack.Name, err)
+		return nil, i18n.Errorf("runtime.errorReservePort", pack.Name, err)
 	}
 	arguments := databaseArguments(pack.Name, executable, dataDirectory, port)
 	command := exec.CommandContext(ctx, executable, arguments...) // #nosec G204 -- executable is from a verified pinned pack.
@@ -41,7 +43,7 @@ func startDatabaseRuntime(ctx context.Context, pack Pack, executable, dataDirect
 	command.Stderr = output
 	configureRuntimeCommand(command)
 	if err := command.Start(); err != nil {
-		return nil, fmt.Errorf("start %s: %w", addonTitle(pack.Name), err)
+		return nil, i18n.Errorf("runtime.errorStart", addonTitle(pack.Name), err)
 	}
 	process := &childDatabase{command: command, done: make(chan error, 1)}
 	if pack.Name == "mariadb" {
@@ -55,7 +57,7 @@ func startDatabaseRuntime(ctx context.Context, pack Pack, executable, dataDirect
 	}()
 	if err := waitForDatabase(ctx, process, port, databaseStartTimeout); err != nil {
 		_ = process.Close()
-		return nil, fmt.Errorf("start %s: %w", addonTitle(pack.Name), err)
+		return nil, i18n.Errorf("runtime.errorStart", addonTitle(pack.Name), err)
 	}
 	return process, nil
 }
@@ -65,7 +67,7 @@ func initializeDatabase(ctx context.Context, name, executable, dataDirectory str
 	if _, err := os.Stat(marker); err == nil {
 		return nil
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("inspect %s data: %w", addonTitle(name), err)
+		return i18n.Errorf("runtime.errorInspectData", addonTitle(name), err)
 	}
 	var initializer string
 	var arguments []string
@@ -77,20 +79,20 @@ func initializeDatabase(ctx context.Context, name, executable, dataDirectory str
 		initializer = filepath.Join(filepath.Dir(executable), "initdb.exe")
 		arguments = []string{"-D", dataDirectory, "-U", "postgres", "--auth=trust", "--encoding=UTF8", "--no-locale"}
 	default:
-		return fmt.Errorf("unsupported database add-on %q", name)
+		return i18n.Errorf("runtime.errorUnsupportedDatabaseAddOn", name)
 	}
 	if _, err := os.Stat(initializer); err != nil {
-		return fmt.Errorf("find %s initializer: %w", addonTitle(name), err)
+		return i18n.Errorf("runtime.errorFindInitializer", addonTitle(name), err)
 	}
 	command := exec.CommandContext(ctx, initializer, arguments...) // #nosec G204 -- initializer is adjacent to a verified pinned executable.
 	command.Stdout = output
 	command.Stderr = output
 	configureRuntimeCommand(command)
 	if err := command.Run(); err != nil {
-		return fmt.Errorf("initialize %s data: %w", addonTitle(name), err)
+		return i18n.Errorf("runtime.errorInitializeData", addonTitle(name), err)
 	}
 	if err := os.WriteFile(marker, []byte("managed by Beacon\n"), 0o600); err != nil {
-		return fmt.Errorf("record %s initialization: %w", addonTitle(name), err)
+		return i18n.Errorf("runtime.errorRecordInitialization", addonTitle(name), err)
 	}
 	return nil
 }
@@ -140,11 +142,11 @@ func waitForDatabase(ctx context.Context, process *childDatabase, port int, time
 		}
 		select {
 		case processErr := <-process.done:
-			return fmt.Errorf("process exited before accepting connections: %w", processErr)
+			return i18n.Errorf("runtime.errorProcessExitedBeforeAcceptingConnections", processErr)
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-deadline.C:
-			return fmt.Errorf("did not listen on %s within %s", address, timeout)
+			return i18n.Errorf("runtime.errorDidNotListenOnWithin", address, timeout)
 		case <-ticker.C:
 		}
 	}
@@ -184,7 +186,7 @@ func (process *childDatabase) Close() error {
 	}
 	if command.Process != nil {
 		if err := command.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
-			return fmt.Errorf("stop database process: %w", err)
+			return i18n.Errorf("runtime.errorStopDatabaseProcess", err)
 		}
 	}
 	select {
@@ -192,6 +194,6 @@ func (process *childDatabase) Close() error {
 		_ = exitErr // Killing the child intentionally produces a nonzero exit status.
 		return nil
 	case <-time.After(5 * time.Second):
-		return errors.New("database process did not exit within 5s")
+		return i18n.Errorf("runtime.errorDatabaseProcessDidNotExitWithin5s")
 	}
 }

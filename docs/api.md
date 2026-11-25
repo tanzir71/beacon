@@ -41,6 +41,11 @@ text. A failed trust-status read produces a warning without a verified positive
 trust claim, including when a previously used root file has disappeared. Status
 reads do not change certificates, trust or listeners.
 
+Add-on `description` and `message` text also use the selected language. Runtime
+names, versions, connection strings, state flags and progress retain their raw
+values. Internal language/error bindings are not JSON fields; legacy provider
+strings remain unchanged. Reading in another language does not queue an action.
+
 ## Mutations
 
 | Method | Path | JSON body |

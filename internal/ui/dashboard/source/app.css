@@ -104,7 +104,7 @@ kbd { color: var(--text-secondary); }
 .local-https h3, .funnel-apps-section h3 { margin-bottom: 8px; }
 .local-https p, .funnel-apps-section > p { margin-bottom: 12px; font-size: 13px; line-height: 18px; }
 .addon-card { padding: 16px; border-radius: var(--radius-card); background: var(--bg-surface); }
-.addon-card p { margin: 8px 0; font-size: 13px; }
+.addon-card p { margin: 8px 0; font-size: 13px; overflow-wrap: anywhere; }
 .addon-connection { display: block; padding: 8px; overflow-wrap: anywhere; background: var(--bg-sunken); font-size: 12px; cursor: copy; }
 .development-area { max-width: 880px; }
 .development-area > .surface + .surface { margin-top: 24px; }

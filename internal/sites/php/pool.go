@@ -3,7 +3,6 @@ package php
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -13,6 +12,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 const defaultStartTimeout = 10 * time.Second
@@ -47,7 +48,7 @@ type worker struct {
 // StartPool launches php-cgi workers and waits until each loopback socket is ready.
 func StartPool(ctx context.Context, options PoolOptions) (*Pool, error) {
 	if options.Command == nil && options.Executable == "" {
-		return nil, errors.New("start PHP pool: php-cgi executable is required")
+		return nil, i18n.Errorf("runtime.errorStartPHPPoolPhpCgiExecutableIsRequired")
 	}
 	workerCount := options.Workers
 	if workerCount <= 0 {
@@ -71,12 +72,12 @@ func StartPool(ctx context.Context, options PoolOptions) (*Pool, error) {
 		address, err := availableAddress(ctx)
 		if err != nil {
 			_ = pool.Close()
-			return nil, fmt.Errorf("reserve PHP worker address: %w", err)
+			return nil, i18n.Errorf("runtime.errorReservePHPWorkerAddress", err)
 		}
 		current, err := startWorker(ctx, options, address)
 		if err != nil {
 			_ = pool.Close()
-			return nil, fmt.Errorf("start PHP worker %d: %w", index+1, err)
+			return nil, i18n.Errorf("runtime.errorStartPHPWorker", index+1, err)
 		}
 		pool.workers = append(pool.workers, current)
 		go pool.monitor(index, current)
@@ -176,11 +177,11 @@ func waitForWorker(current *worker, timeout time.Duration) error {
 		}
 		select {
 		case <-current.done:
-			return fmt.Errorf("php-cgi exited before accepting requests: %w", current.err)
+			return i18n.Errorf("runtime.errorPhpCgiExitedBeforeAcceptingRequests", current.err)
 		default:
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("php-cgi did not listen on %s within %s", current.address, timeout)
+			return i18n.Errorf("runtime.errorPhpCgiDidNotListenOnWithin", current.address, timeout)
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
@@ -225,7 +226,7 @@ func (pool *Pool) Close() error {
 		}
 		if current.command.Process != nil {
 			if err := current.command.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
-				closeErrors = append(closeErrors, fmt.Errorf("stop PHP worker at %s: %w", current.address, err))
+				closeErrors = append(closeErrors, i18n.Errorf("runtime.errorStopPHPWorkerAt", current.address, err))
 			}
 		}
 	}
@@ -233,10 +234,10 @@ func (pool *Pool) Close() error {
 		select {
 		case <-current.done:
 		case <-time.After(5 * time.Second):
-			closeErrors = append(closeErrors, fmt.Errorf("PHP worker at %s did not exit within 5s", current.address))
+			closeErrors = append(closeErrors, i18n.Errorf("runtime.errorPHPWorkerAtDidNotExitWithin5s", current.address))
 		}
 	}
-	return errors.Join(closeErrors...)
+	return i18n.Join(closeErrors...)
 }
 
 // WorkerCount reports the configured process count.

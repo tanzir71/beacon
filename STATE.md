@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
-**Iterations completed:** 38
+**Iterations completed:** 39
 
 ## Milestone Progress
 
@@ -1824,6 +1824,67 @@
   acceptance are open. No milestone, shipped ID, release metadata or remote state
   changed. Local main commit only: no PR, Action, push, tag, release or publication.
 
+### 39: Localized Runtime Status and Integrity Diagnostics
+
+- Started clean on local main at `009f015`; full isolated Linux baseline gate
+  exited 0. The native whole-suite timing blocker remains open and was not
+  retried unchanged. All whole fixtures continued sequentially.
+- A real asynchronous manager/download/HTTP API regression failed first because
+  a busy Banglish status described PHP in English. The production adapter now
+  carries description bindings and diagnostic causes with the existing runtime
+  facts. The same fixture alternates languages during busy/terminal states,
+  retains raw version/state/hash data, performs exactly one download, excludes
+  raw downloaded content and leaves no rejected staging payload registered.
+- Added 85 `runtime.` entries for 79 existing diagnostic formats, four
+  descriptions and two error contexts. Replaced the ephemeral preparation
+  notice with a structured error; catalogs now have 815 matching keys per
+  language. Existing English defaults and printf order/argument counts remain.
+  The source-binding guard now covers runtime/PHP producers as well as prior
+  platform/discovery copy, including tagged files.
+- Manager terminal diagnostics remain errors rather than flattened strings.
+  Status retains English fallbacks, a private description key and diagnostic.
+  The UI renders on a copy of the provider's collection, excludes internal
+  metadata from JSON and preserves legacy strings, raw identifiers, connection
+  fields, installation/running/busy flags and progress. Shared source slices
+  remain unchanged across repeated English/Banglish reads.
+- WarningErrors carries live nested preparation failures through handler/UI
+  publication and preference republication, cloning the containing collections.
+  Nested runtime errors now resolve with their outer context. No state migration
+  or language-driven runtime/config write is introduced.
+- Installer/database/PHP validation, settings, process and close diagnostics use
+  structured errors and grouped causes. The final PHP session handoff resolves
+  owned Error text before gofast logs it, preserves Is/As/Unwrap, and leaves
+  foreign output/fatal classifiers intact. Pinned versions, URLs, hashes,
+  archive/path checks, process arguments, timeouts, cleanup/removal scope and
+  explicit lifecycle behavior are unchanged; no new dependency or crypto.
+- Browser verification follows mobile close/change/reopen and desktop live
+  refresh without queueing add-on actions. A realistic 64-character integrity
+  digest exposed horizontal overflow at 320px; the assertion failed before
+  adding `overflow-wrap:anywhere`. Full checksum text now wraps visibly. All
+  prior shell/domain/registration, language/theme, keyboard/focus, operator and
+  axe assertions passed. The generated CSS/demo are current; inspected image:
+  `C:\Users\tanzir\AppData\Local\Temp\kilo\beacon-runtimes39-browser\beacon-addon-diagnostics-bn320.png`.
+- Native affected races passed: command 12.494s, runtime manager/installer
+  1.458s, UI 1.836s, dashboard 2.633s, i18n 1.576s, scripts 2.202s,
+  demo 1.457s; unchanged PHP result reused Go's test cache after its earlier
+  1.565s pass. Full native lint reports 0 issues. No test meaning, assertion,
+  deadline, byte bound or package scheduling option was weakened.
+- Full final isolated Linux gate exited 0: lint 0 issues; complete race suite
+  (command 10.934s, app 4.086s, i18n 1.713s, doctor 1.275s, PHP 1.345s,
+  runtime packs 1.096s, server 12.354s, UI 1.433s, dashboard 2.811s,
+  scripts 2.450s, demo 1.129s, landing 1.209s; unchanged packages reused Go's
+  test cache); version injection; all three zero-CGO targets; optional tray;
+  shipped scan. Both strict initial UI budget tests retain their original
+  sub-100,000-byte limits. Validated tree:
+  `09d82298fa42fc19cd1ee0eaf5a47dcdf3b08fae`. Every live handle and owned
+  container state reached terminal exit 0 before the two containers/network
+  were removed. Shared cache, artifacts and unrelated containers remain.
+- ADR-038, API documentation and CONTRIBUTING record binding/ownership behavior.
+  The local download/probe evidence does not establish new production PHP/DB
+  installation or desktop/OS/field acceptance. Other inspection/config/state
+  diagnostics, native timing, human read-aloud and milestone/release gaps remain
+  open. Local main commit only: no PR, Action, push, tag, release or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1853,6 +1914,9 @@
 - HTTPS/discovery retain owned diagnostic bindings and error groups; trust facts
   require current readable evidence, and controls consume machine state rather
   than translated message text (ADR-037).
+- Runtime/PHP failures retain causes through background work and status adapters;
+  descriptions/errors render on owned UI collections, and integrity evidence
+  wraps without truncation at 320px (ADR-038).
 
 ## Open Human Work
 
@@ -1871,8 +1935,11 @@
 
 ## Next Target
 
-Continue U1/B1 application acceptance: finish remaining owned runtime/add-on
-presentation and nested inspection/config/state diagnostics. HTTPS/trust status,
+Continue U1/B1 application acceptance: finish remaining nested inspection/config/
+state diagnostics, including scanner/app inspection errors and config watcher
+errors. Runtime/add-on descriptions, asynchronous terminal failures and nested
+preparation errors now retain selected copy through real API/browser boundaries;
+integrity diagnostics wrap with complete evidence at 320px. HTTPS/trust status,
 certificate errors, discovery/recovery diagnostics and Tailscale explanations now
 retain selected copy through native/API/browser boundaries. Trust errors cannot
 claim a running listener is off or reuse stale positive trust without a readable

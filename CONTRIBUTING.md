@@ -131,6 +131,13 @@ Keep the HTTPS status Diagnostic private to Go and render its Warning only at
 the request boundary. See
 [ADR-037](docs/adr/037-localized-https-and-discovery-diagnostics.md).
 
+Optional-runtime and PHP diagnostics/descriptions use `runtime.`. Keep errors
+structured while background work completes and preserve their metadata through
+the production status adapter. Render on independently owned UI collections;
+never translate raw identifiers, connection strings, hashes or foreign output.
+Use WarningErrors for live nested failures, preserving their causes until the
+request boundary. See [ADR-038](docs/adr/038-localized-runtime-status.md).
+
 After changing `assets/favicon.svg`, run `make landing-icons` with the existing
 Playwright toolchain and Python Pillow to regenerate the 16/32/48px ICO. Normal
 `make landing` copies the checked-in icon into both publication trees and their

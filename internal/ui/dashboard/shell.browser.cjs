@@ -19,6 +19,7 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
   let registrationCalls = 0;
   let appsReads = 0;
   let localizedStatusNotice = false;
+  const addonFixtureDigest = 'a'.repeat(64);
   let sharingBackendState = 'NotInstalled';
   let currentCSRF = 'fixture-csrf';
   const operatorNonce = '1234'.repeat(16);
@@ -107,7 +108,7 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
       }
       if (url.pathname === '/_beacon/api/status') return json({ csrf_token: currentCSRF, ports: { http: 7777 }, network: { lan_ip: '192.168.1.7' }, https: localizedStatusNotice ? { warning: req.headers['accept-language']?.startsWith('bn') ? 'Fixture HTTPS-er dike nojor din.' : 'Fixture HTTPS needs attention.' } : {}, sharing: { public: [] }, warnings: localizedStatusNotice ? ['public_sharing_active: ' + (req.headers['accept-language']?.startsWith('bn') ? 'Fixture internet-e shobar jonno khola.' : 'Fixture public sharing is active.')] : [] });
       if (url.pathname === '/_beacon/api/urls') return json([{ kind: 'current', url: `http://127.0.0.1:${server.address().port}/` }, ...(localizedStatusNotice ? [{ kind: 'tailscale', state: sharingBackendState, message: sharingBackendState === 'Stopped' ? 'Fixture not installed words are diagnostic data.' : req.headers['accept-language']?.startsWith('bn') ? 'Fixture Tailscale install kora nei.' : 'Fixture Tailscale is not installed.' }] : [])]);
-      if (url.pathname === '/_beacon/api/addons') return json([{ name: 'php', title: 'PHP', available: true, installed: false }]);
+      if (url.pathname === '/_beacon/api/addons') return json([{ name: 'php', title: 'PHP', available: true, installed: false, ...(localizedStatusNotice ? { description: req.headers['accept-language']?.startsWith('bn') ? 'Fixture PHP app chalate baroti file.' : 'Fixture files for PHP apps.', message: (req.headers['accept-language']?.startsWith('bn') ? 'Fixture SHA-256 jachai meleni. ' : 'Fixture SHA-256 verification failed. ') + addonFixtureDigest } : {}) }]);
       if (url.pathname.startsWith('/_beacon/api/logs/')) return json({ status: 'crashed', logs: 'fixture command output', attempts: 5 });
       if (url.pathname.startsWith('/_beacon/api/databases/')) return json({ tables: [{ name: 'notes', columns: ['id'], rows: [[1]] }] });
       if (url.pathname === '/field-notes/') { res.end('Fixture site opened'); return; }
@@ -261,6 +262,29 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
     sharingBackendState = 'NotInstalled';
     await page.evaluate(() => refreshSharing());
     await page.locator('#sharing-close').click();
+    const beforeAddonLanguageReads = mutations.length;
+    await page.locator('#addons-toggle').click();
+    await page.locator('#addons-list').getByText('Fixture PHP app chalate baroti file.').waitFor();
+    await page.locator('#addons-list').getByText('Fixture SHA-256 jachai meleni.').waitFor();
+    assert.equal(await page.locator('#addons-panel').evaluate(node => node.scrollWidth <= node.clientWidth), true, 'a real checksum-length diagnostic must fit the 320px drawer');
+    // The mobile drawer covers the rail; close it to use global preferences.
+    await page.locator('#addons-close').click();
+    await page.locator('#language-toggle').click();
+    await page.waitForFunction(() => !document.querySelector('#language-toggle').disabled);
+    await page.locator('#addons-toggle').click();
+    await page.locator('#addons-list').getByText('Fixture files for PHP apps.').waitFor();
+    await page.locator('#addons-list').getByText('Fixture SHA-256 verification failed.').waitFor();
+    assert.equal(await page.locator('#addons-panel').evaluate(node => node.scrollWidth <= node.clientWidth), true, 'English checksum diagnostic must fit at 320px');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // At desktop size the open drawer and global language control coexist.
+    await page.locator('#language-toggle').click();
+    await page.waitForFunction(() => !document.querySelector('#language-toggle').disabled);
+    await page.locator('#addons-list').getByText('Fixture SHA-256 jachai meleni.').waitFor();
+    await page.setViewportSize({ width: 320, height: 900 });
+    assert.equal(await page.locator('#addons-panel').evaluate(node => node.scrollWidth <= node.clientWidth), true, 'refreshed Banglish diagnostic must fit at 320px');
+    if (process.env.BEACON_SCREENSHOTS) await page.screenshot({ path: path.join(process.env.BEACON_SCREENSHOTS, 'beacon-addon-diagnostics-bn320.png') });
+    assert.equal(mutations.length, beforeAddonLanguageReads, 'changing add-on language must not install, start, stop or remove anything');
+    await page.locator('#addons-close').click();
 
     await page.locator('.card-actions-toggle').first().click();
     await page.locator('.card-actions').first().getByRole('button', { name: 'Folder khulun', exact: true }).waitFor();
