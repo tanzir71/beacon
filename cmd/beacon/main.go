@@ -48,16 +48,13 @@ const usage = `Blackout Beacon connects people, messages and sites.
 
 Usage:
   beacon sites list|add|remove|rescan     manage local sites
+  beacon sites logs|restart|open SLUG     inspect, restart or open a local site
   beacon people list|identity            inspect discovered people and your identity
   beacon messages list|send              read and send encrypted messages
   beacon network status                  inspect application services and network
   beacon serve                         run in the foreground
   beacon status                        print live state and apps as JSON
   beacon open                          open the dashboard
-  beacon apps                          list discovered apps
-  beacon add PATH                      register an app folder without moving it
-  beacon logs SLUG [-f]                print or follow one command app's logs
-  beacon restart SLUG                  restart one command app
   beacon autostart enable|disable|status
   beacon trust install|uninstall|status
   beacon firewall allow                allow private-network access on Windows

@@ -17,13 +17,18 @@ import (
 
 func TestUsageExposesTheHandoverCLIShape(t *testing.T) {
 	for _, command := range []string{
-		"beacon serve", "beacon status", "beacon open", "beacon apps",
-		"beacon add", "beacon logs", "beacon restart", "beacon autostart",
+		"beacon sites", "beacon people", "beacon messages", "beacon network",
+		"beacon serve", "beacon status", "beacon open", "beacon autostart",
 		"beacon trust", "beacon firewall", "beacon tailscale", "beacon runtime",
 		"beacon config", "beacon doctor", "beacon version",
 	} {
 		if !strings.Contains(usage, command) {
 			t.Errorf("help omits %q", command)
+		}
+	}
+	for _, alias := range []string{"beacon apps", "beacon add PATH", "beacon logs SLUG", "beacon restart SLUG"} {
+		if strings.Contains(usage, alias) {
+			t.Errorf("primary help still presents a site action outside its area: %s", alias)
 		}
 	}
 }

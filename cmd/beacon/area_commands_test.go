@@ -224,6 +224,11 @@ func TestAreaFailuresDoNotReportSuccess(t *testing.T) {
 		{"empty acceptance", "messages", ``, []string{"send", "--to", areaTestPeer, "--body", "hello"}, 202, 200, "token"},
 		{"wrong acceptance status", "messages", `{"status":"queued"}`, []string{"send", "--to", areaTestPeer, "--body", "hello"}, 200, 200, "token"},
 		{"rescan unavailable", "sites", "offline", []string{"rescan"}, 503, 200, "token"},
+		{"restart forbidden", "sites", "forbidden", []string{"restart", "notes"}, 403, 200, "token"},
+		{"restart unavailable", "sites", "offline", []string{"restart", "notes"}, 503, 200, "token"},
+		{"logs unavailable", "sites", "offline", []string{"logs", "notes"}, 503, 200, "token"},
+		{"logs absent", "sites", "null", []string{"logs", "notes"}, 200, 200, "token"},
+		{"logs invalid snapshot", "sites", `{}`, []string{"logs", "notes"}, 200, 200, "token"},
 		{"bad live JSON", "sites", `<html>not API</html>`, []string{"list"}, 200, 200, "token"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -383,7 +388,7 @@ func TestAreaHelp(t *testing.T) {
 		if code := areaCommand(area, []string{"--help"}, &out, &diagnostic); code != 0 || diagnostic.Len() != 0 {
 			t.Fatalf("%s help exit=%d stderr=%s", area, code, &diagnostic)
 		}
-		for _, command := range []string{"sites list", "sites add", "sites remove", "sites rescan", "people list|identity", "messages list --peer HEX", "messages send --to HEX --body TEXT", "network status", "--state", "--config"} {
+		for _, command := range []string{"sites list", "sites add", "sites remove", "sites rescan", "sites logs SLUG", "sites restart SLUG", "sites open SLUG", "people list|identity", "messages list --peer HEX", "messages send --to HEX --body TEXT", "network status", "--state", "--config"} {
 			if !strings.Contains(out.String(), command) {
 				t.Errorf("help missing %q", command)
 			}

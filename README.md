@@ -51,10 +51,13 @@ Do not weaken checks to get a passing build.
 
 The development entry point is `go run ./cmd/beacon`. First run asks for a
 display name; adding a site folder is optional. Implemented area commands include
-`beacon sites add|remove|list|rescan`, `beacon people list|identity`,
+`beacon sites add|remove|list|rescan|logs|restart|open`, `beacon people list|identity`,
 `beacon messages list|send` and `beacon network status`; use each area's `--help`
 for its arguments. Global status, doctor and version commands remain available.
-The remaining handover commands, including bundle integration, are unfinished.
+Site logs return a stored JSON snapshot. Restart acknowledges the request;
+open uses a recorded ready local address, including a confirmed separate port
+when required. The remaining handover commands, including bundle integration,
+are unfinished.
 The bilingual website is a development preview, not a claim that
 planned messaging or off-grid features have shipped. `make landing` regenerates
 the root, English and Banglish Pages entrypoints from one template and local

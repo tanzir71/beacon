@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 13
+**Iterations completed:** 14
 
 ## Milestone Progress
 
@@ -584,6 +584,43 @@
   operator authorization and stored delivery evidence. No milestone was marked
   complete, and there was no push, tag, release or GitHub Actions run.
 
+### 14: Working Site Actions In The Area CLI
+
+- Re-read STATE and the U1/CLI requirements. Worktree was clean at `5dfddfa`;
+  the preceding goal turn was progress. The full isolated Linux baseline gate
+  exited 0 before implementation. Historical native timing acceptance stays open.
+- Added failing area-CLI regressions first (missing opener dispatch), then
+  implemented `sites logs SLUG`, `sites restart SLUG` and `sites open SLUG`.
+  Logs return the actual command snapshot; restart reports only acknowledgment
+  of the request, never invented readiness. Existing CSRF/Origin checks apply.
+- Open validates the requested slug, matching metadata identity, ready status
+  and canonical local site path. A further failing real separate-origin test
+  required using a confirmed child port for sites with absolute paths. The
+  chosen origin must match the recorded loopback host and child port, with no
+  credentials, query, fragment, external authority or substitution of Home.
+  Operator capabilities are not put into site navigation URLs.
+- Primary help now presents site actions under Sites. Earlier root aliases
+  retain their behavior for local compatibility but are not the primary help.
+  The full CLI criterion stays open: invite/accept, reach/paths/lighthouse/drill
+  and complete bundle workflows are still unfinished, not represented by stubs.
+- Hardened the shared bounded local API reader: null, trailing JSON values and
+  responses above 4 MiB fail explicitly. An initial valid prefix can no longer
+  turn an oversized/ambiguous response into a stored fact or browser action.
+- Tests cover real dashboard restart/CSRF callbacks, log snapshots, missing and
+  unavailable sites, slug rejection before state I/O, launcher failure, unsafe
+  metadata and child origins, a real Runtime serving the opened static site,
+  static-site logs/restart refusal, and a real separate-origin site response.
+  Focused native race checks passed, ending at 6.677s; no full native retry or
+  claim that the historical timing blocker is resolved.
+- Initial full Linux lint found a backslash fixture spelling false positive
+  and an HTTP test request without context. Corrected the fixture component and
+  added a bounded request context, keeping all rules and assertions enabled.
+  Final full isolated Linux gate exited 0: format, full lint, all race tests
+  (CLI 9.927s), version injection, three zero-CGO targets, optional tray and
+  shipped-file scan. All suites ran sequentially. README lists the new commands.
+- No dependencies, site files, OS trust/firewall registrations, remote source,
+  GitHub Actions, pushes, tags, milestone claims or releases changed.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -608,8 +645,9 @@
 
 ## Next Target
 
-Complete remaining U1 CLI organization and user-visible manifest diagnostics;
-the latter still refer to the earlier product in scanner/router error paths.
+Complete the user-visible manifest diagnostics; scanner/router error paths
+still refer to the earlier product. Remaining CLI workflows need their actual
+services before the whole CLI criterion can be ticked.
 Then finish B0 and B1 acceptance in ladder order. Keep the native timing blocker
 open until its exit evidence is supplied; run whole suites sequentially.
 Production event sync, internet multipath, guest identities, bundle integration

@@ -8,14 +8,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/tanzir71/beacon/internal/platform/config"
+	"github.com/tanzir71/beacon/internal/platform/launch"
+	"github.com/tanzir71/beacon/internal/sites/scanner"
+	"github.com/tanzir71/beacon/internal/sites/supervisor"
 )
 
 const areaUsage = `Use:
@@ -23,12 +28,17 @@ const areaUsage = `Use:
   beacon sites add FOLDER [--config PATH]
   beacon sites remove FOLDER [--config PATH]
   beacon sites rescan [--state PATH]
+  beacon sites logs SLUG [--state PATH]
+  beacon sites restart SLUG [--state PATH]
+  beacon sites open SLUG [--state PATH]
   beacon people list|identity [--state PATH]
   beacon messages list --peer HEX [--state PATH]
   beacon messages send --to HEX --body TEXT [--state PATH]
   beacon network status [--state PATH]
 
-Output is JSON. HEX is a 64-character public key. --state and --config
+Output is JSON. Logs are the stored command-site snapshot. A restart response
+acknowledges the request, not readiness; open requires a currently ready site.
+HEX is a 64-character public key. --state and --config
 default to Beacon's per-user paths. Options may precede or follow the command.
 Site add/remove only change configuration references, never site files; use
 sites rescan to refresh the running server. Remove takes a folder, not a slug,
@@ -39,6 +49,10 @@ Use --help for this help. No server discovery or port scanning is performed.
 
 // areaCommand is the dispatcher for the four full-app CLI areas.
 func areaCommand(area string, arguments []string, stdout, stderr io.Writer) int {
+	return areaCommandWithOpener(area, arguments, stdout, stderr, launch.OpenURL)
+}
+
+func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Writer, openURL func(string) error) int {
 	fail := func(code int, err error) int {
 		if strings.Contains(err.Error(), "HTTP 503") {
 			err = fmt.Errorf("unavailable: %w", err)
@@ -102,6 +116,8 @@ func areaCommand(area string, arguments []string, stdout, stderr io.Writer) int 
 	switch command {
 	case "sites add", "sites remove":
 		wantArgs = 2
+	case "sites logs", "sites restart", "sites open":
+		wantArgs = 2
 	case "messages list":
 		allowed["--peer"] = true
 	case "messages send":
@@ -112,6 +128,12 @@ func areaCommand(area string, arguments []string, stdout, stderr io.Writer) int 
 	}
 	if len(positional) != wantArgs {
 		return fail(2, fmt.Errorf("invalid arguments for %s; use --help", command))
+	}
+	if command == "sites logs" || command == "sites restart" || command == "sites open" {
+		slug := positional[1]
+		if slug == "" || len(slug) > 512 || scanner.Slug(slug) != slug {
+			return fail(2, errors.New("choose the site's lowercase URL slug from sites list"))
+		}
 	}
 	for key := range options {
 		if !allowed[key] {
@@ -146,6 +168,30 @@ func areaCommand(area string, arguments []string, stdout, stderr io.Writer) int 
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			switch command {
+			case "sites logs":
+				var snapshot supervisor.Snapshot
+				err = api.get(ctx, "/_beacon/api/logs/"+positional[1], &snapshot)
+				if err == nil && snapshot.Status == "" {
+					err = errors.New("the running Beacon server did not provide a command-site log snapshot")
+				}
+				result = snapshot
+			case "sites restart":
+				err = api.post(ctx, "/_beacon/api/apps/"+positional[1]+"/restart", struct{}{})
+				result = map[string]any{"slug": positional[1], "restart_requested": true}
+			case "sites open":
+				var site cliApp
+				slug := positional[1]
+				err = api.get(ctx, "/_beacon/api/apps/"+slug, &site)
+				if err == nil {
+					var address string
+					address, err = readyLocalSiteAddress(expectedRootURL, slug, site)
+					if err == nil && openURL == nil {
+						err = errors.New("the browser launcher is unavailable")
+					} else if err == nil {
+						err = openURL(address)
+					}
+					result = map[string]any{"slug": slug, "url": address, "opened": true}
+				}
 			case "sites rescan":
 				err = api.post(ctx, "/_beacon/api/rescan", struct{}{})
 				result = map[string]bool{"rescanned": true}
@@ -203,6 +249,28 @@ func areaCommand(area string, arguments []string, stdout, stderr io.Writer) int 
 		return fail(1, err)
 	}
 	return 0
+}
+
+// Separate-origin sites need their confirmed child port for absolute paths.
+// Only the recorded loopback host and port are accepted; no credentials, query,
+// fragment, external authority or unverified status can enter browser navigation.
+func readyLocalSiteAddress(root, slug string, site cliApp) (string, error) {
+	invalid := errors.New("the site does not have a verified ready local address")
+	if site.Slug != slug || site.Status != "ready" || site.URLs.Path != "/"+slug+"/" {
+		return "", invalid
+	}
+	if !site.PrefersOwnPort {
+		return root + site.URLs.Path, nil
+	}
+	parent, err := url.Parse(root)
+	if err != nil || site.Port < 1 || site.Port > 65535 {
+		return "", invalid
+	}
+	own := url.URL{Scheme: parent.Scheme, Host: net.JoinHostPort(parent.Hostname(), strconv.Itoa(site.Port)), Path: "/"}
+	if own.Host == parent.Host || site.URLs.Own != own.String() {
+		return "", invalid
+	}
+	return own.String(), nil
 }
 
 func areaMessageResponse(api *localAPI, request *http.Request) (json.RawMessage, error) {

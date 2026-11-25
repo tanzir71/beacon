@@ -88,7 +88,14 @@ func (api *localAPI) get(ctx context.Context, path string, result any) error {
 	if response.StatusCode != http.StatusOK {
 		return responseError(response)
 	}
-	if err := json.NewDecoder(io.LimitReader(response.Body, maximumCLIResponse)).Decode(result); err != nil {
+	body, err := io.ReadAll(io.LimitReader(response.Body, maximumCLIResponse+1))
+	if err != nil {
+		return fmt.Errorf("read Beacon response: %w", err)
+	}
+	if len(body) > maximumCLIResponse || !json.Valid(body) || bytes.Equal(bytes.TrimSpace(body), []byte("null")) {
+		return errors.New("invalid or oversized Beacon response; expected one JSON value within 4 MiB")
+	}
+	if err := json.Unmarshal(body, result); err != nil {
 		return fmt.Errorf("decode Beacon response: %w", err)
 	}
 	return nil
@@ -181,11 +188,13 @@ func openCommand(arguments []string, _ io.Writer, stderr io.Writer) int {
 }
 
 type cliApp struct {
-	Slug   string `json:"slug"`
-	Name   string `json:"name"`
-	Type   string `json:"type"`
-	Status string `json:"status"`
-	URLs   struct {
+	Slug           string `json:"slug"`
+	Name           string `json:"name"`
+	Type           string `json:"type"`
+	Status         string `json:"status"`
+	Port           int    `json:"port"`
+	PrefersOwnPort bool   `json:"prefers_own_port"`
+	URLs           struct {
 		Path string `json:"path"`
 		Own  string `json:"own"`
 	} `json:"urls"`
