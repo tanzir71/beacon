@@ -62,7 +62,10 @@ main { margin-left: 240px; padding: 32px 40px 64px; max-width: 1680px; }
 .reach-status h2 { margin-bottom: 4px; }
 .reach-status p { font-size: 13px; line-height: 18px; }
 .idle-glyph { font-size: 36px; line-height: 40px; color: var(--text-secondary); }
-.home-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); align-items: start; gap: 24px; }
+.home-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 24px; }
+.home-sidebar { display: grid; gap: 24px; }
+.home-site.home-peer { grid-template-columns: 36px minmax(0, 1fr) auto; }
+.peer-mark { width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--radius-control); background: var(--bg-selected); font-size: 13px; }
 .home-actions, .section-controls, .local-https-actions, .addon-actions, .dialog-actions, .funnel-app-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .home-actions { margin-top: 20px; }
 .home-site { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 16px 0; }

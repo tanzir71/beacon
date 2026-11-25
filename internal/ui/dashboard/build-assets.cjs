@@ -7,7 +7,7 @@ const { minify } = require(process.env.BEACON_TERSER || 'terser');
   const source = await fs.readFile(path.join(__dirname, 'source/app.js'), 'utf8');
   const script = await minify(source, {
     compress: { defaults: true, join_vars: false, toplevel: false, passes: 2 },
-    mangle: { reserved: ['item', 'ownURL', 'status'] },
+    mangle: { toplevel: true, reserved: ['EN', 'BN', 'apps', 'sendingMessage', 'item', 'ownURL', 'status', 'warningDismiss', 'dismissedWarningText'] },
     keep_fnames: true,
     format: { beautify: true, width: 1e6, indent_level: 0, quote_style: 1, semicolons: false },
   });

@@ -57,7 +57,7 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
       if (url.pathname === '/_beacon/api/people') {
         peopleReads++;
         if (!domainAvailable) { res.writeHead(503); res.end('People unavailable'); return; }
-        return json(people);
+        return json({ ...people, discovery_available: true, observed_at: Math.floor(Date.now() / 1000) });
       }
       if (url.pathname === '/_beacon/api/messages' && req.method === 'GET') {
         messageReads++;
@@ -365,10 +365,11 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
       }
       }
     }
-    await page.locator('nav a[href="#home"]').click();
+    await page.locator('nav a[href="#sites"]').click();
     const inactiveReads = [peopleReads, messageReads];
     await page.waitForTimeout(2300);
     assert.deepEqual([peopleReads, messageReads], inactiveReads, 'inactive domain panels must not poll');
+    await page.locator('nav a[href="#home"]').click();
     await page.locator('#area-home [data-add-folder]').click();
     await page.locator('#folder-path').fill('');
     await page.keyboard.press('Enter');

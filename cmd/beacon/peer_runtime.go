@@ -89,7 +89,7 @@ func (runtime *peerRuntime) people(context.Context) (dashboard.PeopleSnapshot, e
 		people = append(people, dashboard.Person{ID: "legacy:" + peer.Address + ":" + peer.ID, Name: peer.Name, LastSeen: peer.LastSeen.Unix(), Transport: "legacy-udp", Legacy: true})
 	}
 	return dashboard.PeopleSnapshot{
-		People: people, Available: true,
+		People: people, Available: true, DiscoveryAvailable: runtime.links.Ready(),
 		Identity: dashboard.IdentityInfo{PublicKey: runtime.identity.NostrPublicKey().Hex(), PeerID: runtime.identity.PeerID().String(), Name: name},
 	}, nil
 }

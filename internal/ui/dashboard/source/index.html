@@ -51,12 +51,20 @@
     <section id="area-home" aria-labelledby="page-title">
       <div class="reach-status"><span class="idle-glyph" aria-hidden="true">◌</span><div><h2 data-i18n="reachUnknown">Reach is not measured</h2><p data-i18n="reachExplanation">No reach measurement is available in this view.</p></div></div>
       <div class="home-layout">
+        <section id="home-network" class="surface" aria-labelledby="network-title">
+          <div class="section-heading"><h2 id="network-title" data-i18n="thisNetwork">On this network</h2><span id="home-peer-count" class="count-pill" aria-live="polite"></span></div>
+          <p id="home-network-state" aria-live="polite" data-i18n="loading">Loading...</p>
+          <div id="home-network-peers" aria-live="polite" aria-busy="true"></div>
+          <p id="home-legacy" hidden><a href="#people" data-i18n="legacyPeer">Legacy observations</a></p>
+        </section>
+        <div class="home-sidebar">
         <section class="home-computer surface" aria-labelledby="computer-title">
           <div class="section-heading"><h2 id="computer-title" data-i18n="computer">On this computer</h2><span id="home-count" class="count-pill" aria-live="polite"></span></div>
           <div id="home-sites" aria-live="polite" aria-busy="true"><p data-i18n="loadingSites">Loading local sites...</p></div>
           <div class="home-actions"><button type="button" class="primary-button" data-add-folder data-i18n="addFolder">Add a folder</button><a href="#sites" class="mini-button" data-i18n="manageSites">Manage sites</a></div>
         </section>
-        <section class="home-future surface" aria-labelledby="beyond-title"><p class="eyebrow" data-i18n="notAvailable">Not available yet</p><h2 id="beyond-title" data-i18n="beyond">Beyond this computer</h2><p data-i18n="beyondExplanation">Remote sites are not available yet.</p><a class="mini-button" href="#network" data-i18n="viewNetwork">View network development status</a></section>
+        <section class="home-future surface" aria-labelledby="beyond-title"><p class="eyebrow" data-i18n="notAvailable">Not available yet</p><h2 id="beyond-title" data-i18n="beyond">Other networks</h2><p data-i18n="beyondExplanation">Remote sites and other networks are not available yet.</p><a class="mini-button" href="#network" data-i18n="viewNetwork">View network development status</a></section>
+        </div>
       </div>
     </section>
 

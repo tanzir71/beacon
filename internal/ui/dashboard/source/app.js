@@ -33,14 +33,17 @@ const EN = {
   themeDark: 'Theme: night',
   themeLight: 'Theme: day',
   computer: 'On this computer',
+  thisNetwork: 'On this network',
+  networkEmpty: 'No authenticated LAN peers confirmed in the last minute.',
+  discoveryUnavailable: 'Network discovery is off or unavailable.',
   loadingSites: 'Loading local sites...',
   addFolder: 'Add a folder',
   manageSites: 'Manage sites',
   reachUnknown: 'Reach is not measured',
   reachExplanation: 'No reach measurement here. Open People for discovery facts; local sites work independently.',
   notAvailable: 'Not available yet',
-  beyond: 'Beyond this computer',
-  beyondExplanation: 'Open People or Messages for available services. Remote sites are unavailable. Local addresses do not prove reach.',
+  beyond: 'Other networks',
+  beyondExplanation: 'Remote sites and other networks are not available yet.',
   viewNetwork: 'View network development status',
   sitesIntro: 'Your local sites and their hosting controls.',
   noSites: 'No local sites added',
@@ -122,14 +125,17 @@ const BN = {
   themeDark: 'Theme: raat',
   themeLight: 'Theme: din',
   computer: 'Ei computer-e',
+  thisNetwork: 'Ei network-e',
+  networkEmpty: 'Shesh ek minute-e jachai kora LAN peer nei.',
+  discoveryUnavailable: 'Network-e khoja bondho ba ekhon kaj korche na.',
   loadingSites: 'Local site load hocche...',
   addFolder: 'Folder jog korun',
   manageSites: 'Site manage korun',
   reachUnknown: 'Reach mapa hocche na',
   reachExplanation: 'Ekhane reach mapa hoy na. Discovery People-e dekhun. Local site alada kaj kore.',
   notAvailable: 'Ekhono pawa jay na',
-  beyond: 'Ei computer-er baire',
-  beyondExplanation: 'Service dekhte People ba Messages khulun. Remote site nei. Local address reach-er proman noy.',
+  beyond: 'Onno network',
+  beyondExplanation: 'Remote site ar onno network ekhono pawa jay na.',
   viewNetwork: 'Network-er development obostha dekhun',
   sitesIntro: 'Apnar local site ebong hosting control.',
   noSites: 'Kono local site jog kora hoyni',
@@ -1294,6 +1300,69 @@ let peopleRenderKey = '';
 
 let peopleFailed = false;
 
+let peopleRequestedAt = 0;
+
+let homeExpiryTimer = 0;
+
+let homeRenderKey = '';
+
+function homePeerAge(person) {
+  const observed = peopleSnapshot?.observed_at;
+  if (!person || !Number.isSafeInteger(observed) || observed <= 0 || !Number.isSafeInteger(person.last_seen) || person.last_seen <= 0 || person.last_seen > observed + 5) return Infinity;
+  return Math.max(0, observed - person.last_seen) + (performance.now() - peopleRequestedAt) / 1000;
+}
+
+function isHomePeer(person) {
+  return !!person && !peopleFailed && peopleSnapshot?.discovery_available === true && !person.legacy && person.reachable === true && person.transport === 'LAN' && /^[a-f0-9]{64}$/i.test(person.id) && person.id !== peopleSnapshot.identity?.public_key && typeof person.peer_id === 'string' && person.peer_id.length > 0 && homePeerAge(person) < 60;
+}
+
+function renderHomeNetwork() {
+  window.clearTimeout(homeExpiryTimer);
+  if (activeArea !== 'home') return;
+  const target = document.querySelector('#home-network-peers');
+  const ready = !peopleFailed && peopleSnapshot?.discovery_available === true;
+  const peers = ready ? peopleSnapshot.people.filter(isHomePeer) : [];
+  const expiring = ready ? peopleSnapshot.people.filter(person => isHomePeer(person) || person?.legacy && homePeerAge(person) < 60) : [];
+  const legacy = expiring.some(person => person.legacy);
+  const state = peopleFailed || (!peopleSnapshot ? 'loading' : !ready ? 'discoveryUnavailable' : peers.length ? 'peopleLoaded' : 'networkEmpty');
+  const signature = JSON.stringify([language, state, peers, legacy]);
+  if (signature !== homeRenderKey) {
+    homeRenderKey = signature;
+    const focused = target.contains(document.activeElement) ? document.activeElement.closest('[data-peer]')?.dataset.peer : null;
+    document.querySelector('#home-network-state').textContent = text(state);
+    document.querySelector('#home-peer-count').textContent = ready ? `${peers.length} ${text('people')}` : '';
+    document.querySelector('#home-legacy').hidden = !legacy;
+    target.setAttribute('aria-busy', String(!peopleSnapshot && !peopleFailed));
+    target.replaceChildren(...peers.map(person => {
+      const row = document.createElement('article');
+      row.className = 'home-site home-peer';
+      row.dataset.peer = person.id;
+      const mark = document.createElement('span');
+      mark.className = 'peer-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = String(person.name || person.id).trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+      const details = document.createElement('div');
+      const name = document.createElement('h3');
+      name.textContent = person.name || person.id;
+      const evidence = document.createElement('p');
+      evidence.textContent = `${text('lan')} · ${text('lastSeen')}: ${timestamp(person.last_seen)}`;
+      details.append(name, evidence);
+      const button = actionButton(text('messageContact'), 'home-message');
+      button.className = 'mini-button';
+      button.setAttribute('aria-label', `${text('messageContact')} ${person.name || person.id}`);
+      button.addEventListener('click', () => {
+        if (!isHomePeer(person)) { renderHomeNetwork(); return; }
+        chooseConversation(person.id);
+        location.hash = 'messages';
+      });
+      row.append(mark, details, button);
+      return row;
+    }));
+    if (focused) [...target.children].find(row => row.dataset.peer === focused)?.querySelector('button').focus({preventScroll:true});
+  }
+  if (expiring.length && !document.hidden) homeExpiryTimer = window.setTimeout(renderHomeNetwork, Math.max(1, Math.min(...expiring.map(person => 60 - homePeerAge(person))) * 1000));
+}
+
 let selectedPeer = '';
 
 let conversationFailed = false;
@@ -1324,7 +1393,8 @@ function timestamp(seconds) {
 }
 
 function renderPeople() {
-  const signature = JSON.stringify([ language, peopleSnapshot, peopleFailed ]);
+  renderHomeNetwork();
+  const signature = JSON.stringify([ language, peopleSnapshot?.people, peopleSnapshot?.identity, peopleFailed ]);
   if (signature === peopleRenderKey) return;
   peopleRenderKey = signature;
   document.querySelector('#people-state').textContent = text(peopleFailed || (!peopleSnapshot ? 'loading' : peopleSnapshot.people.length ? 'peopleLoaded' : 'peopleEmpty'));
@@ -1394,14 +1464,18 @@ async function pollDomain() {
   window.clearTimeout(domainTimer);
   domainController?.abort();
   const version = ++domainVersion;
-  if (document.hidden || ![ 'people', 'messages' ].includes(activeArea) || activeArea === 'messages' && !selectedPeer) return;
+  window.clearTimeout(homeExpiryTimer);
+  renderHomeNetwork();
+  if (document.hidden || ![ 'home', 'people', 'messages' ].includes(activeArea) || activeArea === 'messages' && !selectedPeer) return;
   const area = activeArea;
+  const peopleArea = area !== 'messages';
   const peer = selectedPeer;
   const controller = new AbortController;
   domainController = controller;
   const timeout = window.setTimeout(() => controller.abort(), 8e3);
+  const requestedAt = performance.now();
   try {
-    const path = area === 'people' ? '/_beacon/api/people' : `/_beacon/api/messages?peer=${encodeURIComponent(peer)}`;
+    const path = peopleArea ? '/_beacon/api/people' : `/_beacon/api/messages?peer=${encodeURIComponent(peer)}`;
     const response = await apiFetch(path, {
       signal: controller.signal,
       cache: 'no-store'
@@ -1409,10 +1483,11 @@ async function pollDomain() {
     if (!response.ok) throw new Error(response.status === 403 ? 'privateUnavailable' : 'unavailable');
     const data = await response.json();
     if (version !== domainVersion) return;
-    if (area === 'people') {
-      if (!data.available || !Array.isArray(data.people)) throw new Error('unavailable');
+    if (peopleArea) {
+      if (!data.available || !Array.isArray(data.people) || !data.people.every(person => person && typeof person.id === 'string') || typeof data.discovery_available !== 'boolean' || !Number.isSafeInteger(data.observed_at) || data.observed_at <= 0) throw new Error('unavailable');
       peopleSnapshot = data;
-      peopleFailed = false;
+      peopleRequestedAt = requestedAt;
+      peopleFailed = data.discovery_available ? false : 'discoveryUnavailable';
     } else {
       if (!Array.isArray(data.messages)) throw new Error('unavailable');
       conversations.set(peer, data.messages);
@@ -1420,12 +1495,12 @@ async function pollDomain() {
     }
   } catch (error) {
     if (version !== domainVersion) return;
-    if (area === 'people') peopleFailed = error.message === 'privateUnavailable' ? error.message : 'peopleFailed';
+    if (peopleArea) peopleFailed = error.message === 'privateUnavailable' ? error.message : 'peopleFailed';
     else conversationFailed = error.message === 'privateUnavailable' ? error.message : 'messagesFailed';
   } finally {
     window.clearTimeout(timeout);
     if (version === domainVersion) {
-      if (area === 'people') renderPeople(); else renderMessages();
+      if (peopleArea) renderPeople(); else renderMessages();
       domainTimer = window.setTimeout(pollDomain, 2e3);
     }
   }

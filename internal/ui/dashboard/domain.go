@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // Person contains only facts supplied by the links/address-book owner.
@@ -27,10 +28,15 @@ type IdentityInfo struct {
 }
 
 // PeopleSnapshot distinguishes an available empty list from an absent service.
+// DiscoveryAvailable reports Links separately so an offline installation keeps
+// its public identity. The HTTP boundary stamps ObservedAt in server Unix seconds;
+// clients combine that clock with their own elapsed request time for freshness.
 type PeopleSnapshot struct {
-	People    []Person     `json:"people"`
-	Identity  IdentityInfo `json:"identity"`
-	Available bool         `json:"available"`
+	People             []Person     `json:"people"`
+	Identity           IdentityInfo `json:"identity"`
+	Available          bool         `json:"available"`
+	DiscoveryAvailable bool         `json:"discovery_available"`
+	ObservedAt         int64        `json:"observed_at"`
 }
 
 // Message is a stored event and its stored delivery evidence. Times are Unix seconds.
@@ -129,6 +135,7 @@ func (dashboard *handler) serveDomain(response http.ResponseWriter, request *htt
 		if snapshot.People == nil {
 			snapshot.People = []Person{}
 		}
+		snapshot.ObservedAt = time.Now().Unix()
 		dashboard.serveJSON(response, request, snapshot)
 		return
 	}

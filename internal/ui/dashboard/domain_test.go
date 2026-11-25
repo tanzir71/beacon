@@ -8,7 +8,27 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestPeopleAPIReportsDiscoveryAvailabilityAndServerObservation(t *testing.T) {
+	h, err := NewWithOptions(nil, Options{People: func(context.Context) (PeopleSnapshot, error) {
+		return PeopleSnapshot{Available: true, DiscoveryAvailable: false, ObservedAt: 1, Identity: IdentityInfo{PublicKey: "own"}}, nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := time.Now().Unix()
+	r := httptest.NewRecorder()
+	h.ServeHTTP(r, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "http://beacon.test/_beacon/api/people", nil))
+	var snapshot PeopleSnapshot
+	if err := json.Unmarshal(r.Body.Bytes(), &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if r.Code != http.StatusOK || !snapshot.Available || snapshot.DiscoveryAvailable || snapshot.Identity.PublicKey != "own" || snapshot.ObservedAt < before || snapshot.ObservedAt > time.Now().Unix() {
+		t.Fatalf("incorrect discovery/clock facts: %d %+v", r.Code, snapshot)
+	}
+}
 
 func TestDomainAPIsAreExplicitlyUnavailableWithoutCallbacks(t *testing.T) {
 	t.Parallel()

@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 26
+**Iterations completed:** 27
 
 ## Milestone Progress
 
@@ -24,7 +24,7 @@
 - [x] `cmd/beacon` starts one `internal/app` supervisor with four equal services: sites, links, events, ui.
 - [x] First run asks for a display name and creates the identity key; adding a site is optional.
 - [x] One configuration has sites, people, messages, network and safety sections; one state directory and HTTP port.
-- [x] One left-rail shell: Reachable now Home with On this computer; hosting controls under Sites; no launchpad.
+- [x] One left-rail shell: Reachable now Home with On this computer and fresh On this network evidence; hosting controls under Sites; no launchpad.
 - [ ] The CLI is organised by sites, people, messages, network, bundle and global commands.
 - [x] One behavior-preserving commit moves reused code into the layout in section 7.3; gate green before and after.
 - [x] Product-controlled shipped strings, generated output, environment variables and owned state use Beacon identifiers; history and unchanged user inputs remain distinct from product copy.
@@ -1147,6 +1147,60 @@
   remaining CLI/backend flows and later acceptance remain open. Product metadata
   stays null; no Action, push, product tag, release or host OS integration ran.
 
+### 27: Fresh Home Network Evidence And Real Browser Delivery
+
+- Prior goal turn made authoritative progress in 1a2d482. Re-read STATE and
+  checked the clean checkout; a fresh full isolated Linux baseline gate passed.
+  API/root/identity checks failed before implementation. No milestone is closed.
+- Added the Home On this network group before the On this computer sidebar,
+  following the reference. Cards require authenticated, connected non-self LAN
+  evidence younger than sixty seconds. Stale, disconnected, non-LAN, malformed,
+  excessively future-dated and unsigned legacy observations cannot become
+  reachable cards. Fresh legacy observations get a separate People link.
+- The people API now reports discovery availability separately from local
+  identity availability and stamps an observation time at the HTTP boundary.
+  Clients calculate age from the server clock plus monotonic time since request
+  start, conservatively including latency. An independent timer expires cached
+  cards while a refresh stalls, before its unchanged eight-second timeout.
+  Errors/off/private-access refusal withdraw cached reach claims explicitly.
+- Home/People share the existing visible-area poller; Messages reads only the
+  selected conversation. Hidden/inactive areas stop polling. Timestamp-only
+  snapshots preserve People rows; Home restores action focus on peer updates
+  and rechecks freshness on click. Rendering uses textContent. Local Sites keeps
+  working independently when the discovery snapshot fails.
+- The initial full gate caught warning-dismissal identifiers renamed by the
+  expanded Terser variable compaction. Reserved both names; the original copy
+  assertions, dismissal behavior and 100,000-byte cap remain unchanged. Final
+  embedded total is 99,818 bytes, retaining the font, mark and license. No new
+  production dependency or limit increase. ADR-027 records the design/proofs.
+- Native dashboard race tests passed (1.152s), targeted peer-runtime tests passed
+  (1.329s), and the existing copy guard passed after the compactor fix (1.056s).
+  Focused Home and complete shell browser suites pass on final generated assets,
+  including stalled-fetch expiry, errors/off/private/invalid-clock states, safe
+  long names, focus, routing and hidden polling. Both languages/themes pass
+  axe AA and no-overflow checks at 320/1440px; screenshots were inspected.
+- Added an opt-in race-built two-application browser fixture. Home opens the
+  actual remote identity's conversation, sends through the operator API and
+  real authenticated Links/Events owners, then shows the stored delivery ACK.
+  The remote API confirms its stored body and from/to identities. Stopping its
+  Links owner removes the Home card while the local site remains. Final exact
+  fixture passed in 5.89s; browser/runtimes close and ephemeral capabilities are
+  removed without logging them. No mock message or delivery callback is used.
+- Two initial fixture expectations assumed later signed-profile names and
+  detailed path labels. It now asserts the existing documented authenticated
+  peer ID and exact stored beacon path. Production behavior and existing tests
+  were not weakened. Detailed path reporting and signed profiles remain open.
+  This UI fixture explicitly introduces actual LAN addresses; iteration 26
+  separately proves automatic default UDP discovery without introductions.
+- Final full isolated Linux gate passed: lint 0 issues, all race tests (command
+  10.138s, app 2.782s, Sites server 9.625s, dashboard 1.095s, scripts 1.507s),
+  version injection, three zero-CGO targets, tray and shipped-file scan. Whole
+  fixture suites ran sequentially. Native whole-suite timing acceptance remains
+  open; no test deadline, assertion or package-concurrency setting was weakened.
+- Product metadata remains null. No Action, remote push, product tag, release,
+  signing identity or host OS integration ran. Full localization/S4/demo/status
+  ledger, remaining CLI/backends and later milestones are still unfinished.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1171,9 +1225,9 @@
 
 ## Next Target
 
-Continue U1/B1 application acceptance: add the Home On this network group from
-actual fresh peer evidence, preserving explicit unavailable/legacy states and the
-core UI budget. Finish B1 size/memory and full localization evidence. Remaining
+Continue U1/B1 application acceptance: finish B1 size/memory, full localization
+and the labelled same-origin browser demo. Home now uses fresh real LAN evidence
+within the core UI budget. Remaining
 CLI flows need address-book/invite, network and bundle services before the whole
 CLI criterion can be ticked. Add the missing docs/status.json with only proved
 feature states before milestone claims.

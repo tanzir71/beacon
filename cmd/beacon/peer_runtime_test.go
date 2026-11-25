@@ -100,6 +100,9 @@ func TestPeerRuntimeKeepsOneInstallationIdentity(t *testing.T) {
 	if err != nil || people.Identity.PublicKey != first.identity.NostrPublicKey().Hex() || people.Identity.Name != "Local operator" {
 		t.Fatalf("local identity API = %#v, %v", people, err)
 	}
+	if !people.Available || people.DiscoveryAvailable {
+		t.Fatal("offline public identity was confused with active network discovery")
+	}
 	if first.links.Ready() || first.events.Ready() {
 		t.Fatal("composition opened a service before Run")
 	}

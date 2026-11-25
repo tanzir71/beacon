@@ -20,6 +20,7 @@ func TestRootHomeIsTheDefaultApplicationArea(t *testing.T) {
 	for _, marker := range []string{
 		`class="app-rail"`, `aria-label="Application"`, `href="#home" aria-current="page"`,
 		`id="area-home"`, `id="home-sites"`, `On this computer`, `Reachable now`,
+		`id="home-network"`, `id="home-network-peers"`, `On this network`, `class="home-sidebar"`,
 		`id="area-sites" hidden`, `id="area-messages" hidden`, `id="area-people" hidden`,
 		`id="area-network" hidden`, `id="area-safety" hidden`, `id="folder-dialog"`,
 		`id="theme-toggle"`, `id="language-toggle"`,
