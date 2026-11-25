@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -17,35 +15,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/platform/launch"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
 	"github.com/tanzir71/beacon/internal/sites/supervisor"
 )
-
-const areaUsage = `Use:
-  beacon sites list [--state PATH]
-  beacon sites add FOLDER [--config PATH]
-  beacon sites remove FOLDER [--config PATH]
-  beacon sites rescan [--state PATH]
-  beacon sites logs SLUG [--state PATH]
-  beacon sites restart SLUG [--state PATH]
-  beacon sites open SLUG [--state PATH]
-  beacon people list|identity [--state PATH]
-  beacon messages list --peer HEX [--state PATH]
-  beacon messages send --to HEX --body TEXT [--state PATH]
-  beacon network status [--state PATH]
-
-Output is JSON. Logs are the stored command-site snapshot. A restart response
-acknowledges the request, not readiness; open requires a currently ready site.
-HEX is a 64-character public key. --state and --config
-default to Beacon's per-user paths. Options may precede or follow the command.
-Site add/remove only change configuration references, never site files; use
-sites rescan to refresh the running server. Remove takes a folder, not a slug,
-and only removes explicit registrations, not apps discovered under apps_roots.
-Message status is the server's stored evidence, not a delivery guarantee.
-Use --help for this help. No server discovery or port scanning is performed.
-`
 
 // areaCommand is the dispatcher for the four full-app CLI areas.
 func areaCommand(area string, arguments []string, stdout, stderr io.Writer) int {
@@ -55,13 +30,13 @@ func areaCommand(area string, arguments []string, stdout, stderr io.Writer) int 
 func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Writer, openURL func(string) error) int {
 	fail := func(code int, err error) int {
 		if strings.Contains(err.Error(), "HTTP 503") {
-			err = fmt.Errorf("unavailable: %w", err)
+			err = i18n.Errorf("cli.unavailable", err)
 		}
-		_, _ = fmt.Fprintf(stderr, "Beacon %s: %v\n", area, err)
+		_, _ = commandPrintf(stderr, "cli.beacon", area, err)
 		return code
 	}
 	if area != "sites" && area != "people" && area != "messages" && area != "network" {
-		return fail(2, fmt.Errorf("unknown area %q", area))
+		return fail(2, i18n.Errorf("cli.unknownArea", area))
 	}
 	options := make(map[string]string)
 	var positional []string
@@ -70,7 +45,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		argument := arguments[0]
 		arguments = arguments[1:]
 		if !literal && (argument == "--help" || argument == "-h") {
-			_, err := io.WriteString(stdout, areaUsage)
+			_, err := io.WriteString(stdout, commandText(stdout, "cli.areaHelp"))
 			if err != nil {
 				return fail(1, err)
 			}
@@ -88,25 +63,25 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		switch key {
 		case "--state", "--config", "--peer", "--to", "--body":
 		default:
-			return fail(2, fmt.Errorf("unknown option %s; use --help", key))
+			return fail(2, i18n.Errorf("cli.unknownOptionUseHelp", key))
 		}
 		if _, duplicate := options[key]; duplicate {
-			return fail(2, fmt.Errorf("duplicate option %s", key))
+			return fail(2, i18n.Errorf("cli.duplicateOption", key))
 		}
 		if !inline {
 			if len(arguments) == 0 {
-				return fail(2, fmt.Errorf("%s needs a value", key))
+				return fail(2, i18n.Errorf("cli.needsAValue", key))
 			}
 			value = arguments[0]
 			arguments = arguments[1:]
 		}
 		if strings.TrimSpace(value) == "" {
-			return fail(2, fmt.Errorf("%s must not be empty", key))
+			return fail(2, i18n.Errorf("cli.mustNotBeEmpty", key))
 		}
 		options[key] = value
 	}
 	if len(positional) == 0 {
-		_, _ = io.WriteString(stderr, areaUsage)
+		_, _ = io.WriteString(stderr, commandText(stderr, "cli.areaHelp"))
 		return 2
 	}
 	action := positional[0]
@@ -124,32 +99,32 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		allowed["--to"], allowed["--body"] = true, true
 	case "sites list", "sites rescan", "people list", "people identity", "network status":
 	default:
-		return fail(2, fmt.Errorf("unknown command %q; use --help", command))
+		return fail(2, i18n.Errorf("cli.unknownCommandUseHelp", command))
 	}
 	if len(positional) != wantArgs {
-		return fail(2, fmt.Errorf("invalid arguments for %s; use --help", command))
+		return fail(2, i18n.Errorf("cli.invalidArgumentsForUseHelp", command))
 	}
 	if command == "sites logs" || command == "sites restart" || command == "sites open" {
 		slug := positional[1]
 		if slug == "" || len(slug) > 512 || scanner.Slug(slug) != slug {
-			return fail(2, errors.New("choose the site's lowercase URL slug from sites list"))
+			return fail(2, i18n.Errorf("cli.chooseTheSiteSLowercaseURLSlugFromSites"))
 		}
 	}
 	for key := range options {
 		if !allowed[key] {
-			return fail(2, fmt.Errorf("%s is not an option for %s", key, command))
+			return fail(2, i18n.Errorf("cli.isNotAnOptionFor", key, command))
 		}
 	}
 	for _, key := range []string{"--peer", "--to"} {
 		if (command == "messages list" && key == "--peer") || (command == "messages send" && key == "--to") {
 			decoded, err := hex.DecodeString(options[key])
 			if err != nil || len(decoded) != 32 {
-				return fail(2, fmt.Errorf("%s requires a 64-character hex public key", key))
+				return fail(2, i18n.Errorf("cli.requiresA64CharacterHexPublicKey", key))
 			}
 		}
 	}
 	if command == "messages send" && (strings.TrimSpace(options["--body"]) == "" || len(options["--body"]) > 32<<10) {
-		return fail(2, errors.New("--body requires nonblank text of at most 32 KiB"))
+		return fail(2, i18n.Errorf("cli.bodyRequiresNonblankTextOfAtMost32KiB"))
 	}
 	var result any
 	var err error
@@ -157,7 +132,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		result, err = areaSiteReference(action, positional[1], options["--config"])
 	} else {
 		var api *localAPI
-		api, err = newLocalAPI(options["--state"])
+		api, err = newLocalAPI(options["--state"], commandLocale(stderr))
 		if err == nil {
 			// Keep every request at the persisted root, including CSRF acquisition.
 			// Redirects must not turn a local command into an external request.
@@ -172,7 +147,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 				var snapshot supervisor.Snapshot
 				err = api.get(ctx, "/_beacon/api/logs/"+positional[1], &snapshot)
 				if err == nil && snapshot.Status == "" {
-					err = errors.New("the running Beacon server did not provide a command-site log snapshot")
+					err = i18n.Errorf("cli.theRunningBeaconServerDidNotProvideACommand")
 				}
 				result = snapshot
 			case "sites restart":
@@ -186,7 +161,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 					var address string
 					address, err = readyLocalSiteAddress(expectedRootURL, slug, site)
 					if err == nil && openURL == nil {
-						err = errors.New("the browser launcher is unavailable")
+						err = i18n.Errorf("cli.theBrowserLauncherIsUnavailable")
 					} else if err == nil {
 						err = openURL(address)
 					}
@@ -201,7 +176,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 				}
 				err = api.get(ctx, "/_beacon/api/status", &status)
 				if err == nil && status.CSRFToken == "" {
-					err = errors.New("the running Beacon server did not provide a security token")
+					err = i18n.Errorf("cli.theRunningBeaconServerDidNotProvideASecurity")
 				}
 				if err == nil {
 					body, _ := json.Marshal(map[string]string{"recipient": options["--to"], "body": options["--body"]})
@@ -230,11 +205,11 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 					}
 					err = json.Unmarshal(raw, &snapshot)
 					if err == nil && !snapshot.Available {
-						err = errors.New("people unavailable: no current discovery snapshot")
+						err = i18n.Errorf("cli.peopleUnavailableNoCurrentDiscoverySnapshot")
 					}
 					if err == nil && action == "identity" {
 						if len(snapshot.Identity) == 0 || string(snapshot.Identity) == "null" {
-							err = errors.New("local public identity unavailable")
+							err = i18n.Errorf("cli.localPublicIdentityUnavailable")
 						}
 						result = snapshot.Identity
 					}
@@ -255,7 +230,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 // Only the recorded loopback host and port are accepted; no credentials, query,
 // fragment, external authority or unverified status can enter browser navigation.
 func readyLocalSiteAddress(root, slug string, site cliApp) (string, error) {
-	invalid := errors.New("the site does not have a verified ready local address")
+	invalid := i18n.Errorf("cli.theSiteDoesNotHaveAVerifiedReadyLocal")
 	if site.Slug != slug || site.Status != "ready" || site.URLs.Path != "/"+slug+"/" {
 		return "", invalid
 	}
@@ -277,7 +252,7 @@ func areaMessageResponse(api *localAPI, request *http.Request) (json.RawMessage,
 	// #nosec G704 -- the caller binds this request to the validated persisted loopback root; redirects and proxies are disabled.
 	response, err := api.client.Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("reach the running Beacon server: %w", err)
+		return nil, i18n.Errorf("cli.reachTheRunningBeaconServer", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusAccepted {
@@ -288,7 +263,7 @@ func areaMessageResponse(api *localAPI, request *http.Request) (json.RawMessage,
 		return nil, err
 	}
 	if len(body) > maximumCLIResponse || !json.Valid(body) || bytes.Equal(bytes.TrimSpace(body), []byte("null")) {
-		return nil, errors.New("invalid or oversized message acceptance response")
+		return nil, i18n.Errorf("cli.invalidOrOversizedMessageAcceptanceResponse")
 	}
 	return json.RawMessage(body), nil
 }
@@ -328,7 +303,7 @@ func areaSiteReference(action, folder, configPath string) (any, error) {
 			}
 		}
 		if !changed {
-			return nil, fmt.Errorf("folder %q is not explicitly registered; apps_roots discovery is unchanged", absolute)
+			return nil, i18n.Errorf("cli.folderIsNotExplicitlyRegisteredAppsRootsDiscoveryIs", absolute)
 		}
 		configuration.Server.RegisteredApps = kept
 		err = config.Save(configPath, configuration)

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -14,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/platform/httptransport"
 	"github.com/tanzir71/beacon/internal/platform/state"
 	"github.com/tanzir71/beacon/internal/platform/tlsca"
@@ -88,17 +88,17 @@ func (controller *localHTTPSController) enableLocked(ctx context.Context) error 
 		return nil
 	}
 	if controller.options.StateDirectory == "" {
-		return controller.failLocked(errors.New("a state path is required to store local HTTPS certificates"))
+		return controller.failLocked(i18n.Errorf("cli.aStatePathIsRequiredToStoreLocalHTTPS"))
 	}
 	if controller.options.Handler == nil || controller.options.Handler() == nil {
-		return controller.failLocked(errors.New("the Beacon handler is not ready"))
+		return controller.failLocked(i18n.Errorf("cli.theBeaconHandlerIsNotReady"))
 	}
 	port := controller.options.PreferredPort
 	if port == 0 {
 		port = 443
 	}
 	if port < 1 || port > 65_535 {
-		return controller.failLocked(fmt.Errorf("HTTPS port %d is invalid", port))
+		return controller.failLocked(i18n.Errorf("cli.httpsPortIsInvalid", port))
 	}
 	listener, err := (&net.ListenConfig{}).Listen(
 		ctx,
@@ -106,7 +106,7 @@ func (controller *localHTTPSController) enableLocked(ctx context.Context) error 
 		net.JoinHostPort(controller.options.Bind, strconv.Itoa(port)),
 	)
 	if err != nil {
-		return controller.failLocked(fmt.Errorf("open HTTPS port %d: %w", port, err))
+		return controller.failLocked(i18n.Errorf("cli.openHTTPSPort", port, err))
 	}
 	addresses := []netip.Addr{}
 	if controller.options.Addresses != nil {
@@ -124,7 +124,7 @@ func (controller *localHTTPSController) enableLocked(ctx context.Context) error 
 	if controller.options.PersistPort != nil {
 		if err := controller.options.PersistPort(port); err != nil {
 			_ = listener.Close()
-			return controller.failLocked(fmt.Errorf("save HTTPS setting: %w", err))
+			return controller.failLocked(i18n.Errorf("cli.saveHTTPSSetting", err))
 		}
 	}
 	runtime := httptransport.NewHTTPSRuntime(controller.options.Handler(), authority.TLSCertificate)
@@ -141,7 +141,7 @@ func (controller *localHTTPSController) enableLocked(ctx context.Context) error 
 func (controller *localHTTPSController) disableLocked() error {
 	if controller.options.PersistPort != nil {
 		if err := controller.options.PersistPort(0); err != nil {
-			return controller.failLocked(fmt.Errorf("save HTTPS setting: %w", err))
+			return controller.failLocked(i18n.Errorf("cli.saveHTTPSSetting", err))
 		}
 	}
 	runtime := controller.runtime
@@ -168,11 +168,11 @@ func (controller *localHTTPSController) SetTrust(installed bool) error {
 	controller.mu.Lock()
 	defer controller.mu.Unlock()
 	if controller.options.StateDirectory == "" {
-		return controller.failLocked(errors.New("enable local HTTPS before changing trust"))
+		return controller.failLocked(i18n.Errorf("cli.enableLocalHTTPSBeforeChangingTrust"))
 	}
 	rootPath := controller.rootPath()
 	if _, err := os.Stat(rootPath); err != nil {
-		return controller.failLocked(fmt.Errorf("enable local HTTPS before changing trust: %w", err))
+		return controller.failLocked(i18n.Errorf("cli.enableLocalHTTPSBeforeChangingTrust2", err))
 	}
 	trust := tlsca.NewTrustController(rootPath, controller.options.TrustStore)
 	var err error
@@ -193,11 +193,11 @@ func (controller *localHTTPSController) RootCertificate() ([]byte, error) {
 	controller.mu.RLock()
 	defer controller.mu.RUnlock()
 	if controller.options.StateDirectory == "" {
-		return nil, errors.New("enable local HTTPS before downloading its certificate")
+		return nil, i18n.Errorf("cli.enableLocalHTTPSBeforeDownloadingItsCertificate")
 	}
 	content, err := os.ReadFile(controller.rootPath()) // #nosec G304 -- fixed filename under Beacon's state directory.
 	if err != nil {
-		return nil, fmt.Errorf("read local root certificate: %w", err)
+		return nil, i18n.Errorf("cli.readLocalRootCertificate", err)
 	}
 	return content, nil
 }
@@ -242,7 +242,7 @@ func (controller *localHTTPSController) failLocked(err error) error {
 func trustCommand(arguments []string, stdout, stderr io.Writer) int {
 	statePath, err := state.DefaultPath()
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not find its state folder: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotFindItsStateFolder", err)
 		return 1
 	}
 	return trustCommandWithStore(arguments, stdout, stderr, statePath, nil)
@@ -256,44 +256,44 @@ func trustCommandWithStore(
 	store tlsca.TrustStore,
 ) int {
 	if len(arguments) != 1 {
-		_, _ = fmt.Fprintln(stderr, "Choose a trust action: beacon trust install, uninstall, or status")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.chooseATrustActionBeaconTrustInstallUninstallOr"))
 		return 2
 	}
 	rootPath := filepath.Join(filepath.Dir(statePath), "ca", "root.pem")
 	if _, err := os.Stat(rootPath); err != nil {
-		_, _ = fmt.Fprintln(stderr, "Enable local HTTPS before changing trust; its certificate files do not exist yet.")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.enableLocalHTTPSBeforeChangingTrustItsCertificateFiles"))
 		return 1
 	}
 	controller := tlsca.NewTrustController(rootPath, store)
 	switch arguments[0] {
 	case "--install", "install":
 		if err := controller.Install(); err != nil {
-			_, _ = fmt.Fprintf(stderr, "Beacon could not add its local HTTPS certificate to this computer: %v\n", err)
+			_, _ = commandPrintf(stderr, "cli.beaconCouldNotAddItsLocalHTTPSCertificateTo", err)
 			return 1
 		}
-		_, _ = fmt.Fprintln(stdout, "This computer now trusts Beacon's local HTTPS certificate. This affects only this computer; run 'beacon trust --uninstall' to stop trusting it.")
+		_, _ = fmt.Fprintln(stdout, commandText(stdout, "cli.thisComputerNowTrustsBeaconSLocalHTTPSCertificate"))
 		return 0
 	case "--uninstall", "uninstall":
 		if err := controller.Uninstall(); err != nil {
-			_, _ = fmt.Fprintf(stderr, "Beacon could not stop this computer from trusting its local HTTPS certificate: %v\n", err)
+			_, _ = commandPrintf(stderr, "cli.beaconCouldNotStopThisComputerFromTrustingIts", err)
 			return 1
 		}
-		_, _ = fmt.Fprintln(stdout, "This computer no longer trusts Beacon's local HTTPS certificate. Beacon's certificate files and your apps are unchanged.")
+		_, _ = fmt.Fprintln(stdout, commandText(stdout, "cli.thisComputerNoLongerTrustsBeaconSLocalHTTPS"))
 		return 0
 	case "status", "--status":
 		installed, err := tlsca.IsTrusted(rootPath)
 		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "Beacon could not read local HTTPS trust: %v\n", err)
+			_, _ = commandPrintf(stderr, "cli.beaconCouldNotReadLocalHTTPSTrust", err)
 			return 1
 		}
 		if installed {
-			_, _ = fmt.Fprintln(stdout, "trusted")
+			_, _ = fmt.Fprintln(stdout, commandText(stdout, "cli.trusted"))
 		} else {
-			_, _ = fmt.Fprintln(stdout, "not trusted")
+			_, _ = fmt.Fprintln(stdout, commandText(stdout, "cli.notTrusted"))
 		}
 		return 0
 	default:
-		_, _ = fmt.Fprintln(stderr, "Choose a trust action: beacon trust install, uninstall, or status")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.chooseATrustActionBeaconTrustInstallUninstallOr"))
 		return 2
 	}
 }

@@ -186,8 +186,12 @@ func TestTrustCommandIsExplicitAndReversible(t *testing.T) {
 	if code := trustCommandWithStore([]string{"--install"}, io.Discard, io.Discard, statePath, store); code != 0 {
 		t.Fatalf("trust --install returned %d", code)
 	}
-	if code := trustCommandWithStore([]string{"--uninstall"}, io.Discard, io.Discard, statePath, store); code != 0 {
+	var removalOutput bytes.Buffer
+	if code := trustCommandWithStore([]string{"--uninstall"}, &removalOutput, io.Discard, statePath, store); code != 0 {
 		t.Fatalf("trust --uninstall returned %d", code)
+	}
+	if !strings.Contains(removalOutput.String(), "Beacon's certificate files and your apps are unchanged.") {
+		t.Fatalf("trust removal lost the explanation of retained files: %q", &removalOutput)
 	}
 	if !reflect.DeepEqual(store.installed, []string{rootPath}) || !reflect.DeepEqual(store.uninstalled, []string{rootPath}) {
 		t.Fatalf("trust command effects: installs=%v uninstalls=%v", store.installed, store.uninstalled)

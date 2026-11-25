@@ -36,7 +36,7 @@ func (dashboard *handler) serveRegisterSite(response http.ResponseWriter, reques
 		return
 	}
 	if err := dashboard.registerSite(request.Context(), payload.Path); err != nil {
-		http.Error(response, localizedMessage(request, "uiSiteNotRegisteredDetail")+err.Error(), http.StatusBadRequest)
+		http.Error(response, localizedMessage(request, "uiSiteNotRegisteredDetail")+localizedDiagnostic(request, err), http.StatusBadRequest)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)

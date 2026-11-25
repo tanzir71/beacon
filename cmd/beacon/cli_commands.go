@@ -17,6 +17,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/discovery"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/platform/launch"
@@ -33,7 +34,7 @@ type localAPI struct {
 	operator string
 }
 
-func newLocalAPI(statePath string) (*localAPI, error) {
+func newLocalAPI(statePath string, languages ...string) (*localAPI, error) {
 	if statePath == "" {
 		var err error
 		statePath, err = state.DefaultPath()
@@ -46,9 +47,9 @@ func newLocalAPI(statePath string) (*localAPI, error) {
 		return nil, err
 	}
 	if snapshot.HTTPPort < 1 || snapshot.HTTPPort > 65535 {
-		return nil, errors.New("beacon is not running; no local HTTP port is recorded")
+		return nil, i18n.Errorf("cli.beaconIsNotRunningNoLocalHTTPPortIs")
 	}
-	api := localAPIForPort(snapshot.HTTPPort)
+	api := localAPIForPort(snapshot.HTTPPort, languages...)
 	ctx, cancel := context.WithTimeout(context.Background(), localOperatorTimeout)
 	defer cancel()
 	api.operator, err = loadOperatorCredential(ctx, statePath, snapshot.OperatorCredential)
@@ -65,11 +66,16 @@ func newLocalAPI(statePath string) (*localAPI, error) {
 	return api, nil
 }
 
-func localAPIForPort(port int) *localAPI {
+func localAPIForPort(port int, languages ...string) *localAPI {
 	transport := &http.Transport{Proxy: nil}
+	language := "en"
+	if len(languages) > 0 {
+		language = i18n.Language(languages[0])
+	}
+	baseURL := fmt.Sprintf("http://127.0.0.1:%d", port)
 	return &localAPI{
-		baseURL: fmt.Sprintf("http://127.0.0.1:%d", port),
-		client:  &http.Client{Transport: transport, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		baseURL: baseURL,
+		client:  &http.Client{Transport: commandLanguageTransport{base: transport, authority: strings.TrimPrefix(baseURL, "http://"), language: language}, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}
 }
 
@@ -82,7 +88,7 @@ func (api *localAPI) get(ctx context.Context, path string, result any) error {
 	// #nosec G704 -- the transport has no proxy and the request authority is validated loopback state.
 	response, err := api.client.Do(request)
 	if err != nil {
-		return fmt.Errorf("reach the running Beacon server: %w", err)
+		return i18n.Errorf("cli.reachTheRunningBeaconServer", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
@@ -90,13 +96,13 @@ func (api *localAPI) get(ctx context.Context, path string, result any) error {
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, maximumCLIResponse+1))
 	if err != nil {
-		return fmt.Errorf("read Beacon response: %w", err)
+		return i18n.Errorf("cli.readBeaconResponse", err)
 	}
 	if len(body) > maximumCLIResponse || !json.Valid(body) || bytes.Equal(bytes.TrimSpace(body), []byte("null")) {
-		return errors.New("invalid or oversized Beacon response; expected one JSON value within 4 MiB")
+		return i18n.Errorf("cli.invalidOrOversizedBeaconResponseExpectedOneJSONValue")
 	}
 	if err := json.Unmarshal(body, result); err != nil {
-		return fmt.Errorf("decode Beacon response: %w", err)
+		return i18n.Errorf("cli.decodeBeaconResponse", err)
 	}
 	return nil
 }
@@ -110,7 +116,7 @@ func (api *localAPI) post(ctx context.Context, path string, payload any) error {
 			return err
 		}
 		if status.CSRFToken == "" {
-			return errors.New("the running Beacon server did not provide a security token")
+			return i18n.Errorf("cli.theRunningBeaconServerDidNotProvideASecurity")
 		}
 		api.token = status.CSRFToken
 	}
@@ -129,7 +135,7 @@ func (api *localAPI) post(ctx context.Context, path string, payload any) error {
 	// #nosec G704 -- the transport has no proxy and the request authority is validated loopback state.
 	response, err := api.client.Do(request)
 	if err != nil {
-		return fmt.Errorf("reach the running Beacon server: %w", err)
+		return i18n.Errorf("cli.reachTheRunningBeaconServer", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusNoContent {
@@ -145,12 +151,12 @@ func (api *localAPI) health(ctx context.Context) error {
 	}
 	response, err := api.client.Do(request)
 	if err != nil {
-		return fmt.Errorf("reach the running Beacon server: %w", err)
+		return i18n.Errorf("cli.reachTheRunningBeaconServer", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	body, readErr := io.ReadAll(io.LimitReader(response.Body, 16))
 	if readErr != nil || response.StatusCode != http.StatusOK || strings.TrimSpace(string(body)) != "ok" {
-		return fmt.Errorf("local health check returned HTTP %d", response.StatusCode)
+		return i18n.Errorf("cli.localHealthCheckReturnedHTTP", response.StatusCode)
 	}
 	return nil
 }
@@ -161,27 +167,27 @@ func responseError(response *http.Response) error {
 	if detail == "" {
 		detail = response.Status
 	}
-	return fmt.Errorf("beacon returned HTTP %d: %s", response.StatusCode, detail)
+	return i18n.Errorf("cli.beaconReturnedHTTP", response.StatusCode, detail)
 }
 
 func openCommand(arguments []string, _ io.Writer, stderr io.Writer) int {
 	if len(arguments) != 0 {
-		_, _ = fmt.Fprintln(stderr, "Use: beacon open")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.useBeaconOpen"))
 		return 2
 	}
-	api, err := newLocalAPI("")
+	api, err := newLocalAPI("", commandLocale(stderr))
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not open the dashboard: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotOpenTheDashboard", err)
 		return 1
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if err := api.health(ctx); err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not open the dashboard: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotOpenTheDashboard", err)
 		return 1
 	}
 	if err := launch.OpenURL(operatorAddress(api.baseURL+"/", api.operator)); err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not open the dashboard: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotOpenTheDashboard", err)
 		return 1
 	}
 	return 0
@@ -202,21 +208,21 @@ type cliApp struct {
 
 func appsCommand(arguments []string, stdout, stderr io.Writer) int {
 	if len(arguments) != 0 {
-		_, _ = fmt.Fprintln(stderr, "Use: beacon apps")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.useBeaconApps"))
 		return 2
 	}
-	api, err := newLocalAPI("")
+	api, err := newLocalAPI("", commandLocale(stderr))
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not list apps: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotListApps", err)
 		return 1
 	}
 	var applications []cliApp
 	if err := api.get(context.Background(), "/_beacon/api/apps", &applications); err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not list apps: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotListApps", err)
 		return 1
 	}
 	writer := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(writer, "NAME\tSLUG\tTYPE\tSTATUS\tURL")
+	_, _ = fmt.Fprintln(writer, commandText(stderr, "cli.nameSLUGTYPESTATUSURL"))
 	for _, application := range applications {
 		address := api.baseURL + application.URLs.Path
 		if application.URLs.Own != "" {
@@ -239,19 +245,19 @@ func logsCommand(arguments []string, stdout, stderr io.Writer) int {
 			follow = true
 		default:
 			if slug != "" {
-				_, _ = fmt.Fprintln(stderr, "Use: beacon logs <slug> [-f]")
+				_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.useBeaconLogsSlugF"))
 				return 2
 			}
 			slug = argument
 		}
 	}
 	if slug == "" {
-		_, _ = fmt.Fprintln(stderr, "Use: beacon logs <slug> [-f]")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.useBeaconLogsSlugF"))
 		return 2
 	}
-	api, err := newLocalAPI("")
+	api, err := newLocalAPI("", commandLocale(stderr))
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not read %s logs: %v\n", slug, err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotReadLogs", slug, err)
 		return 1
 	}
 	ctx := context.Background()
@@ -259,7 +265,7 @@ func logsCommand(arguments []string, stdout, stderr io.Writer) int {
 	for {
 		var snapshot supervisor.Snapshot
 		if err := api.get(ctx, "/_beacon/api/logs/"+url.PathEscape(slug), &snapshot); err != nil {
-			_, _ = fmt.Fprintf(stderr, "Beacon could not read %s logs: %v\n", slug, err)
+			_, _ = commandPrintf(stderr, "cli.beaconCouldNotReadLogs", slug, err)
 			return 1
 		}
 		addition := snapshot.Logs
@@ -279,31 +285,31 @@ func logsCommand(arguments []string, stdout, stderr io.Writer) int {
 
 func restartCommand(arguments []string, stdout, stderr io.Writer) int {
 	if len(arguments) != 1 {
-		_, _ = fmt.Fprintln(stderr, "Use: beacon restart <slug>")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.useBeaconRestartSlug"))
 		return 2
 	}
-	api, err := newLocalAPI("")
+	api, err := newLocalAPI("", commandLocale(stderr))
 	if err == nil {
 		err = api.post(context.Background(), "/_beacon/api/apps/"+url.PathEscape(arguments[0])+"/restart", struct{}{})
 	}
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not restart %s: %v\n", arguments[0], err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotRestart", arguments[0], err)
 		return 1
 	}
-	_, _ = fmt.Fprintf(stdout, "Restarted %s.\n", arguments[0])
+	_, _ = commandPrintf(stdout, "cli.restarted", arguments[0])
 	return 0
 }
 
 func tailscaleCommand(arguments []string, stdout, stderr io.Writer) int {
 	if len(arguments) == 0 || len(arguments) > 2 {
-		_, _ = fmt.Fprintln(stderr, "Use: beacon tailscale status|serve|unserve|funnel <slug>|unfunnel <slug>")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.useBeaconTailscaleStatusServeUnserveFunnelSlugUnfunnel"))
 		return 2
 	}
 	action := arguments[0]
 	if len(arguments) == 1 && action == "status" {
 		status, err := discovery.ProbeTailscale(context.Background(), discovery.TailscaleProbes{})
 		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "Beacon could not read Tailscale status: %v\n", err)
+			_, _ = commandPrintf(stderr, "cli.beaconCouldNotReadTailscaleStatus", err)
 			return 1
 		}
 		output := struct {
@@ -316,9 +322,9 @@ func tailscaleCommand(arguments []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
-	api, err := newLocalAPI("")
+	api, err := newLocalAPI("", commandLocale(stderr))
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not change Tailscale sharing: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotChangeTailscaleSharing", err)
 		return 1
 	}
 	var path string
@@ -326,14 +332,14 @@ func tailscaleCommand(arguments []string, stdout, stderr io.Writer) int {
 	switch action {
 	case "serve", "unserve":
 		if len(arguments) != 1 {
-			_, _ = fmt.Fprintln(stderr, "Use: beacon tailscale serve|unserve")
+			_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.useBeaconTailscaleServeUnserve"))
 			return 2
 		}
 		path = "/_beacon/api/sharing/tailscale"
 		payload = map[string]bool{"enabled": action == "serve"}
 	case "funnel", "unfunnel":
 		if len(arguments) != 2 || arguments[1] == "" {
-			_, _ = fmt.Fprintln(stderr, "Use: beacon tailscale funnel|unfunnel <slug>")
+			_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.useBeaconTailscaleFunnelUnfunnelSlug"))
 			return 2
 		}
 		path = "/_beacon/api/sharing/funnel/" + url.PathEscape(arguments[1])
@@ -342,23 +348,23 @@ func tailscaleCommand(arguments []string, stdout, stderr io.Writer) int {
 			payload.(map[string]any)["confirmation"] = arguments[1]
 		}
 	default:
-		_, _ = fmt.Fprintln(stderr, "Use: beacon tailscale status|serve|unserve|funnel <slug>|unfunnel <slug>")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.useBeaconTailscaleStatusServeUnserveFunnelSlugUnfunnel"))
 		return 2
 	}
 	if err := api.post(context.Background(), path, payload); err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not change Tailscale sharing: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotChangeTailscaleSharing", err)
 		return 1
 	}
-	_, _ = fmt.Fprintln(stdout, "Tailscale sharing updated.")
+	_, _ = fmt.Fprintln(stdout, commandText(stdout, "cli.tailscaleSharingUpdated"))
 	return 0
 }
 
 func runtimeCommand(arguments []string, stdout, stderr io.Writer) int {
 	if len(arguments) != 2 || arguments[0] != "install" || !validRuntimeName(arguments[1]) {
-		_, _ = fmt.Fprintln(stderr, "Use: beacon runtime install php|mariadb|postgres")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.useBeaconRuntimeInstallPhpMariadbPostgres"))
 		return 2
 	}
-	api, err := newLocalAPI("")
+	api, err := newLocalAPI("", commandLocale(stderr))
 	if err == nil {
 		api.client.Timeout = 0
 		installContext, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
@@ -369,10 +375,10 @@ func runtimeCommand(arguments []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not install %s: %v\n", arguments[1], err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotInstall", arguments[1], err)
 		return 1
 	}
-	_, _ = fmt.Fprintf(stdout, "Installed %s.\n", arguments[1])
+	_, _ = commandPrintf(stdout, "cli.installed", arguments[1])
 	return 0
 }
 
@@ -405,16 +411,16 @@ func waitForRuntimeInstall(ctx context.Context, api *localAPI, name string) erro
 				if status.Installed {
 					return nil
 				}
-				return fmt.Errorf("the %s install stopped before the runtime was registered", name)
+				return i18n.Errorf("cli.theInstallStoppedBeforeTheRuntimeWasRegistered", name)
 			}
 			break
 		}
 		if !found {
-			return fmt.Errorf("runtime %s is not available on this computer", name)
+			return i18n.Errorf("cli.runtimeIsNotAvailableOnThisComputer", name)
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("wait for %s installation: %w", name, ctx.Err())
+			return i18n.Errorf("cli.waitForInstallation", name, ctx.Err())
 		case <-ticker.C:
 		}
 	}
@@ -426,7 +432,7 @@ func validRuntimeName(name string) bool {
 
 func configCommand(arguments []string, stdout, stderr io.Writer, injectedPath string) int {
 	if len(arguments) != 1 {
-		_, _ = fmt.Fprintln(stderr, "Use: beacon config path|validate|edit")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.useBeaconConfigPathValidateEdit"))
 		return 2
 	}
 	configPath := injectedPath
@@ -434,7 +440,7 @@ func configCommand(arguments []string, stdout, stderr io.Writer, injectedPath st
 		var err error
 		configPath, err = config.DefaultPath()
 		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "Beacon could not find its configuration: %v\n", err)
+			_, _ = commandPrintf(stderr, "cli.beaconCouldNotFindItsConfiguration", err)
 			return 1
 		}
 	}
@@ -444,44 +450,44 @@ func configCommand(arguments []string, stdout, stderr io.Writer, injectedPath st
 		return 0
 	case "validate":
 		if _, err := config.Load(configPath); err != nil {
-			_, _ = fmt.Fprintf(stderr, "Beacon configuration is invalid: %v\n", err)
+			_, _ = commandPrintf(stderr, "cli.beaconConfigurationIsInvalid", err)
 			return 1
 		}
-		_, _ = fmt.Fprintf(stdout, "Configuration is valid: %s\n", configPath)
+		_, _ = commandPrintf(stdout, "cli.configurationIsValid", configPath)
 		return 0
 	case "edit":
 		if _, err := os.Stat(configPath); errors.Is(err, os.ErrNotExist) {
 			if err := config.Save(configPath, config.Default()); err != nil {
-				_, _ = fmt.Fprintf(stderr, "Beacon could not create its configuration: %v\n", err)
+				_, _ = commandPrintf(stderr, "cli.beaconCouldNotCreateItsConfiguration", err)
 				return 1
 			}
 		} else if err != nil {
-			_, _ = fmt.Fprintf(stderr, "Beacon could not read its configuration: %v\n", err)
+			_, _ = commandPrintf(stderr, "cli.beaconCouldNotReadItsConfiguration", err)
 			return 1
 		}
 		if err := launch.OpenPath(configPath); err != nil {
-			_, _ = fmt.Fprintf(stderr, "Beacon could not open its configuration: %v\n", err)
+			_, _ = commandPrintf(stderr, "cli.beaconCouldNotOpenItsConfiguration", err)
 			return 1
 		}
 		return 0
 	default:
-		_, _ = fmt.Fprintln(stderr, "Use: beacon config path|validate|edit")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.useBeaconConfigPathValidateEdit"))
 		return 2
 	}
 }
 
 func firewallCommand(arguments []string, stdout, stderr io.Writer) int {
 	if len(arguments) != 1 || arguments[0] != "allow" {
-		_, _ = fmt.Fprintln(stderr, "Use: beacon firewall allow")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.useBeaconFirewallAllow"))
 		return 2
 	}
 	if runtime.GOOS != "windows" {
-		_, _ = fmt.Fprintln(stderr, "The firewall command is only needed on Windows.")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.theFirewallCommandIsOnlyNeededOnWindows"))
 		return 1
 	}
 	executable, err := os.Executable()
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not locate its executable: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotLocateItsExecutable", err)
 		return 1
 	}
 	desktop := filepath.Join(filepath.Dir(executable), "beacon.exe")
@@ -498,10 +504,10 @@ func firewallCommand(arguments []string, stdout, stderr io.Writer) int {
 		output, commandErr := exec.CommandContext(commandContext, "netsh.exe", arguments...).CombinedOutput()
 		cancel()
 		if commandErr != nil {
-			_, _ = fmt.Fprintf(stderr, "Beacon could not update the Windows firewall rule. Run this command from an Administrator terminal: %v: %s\n", commandErr, strings.TrimSpace(string(output)))
+			_, _ = commandPrintf(stderr, "cli.beaconCouldNotUpdateTheWindowsFirewallRuleRun", commandErr, strings.TrimSpace(string(output)))
 			return 1
 		}
 	}
-	_, _ = fmt.Fprintln(stdout, "Windows now allows Beacon on private networks.")
+	_, _ = fmt.Fprintln(stdout, commandText(stdout, "cli.windowsNowAllowsBeaconOnPrivateNetworks"))
 	return 0
 }

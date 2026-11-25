@@ -4,8 +4,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net"
@@ -22,6 +20,7 @@ import (
 	"time"
 
 	application "github.com/tanzir71/beacon/internal/app"
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/discovery"
 	"github.com/tanzir71/beacon/internal/platform/access"
 	"github.com/tanzir71/beacon/internal/platform/autostart"
@@ -44,28 +43,7 @@ import (
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
 
-const usage = `Blackout Beacon connects people, messages and sites.
-
-Usage:
-  beacon sites list|add|remove|rescan     manage local sites
-  beacon sites logs|restart|open SLUG     inspect, restart or open a local site
-  beacon people list|identity            inspect discovered people and your identity
-  beacon messages list|send              read and send encrypted messages
-  beacon network status                  inspect application services and network
-  beacon serve                         run in the foreground
-  beacon status                        print live state and apps as JSON
-  beacon open                          open the dashboard
-  beacon autostart enable|disable|status
-  beacon trust install|uninstall|status
-  beacon firewall allow                allow private-network access on Windows
-  beacon tailscale status|serve|unserve|funnel SLUG|unfunnel SLUG
-  beacon runtime install php|mariadb|postgres
-  beacon config path|validate|edit
-  beacon healthz                       verify the running local server
-  beacon doctor                        check this computer's setup
-  beacon version                       print the version and build commit
-  beacon help                          show this help
-`
+var usage = i18n.Text("en", "cli.help")
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -76,18 +54,25 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 func runWithConfigPath(args []string, stdout, stderr io.Writer, configPath string) int {
+	language, parsed, languageErr := commandLanguage(args, configPath)
+	stdout, stderr = commandOutput{stdout, language}, commandOutput{stderr, language}
+	if languageErr != nil {
+		_, _ = commandPrintf(stderr, "cli.languageError", languageErr)
+		return 2
+	}
+	args = parsed
 	if len(args) == 0 {
 		return defaultCommand(stdout, stderr, configPath)
 	}
 	if args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
-		if _, err := fmt.Fprint(stdout, usage); err != nil {
+		if _, err := fmt.Fprint(stdout, commandText(stdout, "cli.help")); err != nil {
 			return 1
 		}
 		return 0
 	}
 	if args[0] == "--background" {
 		if err := writeBackgroundConsoleProbe(); err != nil {
-			if _, writeErr := fmt.Fprintf(stderr, "Beacon could not write its background console probe: %v\n", err); writeErr != nil {
+			if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotWriteItsBackgroundConsoleProbe", err); writeErr != nil {
 				return 1
 			}
 			return 1
@@ -133,7 +118,7 @@ func runWithConfigPath(args []string, stdout, stderr io.Writer, configPath strin
 		return 0
 	case "add":
 		if len(args) != 2 {
-			if _, err := fmt.Fprintln(stderr, "Choose one app folder: beacon add <path>"); err != nil {
+			if _, err := fmt.Fprintln(stderr, commandText(stderr, "cli.chooseOneAppFolderBeaconAddPath")); err != nil {
 				return 1
 			}
 			return 2
@@ -142,7 +127,7 @@ func runWithConfigPath(args []string, stdout, stderr io.Writer, configPath strin
 			var err error
 			configPath, err = config.DefaultPath()
 			if err != nil {
-				if _, writeErr := fmt.Fprintf(stderr, "Beacon could not find its config folder: %v\n", err); writeErr != nil {
+				if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotFindItsConfigFolder", err); writeErr != nil {
 					return 1
 				}
 				return 1
@@ -150,21 +135,21 @@ func runWithConfigPath(args []string, stdout, stderr io.Writer, configPath strin
 		}
 		registeredPath, changed, err := config.Register(configPath, args[1])
 		if err != nil {
-			if _, writeErr := fmt.Fprintf(stderr, "Beacon could not add that folder: %v\n", err); writeErr != nil {
+			if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotAddThatFolder", err); writeErr != nil {
 				return 1
 			}
 			return 1
 		}
 		if changed {
-			if _, err := fmt.Fprintf(stdout, "Added %s. Beacon will serve it without moving or changing it.\n", registeredPath); err != nil {
+			if _, err := commandPrintf(stdout, "cli.addedBeaconWillServeItWithoutMovingOrChanging", registeredPath); err != nil {
 				return 1
 			}
-		} else if _, err := fmt.Fprintf(stdout, "%s is already registered.\n", registeredPath); err != nil {
+		} else if _, err := commandPrintf(stdout, "cli.isAlreadyRegistered", registeredPath); err != nil {
 			return 1
 		}
 		return 0
 	default:
-		if _, err := fmt.Fprintf(stderr, "Unknown command %q. Run 'beacon help' to see the available commands.\n", args[0]); err != nil {
+		if _, err := commandPrintf(stderr, "cli.unknownCommandRunBeaconHelpToSeeTheAvailable", args[0]); err != nil {
 			return 1
 		}
 		return 2
@@ -176,7 +161,7 @@ func defaultCommand(stdout, stderr io.Writer, configPath string) int {
 		var err error
 		configPath, err = config.DefaultPath()
 		if err != nil {
-			if _, writeErr := fmt.Fprintf(stderr, "Beacon could not find its config folder: %v\n", err); writeErr != nil {
+			if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotFindItsConfigFolder", err); writeErr != nil {
 				return 1
 			}
 			return 1
@@ -184,14 +169,14 @@ func defaultCommand(stdout, stderr io.Writer, configPath string) int {
 	}
 	statePath, err := state.DefaultPath()
 	if err != nil {
-		if _, writeErr := fmt.Fprintf(stderr, "Beacon could not find its state folder: %v\n", err); writeErr != nil {
+		if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotFindItsStateFolder", err); writeErr != nil {
 			return 1
 		}
 		return 1
 	}
 	configuration, err := config.Load(configPath)
 	if err != nil {
-		if _, writeErr := fmt.Fprintf(stderr, "Beacon could not read its config: %v\n", err); writeErr != nil {
+		if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotReadItsConfig", err); writeErr != nil {
 			return 1
 		}
 		return 1
@@ -204,7 +189,7 @@ func defaultCommand(stdout, stderr io.Writer, configPath string) int {
 	}
 	executable, err := os.Executable()
 	if err != nil {
-		if _, writeErr := fmt.Fprintf(stderr, "Beacon could not find its executable: %v\n", err); writeErr != nil {
+		if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotFindItsExecutable", err); writeErr != nil {
 			return 1
 		}
 		return 1
@@ -219,18 +204,18 @@ func defaultCommand(stdout, stderr io.Writer, configPath string) int {
 		DefaultAppsRoot: appsRoot,
 		Executable:      executable,
 		OpenBrowser: func(address string) error {
-			if _, writeErr := fmt.Fprintf(stdout, "Beacon setup is at %s\n", address); writeErr != nil {
+			if _, writeErr := commandPrintf(stdout, "cli.beaconSetupIsAt", address); writeErr != nil {
 				return writeErr
 			}
 			if openErr := launch.OpenURL(address); openErr != nil {
-				_, _ = fmt.Fprintf(stderr, "Open %s in a browser to finish setup.\n", address)
+				_, _ = commandPrintf(stderr, "cli.openInABrowserToFinishSetup", address)
 			}
 			return nil
 		},
 		EnableAutostart: autostart.Enable,
 	})
 	if err != nil {
-		if _, writeErr := fmt.Fprintf(stderr, "Beacon could not complete first-run setup: %v\n", err); writeErr != nil {
+		if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotCompleteFirstRunSetup", err); writeErr != nil {
 			return 1
 		}
 		return 1
@@ -260,7 +245,7 @@ func desktopAppsRoot(configuredRoot string, setupResult firstrun.Result) string 
 
 func autostartCommand(arguments []string, stdout, stderr io.Writer) int {
 	if len(arguments) != 1 {
-		if _, err := fmt.Fprintln(stderr, "Choose an autostart action: beacon autostart enable|disable|status"); err != nil {
+		if _, err := fmt.Fprintln(stderr, commandText(stderr, "cli.chooseAnAutostartActionBeaconAutostartEnableDisableStatus")); err != nil {
 			return 1
 		}
 		return 2
@@ -273,12 +258,12 @@ func autostartCommand(arguments []string, stdout, stderr io.Writer) int {
 			err = autostart.Enable(backgroundExecutable(executable))
 		}
 		if err != nil {
-			if _, writeErr := fmt.Fprintf(stderr, "Beacon could not enable autostart: %v\n", err); writeErr != nil {
+			if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotEnableAutostart", err); writeErr != nil {
 				return 1
 			}
 			return 1
 		}
-		if _, err := fmt.Fprintln(stdout, "Beacon will start when you log in."); err != nil {
+		if _, err := fmt.Fprintln(stdout, commandText(stdout, "cli.beaconWillStartWhenYouLogIn")); err != nil {
 			return 1
 		}
 		if note := autostart.EnableNote(); note != "" {
@@ -289,33 +274,33 @@ func autostartCommand(arguments []string, stdout, stderr io.Writer) int {
 		return 0
 	case "disable":
 		if err := autostart.Disable(); err != nil {
-			if _, writeErr := fmt.Fprintf(stderr, "Beacon could not disable autostart: %v\n", err); writeErr != nil {
+			if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotDisableAutostart", err); writeErr != nil {
 				return 1
 			}
 			return 1
 		}
-		if _, err := fmt.Fprintln(stdout, "Beacon will not start automatically."); err != nil {
+		if _, err := fmt.Fprintln(stdout, commandText(stdout, "cli.beaconWillNotStartAutomatically")); err != nil {
 			return 1
 		}
 		return 0
 	case "status":
 		enabled, err := autostart.Enabled()
 		if err != nil {
-			if _, writeErr := fmt.Fprintf(stderr, "Beacon could not read autostart status: %v\n", err); writeErr != nil {
+			if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotReadAutostartStatus", err); writeErr != nil {
 				return 1
 			}
 			return 1
 		}
-		status := "disabled"
+		status := commandText(stdout, "cli.disabled")
 		if enabled {
-			status = "enabled"
+			status = commandText(stdout, "cli.enabled")
 		}
 		if _, err := fmt.Fprintln(stdout, status); err != nil {
 			return 1
 		}
 		return 0
 	default:
-		if _, err := fmt.Fprintln(stderr, "Choose an autostart action: beacon autostart enable|disable|status"); err != nil {
+		if _, err := fmt.Fprintln(stderr, commandText(stderr, "cli.chooseAnAutostartActionBeaconAutostartEnableDisableStatus")); err != nil {
 			return 1
 		}
 		return 2
@@ -330,7 +315,7 @@ func (roots *rootFlags) String() string {
 
 func (roots *rootFlags) Set(value string) error {
 	if value == "" {
-		return errors.New("root path cannot be empty")
+		return i18n.Errorf("cli.rootPathCannotBeEmpty")
 	}
 	*roots = append(*roots, value)
 	return nil
@@ -369,20 +354,20 @@ func serveCommandContextWithReady(
 	ctx, cancelServe := context.WithCancel(ctx)
 	var background sync.WaitGroup
 	defer func() { cancelServe(); background.Wait() }()
-	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
+	flags := commandFlags("serve", stderr)
 	flags.SetOutput(stderr)
-	listenAddress := flags.String("listen", "", "listener address; use 127.0.0.1:0 for a random local port")
-	bindAddress := flags.String("bind", "", "listener host or IP; defaults to the configured bind address")
-	configPath := flags.String("config", injectedConfigPath, "configuration file")
-	statePath := flags.String("state", "", "runtime state file")
-	openDashboard := flags.Bool("open", false, "open the dashboard after startup")
+	listenAddress := flags.String("listen", "", commandText(stderr, "cli.listenerAddressUse1270010For"))
+	bindAddress := flags.String("bind", "", commandText(stderr, "cli.listenerHostOrIPDefaultsToTheConfiguredBind"))
+	configPath := flags.String("config", injectedConfigPath, commandText(stderr, "cli.configurationFile"))
+	statePath := flags.String("state", "", commandText(stderr, "cli.runtimeStateFile"))
+	openDashboard := flags.Bool("open", false, commandText(stderr, "cli.openTheDashboardAfterStartup"))
 	var roots rootFlags
 	flags.Var(&roots, "root", "Apps folder; repeat to use more than one")
 	if err := flags.Parse(arguments); err != nil {
 		return 2
 	}
 	if flags.NArg() != 0 {
-		if _, err := fmt.Fprintln(stderr, "The serve command accepts flags only. Run 'beacon help' for examples."); err != nil {
+		if _, err := fmt.Fprintln(stderr, commandText(stderr, "cli.theServeCommandAcceptsFlagsOnlyRunBeaconHelp")); err != nil {
 			return 1
 		}
 		return 2
@@ -395,7 +380,7 @@ func serveCommandContextWithReady(
 			var err error
 			*configPath, err = config.DefaultPath()
 			if err != nil {
-				if _, writeErr := fmt.Fprintf(stderr, "Beacon could not find its config folder: %v\n", err); writeErr != nil {
+				if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotFindItsConfigFolder", err); writeErr != nil {
 					return 1
 				}
 				return 1
@@ -403,7 +388,7 @@ func serveCommandContextWithReady(
 		}
 		loaded, err := config.Load(*configPath)
 		if err != nil {
-			if _, writeErr := fmt.Fprintf(stderr, "Beacon could not read its config: %v\n", err); writeErr != nil {
+			if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotReadItsConfig", err); writeErr != nil {
 				return 1
 			}
 			return 1
@@ -422,7 +407,7 @@ func serveCommandContextWithReady(
 		var err error
 		*statePath, err = state.DefaultPath()
 		if err != nil {
-			if _, writeErr := fmt.Fprintf(stderr, "Beacon could not find its state folder: %v\n", err); writeErr != nil {
+			if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotFindItsStateFolder", err); writeErr != nil {
 				return 1
 			}
 			return 1
@@ -441,7 +426,7 @@ func serveCommandContextWithReady(
 
 	listener, err := acquireMainListener(ctx, *listenAddress, *bindAddress, *statePath, configuration)
 	if err != nil {
-		if _, writeErr := fmt.Fprintf(stderr, "Beacon could not start its HTTP listener: %v\n", err); writeErr != nil {
+		if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotStartItsHTTPListener", err); writeErr != nil {
 			return 1
 		}
 		return 1
@@ -449,7 +434,7 @@ func serveCommandContextWithReady(
 	mainPort, err := listenerPort(listener.Addr())
 	if err != nil {
 		_ = listener.Close()
-		if _, writeErr := fmt.Fprintf(stderr, "Beacon could not read its HTTP listener: %v\n", err); writeErr != nil {
+		if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotReadItsHTTPListener", err); writeErr != nil {
 			return 1
 		}
 		return 1
@@ -461,11 +446,11 @@ func serveCommandContextWithReady(
 	}
 	lanIP, probeErr := probeLANIP()
 	if probeErr != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not select a LAN address; loopback remains available: %v\n", probeErr)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotSelectALANAddressLoopbackRemains", probeErr)
 	}
 	peers, cleanupPeers, err := newPeerRuntime(stateDirectory, !listenerExcludesLAN(listener.Addr()), func() config.Config { return *liveConfiguration.Load() })
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not open its installation identity: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotOpenItsInstallationIdentity", err)
 		return 1
 	}
 	defer cleanupPeers()
@@ -493,7 +478,7 @@ func serveCommandContextWithReady(
 	changeAddon := func(ctx context.Context, name, action string) error {
 		manager := activeAddons.Load()
 		if manager == nil {
-			return errors.New("optional add-ons are unavailable")
+			return i18n.Errorf("cli.optionalAddOnsAreUnavailable")
 		}
 		return manager.ChangeAsync(ctx, name, action)
 	}
@@ -517,7 +502,7 @@ func serveCommandContextWithReady(
 		serveEnabled, serveErr := discovery.ProbeTailscaleServe(probeContext, mainPort, tailscaleProbes)
 		if serveErr != nil {
 			status.Message = "Tailscale is running, but Beacon could not verify tailnet HTTPS."
-			_, _ = fmt.Fprintf(stderr, "Beacon could not read Tailscale Serve status: %v\n", serveErr)
+			_, _ = commandPrintf(stderr, "cli.beaconCouldNotReadTailscaleServeStatus", serveErr)
 			return status, nil
 		}
 		status.ServeEnabled = serveEnabled
@@ -529,7 +514,7 @@ func serveCommandContextWithReady(
 		OnChange:  publicSharingChanged,
 	})
 	if funnelErr != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon disabled Tailscale Funnel because its state could not be read: %v\n", funnelErr)
+		_, _ = commandPrintf(stderr, "cli.beaconDisabledTailscaleFunnelBecauseItsStateCouldNot", funnelErr)
 		funnel = nil
 	}
 	httpsConfigPath := *configPath
@@ -575,7 +560,7 @@ func serveCommandContextWithReady(
 	setTailscaleServe := func(changeContext context.Context, enabled bool) error {
 		active := linkContext.Load()
 		if active == nil {
-			return errors.New("the network service is unavailable")
+			return i18n.Errorf("cli.theNetworkServiceIsUnavailable")
 		}
 		changeContext, cancel := context.WithCancel(changeContext)
 		stop := context.AfterFunc(*active, cancel)
@@ -583,7 +568,7 @@ func serveCommandContextWithReady(
 		defer cancel()
 		live := liveConfiguration.Load()
 		if live == nil || !live.Discovery.Tailscale {
-			return errors.New("tailscale integration is disabled in config.toml")
+			return i18n.Errorf("cli.tailscaleIntegrationIsDisabledInConfigToml")
 		}
 		if err := discovery.SetTailscaleServe(changeContext, mainPort, enabled, tailscaleProbes); err != nil {
 			return err
@@ -635,7 +620,7 @@ func serveCommandContextWithReady(
 		},
 		Links: application.ServiceFunc(func(linkCtx context.Context) error {
 			if monitor == nil {
-				return errors.New("the network monitor is not configured")
+				return i18n.Errorf("cli.theNetworkMonitorIsNotConfigured")
 			}
 			linksMu.Lock()
 			linkContext.Store(&linkCtx)
@@ -690,7 +675,7 @@ func serveCommandContextWithReady(
 						}
 					}
 					if path == "" {
-						return errors.New("the requested Apps folder was not found")
+						return i18n.Errorf("cli.theRequestedAppsFolderWasNotFound")
 					}
 					if info, statErr := os.Stat(path); statErr == nil && !info.IsDir() {
 						path = filepath.Dir(path)
@@ -709,7 +694,7 @@ func serveCommandContextWithReady(
 	})
 	if err != nil {
 		_ = listener.Close()
-		if _, writeErr := fmt.Fprintf(stderr, "Beacon could not scan your app folders: %v\n", err); writeErr != nil {
+		if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotScanYourAppFolders", err); writeErr != nil {
 			return 1
 		}
 		return 1
@@ -718,7 +703,7 @@ func serveCommandContextWithReady(
 	if *statePath != "" {
 		credential, credentialErr := peers.identity.Signer().Encrypt(ctx, handler.OperatorToken(), peers.identity.NostrPublicKey())
 		if credentialErr != nil {
-			_, _ = fmt.Fprintf(stderr, "Beacon could not protect operator access: %v\n", credentialErr)
+			_, _ = commandPrintf(stderr, "cli.beaconCouldNotProtectOperatorAccess", credentialErr)
 			return 1
 		}
 		snapshot, credentialErr := state.Load(*statePath)
@@ -728,14 +713,14 @@ func serveCommandContextWithReady(
 			credentialErr = state.Save(*statePath, snapshot)
 		}
 		if credentialErr != nil {
-			_, _ = fmt.Fprintf(stderr, "Beacon could not save protected operator access: %v\n", credentialErr)
+			_, _ = commandPrintf(stderr, "cli.beaconCouldNotSaveProtectedOperatorAccess", credentialErr)
 			return 1
 		}
 	}
 	accessGate, err := access.New(handler.Handler(), configuration.Security.PINEnabled, configuration.Security.PINHash)
 	if err != nil {
 		_ = listener.Close()
-		_, _ = fmt.Fprintf(stderr, "Beacon could not apply its PIN lock: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotApplyItsPINLock", err)
 		return 1
 	}
 	servedHandler = accessGate
@@ -797,7 +782,7 @@ func serveCommandContextWithReady(
 	monitorOptions.UpdateTLSAddresses = httpsController.UpdateAddresses
 	monitor = discovery.NewMonitor(monitorOptions)
 	if err := handler.Start(ctx); err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not start its application services: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotStartItsApplicationServices", err)
 		return 1
 	}
 	interfaceCheck := time.NewTicker(10 * time.Millisecond)
@@ -814,7 +799,7 @@ func serveCommandContextWithReady(
 	serving.Store(true)
 	if configuration.Server.HTTPSPort > 0 {
 		if httpsErr := httpsController.SetEnabled(ctx, true); httpsErr != nil {
-			_, _ = fmt.Fprintf(stderr, "HTTPS port %d is unavailable, so HTTP is still available and HTTPS is off: %v\n", configuration.Server.HTTPSPort, httpsErr)
+			_, _ = commandPrintf(stderr, "cli.httpsPortIsUnavailableSoHTTPIsStillAvailable", configuration.Server.HTTPSPort, httpsErr)
 		}
 	}
 
@@ -837,11 +822,11 @@ func serveCommandContextWithReady(
 					updated.Server.AppPortRange[0],
 					updated.Server.AppPortRange[1],
 				); updateErr != nil {
-					_, _ = fmt.Fprintf(stderr, "Beacon ignored a config edit and kept the last good settings: %v\n", updateErr)
+					_, _ = commandPrintf(stderr, "cli.beaconIgnoredAConfigEditAndKeptTheLast", updateErr)
 					return
 				}
 				if updateErr := accessGate.Update(updated.Security.PINEnabled, updated.Security.PINHash); updateErr != nil {
-					_, _ = fmt.Fprintf(stderr, "Beacon ignored a PIN config edit and kept the last good PIN: %v\n", updateErr)
+					_, _ = commandPrintf(stderr, "cli.beaconIgnoredAPINConfigEditAndKeptThe", updateErr)
 					return
 				}
 				previous := liveConfiguration.Load()
@@ -884,30 +869,30 @@ func serveCommandContextWithReady(
 					})
 				}
 				if previous != nil && (updated.Server.Bind != previous.Server.Bind || updated.Server.HTTPPort != previous.Server.HTTPPort || updated.Server.HTTPSPort != previous.Server.HTTPSPort) {
-					_, _ = fmt.Fprintln(stderr, "Beacon reloaded config.toml; listener bind and port changes take effect after restart.")
+					_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.beaconReloadedConfigTomlListenerBindAndPortChanges"))
 				} else {
-					_, _ = fmt.Fprintln(stderr, "Beacon reloaded config.toml.")
+					_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.beaconReloadedConfigToml"))
 				}
 			}, func(loadErr error) {
-				_, _ = fmt.Fprintf(stderr, "Beacon ignored a malformed config edit and kept the last good settings: %v\n", loadErr)
+				_, _ = commandPrintf(stderr, "cli.beaconIgnoredAMalformedConfigEditAndKeptThe", loadErr)
 			})
 			if watchErr != nil && ctx.Err() == nil {
-				_, _ = fmt.Fprintf(stderr, "Beacon could not watch config.toml: %v\n", watchErr)
+				_, _ = commandPrintf(stderr, "cli.beaconCouldNotWatchConfigToml", watchErr)
 			}
 		})
 	}
 
 	address := listenerURL(listener.Addr())
-	readiness := "ready"
+	readiness := commandText(stdout, "cli.ready")
 	if !handler.StartupReady() {
-		readiness = "running with services recovering"
+		readiness = commandText(stdout, "cli.recovering")
 	}
-	if _, err := fmt.Fprintf(stdout, "Beacon is %s at %s\n", readiness, address); err != nil {
+	if _, err := commandPrintf(stdout, "cli.beaconIsAt", readiness, address); err != nil {
 		return 1
 	}
 	if *openDashboard {
 		if err := launch.OpenURL(operatorAddress(address, handler.OperatorToken())); err != nil {
-			if _, writeErr := fmt.Fprintf(stderr, "Beacon could not open the dashboard automatically: %v\n", err); writeErr != nil {
+			if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotOpenTheDashboardAutomatically", err); writeErr != nil {
 				return 1
 			}
 		}
@@ -917,15 +902,15 @@ func serveCommandContextWithReady(
 	}
 	<-ctx.Done()
 	if err := handler.Close(); err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon service shutdown: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconServiceShutdown", err)
 	}
 	shutdownContext, cancelShutdown := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancelShutdown()
 	if err := httpsController.Shutdown(shutdownContext); err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not stop its HTTPS listener cleanly: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotStopItsHTTPSListenerCleanly", err)
 	}
 	if err := listenerRuntime.Shutdown(shutdownContext); err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not stop its HTTP listener cleanly: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotStopItsHTTPListenerCleanly", err)
 		return 1
 	}
 	return 0
@@ -997,7 +982,7 @@ func acquireMainListener(
 		var listenConfig net.ListenConfig
 		listener, err := listenConfig.Listen(ctx, "tcp", listenAddress)
 		if err != nil {
-			return nil, fmt.Errorf("use %s: %w", listenAddress, err)
+			return nil, i18n.Errorf("cli.use", listenAddress, err)
 		}
 		return listener, nil
 	}
@@ -1037,14 +1022,14 @@ func acquireMainListener(
 }
 
 func statusCommand(arguments []string, stdout, stderr io.Writer) int {
-	flags := flag.NewFlagSet("status", flag.ContinueOnError)
+	flags := commandFlags("status", stderr)
 	flags.SetOutput(stderr)
-	statePath := flags.String("state", "", "runtime state file")
+	statePath := flags.String("state", "", commandText(stderr, "cli.runtimeStateFile"))
 	if err := flags.Parse(arguments); err != nil {
 		return 2
 	}
 	if flags.NArg() != 0 {
-		if _, err := fmt.Fprintln(stderr, "The status command accepts flags only."); err != nil {
+		if _, err := fmt.Fprintln(stderr, commandText(stderr, "cli.theStatusCommandAcceptsFlagsOnly")); err != nil {
 			return 1
 		}
 		return 2
@@ -1053,7 +1038,7 @@ func statusCommand(arguments []string, stdout, stderr io.Writer) int {
 		var err error
 		*statePath, err = state.DefaultPath()
 		if err != nil {
-			if _, writeErr := fmt.Fprintf(stderr, "Beacon could not find its state folder: %v\n", err); writeErr != nil {
+			if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotFindItsStateFolder", err); writeErr != nil {
 				return 1
 			}
 			return 1
@@ -1061,18 +1046,18 @@ func statusCommand(arguments []string, stdout, stderr io.Writer) int {
 	}
 	snapshot, err := state.Load(*statePath)
 	if err != nil {
-		if _, writeErr := fmt.Fprintf(stderr, "Beacon could not read its runtime state: %v\n", err); writeErr != nil {
+		if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotReadItsRuntimeState", err); writeErr != nil {
 			return 1
 		}
 		return 1
 	}
 	if snapshot.HTTPPort > 0 && snapshot.HTTPPort <= 65535 {
-		api := localAPIForPort(snapshot.HTTPPort)
+		api := localAPIForPort(snapshot.HTTPPort, commandLocale(stderr))
 		var live map[string]any
 		if liveErr := api.get(context.Background(), "/_beacon/api/status", &live); liveErr == nil {
 			var applications []cliApp
 			if appsErr := api.get(context.Background(), "/_beacon/api/apps", &applications); appsErr != nil {
-				_, _ = fmt.Fprintf(stderr, "Beacon could not read its live app list: %v\n", appsErr)
+				_, _ = commandPrintf(stderr, "cli.beaconCouldNotReadItsLiveAppList", appsErr)
 				return 1
 			}
 			live["apps"] = applications
@@ -1115,31 +1100,31 @@ func statusCommand(arguments []string, stdout, stderr io.Writer) int {
 }
 
 func healthzCommand(arguments []string, stdout, stderr io.Writer) int {
-	flags := flag.NewFlagSet("healthz", flag.ContinueOnError)
+	flags := commandFlags("healthz", stderr)
 	flags.SetOutput(stderr)
-	statePath := flags.String("state", "", "runtime state file")
+	statePath := flags.String("state", "", commandText(stderr, "cli.runtimeStateFile"))
 	if err := flags.Parse(arguments); err != nil {
 		return 2
 	}
 	if flags.NArg() != 0 {
-		_, _ = fmt.Fprintln(stderr, "The healthz command accepts flags only.")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.theHealthzCommandAcceptsFlagsOnly"))
 		return 2
 	}
 	if *statePath == "" {
 		var err error
 		*statePath, err = state.DefaultPath()
 		if err != nil {
-			_, _ = fmt.Fprintf(stderr, "Beacon could not find its state folder: %v\n", err)
+			_, _ = commandPrintf(stderr, "cli.beaconCouldNotFindItsStateFolder", err)
 			return 1
 		}
 	}
 	snapshot, err := state.Load(*statePath)
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon could not read its runtime state: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconCouldNotReadItsRuntimeState", err)
 		return 1
 	}
 	if snapshot.HTTPPort < 1 || snapshot.HTTPPort > 65535 {
-		_, _ = fmt.Fprintln(stderr, "Beacon is not healthy: no running HTTP port is recorded.")
+		_, _ = fmt.Fprintln(stderr, commandText(stderr, "cli.beaconIsNotHealthyNoRunningHTTPPortIs"))
 		return 1
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -1147,20 +1132,20 @@ func healthzCommand(arguments []string, stdout, stderr io.Writer) int {
 	requestURL := fmt.Sprintf("http://127.0.0.1:%d/_beacon/healthz", snapshot.HTTPPort)
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon is not healthy: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconIsNotHealthy", err)
 		return 1
 	}
 	transport := &http.Transport{Proxy: nil}
 	defer transport.CloseIdleConnections()
 	response, err := (&http.Client{Transport: transport}).Do(request)
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "Beacon is not healthy: %v\n", err)
+		_, _ = commandPrintf(stderr, "cli.beaconIsNotHealthy", err)
 		return 1
 	}
 	defer func() { _ = response.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(response.Body, 16))
 	if err != nil || response.StatusCode != http.StatusOK || strings.TrimSpace(string(body)) != "ok" {
-		_, _ = fmt.Fprintf(stderr, "Beacon is not healthy: local health check returned HTTP %d.\n", response.StatusCode)
+		_, _ = commandPrintf(stderr, "cli.beaconIsNotHealthyLocalHealthCheckReturnedHTTP", response.StatusCode)
 		return 1
 	}
 	if _, err := fmt.Fprintln(stdout, "ok"); err != nil {
@@ -1180,16 +1165,16 @@ func doctorCommandWithProbes(
 	injectedConfigPath string,
 	probes doctor.Probes,
 ) int {
-	flags := flag.NewFlagSet("doctor", flag.ContinueOnError)
+	flags := commandFlags("doctor", stderr)
 	flags.SetOutput(stderr)
-	configPath := flags.String("config", injectedConfigPath, "configuration file")
-	statePath := flags.String("state", "", "runtime state file")
-	logDirectory := flags.String("logs", "", "application log directory")
+	configPath := flags.String("config", injectedConfigPath, commandText(stderr, "cli.configurationFile"))
+	statePath := flags.String("state", "", commandText(stderr, "cli.runtimeStateFile"))
+	logDirectory := flags.String("logs", "", commandText(stderr, "cli.applicationLogDirectory"))
 	if err := flags.Parse(arguments); err != nil {
 		return 2
 	}
 	if flags.NArg() != 0 {
-		if _, err := fmt.Fprintln(stderr, "The doctor command accepts flags only."); err != nil {
+		if _, err := fmt.Fprintln(stderr, commandText(stderr, "cli.theDoctorCommandAcceptsFlagsOnly")); err != nil {
 			return 1
 		}
 		return 2
@@ -1198,7 +1183,7 @@ func doctorCommandWithProbes(
 		var err error
 		*configPath, err = config.DefaultPath()
 		if err != nil {
-			if _, writeErr := fmt.Fprintf(stderr, "Beacon doctor could not find its config folder: %v\n", err); writeErr != nil {
+			if _, writeErr := commandPrintf(stderr, "cli.beaconDoctorCouldNotFindItsConfigFolder", err); writeErr != nil {
 				return 1
 			}
 			return 1
@@ -1234,11 +1219,11 @@ func listenerURL(address net.Addr) string {
 func listenerPort(address net.Addr) (int, error) {
 	_, rawPort, err := net.SplitHostPort(address.String())
 	if err != nil {
-		return 0, fmt.Errorf("parse listener address %q: %w", address.String(), err)
+		return 0, i18n.Errorf("cli.parseListenerAddress", address.String(), err)
 	}
 	port, err := strconv.Atoi(rawPort)
 	if err != nil {
-		return 0, fmt.Errorf("parse listener port %q: %w", rawPort, err)
+		return 0, i18n.Errorf("cli.parseListenerPort", rawPort, err)
 	}
 	return port, nil
 }

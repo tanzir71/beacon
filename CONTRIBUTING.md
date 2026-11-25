@@ -82,6 +82,13 @@ Set `BEACON_AXE` to the local axe-core script. On Windows, use an owned temporar
 [ADR-032](docs/adr/032-localized-first-run-and-shared-resources.md) for persisted
 language defaults, browser overrides and Latin date formatting.
 
+Command copy uses the `cli.` catalog namespace and explicit command-local
+language metadata. Keep JSON/protocol output and user data intact. New command
+diagnostics should use `i18n.Errorf` so callers can select their language without
+losing the wrapped cause; render them through `Format`, `Text` or `ErrorText` at
+the user boundary. Preserve printf verbs and their order in both catalogs. See
+[ADR-033](docs/adr/033-command-language-and-structured-diagnostics.md).
+
 After changing `assets/favicon.svg`, run `make landing-icons` with the existing
 Playwright toolchain and Python Pillow to regenerate the 16/32/48px ICO. Normal
 `make landing` copies the checked-in icon into both publication trees and their

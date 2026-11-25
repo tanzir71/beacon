@@ -107,7 +107,7 @@ func (dashboard *handler) serveDomain(response http.ResponseWriter, request *htt
 		}
 		message, err := dashboard.sendMessage(request.Context(), payload.Recipient, payload.Body)
 		if err != nil {
-			http.Error(response, localizedMessage(request, "uiMessageNotAcceptedDetail")+err.Error(), http.StatusServiceUnavailable)
+			http.Error(response, localizedMessage(request, "uiMessageNotAcceptedDetail")+localizedDiagnostic(request, err), http.StatusServiceUnavailable)
 			return
 		}
 		dashboard.serveJSONStatus(response, request, message, http.StatusAccepted)

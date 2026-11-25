@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
-**Iterations completed:** 33
+**Iterations completed:** 34
 
 ## Milestone Progress
 
@@ -1536,6 +1536,61 @@
   shipped feature ID or release metadata changed. Local commit to main only;
   no PR, Action, push, tag, release, signing, OS integration or publication.
 
+### 34: Command Language And Structured Operation Diagnostics
+
+- Started clean on main at bd03a56. The complete isolated Linux baseline passed
+  with reaping init and normal concurrency. New tests first failed on English-only
+  saved-language help and the absent --lang option.
+- Centralized formatted command help, usage, flag descriptions, validation,
+  status words and command/controller errors under 169 cli. keys. The tables now
+  have 518 matching keys. A read-only people.language lookup selects the saved
+  default; --lang en|bn-Latn before the command overrides it (bn is an alias).
+  Missing/invalid/duplicate choices return 2 before running the command. The
+  parser leaves option-looking message content intact and initializes no files.
+- Command writers hold immutable per-invocation language metadata and forward
+  bytes unchanged. JSON fields, enum values, public keys, paths and user text
+  remain data; version/health protocol output and existing exit statuses are
+  retained. The tray's doctor subprocess forwards the selected language. No
+  new environment variable, locale probe, runtime/module dependency or service.
+- Added structured i18n.Errorf diagnostics and explicit user-boundary rendering.
+  Tests preserve nested errors.Is causes, printf verbs/order, original English
+  log rendering and literal percent/markup/Bengali-script arguments. Numbered
+  Text arguments can render structured details in their requested language too.
+- A real HTTPS-controller/dashboard test first showed a Banglish prefix followed
+  by English detail. The eleven operation-error append boundaries now localize
+  structured details by request language. The test passes and proves rejected
+  port input creates no TLS material; raw imported error data remains intact.
+- Local command requests carry Accept-Language through a cloning transport that
+  refuses another scheme/authority, retains disabled proxies/redirect refusal,
+  and composes with operator authentication. Both wrappers forward idle-connection
+  cleanup. Tests retain authorization, CSRF, response bounds and raw JSON, and
+  check manual message-send language, Origin/token and a body equal to --lang=en.
+- Native affected-package race tests pass: command 21.954s, i18n 1.569s, first-run
+  2.470s, dashboard 4.430s and demo 1.909s. An actual zero-CGO Windows binary
+  passed saved Banglish help/config validation, English override, area help and
+  invalid-key diagnostics. Configuration hash and the single owned file stayed
+  unchanged; the owned smoke directory was removed. Version output remains
+  beacon 0.0.0-dev (unknown), not a release claim.
+- Early final checks caught body-close/switch issues in new tests, then a voice
+  guard that still searched for literal Go-file copy. Corrected the helpers;
+  the guard now reviews actually referenced catalog text in both languages and
+  retains the required unchanged-files warning plus its CLI output binding. The
+  real trust-command test also checks the rendered English warning with its
+  existing injected trust store. No real trust installation/removal occurred.
+- The final whole isolated Linux gate exited 0: lint 0 issues; race suite
+  (command 11.104s, server 11.960s, dashboard 1.777s, scripts 1.804s, demo 1.134s,
+  landing 1.159s; unchanged packages use normal cache); version injection; all
+  three zero-CGO targets; optional tray; shipped scan. Initial UI catalogs still
+  exclude cli. keys; both unchanged 100,000-byte bounds pass. No assertion,
+  deadline, concurrency or resource bound was weakened. All fixture runs were
+  sequential and live handles reached terminal results. Owned containers/network
+  were removed after terminal inspection; the shared build cache remains.
+- ADR-033, README and CONTRIBUTING record the language/diagnostic boundaries.
+  Tray labels/tooltips, stored status warnings, doctor fields and other platform/
+  runtime/discovery diagnostics still need localization. Native full-suite timing
+  remains open. No milestone, shipped feature ID or release metadata changed;
+  local main commit only, with no PR, Action, push, tag, release or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1550,6 +1605,9 @@
 - First-run and dashboard share scoped catalogs/resources; saved installation
   defaults allow per-browser overrides, and date output uses Latin Intl locales
   until a supported Banglish vocabulary exists (ADR-032).
+- Commands use a saved language default with an explicit prefix override;
+  structured diagnostics retain their causes until translated at the user
+  boundary, while JSON/protocol/user data remain intact (ADR-033).
 
 ## Open Human Work
 
@@ -1568,12 +1626,14 @@
 
 ## Next Target
 
-Continue U1/B1 application acceptance: finish interface localization through
-internal/i18n for CLI and backend-provided diagnostics. First-run, dashboard/help
-bindings, static fallback, shared fonts/themes and Latin date output now have
-scoped implementation and browser evidence; human Banglish read-aloud stays open.
-The landing
-favicon fix is ready locally; live verification waits for publication permission.
+Continue U1/B1 application acceptance: finish catalog bindings for tray labels/
+tooltips, doctor fields, stored runtime/status warnings and remaining platform/
+discovery diagnostics. Formatted command copy, saved/prefix command language and
+structured operation-error boundaries now have native binary/API/race evidence.
+First-run, dashboard/help bindings, fallback, shared fonts/themes and Latin date
+output have scoped browser evidence; human Banglish read-aloud stays open.
+The landing favicon fix is ready locally; live verification waits for publication
+permission.
 The tray icon still uses the earlier glyph and needs the specified mark.
 S4 has actual-binary size/residency evidence and its scoped ADR;
 later Windows/macOS/load acceptance remains separate. Home uses

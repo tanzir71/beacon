@@ -420,7 +420,7 @@ func (dashboard *handler) serveOpenFolder(response http.ResponseWriter, request 
 		return
 	}
 	if err := dashboard.openFolder(request.Context(), payload.Slug); err != nil {
-		http.Error(response, localizedMessage(request, "uiBeaconCouldNotOpenThisFolderDetail")+err.Error(), http.StatusInternalServerError)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotOpenThisFolderDetail")+localizedDiagnostic(request, err), http.StatusInternalServerError)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -435,7 +435,7 @@ func (dashboard *handler) serveRescan(response http.ResponseWriter, request *htt
 		return
 	}
 	if err := dashboard.rescan(); err != nil {
-		http.Error(response, localizedMessage(request, "uiBeaconCouldNotRescanYourAppsDetail")+err.Error(), http.StatusInternalServerError)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotRescanYourAppsDetail")+localizedDiagnostic(request, err), http.StatusInternalServerError)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -461,7 +461,7 @@ func (dashboard *handler) serveAppSettings(response http.ResponseWriter, request
 		return
 	}
 	if err := dashboard.changeAppSettings(request.Context(), slug, change); err != nil {
-		http.Error(response, localizedMessage(request, "uiBeaconCouldNotSaveThisAppSettingDetail")+err.Error(), http.StatusInternalServerError)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotSaveThisAppSettingDetail")+localizedDiagnostic(request, err), http.StatusInternalServerError)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -481,7 +481,7 @@ func (dashboard *handler) serveAppRestart(response http.ResponseWriter, request 
 		return
 	}
 	if err := dashboard.restartApp(request.Context(), slug); err != nil {
-		http.Error(response, localizedMessage(request, "uiBeaconCouldNotRestartThisAppDetail")+err.Error(), http.StatusBadGateway)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotRestartThisAppDetail")+localizedDiagnostic(request, err), http.StatusBadGateway)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -528,7 +528,7 @@ func (dashboard *handler) serveAddonChange(response http.ResponseWriter, request
 		return
 	}
 	if err := dashboard.changeAddon(request.Context(), name, payload.Action); err != nil {
-		http.Error(response, localizedMessage(request, "uiBeaconCouldNotChangeThisAddOnDetail")+err.Error(), http.StatusBadGateway)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotChangeThisAddOnDetail")+localizedDiagnostic(request, err), http.StatusBadGateway)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -564,7 +564,7 @@ func (dashboard *handler) serveDatabase(response http.ResponseWriter, request *h
 	}
 	snapshot, err := dashboard.browseDatabase(request.Context(), slug, file)
 	if err != nil {
-		http.Error(response, localizedMessage(request, "uiBeaconCouldNotReadThisDatabaseDetail")+err.Error(), http.StatusUnprocessableEntity)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotReadThisDatabaseDetail")+localizedDiagnostic(request, err), http.StatusUnprocessableEntity)
 		return
 	}
 	snapshot.Path = file
@@ -588,7 +588,7 @@ func (dashboard *handler) serveLocalHTTPSChange(response http.ResponseWriter, re
 		return
 	}
 	if err := dashboard.setLocalHTTPS(request.Context(), *payload.Enabled); err != nil {
-		http.Error(response, localizedMessage(request, "uiBeaconCouldNotChangeLocalHTTPSDetail")+err.Error(), http.StatusBadGateway)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotChangeLocalHTTPSDetail")+localizedDiagnostic(request, err), http.StatusBadGateway)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -611,7 +611,7 @@ func (dashboard *handler) serveLocalTrustChange(response http.ResponseWriter, re
 		return
 	}
 	if err := dashboard.setLocalTrust(*payload.Installed); err != nil {
-		http.Error(response, localizedMessage(request, "uiBeaconCouldNotChangeLocalCertificateTrustDetail")+err.Error(), http.StatusBadGateway)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotChangeLocalCertificateTrustDetail")+localizedDiagnostic(request, err), http.StatusBadGateway)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)
@@ -711,7 +711,7 @@ func (dashboard *handler) serveTailscaleServeChange(response http.ResponseWriter
 		return
 	}
 	if err := dashboard.setTailscaleServe(request.Context(), *payload.Enabled); err != nil {
-		http.Error(response, localizedMessage(request, "uiBeaconCouldNotChangeTailnetHTTPSDetail")+err.Error(), http.StatusBadGateway)
+		http.Error(response, localizedMessage(request, "uiBeaconCouldNotChangeTailnetHTTPSDetail")+localizedDiagnostic(request, err), http.StatusBadGateway)
 		return
 	}
 	response.WriteHeader(http.StatusNoContent)

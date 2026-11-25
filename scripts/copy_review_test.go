@@ -57,6 +57,16 @@ func TestPrimaryCopyFollowsTheVoiceRules(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read %s: %v", path, err)
 		}
+		// Review the text bound by this source as well as its literals. Moving
+		// copy into the catalog must not make forbidden wording invisible.
+		source := string(content)
+		for _, locale := range []string{"en", "bn"} {
+			for key, copy := range i18n.Table(locale) {
+				if strings.Contains(source, `"`+key+`"`) || strings.Contains(source, "'"+key+"'") {
+					content = append(content, []byte("\n"+copy)...)
+				}
+			}
+		}
 		for _, phrase := range forbidden {
 			if strings.Contains(string(content), phrase) {
 				t.Errorf("%s still contains §9 violation %q", path, phrase)
@@ -109,7 +119,9 @@ func TestPrimaryCopyFollowsTheVoiceRules(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read trust command copy: %v", err)
 	}
-	if !strings.Contains(string(trustCommand), "Beacon's certificate files and your apps are unchanged.") {
+	const removalKey = "cli.thisComputerNoLongerTrustsBeaconSLocalHTTPS"
+	if !strings.Contains(string(trustCommand), `commandText(stdout, "`+removalKey+`")`) ||
+		!strings.Contains(i18n.Text("en", removalKey), "Beacon's certificate files and your apps are unchanged.") {
 		t.Error("trust removal copy does not explain what remains unchanged")
 	}
 }

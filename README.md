@@ -53,6 +53,9 @@ The development entry point is `go run ./cmd/beacon`. First run asks for a
 display name; adding a site folder is optional. Setup supports English and
 Banglish, with system, light and dark themes. Start saves the selected defaults;
 each browser can choose its own dashboard preferences.
+Commands use the saved setup language. Put `--lang en` or `--lang bn-Latn` before
+the command to override it, for example `beacon --lang bn-Latn people --help`.
+Command names, JSON fields and message content keep their original form.
 Implemented area commands include
 `beacon sites add|remove|list|rescan|logs|restart|open`, `beacon people list|identity`,
 `beacon messages list|send` and `beacon network status`; use each area's `--help`

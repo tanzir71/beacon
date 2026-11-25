@@ -143,7 +143,7 @@ func Text(locale, key string, arguments ...any) string {
 	}
 	replacements := make([]string, 0, len(arguments)*2)
 	for index, argument := range arguments {
-		replacements = append(replacements, "{"+strconv.Itoa(index)+"}", fmt.Sprint(argument))
+		replacements = append(replacements, "{"+strconv.Itoa(index)+"}", fmt.Sprint(localizedArgument(locale, argument)))
 	}
 	return strings.NewReplacer(replacements...).Replace(value)
 }

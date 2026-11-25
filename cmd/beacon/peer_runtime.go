@@ -3,12 +3,12 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/tanzir71/beacon/internal/events"
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
 	peerlinks "github.com/tanzir71/beacon/internal/links"
 	"github.com/tanzir71/beacon/internal/platform/config"
@@ -36,7 +36,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 	key, err := identity.Open(filepath.Join(directory, "identity.key"))
 	if err != nil {
 		cleanup()
-		return nil, func() {}, fmt.Errorf("open installation identity: %w", err)
+		return nil, func() {}, i18n.Errorf("cli.openInstallationIdentity", err)
 	}
 	runtime := &peerRuntime{identity: key, config: configuration, allowLAN: allowLAN}
 	runtime.events = events.NewService(events.Options{
@@ -127,7 +127,7 @@ func runNetworkWorkers(ctx context.Context, first, second func(context.Context) 
 	run := func(worker func(context.Context) error) {
 		defer func() {
 			if failure := recover(); failure != nil {
-				results <- fmt.Errorf("network worker panicked: %v", failure)
+				results <- i18n.Errorf("cli.networkWorkerPanicked", failure)
 			}
 		}()
 		results <- worker(ctx)

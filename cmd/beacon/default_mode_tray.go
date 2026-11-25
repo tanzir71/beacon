@@ -5,8 +5,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/getlantern/systray"
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/platform/autostart"
 	"github.com/tanzir71/beacon/internal/platform/launch"
 	"github.com/tanzir71/beacon/internal/platform/traymenu"
@@ -44,7 +43,7 @@ func runDefaultMode(ctx context.Context, options defaultModeOptions) int {
 	options.ServeArguments = removeOpenFlag(options.ServeArguments)
 	server := &trayServer{parent: ctx, options: options}
 	if _, err := server.start(); err != nil {
-		_, _ = fmt.Fprintf(options.Stderr, "Beacon could not start for the tray: %v\n", err)
+		_, _ = commandPrintf(options.Stderr, "cli.trayStartFailed", err)
 		return 1
 	}
 
@@ -112,7 +111,7 @@ func (server *trayServer) start() (string, error) {
 			server.active = nil
 		}
 		server.mu.Unlock()
-		return "", fmt.Errorf("server exited with code %d before becoming ready", run.code)
+		return "", i18n.Errorf("cli.serverExitedWithCodeBeforeBecomingReady", run.code)
 	case <-server.parent.Done():
 		cancel()
 		<-run.done
@@ -326,7 +325,7 @@ func copyText(ctx context.Context, value string) error {
 	default:
 		path, err := exec.LookPath("wl-copy")
 		if err != nil {
-			return errors.New("install wl-clipboard to copy the link from the tray")
+			return i18n.Errorf("cli.installWlClipboardToCopyTheLinkFromThe")
 		}
 		// #nosec G204 -- path was resolved by LookPath for the fixed wl-copy program.
 		command = exec.CommandContext(ctx, path)
@@ -337,10 +336,10 @@ func copyText(ctx context.Context, value string) error {
 
 func openDoctorReport(ctx context.Context, options defaultModeOptions) {
 	// #nosec G204 -- executable is the running Beacon binary and arguments are fixed local paths.
-	command := exec.CommandContext(ctx, options.Executable, "doctor", "--config", options.ConfigPath, "--state", options.StatePath)
+	command := exec.CommandContext(ctx, options.Executable, "--lang", commandLocale(options.Stderr), "doctor", "--config", options.ConfigPath, "--state", options.StatePath)
 	output, err := command.CombinedOutput()
 	if err != nil && len(output) == 0 {
-		output = []byte(fmt.Sprintf("Beacon doctor could not run: %v\n", err))
+		output = []byte(i18n.Format(commandLocale(options.Stderr), "cli.doctorRunFailed", err))
 	}
 	directory, err := os.UserCacheDir()
 	if err != nil {

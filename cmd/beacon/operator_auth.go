@@ -3,13 +3,13 @@ package main
 import (
 	"context"
 	"encoding/hex"
-	"errors"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"time"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
 	"github.com/tanzir71/beacon/internal/platform/state"
 )
@@ -34,7 +34,7 @@ func loadOperatorCredential(ctx context.Context, statePath, encrypted string) (s
 	}
 	keyPath := filepath.Join(filepath.Dir(statePath), "identity.key")
 	if _, err := os.Lstat(keyPath); err != nil {
-		return "", errors.New("the installation identity is missing; operator access was not recreated")
+		return "", i18n.Errorf("cli.theInstallationIdentityIsMissingOperatorAccessWasNot")
 	} // #nosec G703 -- explicit local state directory, never request data.
 	key, err := identity.Open(keyPath)
 	if err != nil {
@@ -42,11 +42,11 @@ func loadOperatorCredential(ctx context.Context, statePath, encrypted string) (s
 	}
 	token, err := key.Signer().Decrypt(ctx, encrypted, key.NostrPublicKey())
 	if err != nil {
-		return "", errors.New("the local operator credential could not be verified")
+		return "", i18n.Errorf("cli.theLocalOperatorCredentialCouldNotBeVerified")
 	}
 	decoded, err := hex.DecodeString(token)
 	if err != nil || len(decoded) != 32 {
-		return "", errors.New("the local operator credential is invalid")
+		return "", i18n.Errorf("cli.theLocalOperatorCredentialIsInvalid")
 	}
 	return token, nil
 }
@@ -71,9 +71,15 @@ type operatorTransport struct {
 	token     string
 }
 
+func (transport operatorTransport) CloseIdleConnections() {
+	if closer, ok := transport.base.(interface{ CloseIdleConnections() }); ok {
+		closer.CloseIdleConnections()
+	}
+}
+
 func (transport operatorTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	if request.URL.Scheme != "http" || request.URL.Host != transport.authority {
-		return nil, errors.New("operator credentials cannot leave the local Beacon authority")
+		return nil, i18n.Errorf("cli.operatorCredentialsCannotLeaveTheLocalBeaconAuthority")
 	}
 	owned := request.Clone(request.Context())
 	owned.Header.Set("X-Beacon-Operator", transport.token)

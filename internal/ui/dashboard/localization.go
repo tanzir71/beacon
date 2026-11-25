@@ -14,6 +14,10 @@ func localizedMessage(request *http.Request, key string, arguments ...any) strin
 	return i18n.Text(i18n.Select(request), key, arguments...)
 }
 
+func localizedDiagnostic(request *http.Request, err error) string {
+	return i18n.ErrorText(i18n.Select(request), err)
+}
+
 // RenderIndex renders all fallback copy and the active catalog from one source.
 // The static demo generator uses this same renderer as the installed app.
 func RenderIndex(locale, title, theme string) ([]byte, error) {
