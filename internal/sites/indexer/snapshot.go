@@ -1,11 +1,13 @@
 package indexer
 
+import "github.com/tanzir71/beacon/internal/i18n"
+
 // Snapshot is site data published independently of interface rendering.
 // Database paths are internal read-only capabilities, never browser-supplied.
 type Snapshot struct {
 	Entries     []Entry
-	Warnings    []string
-	AppWarnings map[string][]string
+	Warnings    []i18n.Notice
+	AppWarnings map[string][]i18n.Notice
 	Databases   map[string]map[string]string
 }
 
@@ -13,8 +15,8 @@ type Snapshot struct {
 func (snapshot Snapshot) Clone() Snapshot {
 	cloned := Snapshot{
 		Entries:     append([]Entry(nil), snapshot.Entries...),
-		Warnings:    append([]string(nil), snapshot.Warnings...),
-		AppWarnings: make(map[string][]string, len(snapshot.AppWarnings)),
+		Warnings:    i18n.CloneNotices(snapshot.Warnings),
+		AppWarnings: make(map[string][]i18n.Notice, len(snapshot.AppWarnings)),
 		Databases:   make(map[string]map[string]string, len(snapshot.Databases)),
 	}
 	for index := range cloned.Entries {
@@ -23,7 +25,7 @@ func (snapshot Snapshot) Clone() Snapshot {
 		cloned.Entries[index].fileNames = append([]string(nil), snapshot.Entries[index].fileNames...)
 	}
 	for slug, warnings := range snapshot.AppWarnings {
-		cloned.AppWarnings[slug] = append([]string(nil), warnings...)
+		cloned.AppWarnings[slug] = i18n.CloneNotices(warnings)
 	}
 	for slug, paths := range snapshot.Databases {
 		cloned.Databases[slug] = make(map[string]string, len(paths))

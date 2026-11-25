@@ -9,7 +9,10 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // Detection is the first matching rule for one app directory.
@@ -41,6 +44,7 @@ type Detection struct {
 type ManifestWarning struct {
 	Code    string
 	Message string
+	Copy    i18n.Copy
 }
 
 // Detect applies the ordered app-detection rules implemented so far.
@@ -314,10 +318,7 @@ func readManifestSettings(root string) (manifestSettings, error) {
 	}
 	var settings manifestSettings
 	if err := json.Unmarshal(content, &settings); err != nil {
-		return manifestSettings{Warnings: []ManifestWarning{{
-			Code:    "manifest_parse",
-			Message: fmt.Sprintf("Could not parse the site manifest; Beacon used automatic detection instead: %v", err),
-		}}}, nil
+		return manifestSettings{Warnings: []ManifestWarning{manifestWarning("manifest_parse", "manifestParse", err.Error())}}, nil
 	}
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(content, &fields); err == nil {
@@ -328,10 +329,7 @@ func readManifestSettings(root string) (manifestSettings, error) {
 		}
 		for key := range fields {
 			if _, ok := known[key]; !ok {
-				settings.Warnings = append(settings.Warnings, ManifestWarning{
-					Code:    "manifest_unknown_key",
-					Message: fmt.Sprintf("Site manifest ignores unknown key %q", key),
-				})
+				settings.Warnings = append(settings.Warnings, manifestWarning("manifest_unknown_key", "manifestUnknownKey", strconv.Quote(key)))
 			}
 		}
 	}
@@ -346,7 +344,7 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 		if validManifestRelativePath(icon) {
 			detection.Icon = filepath.ToSlash(icon)
 		} else {
-			detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_icon", Message: fmt.Sprintf("Site manifest icon %q must stay inside the app; using a generated icon", settings.Icon)})
+			detection.Warnings = append(detection.Warnings, manifestWarning("manifest_icon", "manifestIcon", strconv.Quote(settings.Icon)))
 		}
 	}
 	detection.Tags = cleanManifestTags(settings.Tags)
@@ -363,14 +361,14 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 		if strings.HasPrefix(healthPath, "/") {
 			detection.HealthPath = healthPath
 		} else {
-			detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_health_path", Message: "Site manifest health_path must start with /; using /"})
+			detection.Warnings = append(detection.Warnings, manifestWarning("manifest_health_path", "manifestHealthPath"))
 		}
 	}
 	if portEnv := strings.TrimSpace(settings.PortEnv); portEnv != "" {
 		if validEnvironmentName(portEnv) {
 			detection.PortEnv = portEnv
 		} else {
-			detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_port_env", Message: fmt.Sprintf("Site manifest port_env %q is not a valid environment variable name; using PORT", portEnv)})
+			detection.Warnings = append(detection.Warnings, manifestWarning("manifest_port_env", "manifestPortEnv", strconv.Quote(portEnv)))
 		}
 	}
 	if settings.Index != nil {
@@ -378,7 +376,7 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 		if validManifestRelativePath(index) {
 			detection.Index = &index
 		} else {
-			detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_index", Message: fmt.Sprintf("Site manifest index %q must stay inside the app; using automatic index detection", *settings.Index)})
+			detection.Warnings = append(detection.Warnings, manifestWarning("manifest_index", "manifestIndex", strconv.Quote(*settings.Index)))
 		}
 	}
 	detection.SPA = settings.SPA
@@ -392,7 +390,7 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 		detection.BaseHref = "auto"
 	default:
 		detection.BaseHref = "auto"
-		detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_base_href", Message: fmt.Sprintf("Site manifest base_href %q is invalid; using auto", settings.BaseHref)})
+		detection.Warnings = append(detection.Warnings, manifestWarning("manifest_base_href", "manifestBaseHref", strconv.Quote(settings.BaseHref)))
 	}
 	switch visibility := strings.ToLower(strings.TrimSpace(settings.Visibility)); visibility {
 	case "", "lan":
@@ -401,7 +399,7 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 		detection.Visibility = visibility
 	default:
 		detection.Visibility = "lan"
-		detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_visibility", Message: fmt.Sprintf("Site manifest visibility %q is invalid; using lan", settings.Visibility)})
+		detection.Warnings = append(detection.Warnings, manifestWarning("manifest_visibility", "manifestVisibility", strconv.Quote(settings.Visibility)))
 	}
 	detection.Pinned = settings.Pinned
 	detection.Hidden = settings.Hidden
@@ -409,7 +407,7 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 	manifestType := strings.ToLower(strings.TrimSpace(settings.Type))
 	manifestCommand, commandErr := splitCommandLine(settings.Command)
 	if commandErr != nil {
-		detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_command", Message: "Site manifest command has unmatched quoting; using automatic detection"})
+		detection.Warnings = append(detection.Warnings, manifestWarning("manifest_command", "manifestCommandQuotes"))
 		manifestCommand = nil
 	}
 	if manifestType != "" {
@@ -427,7 +425,7 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 		case KindCommand:
 			command := manifestCommand
 			if len(command) == 0 && detection.Kind != KindCommand {
-				detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_command", Message: "Site manifest type command needs a non-empty command; using automatic detection"})
+				detection.Warnings = append(detection.Warnings, manifestWarning("manifest_command", "manifestCommandEmpty"))
 			} else {
 				detection.Kind = KindCommand
 				if len(command) != 0 {
@@ -437,7 +435,7 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 				detection.Reason = "Command site from manifest type override"
 			}
 		default:
-			detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_type", Message: fmt.Sprintf("Site manifest type %q is invalid; using automatic detection", settings.Type)})
+			detection.Warnings = append(detection.Warnings, manifestWarning("manifest_type", "manifestType", strconv.Quote(settings.Type)))
 		}
 	} else if command := manifestCommand; len(command) != 0 && detection.Kind == KindCommand {
 		detection.Command = command
@@ -554,4 +552,9 @@ func packageStartCommand(root string) []string {
 		}
 	}
 	return []string{"npm", "start"}
+}
+
+func manifestWarning(code, key string, arguments ...string) ManifestWarning {
+	notice := i18n.NewNotice("notice."+key, arguments...)
+	return ManifestWarning{Code: code, Message: notice.Message, Copy: notice.Copy}
 }

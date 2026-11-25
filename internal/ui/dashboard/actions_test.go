@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/sites/indexer"
 )
 
@@ -113,7 +114,7 @@ func TestAppSettingsAndHiddenAppFiltering(t *testing.T) {
 
 func TestAppDetailIncludesItsManifestWarnings(t *testing.T) {
 	httpHandler, err := NewWithOptions([]indexer.Entry{{Slug: "notes", Name: "Notes"}}, Options{
-		AppWarnings: map[string][]string{"notes": {`dropserve.json ignores unknown key "future"`}},
+		AppWarnings: map[string][]i18n.Notice{"notes": {{Message: `dropserve.json ignores unknown key "future"`}}},
 	})
 	if err != nil {
 		t.Fatal(err)

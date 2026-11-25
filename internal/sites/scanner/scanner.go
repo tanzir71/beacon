@@ -8,9 +8,11 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/sites/app"
 )
 
@@ -43,6 +45,7 @@ type Warning struct {
 	Code    string
 	Path    string // Source entry, or the existing site directory for manifest warnings.
 	Message string
+	Copy    i18n.Copy
 }
 
 // Result is an ordered, immutable snapshot of discovered apps and warnings.
@@ -61,23 +64,11 @@ func Scan(options Options) (Result, error) {
 			return Result{}, fmt.Errorf("resolve Apps folder %q: %w", configuredRoot, err)
 		}
 		if provider := syncProvider(root); provider != "" {
-			collector.result.Warnings = append(collector.result.Warnings, Warning{
-				Code: "sync_root",
-				Path: root,
-				Message: fmt.Sprintf(
-					"Apps folder %s is inside %s; use %%USERPROFILE%%\\Beacon for the most reliable file updates",
-					root,
-					provider,
-				),
-			})
+			collector.warn("sync_root", root, "notice.syncRoot", root, provider)
 		}
 		entries, err := readRoot(root)
 		if errors.Is(err, os.ErrNotExist) {
-			collector.result.Warnings = append(collector.result.Warnings, Warning{
-				Code:    "root_missing",
-				Path:    root,
-				Message: fmt.Sprintf("Create the Apps folder at %s and Beacon will pick it up automatically", root),
-			})
+			collector.warn("root_missing", root, "notice.rootMissing", root)
 			continue
 		}
 		if err != nil {
@@ -137,10 +128,7 @@ func newCollector(lazyStart bool) *collector {
 }
 
 func (collector *collector) unavailable(code, path string, err error) {
-	collector.result.Warnings = append(collector.result.Warnings, Warning{
-		Code: code, Path: path,
-		Message: fmt.Sprintf("Cannot inspect %s: %v; Beacon will retry on the next scan", path, err),
-	})
+	collector.warn(code, path, "notice.cannotInspect", path, err.Error())
 }
 
 func (collector *collector) add(root string, entry fs.DirEntry) error {
@@ -151,19 +139,11 @@ func (collector *collector) add(root string, entry fs.DirEntry) error {
 	collector.seenPaths[filepath.Clean(fullPath)] = struct{}{}
 
 	if reservedName(entry.Name()) {
-		collector.result.Warnings = append(collector.result.Warnings, Warning{
-			Code:    "reserved_slug",
-			Path:    fullPath,
-			Message: fmt.Sprintf("Rename %q because Beacon reserves that address for its own features", entry.Name()),
-		})
+		collector.warn("reserved_slug", fullPath, "notice.reservedSlug", strconv.Quote(entry.Name()))
 		return nil
 	}
 	if unsafeName(entry.Name()) {
-		collector.result.Warnings = append(collector.result.Warnings, Warning{
-			Code:    "unsafe_name",
-			Path:    fullPath,
-			Message: fmt.Sprintf("Rename %q without a leading '..' before Beacon can serve it", entry.Name()),
-		})
+		collector.warn("unsafe_name", fullPath, "notice.unsafeName", strconv.Quote(entry.Name()))
 		return nil
 	}
 	if ignored(entry.Name()) {
@@ -175,19 +155,11 @@ func (collector *collector) add(root string, entry fs.DirEntry) error {
 
 	baseSlug := Slug(entry.Name())
 	if baseSlug == "" {
-		collector.result.Warnings = append(collector.result.Warnings, Warning{
-			Code:    "invalid_slug",
-			Path:    fullPath,
-			Message: fmt.Sprintf("Rename %q using letters or numbers before Beacon can serve it", entry.Name()),
-		})
+		collector.warn("invalid_slug", fullPath, "notice.invalidSlug", strconv.Quote(entry.Name()))
 		return nil
 	}
 	if _, reserved := reservedSlugs[baseSlug]; reserved {
-		collector.result.Warnings = append(collector.result.Warnings, Warning{
-			Code:    "reserved_slug",
-			Path:    fullPath,
-			Message: fmt.Sprintf("Rename %q because Beacon reserves that address for its own features", baseSlug),
-		})
+		collector.warn("reserved_slug", fullPath, "notice.reservedSlug", strconv.Quote(baseSlug))
 		return nil
 	}
 
@@ -240,7 +212,7 @@ func (collector *collector) add(root string, entry fs.DirEntry) error {
 			collector.result.Warnings = append(collector.result.Warnings, Warning{
 				Code:    warning.Code,
 				Path:    fullPath,
-				Message: warning.Message,
+				Message: warning.Message, Copy: warning.Copy.Clone(),
 			})
 		}
 		if application.Kind == app.KindStatic {
@@ -249,11 +221,7 @@ func (collector *collector) add(root string, entry fs.DirEntry) error {
 				if info, statErr := os.Stat(candidate); statErr == nil && info.Mode().IsRegular() {
 					application.Index = *detection.Index
 				} else {
-					collector.result.Warnings = append(collector.result.Warnings, Warning{
-						Code:    "manifest_index_missing",
-						Path:    fullPath,
-						Message: fmt.Sprintf("Site manifest index %q is not a readable file; using automatic index detection", *detection.Index),
-					})
+					collector.warn("manifest_index_missing", fullPath, "notice.manifestIndexMissing", strconv.Quote(*detection.Index))
 				}
 			}
 			if application.Index == "" {
@@ -281,14 +249,7 @@ func (collector *collector) add(root string, entry fs.DirEntry) error {
 	collector.slugUses[slugKey]++
 	if use := collector.slugUses[slugKey]; use > 1 {
 		application.Slug = fmt.Sprintf("%s-%d", baseSlug, use)
-		collector.result.Warnings = append(collector.result.Warnings, Warning{
-			Code: "slug_collision",
-			Path: fullPath,
-			Message: fmt.Sprintf(
-				"Apps at %s and %s share the address %q; the later app is available as %q",
-				collector.slugOwners[slugKey], fullPath, baseSlug, application.Slug,
-			),
-		})
+		collector.warn("slug_collision", fullPath, "notice.slugCollision", collector.slugOwners[slugKey], fullPath, strconv.Quote(baseSlug), strconv.Quote(application.Slug))
 	} else {
 		collector.slugOwners[slugKey] = fullPath
 	}
@@ -440,4 +401,14 @@ func countFiles(root string) (int64, error) {
 		return nil
 	})
 	return count, err
+}
+
+// Notice retains the warning copy through UI publication and support reports.
+func (warning Warning) Notice() i18n.Notice {
+	return i18n.Notice{Message: warning.Message, Copy: warning.Copy.Clone()}
+}
+
+func (collector *collector) warn(code, path, key string, arguments ...string) {
+	notice := i18n.NewNotice(key, arguments...)
+	collector.result.Warnings = append(collector.result.Warnings, Warning{Code: code, Path: path, Message: notice.Message, Copy: notice.Copy})
 }

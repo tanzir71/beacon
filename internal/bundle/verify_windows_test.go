@@ -52,9 +52,10 @@ func TestPublishedBundleVerificationWaitsForWindowsDeleteHandle(t *testing.T) {
 				t.Fatalf("verification returned before the transient handle was released: %v", err)
 			case <-time.After(25 * time.Millisecond):
 			}
-			if scenario == "cancel" {
+			switch scenario {
+			case "cancel":
 				cancel()
-			} else if scenario == "release" {
+			case "release":
 				if err := windows.CloseHandle(held); err != nil {
 					t.Fatal(err)
 				}

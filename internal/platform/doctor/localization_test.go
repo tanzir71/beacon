@@ -133,6 +133,9 @@ func TestReportRendersCapturedFactsInBothLanguagesWithoutSideEffects(t *testing.
 	if err := os.WriteFile(filepath.Join(root, "index.html"), []byte("<h1>user data</h1>"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(root, "beacon.json"), []byte(`{"future%{0}বাংলা":true}`), 0600); err != nil {
+		t.Fatal(err)
+	}
 	configuration := config.Default()
 	configuration.People.DisplayName = "রাফি %v {0}"
 	configuration.Server.RegisteredApps = []string{root}
@@ -140,7 +143,8 @@ func TestReportRendersCapturedFactsInBothLanguagesWithoutSideEffects(t *testing.
 	if err := config.Save(configPath, configuration); err != nil {
 		t.Fatal(err)
 	}
-	if err := state.Save(statePath, state.State{}); err != nil {
+	portNotice := i18n.NewNotice("notice.port80Fallback", "8000")
+	if err := state.Save(statePath, state.State{HTTPPort: 8000, Warnings: []state.Warning{{Code: "port_fallback", Message: portNotice.Message, Copy: portNotice.Copy}}}); err != nil {
 		t.Fatal(err)
 	}
 	keyPath := filepath.Join(directory, "identity.key")
@@ -186,12 +190,15 @@ func TestReportRendersCapturedFactsInBothLanguagesWithoutSideEffects(t *testing.
 			t.Fatal("doctor exposed private key contents")
 		}
 		if language == "en" {
+			if !strings.Contains(text, "Site manifest ignores unknown key") || !strings.Contains(text, portNotice.Message) {
+				t.Fatal("English warning copy was lost")
+			}
 			for _, required := range []string{"[OK] Sites service: running", "[WARN] Links service: waiting to restart", "[WARN] Events service: disabled", "[WARN] Interface service: unrecognized state: unexpected"} {
 				if !strings.Contains(text, required) {
 					t.Errorf("missing lifecycle fact %q", required)
 				}
 			}
-		} else if !strings.Contains(text, "[THIK] Site-er service: cholchhe") || !strings.Contains(text, "[DEKHUN] Jogajoger service: abar chalu howar opekkhay") || strings.Contains(text, "doctor.") {
+		} else if !strings.Contains(text, "Site manifest ochena key") || !strings.Contains(text, "Onno program port 80 babohar korche") || !strings.Contains(text, "[THIK] Site-er service: cholchhe") || !strings.Contains(text, "[DEKHUN] Jogajoger service: abar chalu howar opekkhay") || strings.Contains(text, "doctor.") {
 			t.Fatal("Banglish report did not resolve its copy/state words")
 		}
 	}

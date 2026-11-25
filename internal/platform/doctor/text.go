@@ -24,6 +24,9 @@ func (text reportText) Localize(language string) string {
 	if text.key != "" {
 		return i18n.Text(language, text.key, text.arguments...)
 	}
+	if localized, ok := text.value.(i18n.Localized); ok {
+		return localized.Localize(language)
+	}
 	if err, ok := text.value.(error); ok {
 		return i18n.ErrorText(language, err)
 	}

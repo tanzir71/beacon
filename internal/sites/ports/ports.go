@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net"
 	"strconv"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 var fallbackLadder = []int{80, 8080, 8000, 8888, 3000, 0}
@@ -17,6 +19,7 @@ type Selection struct {
 	Attempted []int
 	Fallback  bool
 	Message   string
+	Copy      i18n.Copy
 }
 
 // Acquire probes real TCP listeners, preferring a previously persisted port
@@ -59,17 +62,12 @@ func Acquire(ctx context.Context, bind string, preferred int) (net.Listener, Sel
 		switch {
 		case preferred == 0 && port != 80:
 			selection.Fallback = true
-			selection.Message = fmt.Sprintf(
-				"Port 80 is being used by another program, so Beacon is using port %d instead.",
-				port,
-			)
+			notice := i18n.NewNotice("notice.port80Fallback", strconv.Itoa(port))
+			selection.Message, selection.Copy = notice.Message, notice.Copy
 		case preferred > 0 && port != preferred:
 			selection.Fallback = true
-			selection.Message = fmt.Sprintf(
-				"Port %d is unavailable, so Beacon is using port %d instead.",
-				preferred,
-				port,
-			)
+			notice := i18n.NewNotice("notice.portFallback", strconv.Itoa(preferred), strconv.Itoa(port))
+			selection.Message, selection.Copy = notice.Message, notice.Copy
 		}
 		return listener, selection, nil
 	}

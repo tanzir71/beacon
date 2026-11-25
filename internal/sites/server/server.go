@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/discovery"
 	"github.com/tanzir71/beacon/internal/sites/app"
 	"github.com/tanzir71/beacon/internal/sites/indexer"
@@ -68,7 +69,7 @@ type Options struct {
 	PinToRoot            string
 	Supervisor           supervisor.Options
 	AsyncCommandStart    bool
-	Warnings             []string
+	Warnings             []i18n.Notice
 	Discovery            func() discovery.Snapshot
 	Funnel               *discovery.FunnelManager
 	SetTailscaleServe    func(context.Context, bool) error
@@ -472,9 +473,11 @@ func (server *Server) reconcileLocked() (err error) {
 			applicationHandler = staticserver.New(application)
 		}
 		if handlerErr != nil {
+			notice := i18n.NewNotice("notice.siteHandlerUnavailable", application.Slug, handlerErr.Error())
 			result.Warnings = append(result.Warnings, scanner.Warning{
 				Code: "site_handler_unavailable", Path: application.Path,
-				Message: fmt.Sprintf("Cannot serve site %s: %v; Beacon will retry on the next scan", application.Slug, handlerErr),
+				Message: notice.Message,
+				Copy:    notice.Copy,
 			})
 			continue
 		}
@@ -500,12 +503,12 @@ func (server *Server) reconcileLocked() (err error) {
 		}
 		databasePaths[application.Slug] = files
 	}
-	appWarnings := make(map[string][]string)
+	appWarnings := make(map[string][]i18n.Notice)
 	for _, warning := range result.Warnings {
 		for _, application := range result.Apps {
 			relative, relativeErr := filepath.Rel(application.Path, warning.Path)
 			if relativeErr == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) && !filepath.IsAbs(relative) {
-				appWarnings[application.Slug] = append(appWarnings[application.Slug], warning.Message)
+				appWarnings[application.Slug] = append(appWarnings[application.Slug], warning.Notice())
 				break
 			}
 		}
@@ -649,10 +652,10 @@ func (server *Server) streamCommandLogs(response http.ResponseWriter, request *h
 	}
 }
 
-func warningMessages(warnings []scanner.Warning) []string {
-	messages := make([]string, 0, len(warnings))
+func warningMessages(warnings []scanner.Warning) []i18n.Notice {
+	messages := make([]i18n.Notice, 0, len(warnings))
 	for _, warning := range warnings {
-		messages = append(messages, warning.Message)
+		messages = append(messages, warning.Notice())
 	}
 	return messages
 }

@@ -458,7 +458,7 @@ func serveCommandContextWithReady(
 		return 1
 	}
 	defer cleanupPeers()
-	var runtimeWarnings atomic.Pointer[[]string]
+	var runtimeWarnings atomic.Pointer[[]i18n.Notice]
 	var handler *application.Runtime
 	var servedHandler http.Handler
 	var updateNotice atomic.Pointer[dashboard.UpdateNotice]
@@ -584,7 +584,7 @@ func serveCommandContextWithReady(
 		Sites: func(siteContext context.Context) (application.SitesResources, error) {
 			live := liveConfiguration.Load()
 			var manager *runtimes.Manager
-			var warnings []string
+			var warnings []i18n.Notice
 			if stateDirectory != "" {
 				var managerErr error
 				manager, managerErr = runtimes.NewManager(runtimes.ManagerOptions{
@@ -596,7 +596,7 @@ func serveCommandContextWithReady(
 					},
 				})
 				if managerErr != nil {
-					warnings = append(warnings, "Beacon could not prepare optional add-ons: "+managerErr.Error())
+					warnings = append(warnings, i18n.NewNotice("notice.addonsUnavailable", managerErr.Error()))
 				}
 			}
 			runtimeWarnings.Store(&warnings)
@@ -647,7 +647,7 @@ func serveCommandContextWithReady(
 		}),
 		UI: ui.ServiceOptions{IndexPath: indexPath, Dashboard: func() dashboard.Options {
 			live := liveConfiguration.Load()
-			var warnings []string
+			var warnings []i18n.Notice
 			if current := runtimeWarnings.Load(); current != nil {
 				warnings = append(warnings, (*current)...)
 			}
@@ -1014,7 +1014,7 @@ func acquireMainListener(
 	snapshot.HTTPPort = selection.Port
 	snapshot.Warnings = nil
 	if selection.Fallback {
-		snapshot.Warnings = []state.Warning{{Code: "port_fallback", Message: selection.Message}}
+		snapshot.Warnings = []state.Warning{{Code: "port_fallback", Message: selection.Message, Copy: selection.Copy.Clone()}}
 	} else if configuration.Server.HTTPPort == 0 && selection.Port == persisted.HTTPPort {
 		snapshot.Warnings = persisted.Warnings
 	}
@@ -1067,7 +1067,7 @@ func statusCommand(arguments []string, stdout, stderr io.Writer) int {
 			live["apps"] = applications
 			live["port"] = snapshot.HTTPPort
 			live["running"] = true
-			warnings := append([]state.Warning(nil), snapshot.Warnings...)
+			warnings := state.LocalizedWarnings(snapshot.Warnings, commandLocale(stdout))
 			if liveWarnings, ok := live["warnings"].([]any); ok {
 				for _, item := range liveWarnings {
 					if message, valid := item.(string); valid && message != "" {
@@ -1095,7 +1095,7 @@ func statusCommand(arguments []string, stdout, stderr io.Writer) int {
 		Version:  version.Version,
 		Commit:   version.Commit,
 		Port:     snapshot.HTTPPort,
-		Warnings: snapshot.Warnings,
+		Warnings: state.LocalizedWarnings(snapshot.Warnings, commandLocale(stdout)),
 	}
 	if err := json.NewEncoder(stdout).Encode(output); err != nil {
 		return 1

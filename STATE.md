@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
-**Iterations completed:** 36
+**Iterations completed:** 37
 
 ## Milestone Progress
 
@@ -1698,6 +1698,64 @@
   release metadata, trust/autostart/firewall setting or remote state changed;
   local main commit only, without PR, Action, push, tag, release or publication.
 
+### 37: Localized Stored and Published Warnings
+
+- Started clean on local main at `8beaaee`. The full baseline isolated Linux
+  gate exited 0. Its original live handle had been lost during context rollover;
+  authoritative container exit/state/log inspection recovered that result
+  without restarting it. The native full-suite timing blocker remains open.
+- A new real scanner -> Sites/UI handler test failed first: Banglish status
+  contained English unknown-manifest-key and missing-root warnings. It now
+  checks status and site detail while alternating languages, preserving literal
+  percent signs, braces and Bengali-script manifest/path data.
+- Added 23 matching `notice.` catalog entries (639 total keys per language).
+  Copy descriptors retain a key and raw string arguments alongside an English
+  fallback. Only known warning keys with the exact argument count resolve;
+  legacy, unrelated, unknown/newer and incomplete descriptors keep Message.
+  No English-string matching, data translation or state migration is used.
+- Scanner/manifest/handler warnings keep codes/paths and English Message. Sites
+  publication, cloned indexer snapshots and dashboard handlers preserve and own
+  their descriptor arguments. Status/site-detail JSON remains string arrays,
+  rendered for each request. UI preference republication stays independent of
+  caller mutations. No initial dashboard assets or scoped UI catalog grew.
+- Actual port acquisition against an occupied TCP preference now saves optional
+  copy metadata with its existing fallback warning. The actual status command
+  renders that warning and runtime notices in English/Banglish through a live
+  dashboard HTTP server, then renders the stored warning after the server stops.
+  State bytes remain unchanged; the fixture closes and joins its server.
+- Doctor's captured scanner and persisted port warnings now resolve with the
+  report language. Its existing once-only probes, raw-data/private-key checks
+  and unchanged file inventory/bytes/modes/timestamps assertions still pass.
+  Round-trip/fallback/clone tests and producer-to-catalog argument checks cover
+  descriptor storage and every new warning binding in both languages.
+- Native affected-package race tests passed: i18n 1.256s, state 1.250s,
+  doctor 1.513s, app detection 1.222s, scanner 1.309s, UI 1.622s,
+  server 15.771s and command 11.747s; unchanged indexer/dashboard results reused
+  the Go test cache. Native lint caught new fixture issues and three existing
+  Windows bundle-test if chains. Root-scoped reads, wrapped-error checks, copy
+  variable naming/comments/imports and behavior-preserving switches corrected
+  them. Full native lint now reports 0 issues. Final focused native races pass:
+  i18n 1.102s, state 1.058s, command 1.140s and Windows bundle tests 2.210s.
+  No assertion, deadline, limit or scheduling setting was weakened.
+- The existing Playwright shell/domain/registration fixture passed with axe:
+  both languages/themes, keyboard/focus, 320px layout, language refresh,
+  operator boundaries, registration, path preservation and unchanged assertions.
+  This is browser regression evidence, not a new desktop/OS field proof.
+- Final full isolated Linux gate exited 0: lint 0 issues, complete race suite
+  (command 14.839s, app supervisor 7.321s, i18n 1.405s, doctor 1.846s,
+  state 1.144s, server 27.917s, UI 2.262s, dashboard 3.106s, scripts 3.163s,
+  demo 1.326s, landing 1.487s; unchanged packages reused the Go test cache),
+  version injection, all three zero-CGO targets, optional tray and shipped scan.
+  Baseline/final containers used the existing reaping-init image, 4 CPUs, 6 GiB,
+  internal network and build-cache volume. Whole fixtures ran sequentially;
+  live handles and authoritative container states reached exit 0. Owned stopped
+  containers and their network were removed; shared cache/artifacts remain.
+- ADR-036, API documentation and CONTRIBUTING record compatibility and ownership. Remaining nested
+  platform/runtime errors, local HTTPS/trust status and discovery endpoint copy
+  remain separate work. Native timing, real app-icon/OS acceptance and all other
+  milestone gaps remain open. The earlier favicon fix is local; publication
+  remains held. Local main commit only: no PR, Action, push, tag or release.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1721,6 +1779,9 @@
 - Doctor captures read-only one-app facts before rendering; sites remain optional,
   service lifecycle does not establish reach, and credential reads cannot create
   an identity (ADR-035).
+- Stored/published warning copy retains catalog keys and raw arguments until
+  rendering; legacy/unknown descriptors keep their fallback and language changes
+  do not rewrite state (ADR-036).
 
 ## Open Human Work
 
@@ -1739,8 +1800,11 @@
 
 ## Next Target
 
-Continue U1/B1 application acceptance: finish structured localization of stored
-scanner/runtime/status warnings and remaining platform/discovery diagnostics.
+Continue U1/B1 application acceptance: finish remaining platform/discovery copy,
+including local HTTPS/trust status, Tailscale endpoint messages and nested owned
+inspection/runtime diagnostics. Stored scanner/manifest/handler/port/add-on
+warning copy now survives publication and persistence through dashboard, command
+and doctor language boundaries with native/API/browser regression evidence.
 Doctor's owned copy, optional-site semantics, identity-file facts and four-service
 lifecycle probe now have native binary, live-runtime, read-only and language tests.
 Tray copy/mark/state selection and setup-language handoff now have scoped native

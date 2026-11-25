@@ -28,6 +28,12 @@ The dashboard uses this API, and local tools may use it as an integration surfac
 | `GET` | `/_beacon/api/https/root.pem` | The local root certificate, after one has been generated. |
 | `GET` | `/_beacon/healthz` | Plain `ok` while the server is ready. |
 
+Status and site-detail warnings remain arrays of strings. Owned scan/runtime
+notices render in the selected interface language; legacy or unknown descriptors
+keep their original message. CLI status warnings retain their machine-readable
+codes and may include optional `copy` metadata. Consumers should use codes rather
+than parsing human-readable messages. Language selection does not rewrite state.
+
 ## Mutations
 
 | Method | Path | JSON body |

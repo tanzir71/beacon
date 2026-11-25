@@ -40,10 +40,10 @@ type handler struct {
 	script               []byte
 	localizedHelp        map[string][]byte
 	apps                 []indexer.Entry
-	appWarnings          map[string][]string
+	appWarnings          map[string][]i18n.Notice
 	started              time.Time
 	csrfToken            string
-	warnings             []string
+	warnings             []i18n.Notice
 	discovery            func() discovery.Snapshot
 	funnel               *discovery.FunnelManager
 	setTailscaleServe    func(context.Context, bool) error
@@ -108,8 +108,8 @@ type Options struct {
 	Language             string
 	Title                string
 	Theme                string
-	Warnings             []string
-	AppWarnings          map[string][]string
+	Warnings             []i18n.Notice
+	AppWarnings          map[string][]i18n.Notice
 	Discovery            func() discovery.Snapshot
 	Funnel               *discovery.FunnelManager
 	SetTailscaleServe    func(context.Context, bool) error
@@ -178,7 +178,7 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		appWarnings:          cloneAppWarnings(options.AppWarnings),
 		started:              time.Now(),
 		csrfToken:            hex.EncodeToString(tokenBytes),
-		warnings:             append([]string{}, options.Warnings...),
+		warnings:             i18n.CloneNotices(options.Warnings),
 		discovery:            options.Discovery,
 		funnel:               options.Funnel,
 		setTailscaleServe:    options.SetTailscaleServe,
@@ -202,10 +202,10 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 	}, nil
 }
 
-func cloneAppWarnings(source map[string][]string) map[string][]string {
-	cloned := make(map[string][]string, len(source))
+func cloneAppWarnings(source map[string][]i18n.Notice) map[string][]i18n.Notice {
+	cloned := make(map[string][]i18n.Notice, len(source))
 	for slug, warnings := range source {
-		cloned[slug] = append([]string(nil), warnings...)
+		cloned[slug] = i18n.CloneNotices(warnings)
 	}
 	return cloned
 }
@@ -771,7 +771,7 @@ func (dashboard *handler) serveStatus(response http.ResponseWriter, request *htt
 		network.Change = discoverySnapshot.LANChange
 		sharing.TailscaleServeEnabled = discoverySnapshot.Tailscale.ServeEnabled
 	}
-	warnings := append([]string{}, dashboard.warnings...)
+	warnings := i18n.NoticeTexts(dashboard.warnings, i18n.Select(request))
 	if dashboard.funnel != nil {
 		active := dashboard.funnel.ActiveEntries()
 		slugs := make([]string, 0, len(active))
@@ -850,7 +850,7 @@ func (dashboard *handler) serveAppDetail(response http.ResponseWriter, request *
 	}
 	for _, entry := range dashboard.apps {
 		if entry.Slug == slug {
-			warnings := append([]string{}, dashboard.appWarnings[slug]...)
+			warnings := i18n.NoticeTexts(dashboard.appWarnings[slug], i18n.Select(request))
 			payload := struct {
 				indexer.Entry
 				Warnings []string `json:"warnings"`

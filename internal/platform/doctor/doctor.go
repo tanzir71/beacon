@@ -181,7 +181,7 @@ func portCheck(configuration config.Config, snapshot state.State) check {
 			reason = message("portAutomatic")
 			for _, warning := range snapshot.Warnings {
 				if warning.Code == "port_fallback" && warning.Message != "" {
-					reason = data(warning.Message)
+					reason = data(warning)
 					break
 				}
 			}
@@ -332,7 +332,7 @@ func addAppChecks(report *Report, result scanner.Result) {
 	}
 	report.add(warningSeverity, message("siteWarnings"), data(len(result.Warnings)), false)
 	for _, warning := range result.Warnings {
-		report.add(severityWarning, message("siteWarning"), data(warning.Message), false)
+		report.add(severityWarning, message("siteWarning"), data(warning.Notice()), false)
 	}
 }
 

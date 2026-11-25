@@ -116,6 +116,13 @@ binary with `-test.run=^TestDoctorNativeBinaryReadOnlyBilingual$`. This uses rea
 read-only platform probes and owned config/state/key files. The normal gate skips
 only this opt-in binary fixture; ordinary doctor and live API tests still run.
 
+Warnings that cross storage or publication boundaries use `i18n.Copy` and the
+`notice.` catalog namespace. Retain an English fallback and raw arguments; clone
+the argument slices when transferring ownership. Render at the request, command
+or report boundary. Unknown/old descriptors keep their original message without
+matching English strings or rewriting state. See
+[ADR-036](docs/adr/036-localized-stored-warnings.md).
+
 After changing `assets/favicon.svg`, run `make landing-icons` with the existing
 Playwright toolchain and Python Pillow to regenerate the 16/32/48px ICO. Normal
 `make landing` copies the checked-in icon into both publication trees and their

@@ -7,8 +7,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/sites/indexer"
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
@@ -24,15 +26,27 @@ func TestSiteViewOwnsPreferencesAndClonesPublishedData(t *testing.T) {
 		{Slug: "alpha", Name: "Alpha", Tags: []string{"original"}},
 		{Slug: "zeta", Name: "Zeta"},
 	}}
+	data.Warnings = []i18n.Notice{i18n.NewNotice("notice.rootMissing", "original")}
+	data.AppWarnings = map[string][]i18n.Notice{"alpha": {i18n.NewNotice("notice.manifestUnknownKey", "original key")}}
 	if err := view.Publish(data, dashboard.Options{}); err != nil {
 		t.Fatal(err)
 	}
 	data.Entries[0].Tags[0] = "mutated"
 	data.Entries[0].Name = "Changed"
+	data.Warnings[0].Copy.Arguments[0] = "mutated warning"
+	data.AppWarnings["alpha"][0].Copy.Arguments[0] = "mutated key"
 	if err := view.Touch("zeta"); err != nil {
 		t.Fatal(err)
 	}
 	entries := siteViewEntries(t, view)
+	for _, path := range []string{"/_beacon/api/status", "/_beacon/api/apps/alpha"} {
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://beacon.test"+path+"?lang=bn", nil)
+		response := httptest.NewRecorder()
+		view.ServeHTTP(response, request)
+		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "original") || strings.Contains(response.Body.String(), "mutated") {
+			t.Fatalf("UI republish shares warning arguments: %d %s", response.Code, response.Body.String())
+		}
+	}
 	if len(entries) != 2 || entries[0].Slug != "zeta" || entries[1].Name != "Alpha" || entries[1].Tags[0] != "original" {
 		t.Fatalf("UI data ownership or last-use order = %#v", entries)
 	}

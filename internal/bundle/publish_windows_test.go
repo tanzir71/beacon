@@ -44,27 +44,29 @@ func TestBundlePublicationWaitsForWindowsDirectoryHandle(t *testing.T) {
 				t.Fatalf("publication returned before the transient handle was released: %v", err)
 			case <-time.After(25 * time.Millisecond):
 			}
-			if scenario == "cancel" {
+			switch scenario {
+			case "cancel":
 				cancel()
-			} else if scenario == "release" {
+			case "release":
 				if err := held.Close(); err != nil {
 					t.Fatal(err)
 				}
 			}
 			select {
 			case err := <-done:
-				if scenario == "remain-locked" {
+				switch scenario {
+				case "remain-locked":
 					if ctx.Err() != nil || (!errors.Is(err, windows.ERROR_SHARING_VIOLATION) && !errors.Is(err, windows.ERROR_ACCESS_DENIED)) {
 						t.Fatalf("permanent lock did not fail within the publication budget: %v", err)
 					}
-				} else if scenario == "cancel" {
+				case "cancel":
 					if !errors.Is(err, context.Canceled) {
 						t.Fatalf("publication ignored cancellation: %v", err)
 					}
 					if _, err := os.Stat(destination); !errors.Is(err, os.ErrNotExist) {
 						t.Fatalf("canceled publication created a destination: %v", err)
 					}
-				} else {
+				default:
 					if err != nil {
 						t.Fatal(err)
 					}

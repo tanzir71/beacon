@@ -8,12 +8,34 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // Warning is a machine-readable runtime warning with friendly copy.
 type Warning struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Code    string    `json:"code"`
+	Message string    `json:"message"`
+	Copy    i18n.Copy `json:"copy,omitzero"`
+}
+
+// Localize resolves owned copy while legacy messages remain raw data.
+func (warning Warning) Localize(locale string) string {
+	return warning.Copy.Text(locale, warning.Message)
+}
+
+// LocalizedWarnings returns independently owned output; it never rewrites state.
+func LocalizedWarnings(warnings []Warning, locale string) []Warning {
+	if warnings == nil {
+		return nil
+	}
+	result := make([]Warning, len(warnings))
+	for index, warning := range warnings {
+		warning.Copy = warning.Copy.Clone()
+		warning.Message = warning.Localize(locale)
+		result[index] = warning
+	}
+	return result
 }
 
 // State is the small runtime snapshot persisted between starts.

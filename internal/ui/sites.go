@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/sites/indexer"
 	"github.com/tanzir71/beacon/internal/sites/sqlitebrowser"
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
@@ -84,9 +85,9 @@ func (view *SiteView) publishLocked(data indexer.Snapshot, options dashboard.Opt
 		}
 		return strings.ToLower(entries[first].Name) < strings.ToLower(entries[second].Name)
 	})
-	options.Warnings = append([]string(nil), options.Warnings...)
+	options.Warnings = i18n.CloneNotices(options.Warnings)
 	baseOptions := options
-	options.Warnings = append(append([]string{}, options.Warnings...), data.Warnings...)
+	options.Warnings = append(i18n.CloneNotices(options.Warnings), data.Warnings...)
 	options.AppWarnings = data.AppWarnings
 	if options.ChangeAppSettings == nil {
 		options.ChangeAppSettings = view.changeAppSettings
