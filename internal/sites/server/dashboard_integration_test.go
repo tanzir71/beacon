@@ -48,7 +48,7 @@ func TestDashboardAtRoot(t *testing.T) {
 	if contentType := result.Header.Get("Content-Type"); !strings.HasPrefix(contentType, "text/html") {
 		t.Fatalf("Content-Type = %q, want text/html", contentType)
 	}
-	for _, expected := range []string{"<title>Beacon</title>", `id="app-search"`, `autofocus`} {
+	for _, expected := range []string{"<title>Beacon</title>", `id="area-home"`, "Reachable now", `id="area-sites" hidden`, `id="app-search"`} {
 		if !strings.Contains(string(body), expected) {
 			t.Fatalf("dashboard body does not contain %q: %s", expected, body)
 		}

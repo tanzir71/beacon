@@ -1,39 +1,57 @@
-// Package firstrun owns the one-time setup screen and example-app install.
+// Package firstrun owns the one-time, identity-first setup screen.
 package firstrun
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"errors"
 	"fmt"
 	"html/template"
-	"io/fs"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/tanzir71/beacon/internal/identity"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/platform/state"
 )
 
-// ExampleDirectory is the app folder created during successful setup.
-const ExampleDirectory = "Welcome to Beacon"
-
-//go:embed assets/wizard.html assets/example/index.html
+//go:embed assets/wizard.html
 var assets embed.FS
 
 var wizardTemplate = template.Must(template.ParseFS(assets, "assets/wizard.html"))
+
+// Kept together so B1 can replace this table with shared translations.
+var setupText = map[string]string{
+	"title":           "Set up Blackout Beacon",
+	"heading":         "Start with your name",
+	"intro":           "One identity for your people, messages and sites. No account or phone number needed.",
+	"name":            "Display name",
+	"nameHint":        "What people will call you. You can change it later.",
+	"folder":          "Add a site folder (optional)",
+	"folderHint":      "Choose an existing folder, or leave this blank. Beacon only reads its files; nothing is created or changed inside it.",
+	"autostart":       "Start Beacon when I log in",
+	"start":           "Start Beacon",
+	"note":            "Your identity key stays on this computer. You can add people and sites after setup. Release checks are optional and never install updates.",
+	"originError":     "Open setup in the Beacon tab on this computer before submitting.",
+	"formError":       "That form could not be read or was too large. Try again.",
+	"folderError":     "Beacon could not understand that folder. Choose an existing location.",
+	"completionError": "Beacon could not finish setup: %v",
+	"renderError":     "Beacon could not draw the setup screen.",
+	"completeTitle":   "Beacon is starting",
+	"completeBody":    "Your identity is ready. Reachable now will open in a moment. You can close this tab.",
+}
 
 // Options supplies the private paths and platform actions used during setup.
 type Options struct {
 	StatePath       string
 	ConfigPath      string
-	DefaultAppsRoot string
+	DefaultAppsRoot string // Retained for callers; setup never preselects a folder.
 	Executable      string
 	OpenBrowser     func(string) error
 	EnableAutostart func(string) error
@@ -41,14 +59,25 @@ type Options struct {
 
 // Result describes whether setup was shown and the choices that were saved.
 type Result struct {
-	Shown     bool
-	AppsRoot  string
-	Autostart bool
+	Shown           bool
+	DisplayName     string
+	IdentityKeyPath string
+	AppsRoot        string // Optional existing site folder, registered read-only.
+	Autostart       bool
 }
 
 type completion struct {
 	result Result
 	err    error
+}
+
+type wizardData struct {
+	DisplayName string
+	AppsRoot    string
+	Autostart   bool
+	Complete    bool
+	Message     string
+	Text        map[string]string
 }
 
 // Needed reports true only when the state file is absent.
@@ -76,6 +105,9 @@ func Run(ctx context.Context, options Options) (Result, error) {
 	if options.OpenBrowser == nil {
 		return Result{}, errors.New("first-run browser opener is not configured")
 	}
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
 
 	var listenConfig net.ListenConfig
 	listener, err := listenConfig.Listen(ctx, "tcp4", "127.0.0.1:0")
@@ -83,46 +115,76 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		return Result{}, fmt.Errorf("start first-run screen: %w", err)
 	}
 	completed := make(chan completion, 1)
+	origin := "http://" + listener.Addr().String()
 	var submitMu sync.Mutex
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /", func(response http.ResponseWriter, _ *http.Request) {
-		renderWizard(response, options.DefaultAppsRoot, "")
+		renderWizard(response, "", "", false, "")
 	})
 	mux.HandleFunc("POST /start", func(response http.ResponseWriter, request *http.Request) {
+		if len(request.Header.Values("Origin")) != 1 || request.Header.Get("Origin") != origin || request.Header.Get("Sec-Fetch-Site") == "cross-site" {
+			http.Error(response, setupText["originError"], http.StatusForbidden)
+			return
+		}
 		submitMu.Lock()
 		defer submitMu.Unlock()
-		request.Body = http.MaxBytesReader(response, request.Body, 1<<20)
+		request.Body = http.MaxBytesReader(response, request.Body, 16<<10)
 		if err := request.ParseForm(); err != nil {
-			renderWizard(response, options.DefaultAppsRoot, "That form was too large. Choose an Apps folder and try again.")
+			response.WriteHeader(http.StatusBadRequest)
+			renderWizard(response, "", "", false, setupText["formError"])
 			return
 		}
-		appsRoot := strings.TrimSpace(request.FormValue("apps_root"))
-		if appsRoot == "" {
-			renderWizard(response, options.DefaultAppsRoot, "Choose where Beacon should keep your apps.")
+		displayName := strings.TrimSpace(request.PostForm.Get("display_name"))
+		appsRoot := strings.TrimSpace(request.PostForm.Get("apps_root"))
+		startAtLogin := request.PostForm.Get("autostart") == "on"
+		if err := config.ValidateDisplayName(displayName); err != nil {
+			response.WriteHeader(http.StatusBadRequest)
+			renderWizard(response, displayName, appsRoot, startAtLogin, err.Error())
 			return
 		}
-		absoluteRoot, err := filepath.Abs(appsRoot)
+		if appsRoot != "" {
+			absolute, err := filepath.Abs(appsRoot)
+			if err != nil {
+				response.WriteHeader(http.StatusBadRequest)
+				renderWizard(response, displayName, appsRoot, startAtLogin, setupText["folderError"])
+				return
+			}
+			appsRoot = absolute
+		}
+		initialized, err := complete(ctx, options, displayName, appsRoot, startAtLogin)
 		if err != nil {
-			renderWizard(response, appsRoot, "Beacon could not understand that folder. Choose another location.")
-			return
-		}
-		startAtLogin := request.FormValue("autostart") == "on"
-		initialized, err := complete(options, absoluteRoot, startAtLogin)
-		if err != nil {
-			renderWizard(response, absoluteRoot, fmt.Sprintf("Beacon could not finish setup: %v", err))
+			response.WriteHeader(http.StatusBadRequest)
+			renderWizard(response, displayName, appsRoot, startAtLogin, fmt.Sprintf(setupText["completionError"], err))
 			return
 		}
 		if !initialized {
 			writeSetupComplete(response)
-			completed <- completion{result: Result{}}
+			select {
+			case completed <- completion{result: Result{}}:
+			default:
+			}
 			return
 		}
 		writeSetupComplete(response)
-		completed <- completion{result: Result{Shown: true, AppsRoot: absoluteRoot, Autostart: startAtLogin}}
+		select {
+		case completed <- completion{result: Result{Shown: true, DisplayName: displayName,
+			IdentityKeyPath: filepath.Join(filepath.Dir(options.StatePath), "identity.key"), AppsRoot: appsRoot, Autostart: startAtLogin}}:
+		default:
+		}
 	})
 
 	server := &http.Server{
-		Handler:           mux,
+		Handler: http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+			response.Header().Set("Content-Type", "text/html; charset=utf-8")
+			response.Header().Set("Cache-Control", "no-store")
+			response.Header().Set("X-Content-Type-Options", "nosniff")
+			response.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+			if request.Host != listener.Addr().String() {
+				http.Error(response, setupText["originError"], http.StatusForbidden)
+				return
+			}
+			mux.ServeHTTP(response, request)
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -159,22 +221,48 @@ func Run(ctx context.Context, options Options) (Result, error) {
 	}
 }
 
-func complete(options Options, appsRoot string, startAtLogin bool) (bool, error) {
+func complete(ctx context.Context, options Options, displayName, appsRoot string, startAtLogin bool) (bool, error) {
 	needed, err := Needed(options.StatePath)
 	if err != nil || !needed {
 		return false, err
 	}
-	if err := os.MkdirAll(appsRoot, 0o750); err != nil { // #nosec G703 -- appsRoot is the absolute directory explicitly chosen in the loopback-only setup form.
-		return false, fmt.Errorf("create Apps folder: %w", err)
-	}
-	if err := installExample(appsRoot); err != nil {
+	if err := ctx.Err(); err != nil {
 		return false, err
+	}
+	if err := config.ValidateDisplayName(displayName); err != nil {
+		return false, err
+	}
+	if appsRoot != "" {
+		info, err := os.Stat(appsRoot) // #nosec G703 -- The loopback, exact-Origin/Host setup form explicitly selects this absolute folder; Stat only checks existence/type without writing it.
+		if err != nil {
+			return false, fmt.Errorf("open site folder: %w", err)
+		}
+		if !info.IsDir() {
+			return false, errors.New("choose an existing site folder, not a file")
+		}
 	}
 	configuration, err := config.Load(options.ConfigPath)
 	if err != nil {
 		return false, err
 	}
-	configuration.Server.AppsRoots = []string{appsRoot}
+	configuration.People.DisplayName = displayName
+	if appsRoot != "" {
+		found := false
+		for _, registered := range configuration.Server.RegisteredApps {
+			if filepath.Clean(registered) == filepath.Clean(appsRoot) {
+				found = true
+			}
+		}
+		if !found {
+			configuration.Server.RegisteredApps = append(configuration.Server.RegisteredApps, appsRoot)
+		}
+	}
+	if err := config.Validate(configuration); err != nil {
+		return false, err
+	}
+	if _, err := identity.Open(filepath.Join(filepath.Dir(options.StatePath), "identity.key")); err != nil {
+		return false, fmt.Errorf("open installation identity: %w", err)
+	}
 	if err := config.Save(options.ConfigPath, configuration); err != nil {
 		return false, err
 	}
@@ -186,74 +274,31 @@ func complete(options Options, appsRoot string, startAtLogin bool) (bool, error)
 			return false, fmt.Errorf("enable start at login: %w", err)
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	if err := state.Save(options.StatePath, state.State{}); err != nil {
 		return false, err
 	}
 	return true, nil
 }
 
-func installExample(appsRoot string) error {
-	root, err := os.OpenRoot(appsRoot) // #nosec G703 -- the explicit Apps root is opened once so all example operations are confined beneath its handle.
-	if err != nil {
-		return fmt.Errorf("open Apps folder: %w", err)
-	}
-	defer func() {
-		_ = root.Close()
-	}()
-	if _, err := root.Stat(ExampleDirectory); err == nil {
-		return nil
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("inspect example app: %w", err)
-	}
-	if err := root.Mkdir(ExampleDirectory, 0o750); err != nil {
-		if errors.Is(err, fs.ErrExist) {
-			return nil
-		}
-		return fmt.Errorf("create example app: %w", err)
-	}
-	created := true
-	indexPath := filepath.Join(ExampleDirectory, "index.html")
-	defer func() {
-		if created {
-			_ = root.Remove(indexPath)
-			_ = root.Remove(ExampleDirectory)
-		}
-	}()
-	data, err := assets.ReadFile("assets/example/index.html")
-	if err != nil {
-		return fmt.Errorf("read embedded example app: %w", err)
-	}
-	file, err := root.OpenFile(indexPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		return fmt.Errorf("write example app: %w", err)
-	}
-	_, writeErr := file.Write(data)
-	closeErr := file.Close()
-	if writeErr != nil {
-		return fmt.Errorf("write example app: %w", writeErr)
-	}
-	if closeErr != nil {
-		return fmt.Errorf("close example app: %w", closeErr)
-	}
-	created = false
-	return nil
-}
-
-func renderWizard(response http.ResponseWriter, appsRoot, message string) {
+func renderWizard(response http.ResponseWriter, displayName, appsRoot string, autostart bool, message string) {
 	response.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := wizardTemplate.Execute(response, struct {
-		AppsRoot string
-		Message  string
-	}{AppsRoot: appsRoot, Message: message}); err != nil {
-		http.Error(response, "Beacon could not draw the setup screen.", http.StatusInternalServerError)
+	if err := wizardTemplate.Execute(response, wizardData{DisplayName: displayName, AppsRoot: appsRoot, Autostart: autostart, Message: message, Text: setupText}); err != nil {
+		http.Error(response, setupText["renderError"], http.StatusInternalServerError)
 	}
 }
 
 func writeSetupComplete(response http.ResponseWriter) {
 	response.Header().Set("Content-Type", "text/html; charset=utf-8")
-	response.Header().Set("Content-Length", strconv.Itoa(len(setupCompletePage)))
-	_, _ = fmt.Fprint(response, setupCompletePage)
+	// Buffer the complete page so flushing it before shutdown cannot truncate it.
+	var page bytes.Buffer
+	if err := wizardTemplate.Execute(&page, wizardData{Complete: true, Text: setupText}); err != nil {
+		http.Error(response, setupText["renderError"], http.StatusInternalServerError)
+		return
+	}
+	response.Header().Set("Content-Length", fmt.Sprint(page.Len()))
+	_, _ = response.Write(page.Bytes())
 	_ = http.NewResponseController(response).Flush()
 }
-
-const setupCompletePage = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Beacon is starting</title><body><h1>Beacon is starting</h1><p>Your dashboard will open in a moment. You can close this tab.</p></body></html>`

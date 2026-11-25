@@ -20,6 +20,9 @@ type Warning struct {
 type State struct {
 	HTTPPort int       `json:"http_port"`
 	Warnings []Warning `json:"warnings,omitempty"`
+	// OperatorCredential is NIP-44 self-encrypted with the installation identity.
+	// It is not an HTTP token and is never included in the public status response.
+	OperatorCredential string `json:"operator_credential,omitempty"`
 }
 
 // DefaultPath returns the per-user runtime-state path.

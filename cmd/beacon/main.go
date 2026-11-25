@@ -16,10 +16,12 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
 
+	application "github.com/tanzir71/beacon/internal/app"
 	"github.com/tanzir71/beacon/internal/links/discovery"
 	"github.com/tanzir71/beacon/internal/platform/access"
 	"github.com/tanzir71/beacon/internal/platform/autostart"
@@ -38,12 +40,17 @@ import (
 	"github.com/tanzir71/beacon/internal/sites/scanner"
 	beaconr "github.com/tanzir71/beacon/internal/sites/server"
 	"github.com/tanzir71/beacon/internal/sites/supervisor"
+	"github.com/tanzir71/beacon/internal/ui"
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
 
-const usage = `Beacon hosts folders as local websites.
+const usage = `Blackout Beacon connects people, messages and sites.
 
 Usage:
+  beacon sites list|add|remove|rescan     manage local sites
+  beacon people list|identity            inspect discovered people and your identity
+  beacon messages list|send              read and send encrypted messages
+  beacon network status                  inspect application services and network
   beacon serve                         run in the foreground
   beacon status                        print live state and apps as JSON
   beacon open                          open the dashboard
@@ -94,6 +101,8 @@ func runWithConfigPath(args []string, stdout, stderr io.Writer, configPath strin
 	switch args[0] {
 	case "serve":
 		return serveCommand(args[1:], stdout, stderr, configPath)
+	case "sites", "people", "messages", "network":
+		return areaCommand(args[0], args[1:], stdout, stderr)
 	case "status":
 		return statusCommand(args[1:], stdout, stderr)
 	case "open":
@@ -190,9 +199,11 @@ func defaultCommand(stdout, stderr io.Writer, configPath string) int {
 		}
 		return 1
 	}
-	appsRoot := config.Default().Server.AppsRoots[0]
+	appsRoot := ""
 	if len(configuration.Server.AppsRoots) != 0 {
 		appsRoot = configuration.Server.AppsRoots[0]
+	} else if len(configuration.Server.RegisteredApps) != 0 {
+		appsRoot = configuration.Server.RegisteredApps[0]
 	}
 	executable, err := os.Executable()
 	if err != nil {
@@ -357,6 +368,9 @@ func serveCommandContextWithReady(
 	publicSharingChanged func(bool),
 	updateChanged func(dashboard.UpdateNotice),
 ) int {
+	ctx, cancelServe := context.WithCancel(ctx)
+	var background sync.WaitGroup
+	defer func() { cancelServe(); background.Wait() }()
 	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	listenAddress := flags.String("listen", "", "listener address; use 127.0.0.1:0 for a random local port")
@@ -442,6 +456,7 @@ func serveCommandContextWithReady(
 		}
 		return 1
 	}
+	defer func() { _ = listener.Close() }()
 	probeLANIP := discovery.ProbeLANIP
 	if listenerExcludesLAN(listener.Addr()) {
 		probeLANIP = func() (netip.Addr, error) { return netip.Addr{}, nil }
@@ -450,52 +465,39 @@ func serveCommandContextWithReady(
 	if probeErr != nil {
 		_, _ = fmt.Fprintf(stderr, "Beacon could not select a LAN address; loopback remains available: %v\n", probeErr)
 	}
-	var runtimeWarnings []string
-	var handler *beaconr.Server
+	peers, cleanupPeers, err := newPeerRuntime(stateDirectory, !listenerExcludesLAN(listener.Addr()), func() config.Config { return *liveConfiguration.Load() })
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "Beacon could not open its installation identity: %v\n", err)
+		return 1
+	}
+	defer cleanupPeers()
+	var runtimeWarnings atomic.Pointer[[]string]
+	var handler *application.Runtime
 	var servedHandler http.Handler
 	var updateNotice atomic.Pointer[dashboard.UpdateNotice]
-	var addonManager *runtimes.Manager
-	if stateDirectory != "" {
-		addonManager, err = runtimes.NewManager(runtimes.ManagerOptions{
-			Context:        ctx,
-			StateDirectory: stateDirectory,
-			Output:         stderr,
-			OnChange: func() {
-				if handler != nil {
-					if reconcileErr := handler.Reconcile(); reconcileErr != nil {
-						_, _ = fmt.Fprintf(stderr, "Beacon could not refresh apps after an add-on change: %v\n", reconcileErr)
-					}
-				}
-			},
-		})
-		if err != nil {
-			runtimeWarnings = append(runtimeWarnings, "Beacon could not prepare optional add-ons: "+err.Error())
-			addonManager = nil
+	var activeAddons atomic.Pointer[runtimes.Manager]
+	addons := func() []dashboard.AddonStatus {
+		manager := activeAddons.Load()
+		if manager == nil {
+			return nil
 		}
+		statuses := manager.Statuses()
+		result := make([]dashboard.AddonStatus, 0, len(statuses))
+		for _, status := range statuses {
+			result = append(result, dashboard.AddonStatus{
+				Name: status.Name, Title: status.Title, Version: status.Version, Description: status.Description,
+				Available: status.Available, Installed: status.Installed, Running: status.Running,
+				Busy: status.Busy, Progress: status.Progress, Connection: status.Connection, Message: status.Message,
+			})
+		}
+		return result
 	}
-	if addonManager != nil {
-		defer func() { _ = addonManager.Close() }()
-	}
-	var phpHandler func(app.App) (http.Handler, error)
-	var addons func() []dashboard.AddonStatus
-	var changeAddon func(context.Context, string, string) error
-	if addonManager != nil {
-		phpHandler = func(application app.App) (http.Handler, error) {
-			return addonManager.PHPHandler(application.Path, application.Slug)
+	changeAddon := func(ctx context.Context, name, action string) error {
+		manager := activeAddons.Load()
+		if manager == nil {
+			return errors.New("optional add-ons are unavailable")
 		}
-		addons = func() []dashboard.AddonStatus {
-			statuses := addonManager.Statuses()
-			result := make([]dashboard.AddonStatus, 0, len(statuses))
-			for _, status := range statuses {
-				result = append(result, dashboard.AddonStatus{
-					Name: status.Name, Title: status.Title, Version: status.Version, Description: status.Description,
-					Available: status.Available, Installed: status.Installed, Running: status.Running,
-					Busy: status.Busy, Progress: status.Progress, Connection: status.Connection, Message: status.Message,
-				})
-			}
-			return result
-		}
-		changeAddon = addonManager.ChangeAsync
+		return manager.ChangeAsync(ctx, name, action)
 	}
 	discoveryManager := discovery.NewManager(discovery.ManagerOptions{
 		LANIP:        lanIP,
@@ -522,14 +524,6 @@ func serveCommandContextWithReady(
 		}
 		status.ServeEnabled = serveEnabled
 		return status, nil
-	}
-	if live := liveConfiguration.Load(); live != nil && live.Discovery.Tailscale {
-		tailscaleStatus, tailscaleErr := probeTailscale(ctx)
-		if tailscaleErr != nil {
-			_, _ = fmt.Fprintf(stderr, "Beacon could not read Tailscale status: %v\n", tailscaleErr)
-		} else {
-			discoveryManager.UpdateTailscale(tailscaleStatus)
-		}
 	}
 	funnel, funnelErr := discovery.NewFunnelManager(discovery.FunnelOptions{
 		StatePath: funnelStatePath,
@@ -577,7 +571,18 @@ func serveCommandContextWithReady(
 		},
 	})
 
+	var monitor *discovery.Monitor
+	var linksMu sync.RWMutex
+	var linkContext atomic.Pointer[context.Context]
 	setTailscaleServe := func(changeContext context.Context, enabled bool) error {
+		active := linkContext.Load()
+		if active == nil {
+			return errors.New("the network service is unavailable")
+		}
+		changeContext, cancel := context.WithCancel(changeContext)
+		stop := context.AfterFunc(*active, cancel)
+		defer stop()
+		defer cancel()
 		live := liveConfiguration.Load()
 		if live == nil || !live.Discovery.Tailscale {
 			return errors.New("tailscale integration is disabled in config.toml")
@@ -587,62 +592,122 @@ func serveCommandContextWithReady(
 		}
 		return discoveryManager.SetTailscaleServeEnabled(enabled)
 	}
-	handler, err = beaconr.NewWithOptions(beaconr.Options{
-		Scanner: scanner.Options{
-			Roots:             configuration.Server.AppsRoots,
-			Registered:        configuration.Server.RegisteredApps,
-			LazyStartCommands: globalLazyStart(configuration.Runtimes.LazyStart),
-		},
-		IndexPath:      indexPath,
-		DashboardTitle: configuration.Dashboard.Title,
-		DashboardTheme: configuration.Dashboard.Theme,
-		PinToRoot:      configuration.Dashboard.PinToRoot,
-		Supervisor: supervisor.Options{
-			FirstPort: configuration.Server.AppPortRange[0],
-			LastPort:  configuration.Server.AppPortRange[1],
-		},
-		AsyncCommandStart:    true,
-		Warnings:             runtimeWarnings,
-		Discovery:            discoveryManager.Snapshot,
-		Funnel:               funnel,
-		SetTailscaleServe:    setTailscaleServe,
-		LocalHTTPSStatus:     httpsController.Status,
-		SetLocalHTTPS:        httpsController.SetEnabled,
-		SetLocalTrust:        httpsController.SetTrust,
-		RootCertificate:      httpsController.RootCertificate,
-		DismissNetworkChange: discoveryManager.DismissNetworkChange,
-		PHPHandler:           phpHandler,
-		Addons:               addons,
-		ChangeAddon:          changeAddon,
-		OpenFolder: func(_ context.Context, slug string) error {
-			path := ""
+	handler, err = application.NewRuntime(application.RuntimeOptions{
+		Events: peers.events,
+		Sites: func(siteContext context.Context) (application.SitesResources, error) {
 			live := liveConfiguration.Load()
-			if slug == "" && live != nil && len(live.Server.AppsRoots) != 0 {
-				path = live.Server.AppsRoots[0]
-			}
-			if slug != "" && handler != nil {
-				for _, application := range handler.Scan().Apps {
-					if application.Slug == slug {
-						path = application.Path
-						break
-					}
+			var manager *runtimes.Manager
+			var warnings []string
+			if stateDirectory != "" {
+				var managerErr error
+				manager, managerErr = runtimes.NewManager(runtimes.ManagerOptions{
+					Context: siteContext, StateDirectory: stateDirectory, Output: stderr,
+					OnChange: func() {
+						if handler != nil {
+							_ = handler.Reconcile()
+						}
+					},
+				})
+				if managerErr != nil {
+					warnings = append(warnings, "Beacon could not prepare optional add-ons: "+managerErr.Error())
 				}
 			}
-			if path == "" {
-				return errors.New("the requested Apps folder was not found")
+			runtimeWarnings.Store(&warnings)
+			activeAddons.Store(manager)
+			var phpHandler func(app.App) (http.Handler, error)
+			if manager != nil {
+				phpHandler = func(application app.App) (http.Handler, error) {
+					return manager.PHPHandler(application.Path, application.Slug)
+				}
 			}
-			if info, statErr := os.Stat(path); statErr == nil && !info.IsDir() {
-				path = filepath.Dir(path)
-			}
-			return launch.OpenPath(path)
+			return application.SitesResources{
+				Options: beaconr.Options{
+					Scanner:   scanner.Options{Roots: live.Server.AppsRoots, Registered: live.Server.RegisteredApps, LazyStartCommands: globalLazyStart(live.Runtimes.LazyStart)},
+					IndexPath: indexPath, AsyncCommandStart: true, PHPHandler: phpHandler,
+					Supervisor: supervisor.Options{FirstPort: live.Server.AppPortRange[0], LastPort: live.Server.AppPortRange[1]},
+				},
+				Close: func() error {
+					if manager == nil {
+						return nil
+					}
+					activeAddons.CompareAndSwap(manager, nil)
+					return manager.Close()
+				},
+			}, nil
 		},
-		Update: func() dashboard.UpdateNotice {
-			current := updateNotice.Load()
-			if current == nil {
-				return dashboard.UpdateNotice{}
+		Links: application.ServiceFunc(func(linkCtx context.Context) error {
+			if monitor == nil {
+				return errors.New("the network monitor is not configured")
 			}
-			return *current
-		},
+			linksMu.Lock()
+			linkContext.Store(&linkCtx)
+			live := liveConfiguration.Load()
+			discoveryManager.SetTailscaleEnabled(live.Discovery.Tailscale)
+			discoveryManager.ConfigureMDNS(live.Discovery.MDNS && !live.Safety.Cautious, live.Discovery.MDNSName)
+			linksMu.Unlock()
+			defer func() {
+				linksMu.Lock()
+				linkContext.Store(nil)
+				discoveryManager.Close()
+				linksMu.Unlock()
+			}()
+			if live.Discovery.Tailscale {
+				if status, probeErr := probeTailscale(linkCtx); probeErr == nil {
+					discoveryManager.UpdateTailscale(status)
+				}
+			}
+			return runNetworkWorkers(linkCtx, peers.runLinks, func(ctx context.Context) error { monitor.Run(ctx); return nil })
+		}),
+		UI: ui.ServiceOptions{IndexPath: indexPath, Dashboard: func() dashboard.Options {
+			live := liveConfiguration.Load()
+			var warnings []string
+			if current := runtimeWarnings.Load(); current != nil {
+				warnings = append(warnings, (*current)...)
+			}
+			return dashboard.Options{
+				People: peers.people, Messages: peers.messages, SendMessage: peers.send,
+				Title: live.Dashboard.Title, Theme: live.Dashboard.Theme, Warnings: warnings,
+				Discovery:            discoveryManager.Snapshot,
+				Funnel:               funnel,
+				SetTailscaleServe:    setTailscaleServe,
+				LocalHTTPSStatus:     httpsController.Status,
+				SetLocalHTTPS:        httpsController.SetEnabled,
+				SetLocalTrust:        httpsController.SetTrust,
+				RootCertificate:      httpsController.RootCertificate,
+				DismissNetworkChange: discoveryManager.DismissNetworkChange,
+				Addons:               addons,
+				ChangeAddon:          changeAddon,
+				OpenFolder: func(_ context.Context, slug string) error {
+					path := ""
+					live := liveConfiguration.Load()
+					if slug == "" && live != nil && len(live.Server.AppsRoots) != 0 {
+						path = live.Server.AppsRoots[0]
+					}
+					if slug != "" && handler != nil {
+						for _, application := range handler.Scan().Apps {
+							if application.Slug == slug {
+								path = application.Path
+								break
+							}
+						}
+					}
+					if path == "" {
+						return errors.New("the requested Apps folder was not found")
+					}
+					if info, statErr := os.Stat(path); statErr == nil && !info.IsDir() {
+						path = filepath.Dir(path)
+					}
+					return launch.OpenPath(path)
+				},
+				Update: func() dashboard.UpdateNotice {
+					current := updateNotice.Load()
+					if current == nil {
+						return dashboard.UpdateNotice{}
+					}
+					return *current
+				},
+			}
+		}},
 	})
 	if err != nil {
 		_ = listener.Close()
@@ -652,6 +717,23 @@ func serveCommandContextWithReady(
 		return 1
 	}
 	defer func() { _ = handler.Close() }()
+	if *statePath != "" {
+		credential, credentialErr := peers.identity.Signer().Encrypt(ctx, handler.OperatorToken(), peers.identity.NostrPublicKey())
+		if credentialErr != nil {
+			_, _ = fmt.Fprintf(stderr, "Beacon could not protect operator access: %v\n", credentialErr)
+			return 1
+		}
+		snapshot, credentialErr := state.Load(*statePath)
+		if credentialErr == nil {
+			snapshot.OperatorCredential = credential
+			snapshot.HTTPPort = mainPort
+			credentialErr = state.Save(*statePath, snapshot)
+		}
+		if credentialErr != nil {
+			_, _ = fmt.Fprintf(stderr, "Beacon could not save protected operator access: %v\n", credentialErr)
+			return 1
+		}
+	}
 	accessGate, err := access.New(handler.Handler(), configuration.Security.PINEnabled, configuration.Security.PINHash)
 	if err != nil {
 		_ = listener.Close()
@@ -661,28 +743,27 @@ func serveCommandContextWithReady(
 	servedHandler = accessGate
 	updateTriggers := make(chan struct{}, 1)
 	if !strings.HasPrefix(version.Version, "0.0.0-") {
-		go monitorUpdates(ctx, version.Version, &updateNotice, updateChanged, handler.Reconcile, func() bool {
-			live := liveConfiguration.Load()
-			return live != nil && live.Updates.Check
-		}, updateTriggers, updatecheck.Check)
+		background.Go(func() {
+			monitorUpdates(ctx, version.Version, &updateNotice, updateChanged, handler.Reconcile, func() bool {
+				live := liveConfiguration.Load()
+				return live != nil && live.Updates.Check
+			}, updateTriggers, updatecheck.Check)
+		})
 	}
 
 	listenerRuntime := httptransport.NewListenerRuntime(servedHandler)
-	listenerRuntime.Start(listener)
-	if configuration.Server.HTTPSPort > 0 {
-		if httpsErr := httpsController.SetEnabled(ctx, true); httpsErr != nil {
-			warning := fmt.Sprintf(
-				"HTTPS port %d is unavailable, so HTTP is still available and HTTPS is off: %v",
-				configuration.Server.HTTPSPort,
-				httpsErr,
-			)
-			_, _ = fmt.Fprintln(stderr, warning)
-		}
-	}
+	defer func() {
+		_ = handler.Close()
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = httpsController.Shutdown(shutdown)
+		_ = listenerRuntime.Shutdown(shutdown)
+	}()
+	var serving atomic.Bool
 	monitorOptions := discovery.MonitorOptions{
 		Manager:         discoveryManager,
 		ProbeLANIP:      probeLANIP,
-		ListenerHealthy: listenerRuntime.Healthy,
+		ListenerHealthy: func() bool { return !serving.Load() || listenerRuntime.Healthy() },
 		RecoverListener: func(recoveryContext context.Context) error {
 			currentConfiguration := configuration
 			if live := liveConfiguration.Load(); live != nil {
@@ -716,11 +797,31 @@ func serveCommandContextWithReady(
 		monitorOptions.ExpireFunnels = funnel.Expire
 	}
 	monitorOptions.UpdateTLSAddresses = httpsController.UpdateAddresses
-	monitor := discovery.NewMonitor(monitorOptions)
-	go monitor.Run(ctx)
+	monitor = discovery.NewMonitor(monitorOptions)
+	if err := handler.Start(ctx); err != nil {
+		_, _ = fmt.Fprintf(stderr, "Beacon could not start its application services: %v\n", err)
+		return 1
+	}
+	interfaceCheck := time.NewTicker(10 * time.Millisecond)
+	for !handler.StartupReady() && handler.Services().Snapshot()["ui"].Failures == 0 {
+		select {
+		case <-ctx.Done():
+			interfaceCheck.Stop()
+			return 0
+		case <-interfaceCheck.C:
+		}
+	}
+	interfaceCheck.Stop()
+	listenerRuntime.Start(listener)
+	serving.Store(true)
+	if configuration.Server.HTTPSPort > 0 {
+		if httpsErr := httpsController.SetEnabled(ctx, true); httpsErr != nil {
+			_, _ = fmt.Fprintf(stderr, "HTTPS port %d is unavailable, so HTTP is still available and HTTPS is off: %v\n", configuration.Server.HTTPSPort, httpsErr)
+		}
+	}
 
 	if *configPath != "" {
-		go func() {
+		background.Go(func() {
 			watchErr := config.Watch(ctx, *configPath, func(updated config.Config) {
 				if len(roots) != 0 {
 					updated.Server.AppsRoots = append([]string(nil), roots...)
@@ -747,6 +848,7 @@ func serveCommandContextWithReady(
 				}
 				previous := liveConfiguration.Load()
 				liveConfiguration.Store(&updated)
+				handler.RefreshInterface()
 				if previous != nil && previous.Updates.Check != updated.Updates.Check {
 					if updated.Updates.Check {
 						select {
@@ -762,15 +864,26 @@ func serveCommandContextWithReady(
 						_ = handler.Reconcile()
 					}
 				}
-				discoveryManager.SetTailscaleEnabled(updated.Discovery.Tailscale)
-				discoveryManager.ConfigureMDNS(updated.Discovery.MDNS, updated.Discovery.MDNSName)
+				linksMu.RLock()
+				if linkContext.Load() != nil {
+					discoveryManager.SetTailscaleEnabled(updated.Discovery.Tailscale)
+					discoveryManager.ConfigureMDNS(updated.Discovery.MDNS && !updated.Safety.Cautious, updated.Discovery.MDNSName)
+				}
+				linksMu.RUnlock()
+				if previous != nil && (previous.Safety != updated.Safety || previous.Messages.DeliveryMode != updated.Messages.DeliveryMode) {
+					_ = handler.Services().Restart("links")
+				}
 				if updated.Discovery.Tailscale && (previous == nil || !previous.Discovery.Tailscale) {
-					go func() {
-						status, probeErr := probeTailscale(ctx)
-						if probeErr == nil {
+					background.Go(func() {
+						active := linkContext.Load()
+						if active == nil {
+							return
+						}
+						status, probeErr := probeTailscale(*active)
+						if probeErr == nil && active == linkContext.Load() {
 							discoveryManager.UpdateTailscale(status)
 						}
-					}()
+					})
 				}
 				if previous != nil && (updated.Server.Bind != previous.Server.Bind || updated.Server.HTTPPort != previous.Server.HTTPPort || updated.Server.HTTPSPort != previous.Server.HTTPSPort) {
 					_, _ = fmt.Fprintln(stderr, "Beacon reloaded config.toml; listener bind and port changes take effect after restart.")
@@ -783,15 +896,19 @@ func serveCommandContextWithReady(
 			if watchErr != nil && ctx.Err() == nil {
 				_, _ = fmt.Fprintf(stderr, "Beacon could not watch config.toml: %v\n", watchErr)
 			}
-		}()
+		})
 	}
 
 	address := listenerURL(listener.Addr())
-	if _, err := fmt.Fprintf(stdout, "Beacon is ready at %s\n", address); err != nil {
+	readiness := "ready"
+	if !handler.StartupReady() {
+		readiness = "running with services recovering"
+	}
+	if _, err := fmt.Fprintf(stdout, "Beacon is %s at %s\n", readiness, address); err != nil {
 		return 1
 	}
 	if *openDashboard {
-		if err := launch.OpenURL(address); err != nil {
+		if err := launch.OpenURL(operatorAddress(address, handler.OperatorToken())); err != nil {
 			if _, writeErr := fmt.Fprintf(stderr, "Beacon could not open the dashboard automatically: %v\n", err); writeErr != nil {
 				return 1
 			}
@@ -800,10 +917,10 @@ func serveCommandContextWithReady(
 	if ready != nil {
 		ready(address)
 	}
-	if configuration.Discovery.MDNS {
-		discoveryManager.StartMDNS()
-	}
 	<-ctx.Done()
+	if err := handler.Close(); err != nil {
+		_, _ = fmt.Fprintf(stderr, "Beacon service shutdown: %v\n", err)
+	}
 	shutdownContext, cancelShutdown := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancelShutdown()
 	if err := httpsController.Shutdown(shutdownContext); err != nil {
@@ -906,7 +1023,9 @@ func acquireMainListener(
 	if err != nil {
 		return nil, err
 	}
-	snapshot := state.State{HTTPPort: selection.Port}
+	snapshot := persisted
+	snapshot.HTTPPort = selection.Port
+	snapshot.Warnings = nil
 	if selection.Fallback {
 		snapshot.Warnings = []state.Warning{{Code: "port_fallback", Message: selection.Message}}
 	} else if configuration.Server.HTTPPort == 0 && selection.Port == persisted.HTTPPort {

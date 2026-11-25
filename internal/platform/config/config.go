@@ -10,18 +10,88 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/pelletier/go-toml/v2"
 )
 
 // Config is the complete user-editable configuration.
 type Config struct {
+	People    People    `toml:"people"`
+	Messages  Messages  `toml:"messages"`
+	Safety    Safety    `toml:"safety"`
 	Server    Server    `toml:"server"`
 	Dashboard Dashboard `toml:"dashboard"`
 	Discovery Discovery `toml:"discovery"`
 	Security  Security  `toml:"security"`
 	Runtimes  Runtimes  `toml:"runtimes"`
 	Updates   Updates   `toml:"updates"`
+}
+
+// People contains the local profile, separate from installation key material.
+type People struct {
+	DisplayName string `toml:"display_name"`
+}
+
+// Messages selects the allowed family of delivery paths.
+type Messages struct {
+	DeliveryMode string `toml:"delivery_mode"`
+}
+
+// Safety constrains delivery; cautious mode requires Beacon mailbox delivery.
+type Safety struct {
+	Cautious    bool `toml:"cautious"`
+	MailboxOnly bool `toml:"mailbox_only"`
+}
+
+// These wire types are the on-disk schema, not a second mutable Go projection.
+type userConfig struct {
+	Sites struct {
+		AppsRoots      []string  `toml:"apps_roots"`
+		RegisteredApps []string  `toml:"registered_apps"`
+		AppPortRange   []int     `toml:"app_port_range"`
+		Dashboard      Dashboard `toml:"dashboard"`
+		Runtimes       Runtimes  `toml:"runtimes"`
+	} `toml:"sites"`
+	People   People   `toml:"people"`
+	Messages Messages `toml:"messages"`
+	Network  struct {
+		HTTPPort  int       `toml:"http_port"`
+		HTTPSPort int       `toml:"https_port"`
+		Bind      string    `toml:"bind"`
+		Discovery Discovery `toml:"discovery"`
+		Updates   Updates   `toml:"updates"`
+	} `toml:"network"`
+	Safety struct {
+		Cautious    bool     `toml:"cautious"`
+		MailboxOnly bool     `toml:"mailbox_only"`
+		PIN         Security `toml:"pin"`
+	} `toml:"safety"`
+}
+
+func toUserConfig(c Config) userConfig {
+	var wire userConfig
+	wire.Sites.AppsRoots, wire.Sites.RegisteredApps = c.Server.AppsRoots, c.Server.RegisteredApps
+	wire.Sites.AppPortRange = c.Server.AppPortRange
+	wire.Sites.Dashboard, wire.Sites.Runtimes = c.Dashboard, c.Runtimes
+	wire.People, wire.Messages = c.People, c.Messages
+	wire.Network.HTTPPort, wire.Network.HTTPSPort, wire.Network.Bind = c.Server.HTTPPort, c.Server.HTTPSPort, c.Server.Bind
+	wire.Network.Discovery, wire.Network.Updates = c.Discovery, c.Updates
+	wire.Safety.Cautious, wire.Safety.MailboxOnly, wire.Safety.PIN = c.Safety.Cautious, c.Safety.MailboxOnly, c.Security
+	return wire
+}
+
+func (wire userConfig) config() Config {
+	return Config{
+		Server: Server{AppsRoots: wire.Sites.AppsRoots, RegisteredApps: wire.Sites.RegisteredApps,
+			AppPortRange: wire.Sites.AppPortRange, HTTPPort: wire.Network.HTTPPort,
+			HTTPSPort: wire.Network.HTTPSPort, Bind: wire.Network.Bind},
+		Dashboard: wire.Sites.Dashboard, Runtimes: wire.Sites.Runtimes,
+		People: wire.People, Messages: wire.Messages,
+		Discovery: wire.Network.Discovery, Updates: wire.Network.Updates, Security: wire.Safety.PIN,
+		Safety: Safety{Cautious: wire.Safety.Cautious, MailboxOnly: wire.Safety.MailboxOnly},
+	}
 }
 
 // Updates controls the metadata-only GitHub release check.
@@ -67,14 +137,14 @@ type Runtimes struct {
 
 // Default returns the zero-configuration product defaults.
 func Default() Config {
-	home, _ := os.UserHomeDir()
 	return Config{
+		Messages:  Messages{DeliveryMode: "automatic"},
 		Dashboard: Dashboard{Title: "Beacon", Theme: "auto"},
 		Discovery: Discovery{MDNS: true, MDNSName: "beacon", Tailscale: true},
 		Runtimes:  Runtimes{PHPVersion: "8.3", LazyStart: "auto"},
-		Updates:   Updates{Check: true},
+		Updates:   Updates{Check: false},
 		Server: Server{
-			AppsRoots:    []string{filepath.Join(home, "Beacon", "Apps")},
+			AppsRoots:    []string{},
 			Bind:         "0.0.0.0",
 			AppPortRange: []int{7400, 7999},
 		},
@@ -101,7 +171,33 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("read config %q: %w", path, err)
 	}
-	if err := toml.Unmarshal(data, &configuration); err != nil {
+	// Recognize only the file explicitly requested. Never search or migrate
+	// another installation. Mixed schemas are ambiguous and must not lose data.
+	var sections map[string]any
+	if err := toml.Unmarshal(data, &sections); err != nil {
+		return Config{}, fmt.Errorf("parse config %q: %w", path, err)
+	}
+	var canonical, legacy bool
+	for section := range sections {
+		switch section {
+		case "sites", "people", "messages", "network", "safety":
+			canonical = true
+		case "server", "dashboard", "discovery", "security", "runtimes", "updates":
+			legacy = true
+		default:
+			return Config{}, fmt.Errorf("unknown config section %q", section)
+		}
+	}
+	if canonical && legacy {
+		return Config{}, errors.New("config mixes canonical and legacy sections")
+	}
+	if canonical {
+		wire := toUserConfig(configuration)
+		if err := toml.Unmarshal(data, &wire); err != nil {
+			return Config{}, fmt.Errorf("parse config %q: %w", path, err)
+		}
+		configuration = wire.config()
+	} else if err := toml.Unmarshal(data, &configuration); err != nil {
 		return Config{}, fmt.Errorf("parse config %q: %w", path, err)
 	}
 	if err := Validate(configuration); err != nil {
@@ -112,6 +208,20 @@ func Load(path string) (Config, error) {
 
 // Validate checks values that TOML syntax alone cannot constrain.
 func Validate(configuration Config) error {
+	// Empty names remain valid for an unconfigured install and old config files.
+	if configuration.People.DisplayName != "" {
+		if err := ValidateDisplayName(configuration.People.DisplayName); err != nil {
+			return err
+		}
+	}
+	switch configuration.Messages.DeliveryMode {
+	case "automatic", "internet", "beacon":
+	default:
+		return errors.New("messages.delivery_mode must be automatic, internet, or beacon")
+	}
+	if configuration.Safety.Cautious && (configuration.Messages.DeliveryMode != "beacon" || !configuration.Safety.MailboxOnly) {
+		return errors.New("safety.cautious requires messages.delivery_mode = beacon and safety.mailbox_only = true")
+	}
 	if configuration.Server.Bind == "" || net.ParseIP(configuration.Server.Bind) == nil {
 		return fmt.Errorf("server.bind must be an IP address such as 0.0.0.0 or 127.0.0.1")
 	}
@@ -150,6 +260,19 @@ func Validate(configuration Config) error {
 	}
 	if strings.TrimSpace(configuration.Runtimes.PHPVersion) != "8.3" {
 		return fmt.Errorf("runtimes.php_version must be 8.3 in Beacon v1")
+	}
+	return nil
+}
+
+// ValidateDisplayName checks a required local display name (1 to 64 characters).
+func ValidateDisplayName(name string) error {
+	if !utf8.ValidString(name) || strings.TrimSpace(name) == "" || utf8.RuneCountInString(name) > 64 {
+		return errors.New("people.display_name must contain 1 to 64 characters")
+	}
+	for _, character := range name {
+		if unicode.IsControl(character) || unicode.Is(unicode.Cf, character) {
+			return errors.New("people.display_name must not contain control or formatting characters")
+		}
 	}
 	return nil
 }
@@ -214,7 +337,7 @@ func Save(path string, configuration Config) error {
 	if err := Validate(configuration); err != nil {
 		return fmt.Errorf("validate config: %w", err)
 	}
-	data, err := toml.Marshal(configuration)
+	data, err := toml.Marshal(toUserConfig(configuration))
 	if err != nil {
 		return fmt.Errorf("encode config: %w", err)
 	}

@@ -1,0 +1,141 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/tanzir71/beacon/internal/events"
+	"github.com/tanzir71/beacon/internal/identity"
+	peerlinks "github.com/tanzir71/beacon/internal/links"
+	"github.com/tanzir71/beacon/internal/platform/config"
+	"github.com/tanzir71/beacon/internal/ui/dashboard"
+)
+
+type peerRuntime struct {
+	identity *identity.Identity
+	links    *peerlinks.Service
+	events   *events.Service
+	config   func() config.Config
+	allowLAN bool
+}
+
+func newPeerRuntime(directory string, allowLAN bool, configuration func() config.Config) (*peerRuntime, func(), error) {
+	cleanup := func() {}
+	if directory == "" {
+		var err error
+		directory, err = os.MkdirTemp("", "beacon-session-")
+		if err != nil {
+			return nil, cleanup, err
+		}
+		cleanup = func() { _ = os.RemoveAll(directory) }
+	}
+	key, err := identity.Open(filepath.Join(directory, "identity.key"))
+	if err != nil {
+		cleanup()
+		return nil, func() {}, fmt.Errorf("open installation identity: %w", err)
+	}
+	runtime := &peerRuntime{identity: key, config: configuration, allowLAN: allowLAN}
+	runtime.events = events.NewService(events.Options{
+		Identity: key, DatabasePath: filepath.Join(directory, "messages.db"),
+		Deliver: func(ctx context.Context, recipient string, payload []byte) error {
+			if !runtime.peerPathsAllowed() {
+				return events.ErrNoPath
+			}
+			err := runtime.links.Send(ctx, recipient, payload)
+			if errors.Is(err, peerlinks.ErrPeerUnavailable) || errors.Is(err, peerlinks.ErrNotRunning) || errors.Is(err, peerlinks.ErrBusy) {
+				return events.ErrNoPath
+			}
+			return err
+		},
+	})
+	runtime.links = peerlinks.NewService(peerlinks.Options{
+		Identity: key, DisplayName: configuration().People.DisplayName,
+		Receive: runtime.events.Receive,
+	})
+	return runtime, cleanup, nil
+}
+
+func (runtime *peerRuntime) peerPathsAllowed() bool {
+	configuration := runtime.config()
+	return runtime.allowLAN && !configuration.Safety.Cautious && !configuration.Safety.MailboxOnly && configuration.Messages.DeliveryMode != "internet"
+}
+
+func (runtime *peerRuntime) runLinks(ctx context.Context) error {
+	if !runtime.peerPathsAllowed() {
+		<-ctx.Done()
+		return nil
+	}
+	return runtime.links.Run(ctx)
+}
+
+func (runtime *peerRuntime) people(context.Context) (dashboard.PeopleSnapshot, error) {
+	configuration := runtime.config()
+	name := strings.TrimSpace(configuration.People.DisplayName)
+	if name == "" {
+		name = "This computer"
+	}
+	people := []dashboard.Person{}
+	for _, peer := range runtime.links.Peers() {
+		people = append(people, dashboard.Person{
+			ID: peer.NostrPublicKey, Name: peer.DisplayName, PeerID: peer.PeerID,
+			LastSeen: peer.LastSeen.Unix(), Reachable: true, Transport: "LAN",
+		})
+	}
+	return dashboard.PeopleSnapshot{
+		People: people, Available: true,
+		Identity: dashboard.IdentityInfo{PublicKey: runtime.identity.NostrPublicKey().Hex(), PeerID: runtime.identity.PeerID().String(), Name: name},
+	}, nil
+}
+
+func (runtime *peerRuntime) messages(ctx context.Context, peer string) ([]dashboard.Message, error) {
+	stored, err := runtime.events.Messages(ctx, peer)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]dashboard.Message, 0, len(stored))
+	for _, message := range stored {
+		result = append(result, dashboardMessage(message))
+	}
+	return result, nil
+}
+
+func (runtime *peerRuntime) send(ctx context.Context, recipient, body string) (dashboard.Message, error) {
+	message, err := runtime.events.Send(ctx, recipient, body)
+	return dashboardMessage(message), err
+}
+
+func dashboardMessage(message events.Message) dashboard.Message {
+	return dashboard.Message{
+		ID: message.ID, From: message.From, To: message.To, Body: message.Body,
+		CreatedAt: message.CreatedAt, Status: message.Status, Path: message.Path,
+	}
+}
+
+// runNetworkWorkers owns both network workers; either failure cancels and joins
+// its sibling before the containing Links service can be restarted.
+func runNetworkWorkers(ctx context.Context, first, second func(context.Context) error) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	results := make(chan error, 2)
+	run := func(worker func(context.Context) error) {
+		defer func() {
+			if failure := recover(); failure != nil {
+				results <- fmt.Errorf("network worker panicked: %v", failure)
+			}
+		}()
+		results <- worker(ctx)
+	}
+	go run(first)
+	go run(second)
+	firstError := <-results
+	cancel()
+	secondError := <-results
+	if firstError != nil || secondError != nil {
+		return errors.Join(firstError, secondError)
+	}
+	return nil
+}

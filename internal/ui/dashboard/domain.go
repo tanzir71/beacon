@@ -1,0 +1,154 @@
+package dashboard
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+)
+
+// Person contains only facts supplied by the links/address-book owner.
+type Person struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	PeerID    string `json:"peer_id"`
+	LastSeen  int64  `json:"last_seen"`
+	Reachable bool   `json:"reachable"`
+	Transport string `json:"transport"`
+}
+
+// IdentityInfo is the local public identity, never its private key.
+type IdentityInfo struct {
+	PublicKey string `json:"public_key"`
+	PeerID    string `json:"peer_id"`
+	Name      string `json:"name"`
+}
+
+// PeopleSnapshot distinguishes an available empty list from an absent service.
+type PeopleSnapshot struct {
+	People    []Person     `json:"people"`
+	Identity  IdentityInfo `json:"identity"`
+	Available bool         `json:"available"`
+}
+
+// Message is a stored event and its stored delivery evidence. Times are Unix seconds.
+type Message struct {
+	ID        string `json:"id"`
+	From      string `json:"from"`
+	To        string `json:"to"`
+	Body      string `json:"body"`
+	CreatedAt int64  `json:"created_at"`
+	Status    string `json:"status"`
+	Path      string `json:"path"`
+}
+
+// decodeMutation retains the shared CSRF/origin boundary and accepts exactly one
+// bounded JSON value. A small body limit also bounds pathological JSON strings.
+func (dashboard *handler) decodeMutation(response http.ResponseWriter, request *http.Request, value any) bool {
+	if !dashboard.authorizeMutation(response, request) {
+		return false
+	}
+	request.Body = http.MaxBytesReader(response, request.Body, 40<<10)
+	decoder := json.NewDecoder(request.Body)
+	decoder.DisallowUnknownFields()
+	err := decoder.Decode(value)
+	if err == nil {
+		var extra any
+		if trailing := decoder.Decode(&extra); !errors.Is(trailing, io.EOF) {
+			err = trailing
+			if err == nil {
+				err = errors.New("trailing JSON value")
+			}
+		}
+	}
+	if err != nil {
+		status := http.StatusBadRequest
+		var oversized *http.MaxBytesError
+		if errors.As(err, &oversized) {
+			status = http.StatusRequestEntityTooLarge
+		}
+		http.Error(response, "Send one JSON object within the request limit.", status)
+		return false
+	}
+	return true
+}
+
+func (dashboard *handler) serveDomain(response http.ResponseWriter, request *http.Request) {
+	response.Header().Set("Cache-Control", "no-store")
+	response.Header().Set("X-Content-Type-Options", "nosniff")
+	isPeople := request.URL.Path == "/_beacon/api/people"
+	if request.Method == http.MethodPost && !isPeople {
+		var payload struct {
+			Recipient string `json:"recipient"`
+			Body      string `json:"body"`
+		}
+		if !dashboard.decodeMutation(response, request, &payload) {
+			return
+		}
+		if len(payload.Body) > 32<<10 {
+			http.Error(response, "Message body exceeds 32 KiB.", http.StatusRequestEntityTooLarge)
+			return
+		}
+		if strings.TrimSpace(payload.Recipient) == "" || len(payload.Recipient) > 256 || strings.TrimSpace(payload.Body) == "" {
+			http.Error(response, "Choose a recipient and enter a message.", http.StatusBadRequest)
+			return
+		}
+		if dashboard.sendMessage == nil {
+			http.Error(response, "Messaging unavailable in this build.", http.StatusServiceUnavailable)
+			return
+		}
+		message, err := dashboard.sendMessage(request.Context(), payload.Recipient, payload.Body)
+		if err != nil {
+			http.Error(response, "Message not accepted: "+err.Error(), http.StatusServiceUnavailable)
+			return
+		}
+		dashboard.serveJSONStatus(response, request, message, http.StatusAccepted)
+		return
+	}
+	if request.Method != http.MethodGet && request.Method != http.MethodHead {
+		allow := "GET, HEAD"
+		if !isPeople {
+			allow += ", POST"
+		}
+		response.Header().Set("Allow", allow)
+		http.Error(response, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if isPeople {
+		if dashboard.people == nil {
+			http.Error(response, "People unavailable in this build.", http.StatusServiceUnavailable)
+			return
+		}
+		snapshot, err := dashboard.people(request.Context())
+		if err != nil || !snapshot.Available {
+			http.Error(response, "People unavailable. No current discovery snapshot is available.", http.StatusServiceUnavailable)
+			return
+		}
+		if snapshot.People == nil {
+			snapshot.People = []Person{}
+		}
+		dashboard.serveJSON(response, request, snapshot)
+		return
+	}
+	peer := request.URL.Query().Get("peer")
+	if strings.TrimSpace(peer) == "" || len(peer) > 256 {
+		http.Error(response, "Choose a conversation.", http.StatusBadRequest)
+		return
+	}
+	if dashboard.messages == nil {
+		http.Error(response, "Messaging unavailable in this build.", http.StatusServiceUnavailable)
+		return
+	}
+	messages, err := dashboard.messages(request.Context(), peer)
+	if err != nil {
+		http.Error(response, "Messages unavailable. The conversation could not be read.", http.StatusServiceUnavailable)
+		return
+	}
+	if messages == nil {
+		messages = []Message{}
+	}
+	dashboard.serveJSON(response, request, struct {
+		Messages []Message `json:"messages"`
+	}{messages})
+}

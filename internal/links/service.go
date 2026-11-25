@@ -1,0 +1,642 @@
+// Package links provides authenticated, bounded LAN-only peer delivery.
+package links
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/btcsuite/btcd/btcec/v2"
+	"github.com/btcsuite/btcd/btcec/v2/schnorr"
+	libp2p "github.com/libp2p/go-libp2p"
+	"github.com/libp2p/go-libp2p/core/crypto"
+	"github.com/libp2p/go-libp2p/core/host"
+	"github.com/libp2p/go-libp2p/core/network"
+	"github.com/libp2p/go-libp2p/core/peer"
+	"github.com/libp2p/go-libp2p/core/protocol"
+	"github.com/libp2p/go-libp2p/p2p/discovery/mdns"
+	"github.com/libp2p/go-libp2p/p2p/host/peerstore/pstoremem"
+	rcmgr "github.com/libp2p/go-libp2p/p2p/host/resource-manager"
+	"github.com/libp2p/go-libp2p/p2p/muxer/yamux"
+	"github.com/libp2p/go-libp2p/p2p/net/swarm"
+	"github.com/libp2p/go-libp2p/p2p/security/noise"
+	ma "github.com/multiformats/go-multiaddr"
+	"github.com/tanzir71/beacon/internal/identity"
+)
+
+const deliveryProtocol protocol.ID = "/beacon/lan-events/1.0.0"
+
+var (
+	// ErrNotRunning indicates that Run has not made the service available.
+	ErrNotRunning = errors.New("links: service not running")
+	// ErrBusy indicates that bounded request capacity is exhausted.
+	ErrBusy = errors.New("links: request capacity exhausted")
+	// ErrTooLarge indicates a payload larger than MaxPayload.
+	ErrTooLarge = errors.New("links: payload exceeds 256 KiB")
+	// ErrPeerUnavailable indicates missing or mismatched authenticated evidence.
+	ErrPeerUnavailable = errors.New("links: no authenticated LAN peer for recipient")
+	// ErrRejected indicates a negative recipient ACK, never a successful write.
+	ErrRejected = errors.New("links: recipient did not accept payload")
+)
+
+// Options binds an installation identity and durable event receiver to links.
+type Options struct {
+	Identity *identity.Identity
+	// DisplayName is reserved for a future signed profile introduction. B1
+	// publishes only a peer-ID label, never an unverified name or mDNS name.
+	DisplayName string
+	// Receive must validate/persist the opaque signed Nostr event before
+	// returning nil. It must honor ctx and must not synchronously await Run.
+	// sender is derived from the authenticated transport key, not necessarily
+	// the author of an enclosed gift-wrapped event.
+	Receive func(ctx context.Context, sender string, payload []byte) error
+}
+
+// Peer is fresh evidence of an authenticated LAN stream, not human verification.
+type Peer struct {
+	PeerID         string    `json:"peerID"`
+	NostrPublicKey string    `json:"nostrPublicKey"`
+	DisplayName    string    `json:"displayName"`
+	Addresses      []string  `json:"addresses"`
+	LastSeen       time.Time `json:"lastSeen"`
+	Evidence       string    `json:"evidence"`
+}
+
+// Service owns one independently restartable LAN transport scope.
+type Service struct {
+	opts    Options
+	mu      sync.Mutex
+	running bool
+	scope   *serviceScope
+	// Package-private test injection; production always enables local mDNS.
+	listenForTest      []ma.Multiaddr
+	disableMDNSForTest bool
+	mdnsServiceForTest string
+}
+
+type serviceScope struct {
+	ctx      context.Context
+	localID  peer.ID
+	h        host.Host
+	gater    *lanGater
+	mu       sync.Mutex
+	closing  bool
+	wg       sync.WaitGroup
+	requests chan struct{}
+	found    chan peer.AddrInfo
+	peers    map[string]Peer
+}
+
+// NewService does not open sockets, start workers, or mutate the identity.
+func NewService(opts Options) *Service { return &Service{opts: opts} }
+
+// Ready reports that Run has started its host, mDNS and discovery worker.
+func (s *Service) Ready() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.scope != nil && s.scope.ctx.Err() == nil
+}
+
+// Addresses returns up to four concrete local listener addresses carrying this
+// host's /p2p identity. It returns an empty slice unless the service is ready.
+// These are explicit LAN introductions, not evidence of remote reachability.
+func (s *Service) Addresses() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	result := []string{}
+	r := s.scope
+	if r == nil || r.ctx.Err() != nil {
+		return result
+	}
+	var local []ma.Multiaddr
+	for _, addr := range r.h.Addrs() {
+		if r.gater.permits(addr) {
+			local = append(local, addr)
+		}
+	}
+	addrs, err := peer.AddrInfoToP2pAddrs(&peer.AddrInfo{ID: r.localID, Addrs: local})
+	if err != nil {
+		return result
+	}
+	for _, addr := range addrs {
+		if len(addr.String()) <= maxAddressLength {
+			result = append(result, addr.String())
+		}
+	}
+	sort.Strings(result)
+	if len(result) > maxPublicAddresses {
+		result = result[:maxPublicAddresses]
+	}
+	return result
+}
+
+// ConnectLAN authenticates an explicit LAN introduction using the same policy,
+// resource admission and handshake as mDNS. Addresses may be bare direct-IP
+// multiaddrs or end in /p2p/<peerID>; every address must pass LAN policy.
+// A successful introduction establishes reciprocal peer-ID/Nostr-key evidence,
+// not a verified display name, event delivery ACK, or internet reachability.
+func (s *Service) ConnectLAN(ctx context.Context, peerID string, addresses []string) error {
+	s.mu.Lock()
+	r := s.scope
+	if r == nil || r.ctx.Err() != nil {
+		s.mu.Unlock()
+		return ErrNotRunning
+	}
+	s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if len(peerID) == 0 || len(peerID) > maxPeerIDLength || len(addresses) == 0 || len(addresses) > maxPublicAddresses {
+		return errors.New("links: introduction requires a peer ID and one to four bounded addresses")
+	}
+	id, err := peer.Decode(peerID)
+	if err != nil {
+		return fmt.Errorf("links: invalid introduction peer ID: %w", err)
+	}
+	if id == r.localID {
+		return errors.New("links: cannot introduce own peer ID")
+	}
+	info := peer.AddrInfo{ID: id}
+	for _, text := range addresses {
+		if len(text) == 0 || len(text) > maxAddressLength {
+			return errors.New("links: introduction address exceeds length bound")
+		}
+		addr, err := ma.NewMultiaddr(text)
+		if err != nil {
+			return fmt.Errorf("links: invalid introduction address: %w", err)
+		}
+		transport, last := ma.SplitLast(addr)
+		if last.Protocol().Code == ma.P_P2P {
+			claimed, err := peer.Decode(last.Value())
+			if err != nil || claimed != id {
+				return errors.New("links: introduction address peer ID mismatch")
+			}
+			addr = transport
+		}
+		if !r.gater.permits(addr) {
+			return errLANOnly
+		}
+		info.Addrs = append(info.Addrs, addr)
+	}
+	return s.introduce(ctx, r, info, true)
+}
+
+// Peers returns copied, fresh evidence for currently connected peers.
+func (s *Service) Peers() []Peer {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	result := []Peer{}
+	if s.scope == nil || s.scope.ctx.Err() != nil {
+		return result
+	}
+	s.scope.mu.Lock()
+	defer s.scope.mu.Unlock()
+	for _, p := range s.scope.peers {
+		id, err := peer.Decode(p.PeerID)
+		if err != nil || time.Since(p.LastSeen) > peerFreshness || s.scope.h.Network().Connectedness(id) != network.Connected {
+			continue
+		}
+		p.Addresses = append([]string(nil), p.Addresses...)
+		result = append(result, p)
+	}
+	sort.Slice(result, func(i, j int) bool { return result[i].PeerID < result[j].PeerID })
+	return result
+}
+
+func newResourceManager() (network.ResourceManager, error) {
+	limit := rcmgr.ResourceLimits{Conns: MaxConnections, ConnsInbound: MaxConnections, ConnsOutbound: MaxConnections,
+		Streams: maxStreams, StreamsInbound: maxStreams, StreamsOutbound: maxStreams, FD: 64, Memory: 32 << 20}
+	limits := rcmgr.PartialLimitConfig{
+		System: limit, Transient: limit,
+		PeerDefault:     rcmgr.ResourceLimits{Conns: 2, ConnsInbound: 2, ConnsOutbound: 2, Streams: 8, StreamsInbound: 8, StreamsOutbound: 8},
+		ProtocolDefault: rcmgr.ResourceLimits{Streams: maxStreams, StreamsInbound: maxStreams, StreamsOutbound: maxStreams},
+	}.Build(rcmgr.DefaultLimits.AutoScale())
+	return rcmgr.NewResourceManager(rcmgr.NewFixedLimiter(limits), rcmgr.WithMetricsDisabled())
+}
+
+// Run owns and joins the host, local mDNS, discovery worker, and requests.
+// It can be called again after returning, preserving the installation key.
+// Cancellation is a clean shutdown, reported as nil.
+func (s *Service) Run(ctx context.Context) error {
+	s.mu.Lock()
+	if s.running {
+		s.mu.Unlock()
+		return errors.New("links: already running")
+	}
+	s.running = true
+	s.mu.Unlock()
+	defer func() { s.mu.Lock(); s.running = false; s.mu.Unlock() }()
+	if s.opts.Identity == nil || s.opts.Identity.Libp2pPrivateKey() == nil {
+		return errors.New("links: installation identity required")
+	}
+	if ctx.Err() != nil {
+		return nil
+	}
+	gater, listen, err := interfacePolicy()
+	if err != nil {
+		return err
+	}
+	if s.listenForTest != nil {
+		listen = s.listenForTest
+		gater.prefixes = nil
+	}
+	rm, err := newResourceManager()
+	if err != nil {
+		return err
+	}
+	ps, err := pstoremem.NewPeerstore(pstoremem.WithMaxAddresses(maxPeers*maxAddresses),
+		pstoremem.WithMaxAddressesPerPeer(maxAddresses), pstoremem.WithMaxSignedPeerRecords(maxPeers),
+		pstoremem.WithMaxProtocols(32))
+	if err != nil {
+		_ = rm.Close()
+		return err
+	}
+	defer func() { _ = ps.Close() }()
+	h, err := libp2p.New(
+		libp2p.Identity(s.opts.Identity.Libp2pPrivateKey()),
+		libp2p.Peerstore(ps),
+		libp2p.NoTransports, libp2p.Transport(gater.quicTransport), libp2p.Transport(gater.tcpTransport),
+		libp2p.Security(noise.ID, noise.New), libp2p.Muxer(yamux.ID, yamux.DefaultTransport),
+		libp2p.ListenAddrs(listen...), libp2p.ConnectionGater(gater), libp2p.MultiaddrResolver(gater),
+		libp2p.ResourceManager(rm), libp2p.DisableRelay(), libp2p.DisableIdentifyAddressDiscovery(),
+		// Suppress AutoNAT v1 probes. AutoNAT v2, NAT mapping, relay service,
+		// autorelay and hole punching remain disabled (not opted into).
+		// This internal setting is NOT user-visible reachability evidence.
+		libp2p.ForceReachabilityPrivate(), libp2p.Ping(false), libp2p.DisableMetrics(),
+		libp2p.WithDialTimeout(connectionDialTimeout), libp2p.SwarmOpts(swarm.WithDialRanker(rankLANAddresses)),
+		libp2p.AddrsFactory(func(addrs []ma.Multiaddr) []ma.Multiaddr {
+			filtered := make([]ma.Multiaddr, 0, len(addrs))
+			for _, a := range addrs {
+				if gater.permits(a) {
+					filtered = append(filtered, a)
+				}
+			}
+			return filtered
+		}),
+	)
+	if err != nil {
+		_ = rm.Close()
+		return fmt.Errorf("links host: %w", err)
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	r := &serviceScope{ctx: runCtx, localID: h.ID(), h: h, gater: gater,
+		requests: make(chan struct{}, maxRequests), found: make(chan peer.AddrInfo, discoveryQueue), peers: make(map[string]Peer)}
+	var discovery mdns.Service
+	defer func() {
+		s.mu.Lock()
+		s.scope = nil
+		r.mu.Lock()
+		r.closing = true
+		r.mu.Unlock()
+		s.mu.Unlock()
+		cancel()
+		if discovery != nil {
+			_ = discovery.Close()
+		}
+		h.RemoveStreamHandler(deliveryProtocol)
+		_ = h.Close()
+		r.wg.Wait()
+		_ = rm.Close()
+	}()
+	h.SetStreamHandler(deliveryProtocol, func(stream network.Stream) {
+		if !r.admit() {
+			_ = stream.Reset()
+			return
+		}
+		defer r.release()
+		s.receive(r, stream)
+	})
+	if !s.disableMDNSForTest {
+		serviceName := "_beacon._udp"
+		if s.mdnsServiceForTest != "" {
+			serviceName = s.mdnsServiceForTest
+		}
+		discovery = mdns.NewMdnsService(h, serviceName, r)
+		if err := discovery.Start(); err != nil {
+			return fmt.Errorf("links mDNS: %w", err)
+		}
+	}
+	r.wg.Add(1)
+	go func() {
+		defer r.wg.Done()
+		refresh := time.NewTicker(30 * time.Second)
+		defer refresh.Stop()
+		for {
+			select {
+			case <-runCtx.Done():
+				return
+			case <-refresh.C:
+				for _, id := range ps.Peers() {
+					if id != h.ID() && h.Network().Connectedness(id) != network.Connected {
+						ps.ClearAddrs(id)
+						ps.RemovePeer(id)
+					}
+				}
+				for _, conn := range h.Network().Conns() {
+					if runCtx.Err() != nil {
+						return
+					}
+					// Refresh only connected peers, never scan stale addresses.
+					_ = s.introduce(network.WithNoDial(runCtx, "LAN evidence refresh"), r,
+						peer.AddrInfo{ID: conn.RemotePeer(), Addrs: []ma.Multiaddr{conn.RemoteMultiaddr()}}, false)
+				}
+			case info := <-r.found:
+				_ = s.introduce(runCtx, r, info, false)
+			}
+		}
+	}()
+	s.mu.Lock()
+	s.scope = r
+	s.mu.Unlock()
+	<-runCtx.Done()
+	return nil
+}
+
+func (r *serviceScope) admit() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closing || r.ctx.Err() != nil {
+		return false
+	}
+	select {
+	case r.requests <- struct{}{}:
+		r.wg.Add(1)
+		return true
+	default:
+		return false
+	}
+}
+func (r *serviceScope) release() { <-r.requests; r.wg.Done() }
+
+// HandlePeerFound queues untrusted mDNS introductions without dialing. Only
+// local direct IPs are retained; the worker authenticates the advertised ID.
+func (r *serviceScope) HandlePeerFound(info peer.AddrInfo) {
+	if info.ID == r.localID || r.ctx.Err() != nil {
+		return
+	}
+	filtered := r.localIntroduction(info)
+	if len(filtered.Addrs) == 0 {
+		return
+	}
+	select {
+	case r.found <- filtered:
+	default:
+	}
+}
+
+func (r *serviceScope) localIntroduction(info peer.AddrInfo) peer.AddrInfo {
+	filtered := peer.AddrInfo{ID: info.ID}
+	for i, addr := range info.Addrs {
+		if i == 64 {
+			break
+		}
+		if r.gater.permits(addr) {
+			filtered.Addrs = append(filtered.Addrs, addr)
+		}
+		if len(filtered.Addrs) == maxAddresses {
+			break
+		}
+	}
+	return filtered
+}
+
+// introduce authenticates filtered mDNS and explicit user introductions alike.
+func (s *Service) introduce(ctx context.Context, r *serviceScope, info peer.AddrInfo, explicit bool) error {
+	if !r.admit() {
+		return ErrBusy
+	}
+	defer r.release()
+	filtered := r.localIntroduction(info)
+	if len(filtered.Addrs) == 0 {
+		return errLANOnly
+	}
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	runCanceled := make(chan struct{})
+	stopRun := context.AfterFunc(r.ctx, func() { cancel(); close(runCanceled) })
+	defer func() {
+		if !stopRun() {
+			<-runCanceled
+		}
+		cancel()
+	}()
+	if explicit {
+		// The installation peer ID survives restarts but listener ports do not.
+		// Explicit fresh addresses replace, rather than append to, the cached
+		// address set so stale QUIC endpoints cannot delay this introduction.
+		r.h.Peerstore().ClearAddrs(info.ID)
+	}
+	if err := r.h.Connect(ctx, filtered); err != nil {
+		return err
+	}
+	stream, err := r.h.NewStream(ctx, info.ID, deliveryProtocol)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = stream.Close() }()
+	stop := watchStream(ctx, stream)
+	defer stop()
+	if err := writeFrame(stream, 0, nil); err != nil {
+		return err
+	}
+	if err := readACK(stream); err != nil {
+		return err
+	}
+	_, err = r.remember(stream.Conn())
+	return err
+}
+
+// Send has no durable queue. The caller owns retries and event deduplication.
+// nil means the recipient's Receive returned nil and its ACK arrived. Errors
+// after transmission are ambiguous: the recipient may already have persisted.
+func (s *Service) Send(ctx context.Context, recipientNostrHex string, payload []byte) error {
+	s.mu.Lock()
+	r := s.scope
+	if r == nil || r.ctx.Err() != nil {
+		s.mu.Unlock()
+		return ErrNotRunning
+	}
+	if len(payload) > MaxPayload {
+		s.mu.Unlock()
+		return ErrTooLarge
+	}
+	if !r.admit() {
+		s.mu.Unlock()
+		return ErrBusy
+	}
+	s.mu.Unlock()
+	defer r.release()
+	r.mu.Lock()
+	p, ok := r.peers[recipientNostrHex]
+	r.mu.Unlock()
+	if !ok || time.Since(p.LastSeen) > peerFreshness {
+		return ErrPeerUnavailable
+	}
+	id, err := peer.Decode(p.PeerID)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
+	stopRun := context.AfterFunc(r.ctx, cancel)
+	defer stopRun()
+	stream, err := r.h.NewStream(ctx, id, deliveryProtocol)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = stream.Close() }()
+	stop := watchStream(ctx, stream)
+	defer stop()
+	key, err := transportNostrKey(stream.Conn().RemotePublicKey())
+	if err != nil || key != recipientNostrHex || stream.Conn().RemotePeer() != id {
+		_ = stream.Reset()
+		return ErrPeerUnavailable
+	}
+	if err := writeFrame(stream, 1, payload); err != nil {
+		return err
+	}
+	if err := readACK(stream); err != nil {
+		return err
+	}
+	_, err = r.remember(stream.Conn())
+	return err
+}
+
+func (s *Service) receive(r *serviceScope, stream network.Stream) {
+	defer func() { _ = stream.Close() }()
+	ctx, cancel := context.WithTimeout(r.ctx, requestTimeout)
+	defer cancel()
+	stop := watchStream(ctx, stream)
+	defer stop()
+	sender, err := r.remember(stream.Conn())
+	if err != nil {
+		_ = stream.Reset()
+		return
+	}
+	var header [5]byte
+	if _, err := io.ReadFull(stream, header[:]); err != nil {
+		_ = stream.Reset()
+		return
+	}
+	length := binary.BigEndian.Uint32(header[1:])
+	if length > MaxPayload || header[0] > 1 || (header[0] == 0 && length != 0) {
+		_ = stream.Reset()
+		return
+	}
+	if header[0] == 0 {
+		_, _ = stream.Write([]byte{1})
+		return
+	}
+	if err := stream.Scope().ReserveMemory(int(length), network.ReservationPriorityAlways); err != nil {
+		_ = stream.Reset()
+		return
+	}
+	defer stream.Scope().ReleaseMemory(int(length))
+	payload := make([]byte, int(length))
+	if _, err := io.ReadFull(stream, payload); err != nil {
+		_ = stream.Reset()
+		return
+	}
+	ack := byte(0)
+	if s.opts.Receive != nil && ctx.Err() == nil && s.callReceive(ctx, sender, payload) == nil && ctx.Err() == nil {
+		ack = 1
+	}
+	_, _ = stream.Write([]byte{ack})
+}
+
+func (s *Service) callReceive(ctx context.Context, sender string, payload []byte) (err error) {
+	defer func() {
+		if recover() != nil {
+			err = ErrRejected
+		}
+	}()
+	return s.opts.Receive(ctx, sender, payload)
+}
+
+func transportNostrKey(key crypto.PubKey) (string, error) {
+	if key == nil || key.Type() != crypto.Secp256k1 {
+		return "", errors.New("links: secp256k1 peer key required")
+	}
+	raw, err := key.Raw()
+	if err != nil {
+		return "", err
+	}
+	pub, err := btcec.ParsePubKey(raw)
+	if err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(schnorr.SerializePubKey(pub)), nil
+}
+
+func (r *serviceScope) remember(conn network.Conn) (string, error) {
+	key, err := transportNostrKey(conn.RemotePublicKey())
+	if err != nil {
+		return "", err
+	}
+	if !r.gater.permits(conn.RemoteMultiaddr()) {
+		return "", errLANOnly
+	}
+	id, err := peer.IDFromPublicKey(conn.RemotePublicKey())
+	if err != nil || id != conn.RemotePeer() {
+		return "", errors.New("links: peer identity mismatch")
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, exists := r.peers[key]; !exists && len(r.peers) >= maxPeers {
+		for k, p := range r.peers {
+			if time.Since(p.LastSeen) > peerFreshness {
+				delete(r.peers, k)
+			}
+		}
+		if len(r.peers) >= maxPeers {
+			return "", ErrBusy
+		}
+	}
+	r.peers[key] = Peer{PeerID: id.String(), NostrPublicKey: key, DisplayName: id.String(),
+		Addresses: []string{conn.RemoteMultiaddr().String()}, LastSeen: time.Now().UTC(), Evidence: "authenticated-lan-stream"}
+	return key, nil
+}
+
+func writeFrame(w io.Writer, kind byte, payload []byte) error {
+	if len(payload) > MaxPayload {
+		return ErrTooLarge
+	}
+	var header [5]byte
+	header[0] = kind
+	binary.BigEndian.PutUint32(header[1:], uint32(len(payload))) // #nosec G115 -- len(payload) is bounded to 256 KiB above.
+	if _, err := io.Copy(w, bytes.NewReader(header[:])); err != nil {
+		return err
+	}
+	_, err := io.Copy(w, bytes.NewReader(payload))
+	return err
+}
+
+func readACK(r io.Reader) error {
+	var ack [1]byte
+	if _, err := io.ReadFull(r, ack[:]); err != nil {
+		return err
+	}
+	if ack[0] != 1 {
+		return ErrRejected
+	}
+	return nil
+}
+
+func watchStream(ctx context.Context, stream network.Stream) func() {
+	if deadline, ok := ctx.Deadline(); ok {
+		_ = stream.SetDeadline(deadline)
+	}
+	done := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() { _ = stream.Reset(); close(done) })
+	return func() {
+		if !stop() {
+			<-done
+		}
+	}
+}

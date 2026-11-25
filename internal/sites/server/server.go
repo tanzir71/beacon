@@ -51,6 +51,12 @@ type Server struct {
 	activityWG  sync.WaitGroup
 	closing     bool
 	logClients  chan struct{}
+	cancel      context.CancelFunc
+	workers     sync.WaitGroup
+	closeOnce   sync.Once
+	closeErr    error
+	failures    chan error
+	lastFailure atomic.Pointer[error]
 }
 
 // Options configures scanning and optional machine-state persistence.
@@ -103,12 +109,19 @@ func newWithManager(options Options, newManager func(supervisor.Options) *superv
 			supervisorOptions.PortPath = filepath.Join(stateDirectory, "ports.json")
 		}
 	}
+	workerContext, cancelWorkers := context.WithCancel(context.Background())
 	server := &Server{
 		router:     router.New(nil),
 		options:    options,
 		events:     newEventHub(),
 		logClients: make(chan struct{}, 64),
+		cancel:     cancelWorkers, failures: make(chan error, 1),
 	}
+	defer func() {
+		if result == nil {
+			err = errors.Join(err, server.Close())
+		}
+	}()
 	if options.Publish == nil {
 		view, err := ui.NewSiteView(options.IndexPath, server.events.publish)
 		if err != nil {
@@ -124,11 +137,6 @@ func newWithManager(options Options, newManager func(supervisor.Options) *superv
 		_ = server.reconcile()
 	}
 	server.supervisor = newManager(supervisorOptions)
-	defer func() {
-		if result == nil {
-			err = errors.Join(err, server.Close())
-		}
-	}()
 	server.liveConfig.Store(&liveServerConfig{pinToRoot: options.PinToRoot})
 	handler := http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		const maximumRequestBody = 64 << 20
@@ -197,6 +205,20 @@ func newWithManager(options Options, newManager func(supervisor.Options) *superv
 		return nil, err
 	}
 	server.watcher = liveWatcher
+	server.workers.Go(func() {
+		select {
+		case <-workerContext.Done():
+		case failure, open := <-server.supervisor.NotificationErrors():
+			if workerContext.Err() == nil {
+				if !open {
+					failure = errors.New("site notification worker stopped")
+				}
+				if failure != nil {
+					server.reportFailure(failure)
+				}
+			}
+		}
+	})
 	return server, nil
 }
 
@@ -231,22 +253,35 @@ func (server *Server) Scan() scanner.Result {
 
 // Close stops live filesystem watching.
 func (server *Server) Close() error {
-	server.activityMu.Lock()
-	server.closing = true
-	server.activityMu.Unlock()
-	if server.supervisor != nil {
-		server.supervisor.Cancel()
-	}
-	server.activityWG.Wait()
+	server.closeOnce.Do(func() {
+		server.activityMu.Lock()
+		server.closing = true
+		server.activityMu.Unlock()
+		if server.cancel != nil {
+			server.cancel()
+		}
+		if server.supervisor != nil {
+			server.supervisor.Cancel()
+		}
+		server.activityWG.Wait()
 
-	var closeErrors []error
-	if server.watcher != nil {
-		closeErrors = append(closeErrors, server.watcher.Close())
-	}
-	if server.supervisor != nil {
-		closeErrors = append(closeErrors, server.supervisor.Close())
-	}
-	return errors.Join(closeErrors...)
+		var closeErrors []error
+		if server.watcher != nil {
+			closeErrors = append(closeErrors, server.watcher.Close())
+		}
+		if server.supervisor != nil {
+			closeErrors = append(closeErrors, server.supervisor.Close())
+		}
+		server.workers.Wait()
+		if failure := server.lastFailure.Load(); failure != nil {
+			closeErrors = append(closeErrors, *failure)
+		}
+		if server.failures != nil {
+			close(server.failures)
+		}
+		server.closeErr = errors.Join(closeErrors...)
+	})
+	return server.closeErr
 }
 
 func (server *Server) recordAppUseAsync(slug string) {
@@ -287,10 +322,20 @@ func (server *Server) CommandDiagnostics(slug string) supervisor.Diagnostics {
 // ServiceErrors reports worker failures that the owning Sites Run must handle.
 // Close also preserves notification failures in its returned error.
 func (server *Server) ServiceErrors() <-chan error {
-	if server.supervisor == nil {
-		return nil
+	return server.failures
+}
+
+func (server *Server) reportFailure(failure error) {
+	server.lastFailure.Store(&failure)
+	server.activityMu.Lock()
+	defer server.activityMu.Unlock()
+	if server.closing {
+		return
 	}
-	return server.supervisor.NotificationErrors()
+	select {
+	case server.failures <- failure:
+	default:
+	}
 }
 
 func (server *Server) recordAppUse(slug string) {
@@ -301,6 +346,14 @@ func (server *Server) recordAppUse(slug string) {
 
 // Reconcile performs one full read-only scan and publishes the resulting routes.
 func (server *Server) Reconcile() error {
+	return server.reconcile()
+}
+
+// Restart restarts one hosted command without taking ownership of its UI.
+func (server *Server) Restart(slug string) error {
+	if err := server.supervisor.Restart(slug); err != nil {
+		return err
+	}
 	return server.reconcile()
 }
 
@@ -337,7 +390,13 @@ func (server *Server) reconcile() error {
 	return server.reconcileLocked()
 }
 
-func (server *Server) reconcileLocked() error {
+func (server *Server) reconcileLocked() (err error) {
+	defer func() {
+		if failure := recover(); failure != nil {
+			err = fmt.Errorf("site reconciliation panicked: %v", failure)
+			server.reportFailure(err)
+		}
+	}()
 	result, err := scanner.Scan(server.options.Scanner)
 	if err != nil {
 		return err

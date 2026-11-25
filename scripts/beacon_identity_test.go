@@ -15,8 +15,8 @@ func TestBeaconStorageDoesNotUseDropserveDirectories(t *testing.T) {
 	if configuration.Dashboard.Title != "Beacon" || configuration.Discovery.MDNSName != "beacon" {
 		t.Errorf("product defaults are not Beacon's: %#v", configuration)
 	}
-	if len(configuration.Server.AppsRoots) != 1 || filepath.Base(filepath.Dir(configuration.Server.AppsRoots[0])) != "Beacon" {
-		t.Errorf("Apps folder is not isolated: %v", configuration.Server.AppsRoots)
+	if len(configuration.Server.AppsRoots) != 0 || len(configuration.Server.RegisteredApps) != 0 {
+		t.Errorf("default app unexpectedly requires or registers a site: %v %v", configuration.Server.AppsRoots, configuration.Server.RegisteredApps)
 	}
 	for name, getPath := range map[string]func() (string, error){"config": config.DefaultPath, "state": state.DefaultPath} {
 		path, err := getPath()

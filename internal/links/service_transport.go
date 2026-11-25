@@ -1,0 +1,102 @@
+package links
+
+import (
+	"context"
+	"io"
+	"net/netip"
+	"sort"
+	"time"
+
+	"github.com/libp2p/go-libp2p/core/connmgr"
+	"github.com/libp2p/go-libp2p/core/crypto"
+	"github.com/libp2p/go-libp2p/core/network"
+	"github.com/libp2p/go-libp2p/core/peer"
+	"github.com/libp2p/go-libp2p/core/pnet"
+	"github.com/libp2p/go-libp2p/core/transport"
+	quic "github.com/libp2p/go-libp2p/p2p/transport/quic"
+	"github.com/libp2p/go-libp2p/p2p/transport/quicreuse"
+	"github.com/libp2p/go-libp2p/p2p/transport/tcp"
+	"github.com/libp2p/go-libp2p/p2p/transport/tcpreuse"
+	ma "github.com/multiformats/go-multiaddr"
+)
+
+// Only the direct-IP TCP and QUIC transports are wrapped. Neither implements
+// Resolver/SkipResolver; DNS remains refused by the host's policy resolver.
+type dialLimitedTransport struct {
+	transport.Transport
+	gater *lanGater
+}
+
+func (t *dialLimitedTransport) Dial(ctx context.Context, addr ma.Multiaddr, id peer.ID) (transport.CapableConn, error) {
+	return t.DialWithUpdates(ctx, addr, id, nil)
+}
+
+func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Multiaddr, id peer.ID, updates chan<- transport.DialUpdate) (transport.CapableConn, error) {
+	if err := t.gater.reserveDial(ctx, addr); err != nil {
+		return nil, err
+	}
+	if updater, ok := t.Transport.(transport.DialUpdater); ok {
+		return updater.DialWithUpdates(ctx, addr, id, updates)
+	}
+	return t.Transport.Dial(ctx, addr, id)
+}
+
+func (t *dialLimitedTransport) Close() error {
+	if closer, ok := t.Transport.(io.Closer); ok {
+		return closer.Close()
+	}
+	return nil
+}
+
+func (g *lanGater) tcpTransport(upgrader transport.Upgrader, rm network.ResourceManager, shared *tcpreuse.ConnMgr) (transport.Transport, error) {
+	t, err := tcp.NewTCPTransport(upgrader, rm, shared)
+	if err != nil {
+		return nil, err
+	}
+	return &dialLimitedTransport{Transport: t, gater: g}, nil
+}
+
+func (g *lanGater) quicTransport(key crypto.PrivKey, reuse *quicreuse.ConnManager, psk pnet.PSK, cg connmgr.ConnectionGater, rm network.ResourceManager) (transport.Transport, error) {
+	t, err := quic.NewTransport(key, reuse, psk, cg, rm)
+	if err != nil {
+		return nil, err
+	}
+	return &dialLimitedTransport{Transport: t, gater: g}, nil
+}
+
+func rankLANAddresses(addrs []ma.Multiaddr) []network.AddrDelay {
+	score := func(addr ma.Multiaddr) int {
+		first, _ := ma.SplitFirst(addr)
+		ip, _ := netip.ParseAddr(first.Value())
+		n := 0
+		if !ip.IsLoopback() {
+			n += 4
+		}
+		if _, err := addr.ValueForProtocol(ma.P_QUIC_V1); err != nil {
+			n += 2
+		}
+		if !ip.Is4() {
+			n++
+		}
+		return n
+	}
+	sort.Slice(addrs, func(i, j int) bool {
+		a, b := score(addrs[i]), score(addrs[j])
+		if a != b {
+			return a < b
+		}
+		return addrs[i].String() < addrs[j].String()
+	})
+	if len(addrs) > maxAddresses {
+		addrs = addrs[:maxAddresses]
+	}
+	ranked := make([]network.AddrDelay, len(addrs))
+	for i, addr := range addrs {
+		// The default ranker races many interfaces at 30ms intervals, which
+		// exhausts our unchanged two-connection per-peer cap before fallback.
+		// Swarm advances immediately when a candidate fails early; a stalled
+		// candidate gets only the existing three-second dial timeout.
+		ranked[i] = network.AddrDelay{Addr: addr, Delay: time.Duration(i) * (connectionDialTimeout + time.Millisecond)}
+	}
+	return ranked
+}

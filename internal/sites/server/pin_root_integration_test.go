@@ -40,7 +40,7 @@ func TestConfiguredAppCanOwnRootWithoutShadowingDashboardOrOtherApps(t *testing.
 		{path: "/", want: "pinned root"},
 		{path: "/asset.txt", want: "root asset"},
 		{path: "/notes/", want: "other app"},
-		{path: "/_beacon/", want: "What do you want to open?"},
+		{path: "/_beacon/", want: "Reachable now"},
 	} {
 		request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "http://beacon.test"+test.path, nil)
 		request.RemoteAddr = "127.0.0.1:5000"

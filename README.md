@@ -15,12 +15,14 @@ that every feature below is implemented.
 
 ## Current Development Status
 
-**U1: the app's own skeleton is in progress.** The repository currently contains
-reused hosting code that is being fitted under one application supervisor,
-configuration, identity, shell and CLI. Links, messages, phone joining,
-lighthouses, saved copies and USB delivery are not released. No Beacon milestone
-or binary release is complete. See [STATE.md](STATE.md) for verified commands
-and open acceptance criteria.
+**U1: application integration is in progress.** The executable now starts one
+supervisor for sites, links, encrypted events and the interface, with one
+configuration, installation identity and HTTP entry point. Development tests
+exercise authenticated LAN messages, recipient persistence before acknowledgment,
+offline retry and the Home/Sites/People/Messages shell. These capabilities are
+not released. Internet delivery, phone joining, lighthouses, remote sites and the
+complete offline workflow remain unfinished. No Beacon milestone or binary
+release is complete. See [STATE.md](STATE.md) for verification and open criteria.
 
 The application has four equal services: sites, links, events and interface.
 Home is Reachable now; a folder becoming a website is one feature, not the
@@ -47,12 +49,13 @@ shipped text. The portable fallback is go vet if golangci-lint is unavailable;
 development acceptance uses the full linter and standalone security checks.
 Do not weaken checks to get a passing build.
 
-The current development entry point is `go run ./cmd/beacon`; U1 is replacing
-its folder-centred setup with a display name and an optional site-folder choice.
-The planned CLI is organised as `beacon sites`, `beacon people`,
-`beacon messages`, `beacon network`, `beacon bundle`, `beacon status`,
-`beacon doctor` and `beacon version`. Unimplemented commands are not advertised
-as usable. The bilingual website is a development preview, not a claim that
+The development entry point is `go run ./cmd/beacon`. First run asks for a
+display name; adding a site folder is optional. Implemented area commands include
+`beacon sites add|remove|list|rescan`, `beacon people list|identity`,
+`beacon messages list|send` and `beacon network status`; use each area's `--help`
+for its arguments. Global status, doctor and version commands remain available.
+The remaining handover commands, including bundle integration, are unfinished.
+The bilingual website is a development preview, not a claim that
 planned messaging or off-grid features have shipped. `make landing` regenerates
 the root, English and Banglish Pages entrypoints from one template and local
 copy dictionaries. Pages publishes `main /` with no external font or script CDN.

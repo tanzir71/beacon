@@ -159,7 +159,7 @@ func TestManifestTypeOverrideDoesNotParseIrrelevantBrokenPackageMetadata(t *test
 	if err != nil {
 		t.Fatalf("static type override parsed irrelevant package.json: %v", err)
 	}
-	if detection.Kind != KindStatic || detection.Reason != "Static app from dropserve.json type override" {
+	if detection.Kind != KindStatic || detection.Reason != "Static site from manifest type override" {
 		t.Fatalf("type override detection = %#v", detection)
 	}
 }

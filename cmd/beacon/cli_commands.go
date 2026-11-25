@@ -27,9 +27,10 @@ import (
 const maximumCLIResponse = 4 << 20
 
 type localAPI struct {
-	baseURL string
-	client  *http.Client
-	token   string
+	baseURL  string
+	client   *http.Client
+	token    string
+	operator string
 }
 
 func newLocalAPI(statePath string) (*localAPI, error) {
@@ -47,14 +48,28 @@ func newLocalAPI(statePath string) (*localAPI, error) {
 	if snapshot.HTTPPort < 1 || snapshot.HTTPPort > 65535 {
 		return nil, errors.New("beacon is not running; no local HTTP port is recorded")
 	}
-	return localAPIForPort(snapshot.HTTPPort), nil
+	api := localAPIForPort(snapshot.HTTPPort)
+	ctx, cancel := context.WithTimeout(context.Background(), localOperatorTimeout)
+	defer cancel()
+	api.operator, err = loadOperatorCredential(ctx, statePath, snapshot.OperatorCredential)
+	if err != nil {
+		return nil, err
+	}
+	if api.operator != "" {
+		parsed, parseErr := url.Parse(api.baseURL)
+		if parseErr != nil {
+			return nil, parseErr
+		}
+		api.client.Transport = operatorTransport{base: api.client.Transport, authority: parsed.Host, token: api.operator}
+	}
+	return api, nil
 }
 
 func localAPIForPort(port int) *localAPI {
 	transport := &http.Transport{Proxy: nil}
 	return &localAPI{
 		baseURL: fmt.Sprintf("http://127.0.0.1:%d", port),
-		client:  &http.Client{Transport: transport, Timeout: 30 * time.Second},
+		client:  &http.Client{Transport: transport, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}
 }
 
@@ -158,7 +173,7 @@ func openCommand(arguments []string, _ io.Writer, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "Beacon could not open the dashboard: %v\n", err)
 		return 1
 	}
-	if err := launch.OpenURL(api.baseURL + "/"); err != nil {
+	if err := launch.OpenURL(operatorAddress(api.baseURL+"/", api.operator)); err != nil {
 		_, _ = fmt.Fprintf(stderr, "Beacon could not open the dashboard: %v\n", err)
 		return 1
 	}

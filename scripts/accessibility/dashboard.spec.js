@@ -4,7 +4,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
 const wcagAATags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 async function openReadyDashboard(page) {
-  await page.goto('/');
+  await page.goto('/#sites');
   await expect(page.locator('body')).toContainText('Beacon');
   await expect(page.locator('#app-grid')).toHaveAttribute('aria-busy', 'false');
   await expect(page.locator('.app-card')).toHaveCount(1);
@@ -28,6 +28,14 @@ for (const colorScheme of ['light', 'dark']) {
     });
   });
 }
+
+test('the default entrypoint is the application Home, not the Sites manager', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Reachable now', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'On this computer', exact: true })).toBeVisible();
+  const results = await new AxeBuilder({ page }).withTags(wcagAATags).analyze();
+  expect(results.violations, JSON.stringify(results.violations, null, 2)).toEqual([]);
+});
 
 test('Tab reaches the app and every opened action', async ({ page }) => {
   await openReadyDashboard(page);

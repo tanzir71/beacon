@@ -32,11 +32,12 @@ type runningUI struct {
 // Service is an independently supervised renderer with a stable HTTP handler.
 // Only the latest site snapshot is retained; publication never waits on UI I/O.
 type Service struct {
-	options ServiceOptions
-	runMu   sync.Mutex
-	latest  atomic.Pointer[indexer.Snapshot]
-	changed chan struct{}
-	current atomic.Pointer[runningUI]
+	options  ServiceOptions
+	runMu    sync.Mutex
+	latest   atomic.Pointer[indexer.Snapshot]
+	rendered atomic.Pointer[indexer.Snapshot]
+	changed  chan struct{}
+	current  atomic.Pointer[runningUI]
 }
 
 // NewService allocates a service without opening files, listeners or workers.
@@ -91,7 +92,8 @@ func (service *Service) Run(ctx context.Context) error {
 		default:
 		}
 		var data indexer.Snapshot
-		if latest := service.latest.Load(); latest != nil {
+		latest := service.latest.Load()
+		if latest != nil {
 			data = *latest
 		}
 		var options dashboard.Options
@@ -104,6 +106,7 @@ func (service *Service) Run(ctx context.Context) error {
 		if runContext.Err() != nil {
 			return nil
 		}
+		service.rendered.Store(latest)
 		service.current.Store(active)
 		if service.options.OnChange != nil {
 			service.options.OnChange()
@@ -122,6 +125,11 @@ func (service *Service) Run(ctx context.Context) error {
 func (service *Service) Ready() bool {
 	active := service.current.Load()
 	return active != nil && active.ctx.Err() == nil
+}
+
+// CaughtUp reports whether the current UI has rendered the latest site data.
+func (service *Service) CaughtUp() bool {
+	return service.Ready() && service.rendered.Load() == service.latest.Load()
 }
 
 // ServeHTTP serves the current invocation without owning an HTTP listener.

@@ -34,8 +34,9 @@ func TestPrimaryCopyFollowsTheVoiceRules(t *testing.T) {
 			"Tailscale Serve is not available",
 		},
 		"../internal/links/discovery/funnel.go": {"app slug exactly"},
-		"../internal/platform/firstrun/assets/example/index.html": {
-			"delete the whole folder whenever you like",
+		"../internal/platform/firstrun/assets/wizard.html": {
+			"document root",
+			"web server",
 		},
 		"../internal/sites/php/pool.go": {"PHP runtime is not running"},
 		"../internal/sites/runtimes/manager.go": {
@@ -70,7 +71,9 @@ func TestPrimaryCopyFollowsTheVoiceRules(t *testing.T) {
 		"Beacon-managed database data. Your apps and their files are untouched.",
 		"Stopping trust makes browsers on this computer warn about Beacon again. Local HTTPS, Beacon's certificate files, and your apps are unchanged.",
 	} {
-		if !strings.Contains(string(dashboard), required) {
+		// JavaScript compaction uses single-quoted strings and escapes apostrophes;
+		// review the displayed copy rather than its incidental quote delimiter.
+		if !strings.Contains(strings.ReplaceAll(string(dashboard), `\'`, `'`), required) {
 			t.Errorf("destructive add-on copy no longer explains what remains: missing %q", required)
 		}
 	}

@@ -1,9 +1,10 @@
 # Beacon local API
 
-**U1 transition:** this lists the current reused site's endpoints, not a settled
-API for the unified app. U1 will replace the launchpad with the app-owned shell
-and document its local API once that contract is implemented and tested. People,
-messages, network delivery and guest identities are not implied by these routes.
+**Development contract:** the app owns one HTTP entry point and independently
+supervises sites, links, events and the interface. `/` opens Reachable now;
+`/_beacon/` keeps the interface available when a site is pinned to `/`.
+These routes describe implemented development behavior, not a completed release.
+Internet delivery, phone guest identities and remote-site access remain unfinished.
 
 The dashboard uses this API, and local tools may use it as an integration surface. It is available beneath `/_beacon/` on every active Beacon HTTP or HTTPS listener.
 
@@ -11,6 +12,9 @@ The dashboard uses this API, and local tools may use it as an integration surfac
 
 | Method | Path | Result |
 |---|---|---|
+| `GET` | `/_beacon/api/services` | The four service lifecycle snapshots. Running is not evidence of remote reachability. |
+| `GET`, `HEAD` | `/_beacon/api/people` | Public installation identity and fresh authenticated LAN peer facts. An available empty list differs from an unavailable service. Names derived from transport keys are not human verification. |
+| `GET`, `HEAD` | `/_beacon/api/messages?peer=<public-key>` | Bounded stored conversation, including canonical event ID, body, timestamp, status and evidenced path. Requires operator authorization below. |
 | `GET` | `/_beacon/api/apps` | Visible app index. Add `?include_hidden=1` to include hidden cards. |
 | `GET` | `/_beacon/api/apps/{slug}` | One app with detection details and warnings. |
 | `GET` | `/_beacon/api/search?q=…` | Ranked, visible app matches. |
@@ -28,6 +32,8 @@ The dashboard uses this API, and local tools may use it as an integration surfac
 
 | Method | Path | JSON body |
 |---|---|---|
+| `POST` | `/_beacon/api/sites` | `{"path":"<absolute existing folder>"}`. Operator-only reference registration; does not upload, create or modify site files. Returns 204 after configuration/reconciliation. |
+| `POST` | `/_beacon/api/messages` | `{"recipient":"<64-character public key>","body":"text"}`. Operator-only encrypted queue insertion; returns 202 and the stored queued message. The events service accepts up to 4096 UTF-8 bytes. |
 | `POST` | `/_beacon/api/apps/{slug}/restart` | `{}` |
 | `POST` | `/_beacon/api/apps/{slug}/settings` | `{"pinned":true}` and/or `{"hidden":true}` |
 | `POST` | `/_beacon/api/rescan` | `{}` |
@@ -45,5 +51,29 @@ Every mutation requires both:
 2. An `Origin` whose scheme and authority exactly match the Beacon request URL.
 
 When PIN lock is enabled, a non-loopback client must first authenticate at `/_beacon/login`; the API then also requires its signed session cookie. The local `beacon` CLI obtains the current token and sends the matching origin automatically.
+
+## Operator authorization and message evidence
+
+Message access and site registration additionally require a loopback connection
+and the process-specific `X-Beacon-Operator` capability. Public status responses
+never contain it. The OS launcher supplies it in a URL fragment that the shell
+removes before making requests; the CLI decrypts its local state credential with
+the installation identity. A loopback proxy or a LAN browser does not become the
+operator merely by reaching the listener. This does not implement phone pairing.
+
+`queued` means the encrypted outgoing event has committed locally. `delivered`
+requires an authenticated recipient acknowledgment after recipient persistence;
+a successful socket write, export or relay acceptance does not qualify. Forwarded
+ciphertext imports do not assert a delivery path. Duplicate gift wraps of one
+canonical rumor produce one conversation item. Responses use `Cache-Control:
+no-store`; unavailable service operations fail explicitly instead of returning
+fabricated messages or delivery evidence.
+
+The events service also mounts `/_beacon/relay` on the shared HTTP server for
+local NIP-01 WebSocket clients. It requires loopback remote/Host addresses and an
+absent or matching Origin, and accepts only valid recipient-addressed gift wraps.
+It is bounded, persists before positive OK and closes its sockets when Events
+stops. It is not a public internet relay, mailbox, guest API or internet path.
+See ADR-021 and ADR-023 for the maintained upstream concurrency fixes.
 
 Responses are intentionally local-machine APIs, not a versioned public cloud contract. Clients should ignore fields they do not recognize.

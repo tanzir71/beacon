@@ -1,0 +1,584 @@
+// Package events owns encrypted local messages and acknowledged delivery retries.
+// It opens no listeners and performs no network I/O except the injected Deliver.
+package events
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"fiatjaf.com/nostr"
+	"fiatjaf.com/nostr/nip17"
+	"fiatjaf.com/nostr/nip59"
+	"github.com/tanzir71/beacon/internal/identity"
+	_ "modernc.org/sqlite" // Register the service-owned pure-Go SQLite driver.
+)
+
+// Resource limits bound message bodies, persistence and public query results.
+const (
+	MaxBodyBytes    = 4096
+	MaxPayloadBytes = 32768
+	MaxMessages     = 10000
+	MaxQueued       = 256
+	QueryLimit      = 200
+	maxRecordBytes  = 65536 // JSON escaping can expand a 4096-byte private body.
+	storeMarker     = "beacon/events/nip44-self/v1:"
+)
+
+var (
+	// ErrUnavailable means Run has not published a usable message store.
+	ErrUnavailable = errors.New("messages are not ready; please try again shortly")
+	// ErrBusy means the bounded operation queue is full.
+	ErrBusy = errors.New("messages are busy; please try again shortly")
+	// ErrStore means local encrypted data did not authenticate or validate.
+	ErrStore = errors.New("the message store could not be verified with this identity")
+	// ErrNoPath means no allowed route is currently available, not rejection.
+	// Deliver may wrap it; these attempts do not exhaust the failure budget.
+	ErrNoPath = errors.New("no delivery path is available; your message is queued")
+)
+
+// Message is a canonical private rumor and its locally evidenced delivery state.
+type Message struct {
+	ID        string `json:"id"`
+	From      string `json:"from"`
+	To        string `json:"to"`
+	Body      string `json:"body"`
+	CreatedAt int64  `json:"created_at"`
+	Status    string `json:"status"`
+	Path      string `json:"path"`
+}
+
+// Options selects an installation, local store and optional acknowledged route.
+type Options struct {
+	Identity     *identity.Identity
+	DatabasePath string
+	// Deliver must honor ctx and return nil ONLY after recipient Receive commits.
+	// A socket write or relay acceptance is not a device acknowledgement.
+	Deliver func(context.Context, string, []byte) error
+}
+
+// Service owns the encrypted message store and its context-bound workers.
+type Service struct {
+	options Options
+	runMu   sync.Mutex
+	mu      sync.Mutex
+	active  *invocation
+}
+
+type invocation struct {
+	ctx      context.Context
+	db       *sql.DB
+	requests sync.WaitGroup
+	slots    chan struct{}
+	wake     chan struct{}
+	relay    *relayRuntime
+}
+
+// NewService does no I/O. Configuration errors are returned by Run.
+func NewService(options Options) *Service { return &Service{options: options} }
+
+// Ready reports whether the current Run accepts message operations.
+func (s *Service) Ready() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.active != nil && s.active.ctx.Err() == nil
+}
+
+// Run owns the database and retry loop until ctx cancellation or a store failure.
+// Overlapping invocations are rejected, including during cancellation cleanup.
+func (s *Service) Run(ctx context.Context) (runErr error) {
+	if !s.runMu.TryLock() {
+		return errors.New("messages are already running")
+	}
+	defer s.runMu.Unlock()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if ctx.Err() != nil {
+		return nil
+	}
+	if s.options.Identity == nil || s.options.Identity.Signer() == nil || s.options.DatabasePath == "" || strings.HasPrefix(s.options.DatabasePath, "file:") || s.options.DatabasePath == ":memory:" {
+		return errors.New("messages need an identity and a local database file path")
+	}
+	if err := os.MkdirAll(filepath.Dir(s.options.DatabasePath), 0700); err != nil {
+		return fmt.Errorf("create message directory: %w", err)
+	}
+	db, err := sql.Open("sqlite", s.options.DatabasePath)
+	if err != nil {
+		return fmt.Errorf("open message store: %w", err)
+	}
+	db.SetMaxOpenConns(1)
+	defer func() { runErr = errors.Join(runErr, db.Close()) }()
+	if err := s.initialize(ctx, db); err != nil {
+		return err
+	}
+	a := &invocation{ctx: ctx, db: db, slots: make(chan struct{}, 32), wake: make(chan struct{}, 1)}
+	a.relay = s.newRelay(a)
+	s.mu.Lock()
+	s.active = a
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.active = nil
+		cancel()
+		s.mu.Unlock()
+		a.relay.close()
+		a.requests.Wait()
+	}()
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if err := s.retry(ctx, a); err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ticker.C:
+		case <-a.wake:
+		}
+	}
+}
+
+func (s *Service) acquire(ctx context.Context) (*invocation, context.Context, func(), error) {
+	return s.acquireFor(ctx, nil)
+}
+
+func (s *Service) acquireFor(ctx context.Context, expected *invocation) (*invocation, context.Context, func(), error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := s.active
+	if a == nil || a.ctx.Err() != nil || (expected != nil && a != expected) {
+		return nil, nil, nil, ErrUnavailable
+	}
+	select {
+	case a.slots <- struct{}{}:
+	default:
+		return nil, nil, nil, ErrBusy
+	}
+	a.requests.Add(1)
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(a.ctx, cancel)
+	return a, ctx, func() { stop(); cancel(); <-a.slots; a.requests.Done() }, nil
+}
+
+func (s *Service) encrypt(ctx context.Context, m Message) (string, error) {
+	b, err := json.Marshal(m)
+	if err != nil {
+		return "", err
+	}
+	return s.options.Identity.Signer().Encrypt(ctx, string(b), s.options.Identity.NostrPublicKey())
+}
+
+func (s *Service) decrypt(ctx context.Context, id, encrypted string) (Message, error) {
+	var m Message
+	if len(encrypted) > maxRecordBytes {
+		return m, ErrStore
+	}
+	plain, err := s.options.Identity.Signer().Decrypt(ctx, encrypted, s.options.Identity.NostrPublicKey())
+	if err != nil || json.Unmarshal([]byte(plain), &m) != nil || m.ID != id || !validBody(m.Body) || (m.Status != "queued" && m.Status != "delivered" && m.Status != "failed") {
+		return Message{}, ErrStore
+	}
+	return m, nil
+}
+
+func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
+	_, err := db.ExecContext(ctx, `PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
+		PRAGMA max_page_count=32768;
+		CREATE TABLE IF NOT EXISTS owner (singleton INTEGER PRIMARY KEY CHECK(singleton=1), proof TEXT NOT NULL);
+		CREATE TABLE IF NOT EXISTS messages (
+		id TEXT PRIMARY KEY, peer TEXT NOT NULL, created INTEGER NOT NULL,
+		status TEXT NOT NULL, record TEXT NOT NULL, wrapped BLOB NOT NULL,
+		outgoing INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next INTEGER NOT NULL DEFAULT 0);
+		CREATE INDEX IF NOT EXISTS messages_peer ON messages(peer,created,id);
+		CREATE INDEX IF NOT EXISTS messages_queue ON messages(outgoing,status,next);
+		CREATE TABLE IF NOT EXISTS giftwraps (
+		id TEXT PRIMARY KEY, rumor TEXT NOT NULL, recipient TEXT NOT NULL,
+		created INTEGER NOT NULL, author TEXT NOT NULL, payload BLOB NOT NULL);
+		CREATE INDEX IF NOT EXISTS giftwraps_recipient ON giftwraps(recipient,created DESC,id DESC);`)
+	if err != nil {
+		return fmt.Errorf("initialize message store: %w", err)
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var proof string
+	err = tx.QueryRowContext(ctx, "SELECT proof FROM owner WHERE singleton=1").Scan(&proof)
+	if errors.Is(err, sql.ErrNoRows) {
+		var count int
+		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM messages").Scan(&count); err != nil {
+			return err
+		}
+		if count != 0 {
+			return ErrStore
+		}
+		proof, err = s.options.Identity.Signer().Encrypt(ctx, storeMarker+s.options.Identity.NostrPublicKey().Hex(), s.options.Identity.NostrPublicKey())
+		if err != nil {
+			return ErrStore
+		}
+		if _, err = tx.ExecContext(ctx, "INSERT INTO owner VALUES(1,?)", proof); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+	if len(proof) > 1024 {
+		return ErrStore
+	}
+	plain, err := s.options.Identity.Signer().Decrypt(ctx, proof, s.options.Identity.NostrPublicKey())
+	if err != nil || plain != storeMarker+s.options.Identity.NostrPublicKey().Hex() {
+		return ErrStore
+	}
+	rows, err := tx.QueryContext(ctx, "SELECT id,record,wrapped FROM messages LIMIT ?", MaxMessages+1)
+	if err != nil {
+		return err
+	}
+	count := 0
+	for rows.Next() {
+		var id, record string
+		var wrapped []byte
+		if err := rows.Scan(&id, &record, &wrapped); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		count++
+		m, err := s.decrypt(ctx, id, record)
+		if err != nil || count > MaxMessages {
+			_ = rows.Close()
+			return ErrStore
+		}
+		// Backfill the envelope index for stores created before the relay was
+		// enabled. Canonical UI messages remain separate from outer event IDs.
+		if _, err := s.insertWrap(ctx, tx, m.ID, m.To, wrapped); err != nil {
+			_ = rows.Close()
+			return err
+		}
+	}
+	err = rows.Err()
+	_ = rows.Close()
+	if err != nil {
+		return err
+	}
+	if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM giftwraps").Scan(&count); err != nil {
+		return err
+	}
+	if count > MaxMessages {
+		return ErrStore
+	}
+	return tx.Commit()
+}
+
+func validBody(body string) bool {
+	return len(body) > 0 && len(body) <= MaxBodyBytes && utf8.ValidString(body) && strings.TrimSpace(body) != ""
+}
+
+// Send encrypts and durably queues one explicit message, without claiming ACK.
+func (s *Service) Send(ctx context.Context, recipientNostrHex, body string) (Message, error) {
+	peer, err := nostr.PubKeyFromHex(recipientNostrHex)
+	if err != nil {
+		return Message{}, errors.New("choose a valid recipient public key")
+	}
+	if !validBody(body) {
+		return Message{}, errors.New("write a message of up to 4096 UTF-8 bytes")
+	}
+	a, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return Message{}, err
+	}
+	defer release()
+	var nonce [16]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return Message{}, err
+	}
+	toUs, toThem, err := nip17.PrepareMessage(ctx, body, nostr.Tags{{"nonce", hex.EncodeToString(nonce[:])}}, s.options.Identity.Signer(), peer, nil)
+	if err != nil {
+		return Message{}, errors.New("the message could not be encrypted")
+	}
+	rumor, err := s.unwrap(ctx, toUs)
+	if err != nil {
+		return Message{}, err
+	}
+	m := Message{ID: rumor.ID.Hex(), From: rumor.PubKey.Hex(), To: peer.Hex(), Body: body, CreatedAt: int64(rumor.CreatedAt), Status: "queued", Path: ""}
+	payload, err := json.Marshal(toThem)
+	if err != nil {
+		return Message{}, err
+	}
+	if _, err := s.insert(ctx, a.db, m, peer.Hex(), payload, true); err != nil {
+		return Message{}, err
+	}
+	select {
+	case a.wake <- struct{}{}:
+	default:
+	}
+	return m, nil
+}
+
+func hasRecipient(tags nostr.Tags, pub nostr.PubKey) bool {
+	count := 0
+	for _, tag := range tags {
+		if len(tag) > 0 && tag[0] == "p" {
+			if len(tag) < 2 || tag[1] != pub.Hex() {
+				return false
+			}
+			count++
+		}
+	}
+	return count == 1
+}
+
+func (s *Service) unwrap(ctx context.Context, wrap nostr.Event) (nostr.Event, error) {
+	if wrap.Kind != nostr.KindGiftWrap || wrap.ID != wrap.GetID() || !wrap.VerifySignature() || !hasRecipient(wrap.Tags, s.options.Identity.NostrPublicKey()) {
+		return nostr.Event{}, errors.New("the encrypted message is invalid or addressed to someone else")
+	}
+	stage := 0
+	return nip59.GiftUnwrap(wrap, func(pub nostr.PubKey, ciphertext string) (string, error) {
+		plain, err := s.options.Identity.Signer().Decrypt(ctx, ciphertext, pub)
+		if err != nil {
+			return "", errors.New("the encrypted message could not be verified")
+		}
+		var event nostr.Event
+		if err := json.Unmarshal([]byte(plain), &event); err != nil {
+			return "", err
+		}
+		if stage == 0 {
+			if event.Kind != nostr.KindSeal || event.ID != event.GetID() || len(event.Tags) != 0 {
+				return "", errors.New("the message seal is invalid")
+			}
+		} else {
+			// The SDK normalizes these fields; reject mismatches before it does.
+			if event.PubKey != pub || event.ID != event.GetID() || event.Sig != [64]byte{} || event.Kind != nostr.KindDirectMessage || !validBody(event.Content) {
+				return "", errors.New("the message author or content is invalid")
+			}
+		}
+		stage++
+		return plain, nil
+	})
+}
+
+// Receive authenticates the seal/rumor, not the ephemeral outer signing key.
+// The transport sender must be the rumor author; nil means durable persistence.
+func (s *Service) Receive(ctx context.Context, authenticatedSenderNostrHex string, payload []byte) error {
+	sender, err := nostr.PubKeyFromHex(authenticatedSenderNostrHex)
+	if err != nil {
+		return errors.New("the sender public key is invalid")
+	}
+	_, err = s.receiveWrapped(ctx, &sender, payload, nil)
+	return err
+}
+
+// ReceiveWrapped imports a recipient-addressed gift wrap from a forwarding
+// transport. Authorship comes from the verified seal, never the last-hop peer.
+func (s *Service) ReceiveWrapped(ctx context.Context, payload []byte) error {
+	_, err := s.receiveWrapped(ctx, nil, payload, nil)
+	return err
+}
+
+func (s *Service) receiveWrapped(ctx context.Context, sender *nostr.PubKey, payload []byte, expected *invocation) (bool, error) {
+	if len(payload) == 0 || len(payload) > MaxPayloadBytes {
+		return false, errors.New("the encrypted message is too large or empty")
+	}
+	a, ctx, release, err := s.acquireFor(ctx, expected)
+	if err != nil {
+		return false, err
+	}
+	defer release()
+	var wrap nostr.Event
+	if err := json.Unmarshal(payload, &wrap); err != nil {
+		return false, errors.New("the encrypted message is not a valid event")
+	}
+	rumor, err := s.unwrap(ctx, wrap)
+	if err != nil {
+		return false, err
+	}
+	if (sender != nil && rumor.PubKey != *sender) || !hasRecipient(rumor.Tags, s.options.Identity.NostrPublicKey()) {
+		return false, errors.New("the message author or recipient does not match")
+	}
+	path := ""
+	if sender != nil {
+		path = "beacon"
+	}
+	m := Message{ID: rumor.ID.Hex(), From: rumor.PubKey.Hex(), To: s.options.Identity.NostrPublicKey().Hex(), Body: rumor.Content, CreatedAt: int64(rumor.CreatedAt), Status: "delivered", Path: path}
+	inserted, err := s.insert(ctx, a.db, m, rumor.PubKey.Hex(), payload, false)
+	if err == nil && inserted && expected == nil {
+		select {
+		case a.relay.broadcast <- wrap:
+		default:
+			// A slow subscriber must reconnect/query rather than silently miss an
+			// unbounded notification backlog. Persistence already succeeded.
+			a.relay.relay.DisconnectAll()
+		}
+	}
+	return inserted, err
+}
+
+func (s *Service) insert(ctx context.Context, db *sql.DB, m Message, peer string, payload []byte, outgoing bool) (bool, error) {
+	if len(payload) > MaxPayloadBytes {
+		return false, errors.New("the encrypted message is too large")
+	}
+	record, err := s.encrypt(ctx, m)
+	if err != nil {
+		return false, err
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var existing string
+	err = tx.QueryRowContext(ctx, "SELECT record FROM messages WHERE id=?", m.ID).Scan(&existing)
+	if err == nil {
+		stored, err := s.decrypt(ctx, m.ID, existing)
+		if err != nil || stored.From != m.From || stored.To != m.To || stored.Body != m.Body || stored.CreatedAt != m.CreatedAt {
+			return false, ErrStore
+		}
+		inserted, err := s.insertWrap(ctx, tx, m.ID, m.To, payload)
+		if err != nil {
+			return false, err
+		}
+		return inserted, tx.Commit()
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
+	var total, queued int
+	if err := tx.QueryRowContext(ctx, "SELECT count(*),coalesce(sum(status='queued' AND outgoing=1),0) FROM messages").Scan(&total, &queued); err != nil {
+		return false, err
+	}
+	if total >= MaxMessages || (outgoing && queued >= MaxQueued) {
+		return false, errors.New("the message store is full; free space before sending more messages")
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO messages(id,peer,created,status,record,wrapped,outgoing) VALUES(?,?,?,?,?,?,?)", m.ID, peer, m.CreatedAt, m.Status, record, payload, outgoing)
+	if err != nil {
+		return false, err
+	}
+	inserted, err := s.insertWrap(ctx, tx, m.ID, m.To, payload)
+	if err != nil {
+		return false, err
+	}
+	return inserted, tx.Commit()
+}
+
+func (s *Service) insertWrap(ctx context.Context, tx *sql.Tx, rumor, recipient string, payload []byte) (bool, error) {
+	var event nostr.Event
+	pub, err := nostr.PubKeyFromHex(recipient)
+	if err != nil || len(payload) > MaxPayloadBytes || json.Unmarshal(payload, &event) != nil || !s.validOuter(event, false) || !hasRecipient(event.Tags, pub) {
+		return false, ErrStore
+	}
+	var existing string
+	err = tx.QueryRowContext(ctx, "SELECT rumor FROM giftwraps WHERE id=?", event.ID.Hex()).Scan(&existing)
+	if err == nil {
+		if existing != rumor {
+			return false, ErrStore
+		}
+		return false, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
+	var count int
+	if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM giftwraps").Scan(&count); err != nil {
+		return false, err
+	}
+	if count >= MaxMessages {
+		return false, errors.New("the encrypted event store is full; free space before importing more messages")
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO giftwraps(id,rumor,recipient,created,author,payload) VALUES(?,?,?,?,?,?)", event.ID.Hex(), rumor, recipient, int64(event.CreatedAt), event.PubKey.Hex(), payload)
+	return err == nil, err
+}
+
+// Messages returns the newest QueryLimit messages in chronological order.
+func (s *Service) Messages(ctx context.Context, peerNostrHex string) ([]Message, error) {
+	peer, err := nostr.PubKeyFromHex(peerNostrHex)
+	if err != nil {
+		return nil, errors.New("choose a valid conversation public key")
+	}
+	a, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	rows, err := a.db.QueryContext(ctx, "SELECT id,record FROM messages WHERE peer=? ORDER BY created DESC,id DESC LIMIT ?", peer.Hex(), QueryLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	result := make([]Message, 0)
+	for rows.Next() {
+		var id, record string
+		if err := rows.Scan(&id, &record); err != nil {
+			return nil, err
+		}
+		m, err := s.decrypt(ctx, id, record)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i, j := 0, len(result)-1; i < j; i, j = i+1, j-1 {
+		result[i], result[j] = result[j], result[i]
+	}
+	return result, nil
+}
+
+func (s *Service) retry(ctx context.Context, a *invocation) error {
+	if s.options.Deliver == nil {
+		return nil
+	}
+	// One bounded, serial worker. No transaction/connection is held over Deliver.
+	var id, peer, record string
+	var payload []byte
+	var attempts int
+	err := a.db.QueryRowContext(ctx, "SELECT id,peer,record,wrapped,attempts FROM messages WHERE outgoing=1 AND status='queued' AND next<=? ORDER BY next,created,id LIMIT 1", time.Now().UnixMilli()).Scan(&id, &peer, &record, &payload, &attempts)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	m, err := s.decrypt(ctx, id, record)
+	if err != nil {
+		return err
+	}
+	if len(payload) > MaxPayloadBytes || m.Status != "queued" || peer != m.To {
+		return ErrStore
+	}
+	attemptCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	deliveryErr := s.options.Deliver(attemptCtx, peer, payload)
+	cancel()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	delay := 4 * time.Second
+	if !errors.Is(deliveryErr, ErrNoPath) {
+		attempts++
+		if deliveryErr == nil {
+			m.Status, m.Path = "delivered", "beacon"
+		} else if attempts >= 16 {
+			m.Status = "failed"
+		}
+		delay = 250 * time.Millisecond << min(attempts-1, 4)
+	}
+	record, err = s.encrypt(ctx, m)
+	if err != nil {
+		return err
+	}
+	_, err = a.db.ExecContext(ctx, "UPDATE messages SET status=?,record=?,attempts=?,next=? WHERE id=?", m.Status, record, attempts, time.Now().Add(delay).UnixMilli(), id)
+	return err
+}

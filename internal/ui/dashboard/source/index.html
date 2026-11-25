@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en" data-beacon-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Beacon</title>
+  <link rel="icon" href="/_beacon/beam.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/_beacon/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <aside class="app-rail">
+    <a class="brand" href="#home" aria-label="Beacon home">
+      <svg width="32" height="32" viewBox="0 0 120 120" aria-hidden="true"><path fill="currentColor" d="M52 66L88 10L110 34Z"/><circle fill="#F5A524" cx="36" cy="84" r="17"/></svg>
+      <span><strong>Beacon</strong><small>Blackout Beacon</small></span>
+    </a>
+    <nav aria-label="Application">
+      <a href="#home" aria-current="page"><span aria-hidden="true">⌂</span><span data-i18n="home">Reachable now</span></a>
+      <a href="#messages"><span aria-hidden="true">□</span><span data-i18n="messages">Messages</span></a>
+      <a href="#people"><span aria-hidden="true">♧</span><span data-i18n="people">People</span></a>
+      <a href="#sites"><span aria-hidden="true">▤</span><span data-i18n="sites">Sites</span></a>
+      <a href="#network"><span aria-hidden="true">⌁</span><span data-i18n="network">Network</span></a>
+      <a href="#safety" class="safety-link"><span aria-hidden="true">◇</span><span data-i18n="safety">Safety</span></a>
+    </nav>
+    <div class="rail-preferences">
+      <button id="theme-toggle" type="button" data-i18n="theme">Theme: system</button>
+      <button id="language-toggle" type="button" aria-label="Change language">EN / Banglish</button>
+      <a href="/_beacon/api/status" data-i18n="status">Local status</a>
+    </div>
+  </aside>
+
+  <main id="main" tabindex="-1">
+    <header class="page-heading"><div><p class="eyebrow" data-i18n="development">Development build · U1</p><h1 id="page-title" tabindex="-1" data-i18n="home">Reachable now</h1></div></header>
+    <aside id="port-warning" class="notice" hidden>
+      <span aria-hidden="true">!</span><p></p>
+      <button id="warning-diagnose" type="button">Diagnose</button>
+      <button id="warning-dismiss" type="button">Dismiss</button>
+    </aside>
+    <aside id="update-notice" class="notice" hidden>
+      <span aria-hidden="true">↑</span><p>A newer Beacon release is available.</p>
+      <a href="https://github.com/tanzir71/beacon/releases" target="_blank" rel="noreferrer">View release</a>
+    </aside>
+    <aside id="public-sharing-warning" class="notice public-warning" role="alert" hidden><span aria-hidden="true">!</span><p></p></aside>
+    <aside id="address-change-warning" class="notice" hidden>
+      <span aria-hidden="true">i</span>
+      <p>Your LAN address changed from <strong data-old-lan-ip></strong> to <strong data-new-lan-ip></strong>. <a href="/_beacon/help/dhcp-reservation">Keep a stable address with a DHCP reservation.</a></p>
+      <button type="button">Dismiss</button>
+    </aside>
+
+    <section id="area-home" aria-labelledby="page-title">
+      <div class="reach-status"><span class="idle-glyph" aria-hidden="true">◌</span><div><h2 data-i18n="reachUnknown">Reach is not measured</h2><p data-i18n="reachExplanation">No reach measurement is available in this view.</p></div></div>
+      <div class="home-layout">
+        <section class="home-computer surface" aria-labelledby="computer-title">
+          <div class="section-heading"><h2 id="computer-title" data-i18n="computer">On this computer</h2><span id="home-count" class="count-pill" aria-live="polite"></span></div>
+          <div id="home-sites" aria-live="polite" aria-busy="true"><p data-i18n="loadingSites">Loading local sites...</p></div>
+          <div class="home-actions"><button type="button" class="primary-button" data-add-folder data-i18n="addFolder">Add a folder</button><a href="#sites" class="mini-button" data-i18n="manageSites">Manage sites</a></div>
+        </section>
+        <section class="home-future surface" aria-labelledby="beyond-title"><p class="eyebrow" data-i18n="notAvailable">Not available yet</p><h2 id="beyond-title" data-i18n="beyond">Beyond this computer</h2><p data-i18n="beyondExplanation">Remote sites are not available yet.</p><a class="mini-button" href="#network" data-i18n="viewNetwork">View network development status</a></section>
+      </div>
+    </section>
+
+    <section id="area-sites" hidden aria-labelledby="page-title">
+      <div class="sites-toolbar"><p data-i18n="sitesIntro">Your local sites and their hosting controls.</p><div class="section-controls">
+        <button class="primary-button" type="button" data-add-folder data-i18n="addFolder">Add a folder</button>
+        <button id="addons-toggle" class="sharing-button" type="button" aria-label="Open add-ons" aria-controls="addons-panel" aria-expanded="false">Add-ons</button>
+        <button id="sharing-toggle" class="sharing-button" type="button" aria-label="Open sharing options" aria-controls="sharing-panel" aria-expanded="false">Sharing &amp; HTTPS</button>
+      </div></div>
+    <aside id="addons-panel" class="sharing-panel addons-panel" aria-labelledby="addons-title" hidden>
+      <div class="panel-heading">
+        <div><p class="eyebrow">Optional downloads</p><h2 id="addons-title">Add-ons</h2></div>
+        <button id="addons-close" class="icon-button" type="button" aria-label="Close add-ons panel">×</button>
+      </div>
+      <p class="panel-copy">The base install includes no PHP or database engine. Install only what your apps need.</p>
+      <div id="addons-list" class="addons-list" aria-live="polite">Checking add-ons…</div>
+    </aside>
+    <aside id="sharing-panel" class="sharing-panel" aria-labelledby="sharing-title" hidden>
+      <div class="panel-heading">
+        <div><p class="eyebrow">Reach this computer</p><h2 id="sharing-title">Sharing</h2></div>
+        <button id="sharing-close" class="icon-button" type="button" aria-label="Close sharing panel">×</button>
+      </div>
+      <p class="panel-copy">Use one of these verified addresses on a device connected to the same network.</p>
+      <div id="sharing-urls" class="sharing-urls" aria-live="polite">Checking addresses…</div>
+      <section id="local-https" class="local-https" aria-labelledby="local-https-title">
+        <h3 id="local-https-title">Local HTTPS</h3>
+        <p><strong>Prefer Tailscale</strong> for private HTTPS when you can. It needs no certificate changes on your other devices.</p>
+        <p>This adds a security certificate created on this computer to the list your browsers trust, so they stop warning about Beacon's HTTPS. It affects only this computer. You can remove that trust any time.</p>
+        <p id="local-https-state" class="local-https-state" aria-live="polite">Checking local HTTPS…</p>
+        <div class="local-https-actions">
+          <button id="local-https-toggle" class="mini-button" type="button">Enable local HTTPS</button>
+          <button id="local-trust-toggle" class="mini-button" type="button" hidden>Trust on this computer</button>
+          <a id="local-root-download" class="mini-button" href="/_beacon/api/https/root.pem" download hidden>Download certificate</a>
+        </div>
+      </section>
+      <section class="funnel-apps-section" aria-labelledby="funnel-apps-title">
+        <h3 id="funnel-apps-title">Public app sharing</h3>
+        <p>Public links are off by default, apply to one app, require confirmation, and expire after eight hours.</p>
+        <div id="funnel-apps" class="funnel-apps" aria-live="polite">Loading apps…</div>
+      </section>
+    </aside>
+
+    <section class="site-search" aria-label="Find a local site">
+      <label class="search-shell" for="app-search">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m21 21-4.4-4.4m2.4-5.1a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z"/></svg>
+        <input id="app-search" type="search" placeholder="Search local sites" aria-label="Search your apps" autocomplete="off">
+        <kbd>/</kbd>
+      </label>
+      <p id="search-help" class="search-help">Use ↑ ↓ to choose, then Enter to open.</p>
+    </section>
+
+    <section class="apps-section" aria-labelledby="apps-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="apps-title" data-i18n="computer">On this computer</h2>
+        </div>
+        <div class="section-controls">
+          <button id="hidden-apps-toggle" class="hidden-apps-toggle" type="button" aria-pressed="false" hidden>Show hidden apps</button>
+          <span id="app-count" class="count-pill">Checking…</span>
+        </div>
+      </div>
+      <div id="app-grid" class="app-grid" aria-live="polite" aria-busy="true"></div>
+      <div id="empty-state" class="empty-state" hidden>
+        <div class="empty-icon" aria-hidden="true">＋</div>
+        <h2 data-i18n="noSites">No local sites added</h2>
+        <p data-i18n="folderInstructions">Adding a site is optional. Your site files stay untouched.</p>
+        <button type="button" id="open-apps-folder">Open Apps Folder</button>
+      </div>
+      <div id="error-state" class="empty-state error-state" hidden>
+        <div class="empty-icon" aria-hidden="true">↻</div>
+        <h2>We couldn’t refresh your apps</h2>
+        <p data-i18n="sitesError">The local site list could not be loaded. This does not tell us whether any individual site is running.</p>
+        <button type="button" id="rescan-apps">Rescan apps</button>
+      </div>
+    </section>
+    </section><!-- End Sites -->
+
+    <section id="area-messages" hidden class="development-area surface" aria-labelledby="page-title">
+      <form id="conversation-form"><label for="message-peer" data-i18n="recipient">Recipient public key</label><div class="conversation-controls"><input id="message-peer" type="text" maxlength="256" autocomplete="off" spellcheck="false" required><button class="mini-button" type="submit" data-i18n="loadConversation">Open conversation</button></div></form>
+      <p id="conversation-state" role="status" data-i18n="chooseConversation">Choose someone in People or enter their public key. Service availability is checked when opening a conversation.</p>
+      <div id="message-list" class="message-list" role="log" aria-label="Stored messages" tabindex="0"></div>
+      <form id="message-compose" hidden><label for="message-body" data-i18n="writeMessage">Write a message</label><textarea id="message-body" rows="4" maxlength="32768" required></textarea><p data-i18n="messageLimit">Maximum 32 KiB. Queued does not mean delivered.</p><button id="message-send" class="primary-button" type="submit" data-i18n="sendMessage">Send message</button></form>
+      <p id="send-state" role="status"></p>
+    </section>
+    <section id="area-people" hidden class="development-area surface" aria-labelledby="page-title">
+      <p id="people-state" role="status" data-i18n="statusLoading">Loading local status...</p>
+      <section id="own-identity" hidden aria-labelledby="identity-title"><h2 id="identity-title" data-i18n="yourIdentity">Your identity</h2><p id="identity-name"></p><code id="identity-key"></code><p id="identity-peer"></p><button id="identity-copy" class="mini-button" type="button" data-i18n="copyFingerprint">Copy public fingerprint</button></section>
+      <div id="people-list" class="people-list"></div>
+    </section>
+    <section id="area-network" hidden class="development-area" aria-labelledby="page-title">
+      <div class="surface"><p class="eyebrow" data-i18n="notAvailable">Not available yet</p><h2 data-i18n="networkUnavailable">Delivery paths are not implemented</h2><p data-i18n="networkExplanation">Reach measurement and delivery are unavailable.</p></div>
+      <section class="surface" aria-labelledby="local-network-title"><h2 id="local-network-title" data-i18n="localFacts">Local hosting facts</h2><p id="local-network-facts" data-i18n="statusLoading">Loading local status...</p><p data-i18n="localFactsExplanation">A local hosting address is not evidence of internet access or a connection to another Beacon.</p><a class="mini-button" href="#sites" data-i18n="hostingSettings">Site sharing and HTTPS settings</a></section>
+    </section>
+    <section id="area-safety" hidden class="development-area" aria-labelledby="page-title"><div class="surface"><p class="eyebrow" data-i18n="notAvailable">Not available yet</p><h2 data-i18n="safetyUnavailable">Messaging safety tools are not implemented</h2><p data-i18n="safetyExplanation">Do not rely on this build for private messaging.</p></div><section class="surface" aria-labelledby="hosting-safety-title"><h2 id="hosting-safety-title" data-i18n="hostingSafety">Local hosting safety</h2><p data-i18n="hostingSafetyExplanation">Site sharing and certificate trust controls are under Sites.</p><a class="mini-button" href="#sites" data-i18n="manageSites">Manage sites</a></section></section>
+    <noscript><p>This application needs JavaScript to read local sites and operate its controls. No network or messaging state is available without it.</p></noscript>
+  </main>
+
+  <dialog id="folder-dialog" aria-labelledby="folder-title"><form id="site-register-form" method="dialog"><p class="eyebrow" data-i18n="optional">Optional</p><h2 id="folder-title" data-i18n="addFolder">Add a folder</h2><p data-i18n="folderInstructions">Only register a folder you own or may host. Its files stay untouched.</p><p id="folder-help" data-i18n="folderLimit">Local-computer access required.</p><label for="folder-path" data-i18n="folderPath">Existing folder's absolute path</label><input id="folder-path" type="text" required maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="folder-help folder-state"><p id="folder-state" aria-live="polite"></p><div class="home-actions"><button class="primary-button" id="folder-register" type="submit" data-i18n="registerFolder">Register folder</button><button class="mini-button" id="folder-open" type="button" data-i18n="openFolder">Open configured sites folder</button></div><button class="icon-button dialog-close" value="close" formnovalidate aria-label="Close folder instructions">×</button></form></dialog>
+
+  <dialog id="qr-dialog" class="qr-dialog" aria-labelledby="qr-title">
+    <form method="dialog">
+      <button class="icon-button dialog-close" value="close" aria-label="Close QR code">×</button>
+      <p class="eyebrow">Scan to open</p>
+      <h2 id="qr-title">Open this address</h2>
+      <img id="qr-image" alt="QR code">
+      <p id="qr-address" class="qr-address"></p>
+      <button id="qr-copy" class="primary-button" type="button">Copy link</button>
+    </form>
+  </dialog>
+
+  <dialog id="funnel-dialog" class="funnel-dialog" aria-labelledby="funnel-title">
+    <form method="dialog">
+      <button class="icon-button dialog-close" value="close" aria-label="Close public sharing confirmation">×</button>
+      <p class="eyebrow">Temporary public link</p>
+      <h2 id="funnel-title">Share this app publicly?</h2>
+      <p>Anyone on the public internet can open this app for up to eight hours. Only this app is shared.</p>
+      <label for="funnel-confirmation">Type <code id="funnel-slug"></code> to confirm</label>
+      <input id="funnel-confirmation" type="text" autocomplete="off" spellcheck="false">
+      <p id="funnel-state" class="funnel-state" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button class="mini-button" value="cancel">Cancel</button>
+        <button id="funnel-confirm" class="primary-button" type="button" disabled>Share publicly</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="log-dialog" class="log-dialog" aria-labelledby="log-title">
+    <form method="dialog">
+      <button class="icon-button dialog-close" value="close" aria-label="Close app logs">×</button>
+      <div class="log-heading">
+        <div><p class="eyebrow">App output</p><h2 id="log-title">Logs</h2></div>
+        <button id="log-refresh" class="mini-button" type="button">Refresh</button>
+      </div>
+      <p id="log-state" class="log-state" aria-live="polite">Loading…</p>
+      <pre id="log-output" class="log-output" tabindex="0">Loading…</pre>
+    </form>
+  </dialog>
+
+  <dialog id="database-dialog" class="database-dialog" aria-labelledby="database-title">
+    <form method="dialog">
+      <button class="icon-button dialog-close" value="close" aria-label="Close database browser">×</button>
+      <div class="database-heading">
+        <div><p class="eyebrow">Read-only preview</p><h2 id="database-title">Database</h2></div>
+      </div>
+      <p id="database-state" class="database-state" aria-live="polite">Loading…</p>
+      <div id="database-content" class="database-content"></div>
+    </form>
+  </dialog>
+
+  <script src="/_beacon/app.js" defer></script>
+</body>
+</html>

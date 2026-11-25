@@ -976,8 +976,8 @@ func commandEnvironment(application app.App, port int) []string {
 	overrides := map[string]string{
 		strings.ToUpper(portVariable): strconv.Itoa(port),
 		"HOST":                        "127.0.0.1",
-		"DROPSERVE_BASE_PATH":         basePath,
-		"DROPSERVE_BASE_URL":          "http://127.0.0.1" + basePath,
+		"BEACON_BASE_PATH":            basePath,
+		"BEACON_BASE_URL":             "http://127.0.0.1" + basePath,
 	}
 	defaults := map[string]string{
 		"BASE_PATH":             basePath,

@@ -1,9 +1,9 @@
 # Build State
 
-**Current milestone:** U1 - The app's own skeleton
+**Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
-**Gate status:** green in isolated offline Linux container; Windows native timing acceptance remains open
-**Iterations completed:** 12
+**Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
+**Iterations completed:** 13
 
 ## Milestone Progress
 
@@ -21,15 +21,15 @@
 
 ## Current Milestone Criteria
 
-- [ ] `cmd/beacon` starts one `internal/app` supervisor with four equal services: sites, links, events, ui.
-- [ ] First run asks for a display name and creates the identity key; adding a site is optional.
-- [ ] One configuration has sites, people, messages, network and safety sections; one state directory and HTTP port.
-- [ ] One left-rail shell: Reachable now Home with On this computer; hosting controls under Sites; no launchpad.
+- [x] `cmd/beacon` starts one `internal/app` supervisor with four equal services: sites, links, events, ui.
+- [x] First run asks for a display name and creates the identity key; adding a site is optional.
+- [x] One configuration has sites, people, messages, network and safety sections; one state directory and HTTP port.
+- [x] One left-rail shell: Reachable now Home with On this computer; hosting controls under Sites; no launchpad.
 - [ ] The CLI is organised by sites, people, messages, network, bundle and global commands.
 - [x] One behavior-preserving commit moves reused code into the layout in section 7.3; gate green before and after.
 - [ ] No shipped/user-visible string, generated output, environment variable or written file carries the earlier product name; history exempt.
-- [ ] `beacon.json` and legacy-only site manifests are honoured, and neither is written.
-- [ ] `TestServiceFailureIsContained` proves independent panic containment for each of the four services.
+- [x] `beacon.json` and legacy-only site manifests are honoured, and neither is written.
+- [x] `TestServiceFailureIsContained` proves independent panic containment for each of the four services.
 - [ ] I1-I5 tests pass with unchanged meaning through the new skeleton.
 - [x] Earlier documents are in docs/history, ADR-015 is rewritten, and both revision sections are recorded.
 
@@ -469,6 +469,121 @@
   was dispatched; used the owner's configured main / Pages source.
 - The temporary loopback preview server was stopped after browser validation.
 
+### 13: Full Application Runtime And Protocol Integration Checkpoint
+
+- Owner requested the full app and release, not another hosting-engine preview.
+  Do not publish an incomplete build as the full product or claim B1-B9 done.
+- Added app.Runtime and changed the executable to start its single supervisor
+  with independently owned Sites, Links, Events and UI. Sites owns optional
+  runtime managers; Links owns both local discovery and peer-host work; Events
+  owns the encrypted store; UI owns rendering and its HTTP requests. Shared
+  HTTP/TLS transport remains outside these service lifetimes.
+- Startup now waits for the matching initial site/UI publication before serving
+  requests, preserving the existing persisted-port fallback contract. Shutdown
+  cancels streams and joins services before stopping shared listeners. Update
+  and config watcher tasks are joined rather than untracked goroutines.
+- Integrated runtime tests prove real Sites/UI stop independently, partial setup
+  rolls back, SSE cancels on service stop, and injected failures in each service
+  do not restart siblings. Focused native runtime/CLI race tests passed after
+  fixing an initial-publication race; no deadline/assertion was relaxed.
+- Added actual identity/S1 implementation: one strict persisted secp256k1 scalar
+  shared by SDK Nostr signing and libp2p authentication. Owner-only Windows DACL,
+  concurrent creation, corruption rejection, NIP-44/17/59 and authenticated
+  loopback QUIC/TCP-Noise exchange are tested. ADR-019 records dependency
+  versions, floors and licenses; Go 1.26 floor and zero-CGO requirements remain.
+- Canonical TOML now writes five sections; identity-first setup requires a name,
+  creates the protected key, and optionally registers an untouched folder. No
+  example-site creation or required default folder. Automatic update checks are
+  opt-in to avoid a hidden WAN dial with empty internet lists.
+- Added real LAN links and encrypted Events modules. Direct authenticated ACK
+  follows recipient SQLite commit, not just a socket write. Local message
+  records use library NIP-44 self-encryption; stable NIP-17 giftwraps are retried
+  and rumor IDs deduplicate. ErrNoPath preserves queued messages without
+  exhausting the rejection budget. No internet relay/default bootstrap is used.
+- Main now wires these modules to real People/Messages callbacks and the new
+  Home/Sites shell. Operator message APIs are loopback-only until explicit guest
+  authorization exists; an unpaired LAN browser cannot read or send host DMs.
+  Cautious/mailbox-only/internet-only policies do not silently use direct peers.
+- Added functional sites/people/messages/network CLI dispatch with local-only
+  bounded HTTP and existing Origin/CSRF checks. Canonical beacon.json now takes
+  precedence over read-only legacy manifests; child environments emit Beacon
+  names, not earlier-product names. Combined verification is recorded below.
+- The initial denied-address integration exposed candidate policy checks
+  spending the actual dial budget. The transport wrapper now reserves the
+  unchanged rate budget only immediately before I/O, and address ranking avoids
+  exhausting the unchanged per-peer connection cap. WAN/DNS rejection remains.
+  Two real applications now verify durable recipient ACK and offline recovery.
+- Embedded khatru/SQLite S2 and a bounded real NIP-77 S3 stream spike pass. The
+  signed offline bundle primitive is implemented separately, with no app/CLI
+  integration or passphrase encryption claim. Production S3 scheduling, internet
+  multipath, phone guests, address-book introductions, peer sites, field drills
+  and the remaining B8/B9 proofs stay open.
+- The requested Beam favicon is generated in all three landing entrypoints.
+  No release, Actions run or public deployment is part of this checkpoint.
+
+#### Combined gate repair and verification
+
+- The first continuation gate failed three native lint checks. Closed the
+  rejected test HTTP responses, annotated the fixed temporary key-read path,
+  and added actual desktop credential reload/missing-key regression coverage.
+  The operator capability stays self-encrypted in local state and never appears
+  in public status, HTTP queries, static requests or redirected requests.
+- Updated two obsolete launchpad/autofocus assertions to the required Reachable
+  now shell, retaining routing/status checks. Copy review now inspects the actual
+  first-run wizard rather than the deleted example-site asset and normalizes
+  escaped apostrophes before checking the unchanged safety copy.
+- Real multicast tests were discovering legitimate nodes from other test
+  processes. Pair assertions now check both intended transport/event identities
+  rather than claiming exclusive LAN ownership. The 60-second zero-peer audit
+  uses a unique test-only mDNS service name, retaining real multicast, its full
+  duration and zero actual dial assertion. Production uses its unchanged name.
+- The Windows concurrent bundle test failed for real. Preserved the hidden
+  verification error and reproduced transient DELETE/share conflicts. A native
+  non-replacing move alone did not fix winner verification; that failing stress
+  result was retained rather than accepted on retry. Deterministic held-handle
+  tests then failed on the exact OpenRoot sharing violation before the repair.
+- Publication now uses non-replacing Windows MoveFileEx with extended path
+  support. Narrow, cancelable 500 ms waits handle temporary staging locks and
+  only OpenRoot sharing violations; permission/path/content checks still fail
+  closed. Permanent locks, cancellation, long paths and no-overwrite are tested.
+  Final 1,000 race-enabled eight-way first-import repetitions passed (369.950s).
+- The first Linux lint found unsafe UID narrowing and deliberate insecure-mode
+  test fixtures. Compared UIDs through int64 and documented only the intentional
+  negative fixtures and owned temporary-file cleanup; no lint rules changed.
+- Linux race testing exposed an additional upstream SDK send/close race.
+  ADR-023 records the maintained pinned source subset and existing-mutex fix.
+  All 93 source/metadata files have original hashes; only subscription.go differs.
+  Cryptographic implementations are unchanged. Both real relay lifecycle and
+  concurrent publish/unsubscribe tests passed 20 native race repetitions
+  (39.872s). Module verification and tidy pass; SDK cache files were untouched.
+- The fixture-backed browser suite passed actual form callbacks, message-state
+  rendering, registration/reconciliation, keyboard/focus behavior, error states,
+  operator-token privacy and axe AA in both themes at desktop and 320 px widths.
+  This is browser/API-contract evidence alongside the real two-node Go flow;
+  it is not a phone-pairing or public internet-delivery claim.
+- Full isolated Linux gate exited 0: format, full lint (0 issues), race suite,
+  version injection, Windows/Linux/macOS zero-CGO builds, optional Windows tray
+  and shipped-file scan. Runtime/CLI 10.664s, Events 25.347s, Links 62.404s.
+  The network-none setup lacked a multicast interface; the final container used
+  an internal-only Docker LAN with no WAN route or published ports, four CPUs,
+  6 GiB and an executable temporary filesystem. Copied source/Git modes were
+  normalized inside the container; there was no writable host source mount.
+- One uncached Windows comparison overlapped container compilation and failed
+  timing checks across CLI, setup, TLS, discovery and site watchers. This was an
+  orchestration mistake and not isolated Windows acceptance or a demonstrated
+  new source cause. Its transcript is retained. No deadline, assertion or
+  package-scheduling rule changed.
+- With container work stopped, the sequential uncached native suite passed
+  Runtime/CLI (33.981s), Events (77.059s), Bundle (42.889s), identity, setup, TLS,
+  UI and scripts. It still failed mDNS restart readiness at its unchanged 5s
+  bound and the slow-command publication check (construction 1.9200383s).
+  The exact native causes remain unproven; this is not a green Windows gate.
+  Extended the existing blocker with these facts rather than retrying unchanged
+  tests to claim a repair. I1-I5/U1/native acceptance remain unchecked.
+- Rewrote the current API/development README to describe the implemented shell,
+  operator authorization and stored delivery evidence. No milestone was marked
+  complete, and there was no push, tag, release or GitHub Actions run.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -486,16 +601,18 @@
 
 ## Dependencies
 
-- 10 direct modules; no direct dependency added. x/net v0.62.0 and x/sys v0.49.0
-  require Go 1.26.0 (locally running Go 1.27.4).
+- 17 direct modules in the integrated graph; versions, floors and licenses are
+  recorded in ADR-019 to ADR-021. The root Go floor remains 1.26.0; local checks
+  use Go 1.27.4. ADR-021 and ADR-023 document two maintained upstream source
+  replacements, including source hashes and unchanged cryptography.
 
 ## Next Target
 
-The public Pages correction is complete. Resume cancellation-safe Sites/Links
-adapters and wire cmd/beacon through the app
-supervisor with external UI publication. The Sites Run must observe ServiceErrors
-and join its resources; invalidation streams still need explicit cancellation.
-Use fresh source snapshots in the local container and preserve repository file
-modes; do not treat Linux evidence as Windows acceptance. Config, identity,
-shell, CLI and manifest work remain pending. No Actions/pushes, no timeout or
-assertion changes, and no unchanged retries to claim the native blocker closed.
+Complete remaining U1 CLI organization and user-visible manifest diagnostics;
+the latter still refer to the earlier product in scanner/router error paths.
+Then finish B0 and B1 acceptance in ladder order. Keep the native timing blocker
+open until its exit evidence is supplied; run whole suites sequentially.
+Production event sync, internet multipath, guest identities, bundle integration
+and the later milestones remain unfinished. Never call a partial preview the
+full app or publish a milestone release without every required proof. No GitHub
+Actions, weakened limits or unchanged retries to claim a flaky check repaired.

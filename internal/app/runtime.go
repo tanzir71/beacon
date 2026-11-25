@@ -1,0 +1,373 @@
+package app
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"net/netip"
+	"strings"
+	"sync"
+	"sync/atomic"
+
+	"github.com/tanzir71/beacon/internal/sites/indexer"
+	"github.com/tanzir71/beacon/internal/sites/scanner"
+	beaconr "github.com/tanzir71/beacon/internal/sites/server"
+	"github.com/tanzir71/beacon/internal/ui"
+	"github.com/tanzir71/beacon/internal/ui/dashboard"
+)
+
+// SitesResources are acquired inside a Sites invocation. Close must release any
+// partially acquired resources even when the factory returns an error.
+type SitesResources struct {
+	Options beaconr.Options
+	Close   func() error
+}
+
+// RuntimeOptions connects the four areas without giving one another's lifetime.
+// Links and Events may be empty context-owned services during the U1 skeleton.
+type RuntimeOptions struct {
+	Sites   func(context.Context) (SitesResources, error)
+	UI      ui.ServiceOptions
+	Links   Service
+	Events  Service
+	Backoff Options
+}
+
+type siteInvocation struct {
+	ctx      context.Context
+	backend  *beaconr.Server
+	mu       sync.Mutex
+	closing  bool
+	requests sync.WaitGroup
+	ready    atomic.Bool
+}
+
+type sitesService struct {
+	factory func(context.Context) (SitesResources, error)
+	publish func(indexer.Snapshot)
+	runMu   sync.Mutex
+	current atomic.Pointer[siteInvocation]
+}
+
+// Runtime owns the application supervisor and one stable shared HTTP handler.
+// Network listeners belong to its caller, never an individual service.
+type Runtime struct {
+	supervisor  *Supervisor
+	sites       *sitesService
+	ui          *ui.Service
+	http        http.Handler
+	mu          sync.Mutex
+	cancel      context.CancelFunc
+	done        chan struct{}
+	runErr      error
+	operator    string
+	eventsReady func() bool
+	relay       http.Handler
+}
+
+// NewRuntime creates the application without scanning, binding or starting work.
+func NewRuntime(options RuntimeOptions) (*Runtime, error) {
+	if options.Sites == nil {
+		return nil, errors.New("the Sites resource factory is required")
+	}
+	runtime := &Runtime{}
+	var operator [32]byte
+	if _, err := rand.Read(operator[:]); err != nil {
+		return nil, err
+	}
+	runtime.operator = hex.EncodeToString(operator[:])
+	previousUIOptions := options.UI.Dashboard
+	options.UI.Dashboard = func() dashboard.Options {
+		var current dashboard.Options
+		if previousUIOptions != nil {
+			current = previousUIOptions()
+		}
+		if current.Rescan == nil {
+			current.Rescan = runtime.Reconcile
+		}
+		if current.RestartApp == nil {
+			current.RestartApp = func(_ context.Context, slug string) error {
+				active := runtime.sites.acquire()
+				if active == nil {
+					return errors.New("the Sites service is unavailable")
+				}
+				defer active.requests.Done()
+				return active.backend.Restart(slug)
+			}
+		}
+		return current
+	}
+	runtime.ui = ui.NewService(options.UI)
+	runtime.sites = &sitesService{factory: options.Sites, publish: runtime.ui.Publish}
+	wait := ServiceFunc(func(ctx context.Context) error { <-ctx.Done(); return nil })
+	if options.Links == nil {
+		options.Links = wait
+	}
+	if options.Events == nil {
+		options.Events = wait
+	}
+	if events, ok := options.Events.(interface{ Ready() bool }); ok {
+		runtime.eventsReady = events.Ready
+	}
+	if events, ok := options.Events.(interface{ RelayHandler() http.Handler }); ok {
+		runtime.relay = events.RelayHandler()
+	}
+	supervisor, err := New(map[string]Service{
+		"sites": runtime.sites, "ui": runtime.ui, "links": options.Links, "events": options.Events,
+	}, options.Backoff)
+	if err != nil {
+		return nil, err
+	}
+	runtime.supervisor = supervisor
+	runtime.http = http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		const maximumBody = 64 << 20
+		if request.ContentLength > maximumBody {
+			http.Error(response, "Beacon accepts request bodies up to 64 MB.", http.StatusRequestEntityTooLarge)
+			return
+		}
+		request.Body = http.MaxBytesReader(response, request.Body, maximumBody)
+		switch {
+		case request.URL.Path == "/_beacon/relay":
+			if runtime.relay == nil {
+				http.Error(response, "The local event relay is unavailable.", http.StatusServiceUnavailable)
+				return
+			}
+			runtime.relay.ServeHTTP(response, request)
+		case (strings.HasPrefix(request.URL.Path, "/_beacon/api/messages") || request.URL.Path == "/_beacon/api/sites") && !runtime.operatorAuthorized(request):
+			http.Error(response, "Operator messages are available only on this computer. Remote browser identities require an explicitly authorized guest session.", http.StatusForbidden)
+		case request.URL.Path == "/_beacon/api/services":
+			if request.Method != http.MethodGet {
+				response.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			response.Header().Set("Content-Type", "application/json")
+			if err := json.NewEncoder(response).Encode(supervisor.Snapshot()); err != nil {
+				return
+			}
+		case request.URL.Path == "/_beacon/health", request.URL.Path == "/_beacon/healthz":
+			response.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			response.WriteHeader(http.StatusOK)
+			_, _ = response.Write([]byte("ok"))
+		case request.URL.Path == "/_beacon":
+			http.Redirect(response, request, "/_beacon/", http.StatusMovedPermanently)
+		case request.URL.Path == "/_beacon/api/events", strings.HasPrefix(request.URL.Path, "/_beacon/api/logs/"):
+			runtime.sites.ServeHTTP(response, request)
+		case request.URL.Path == "/", strings.HasPrefix(request.URL.Path, "/_beacon/"):
+			runtime.ui.ServeHTTP(response, request)
+		default:
+			runtime.sites.ServeHTTP(response, request)
+		}
+	})
+	return runtime, nil
+}
+
+func operatorLoopback(request *http.Request) bool {
+	host, _, err := net.SplitHostPort(request.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	address, err := netip.ParseAddr(host)
+	return err == nil && address.Unmap().IsLoopback()
+}
+
+func (runtime *Runtime) operatorAuthorized(request *http.Request) bool {
+	return operatorLoopback(request) && subtle.ConstantTimeCompare([]byte(request.Header.Get("X-Beacon-Operator")), []byte(runtime.operator)) == 1
+}
+
+// OperatorToken is an OS-local capability for the launcher/CLI, never HTTP status.
+func (runtime *Runtime) OperatorToken() string { return runtime.operator }
+
+// Start begins the one app supervisor; readiness is reported separately.
+func (runtime *Runtime) Start(ctx context.Context) error {
+	runtime.mu.Lock()
+	defer runtime.mu.Unlock()
+	if runtime.cancel != nil {
+		return errors.New("the application is already started")
+	}
+	ctx, runtime.cancel = context.WithCancel(ctx)
+	runtime.done = make(chan struct{})
+	go func() {
+		defer close(runtime.done)
+		runtime.runErr = runtime.supervisor.Run(ctx)
+	}()
+	return nil
+}
+
+// Close cancels and joins the supervisor and all its independently owned work.
+func (runtime *Runtime) Close() error {
+	runtime.mu.Lock()
+	cancel, done := runtime.cancel, runtime.done
+	runtime.mu.Unlock()
+	if cancel == nil {
+		return nil
+	}
+	cancel()
+	<-done
+	return runtime.runErr
+}
+
+// Handler is the stable common HTTP entrypoint for all four areas.
+func (runtime *Runtime) Handler() http.Handler { return runtime.http }
+
+// Services exposes local lifecycle control and observed status to the app owner.
+func (runtime *Runtime) Services() *Supervisor { return runtime.supervisor }
+
+// Ready means the current interface has rendered, not that a remote peer is up.
+func (runtime *Runtime) Ready() bool { return runtime.ui.Ready() }
+
+// StartupReady is the initial publication barrier, not a network-reach claim.
+func (runtime *Runtime) StartupReady() bool {
+	if runtime.eventsReady != nil && !runtime.eventsReady() && runtime.supervisor.Snapshot()["events"].Failures == 0 {
+		return false
+	}
+	active := runtime.sites.current.Load()
+	sitesReady := active != nil && active.ctx.Err() == nil && active.ready.Load()
+	if !sitesReady && runtime.supervisor.Snapshot()["sites"].Failures == 0 {
+		return false
+	}
+	return runtime.ui.CaughtUp()
+}
+
+// RefreshInterface picks up application settings without rescanning site files.
+func (runtime *Runtime) RefreshInterface() { runtime.ui.Refresh() }
+
+// Scan returns only the live Sites invocation's scan.
+func (runtime *Runtime) Scan() scanner.Result {
+	active := runtime.sites.acquire()
+	if active == nil {
+		return scanner.Result{}
+	}
+	defer active.requests.Done()
+	return active.backend.Scan()
+}
+
+// Reconcile requests an update from the live Sites service.
+func (runtime *Runtime) Reconcile() error {
+	active := runtime.sites.acquire()
+	if active == nil {
+		return errors.New("the Sites service is unavailable")
+	}
+	defer active.requests.Done()
+	return active.backend.Reconcile()
+}
+
+// UpdateConfiguration applies site settings and independently refreshes UI options.
+func (runtime *Runtime) UpdateConfiguration(options scanner.Options, title, theme, pin string, first, last int) error {
+	active := runtime.sites.acquire()
+	if active == nil {
+		return errors.New("the Sites service is unavailable")
+	}
+	defer active.requests.Done()
+	if err := active.backend.UpdateConfiguration(options, title, theme, pin, first, last); err != nil {
+		return err
+	}
+	runtime.ui.Refresh()
+	return nil
+}
+
+func (service *sitesService) Run(ctx context.Context) (runErr error) {
+	if !service.runMu.TryLock() {
+		return errors.New("the Sites service is already running")
+	}
+	defer service.runMu.Unlock()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if ctx.Err() != nil {
+		return nil
+	}
+	resources, err := service.factory(ctx)
+	if resources.Close != nil {
+		defer func() { runErr = errors.Join(runErr, resources.Close()) }()
+	}
+	if err != nil {
+		return err
+	}
+	var publishMu sync.Mutex
+	var pending *indexer.Snapshot
+	started, stopped := false, false
+	resources.Options.Publish = func(snapshot indexer.Snapshot) {
+		publishMu.Lock()
+		defer publishMu.Unlock()
+		if stopped {
+			return
+		}
+		if !started {
+			owned := snapshot.Clone()
+			pending = &owned
+			return
+		}
+		service.publish(snapshot)
+	}
+	backend, err := beaconr.NewWithOptions(resources.Options)
+	if err != nil {
+		return err
+	}
+	active := &siteInvocation{ctx: ctx, backend: backend}
+	defer func() {
+		service.current.CompareAndSwap(active, nil)
+		active.mu.Lock()
+		active.closing = true
+		cancel()
+		active.mu.Unlock()
+		publishMu.Lock()
+		stopped = true
+		service.publish(indexer.Snapshot{})
+		publishMu.Unlock()
+		runErr = errors.Join(runErr, backend.Close())
+		active.requests.Wait()
+	}()
+	if ctx.Err() != nil {
+		return nil
+	}
+	service.current.Store(active)
+	publishMu.Lock()
+	started = true
+	if pending != nil {
+		service.publish(*pending)
+		pending = nil
+	}
+	publishMu.Unlock()
+	active.ready.Store(true)
+	select {
+	case <-ctx.Done():
+		return nil
+	case failure, open := <-backend.ServiceErrors():
+		if open && failure != nil {
+			return failure
+		}
+		return errors.New("the Sites background worker stopped unexpectedly")
+	}
+}
+
+func (service *sitesService) acquire() *siteInvocation {
+	active := service.current.Load()
+	if active == nil {
+		return nil
+	}
+	active.mu.Lock()
+	defer active.mu.Unlock()
+	if active.closing || active.ctx.Err() != nil {
+		return nil
+	}
+	active.requests.Add(1)
+	return active
+}
+
+func (service *sitesService) ServeHTTP(response http.ResponseWriter, request *http.Request) {
+	active := service.acquire()
+	if active == nil {
+		http.Error(response, "Beacon's Sites service is unavailable.", http.StatusServiceUnavailable)
+		return
+	}
+	defer active.requests.Done()
+	ctx, cancel := context.WithCancel(request.Context())
+	stop := context.AfterFunc(active.ctx, cancel)
+	defer stop()
+	defer cancel()
+	active.backend.Handler().ServeHTTP(response, request.WithContext(ctx))
+}

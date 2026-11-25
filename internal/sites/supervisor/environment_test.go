@@ -12,8 +12,8 @@ func TestCommandEnvironmentIncludesFrameworkBasePathConventions(t *testing.T) {
 
 	environment := environmentMap(commandEnvironment(app.App{Slug: "field-notes"}, 7451))
 	want := map[string]string{
-		"DROPSERVE_BASE_PATH":   "/field-notes/",
-		"DROPSERVE_BASE_URL":    "http://127.0.0.1/field-notes/",
+		"BEACON_BASE_PATH":      "/field-notes/",
+		"BEACON_BASE_URL":       "http://127.0.0.1/field-notes/",
 		"BASE_PATH":             "/field-notes/",
 		"PUBLIC_URL":            "/application-owned/",
 		"VITE_BASE":             "/field-notes/",

@@ -77,3 +77,36 @@ deadlines or assertions. A reliable native execution environment can also supply
 acceptance evidence. GitHub Actions remain prohibited by the owner's instruction.
 Independent U1 work may continue with the disclosed local orchestration result;
 this acceptance limitation must stay open until evidence closes it.
+
+## Unified Runtime Integration, 2026-11-25
+
+The combined identity/LAN/events/UI checkpoint passed the complete Linux gate,
+including three zero-CGO target builds, after two independently demonstrated
+concurrency repairs: Windows bundle publication/verification and the upstream
+Nostr SDK subscription send/close race. Those source defects have focused native
+regression evidence and are separate from this acceptance limitation.
+
+An uncached native comparison overlapped the container's cold cross-compilation.
+It failed across CLI, setup, TLS, discovery and site timing checks. This overlap
+was an orchestration mistake and is not an isolated Windows measurement. Keep
+whole fixture suites sequential even when their network namespaces differ.
+
+After the container stopped, a sequential uncached native suite passed the
+new Runtime/CLI, Events, Bundle, identity, first-run, TLS, UI and scripts. It
+still failed:
+
+- `TestLANServiceRestartsSameIdentityAndMDNSLifecycle`: readiness did not arrive
+  within the unchanged five-second bound (test duration 6.60s).
+- `TestSlowCommandAppPublishesAStartingCardWithoutBlockingTheDashboard`:
+  dashboard construction took 1.9200383s (package duration 56.835s).
+
+No native root cause is established by those timings. No timeout, assertion,
+intra-package parallelism or gate/CI policy was changed. A fresh Linux container
+with four CPUs, 6 GiB, an internal-only LAN without WAN/published ports, copied
+source and restored Git modes passed the complete gate. An internal LAN is
+needed for the real multicast tests; network-none has no supported interface.
+This supplies Linux evidence, not Windows acceptance or milestone completion.
+
+Machine-local transcripts are `beacon-integration-native-race.log` (overlapping
+comparison), `beacon-integration-native-sequential.log` and
+`beacon-integration-linux-gate.log` under the approved temporary `kilo` folder.

@@ -36,7 +36,7 @@ type Detection struct {
 	Warnings         []ManifestWarning
 }
 
-// ManifestWarning is a non-fatal problem in dropserve.json. Detection remains
+// ManifestWarning is a non-fatal problem in a site manifest. Detection remains
 // available so one bad optional setting never makes an app disappear.
 type ManifestWarning struct {
 	Code    string
@@ -225,7 +225,7 @@ func singleExecutable(root string) (string, bool, error) {
 	}
 	var candidate os.DirEntry
 	for _, entry := range entries {
-		if entry.Name() == "dropserve.json" {
+		if entry.Name() == "beacon.json" || entry.Name() == "dropserve.json" {
 			continue
 		}
 		if candidate != nil {
@@ -292,9 +292,13 @@ type manifestSettings struct {
 }
 
 func readManifestSettings(root string) (manifestSettings, error) {
-	manifestPath := filepath.Join(root, "dropserve.json")
+	manifestPath := filepath.Join(root, "beacon.json")
 	// #nosec G304 -- root is an app path from the read-only scanner.
 	content, err := os.ReadFile(manifestPath)
+	if errors.Is(err, os.ErrNotExist) {
+		manifestPath = filepath.Join(root, "dropserve.json")
+		content, err = os.ReadFile(manifestPath) // #nosec G304 -- read-only legacy manifest in the same selected site.
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		return manifestSettings{}, nil
 	}
@@ -319,7 +323,7 @@ func readManifestSettings(root string) (manifestSettings, error) {
 			if _, ok := known[key]; !ok {
 				settings.Warnings = append(settings.Warnings, ManifestWarning{
 					Code:    "manifest_unknown_key",
-					Message: fmt.Sprintf("dropserve.json ignores unknown key %q", key),
+					Message: fmt.Sprintf("Site manifest ignores unknown key %q", key),
 				})
 			}
 		}
@@ -335,7 +339,7 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 		if validManifestRelativePath(icon) {
 			detection.Icon = filepath.ToSlash(icon)
 		} else {
-			detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_icon", Message: fmt.Sprintf("dropserve.json icon %q must stay inside the app; using a generated icon", settings.Icon)})
+			detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_icon", Message: fmt.Sprintf("Site manifest icon %q must stay inside the app; using a generated icon", settings.Icon)})
 		}
 	}
 	detection.Tags = cleanManifestTags(settings.Tags)
@@ -352,14 +356,14 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 		if strings.HasPrefix(healthPath, "/") {
 			detection.HealthPath = healthPath
 		} else {
-			detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_health_path", Message: "dropserve.json health_path must start with /; using /"})
+			detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_health_path", Message: "Site manifest health_path must start with /; using /"})
 		}
 	}
 	if portEnv := strings.TrimSpace(settings.PortEnv); portEnv != "" {
 		if validEnvironmentName(portEnv) {
 			detection.PortEnv = portEnv
 		} else {
-			detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_port_env", Message: fmt.Sprintf("dropserve.json port_env %q is not a valid environment variable name; using PORT", portEnv)})
+			detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_port_env", Message: fmt.Sprintf("Site manifest port_env %q is not a valid environment variable name; using PORT", portEnv)})
 		}
 	}
 	if settings.Index != nil {
@@ -367,7 +371,7 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 		if validManifestRelativePath(index) {
 			detection.Index = &index
 		} else {
-			detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_index", Message: fmt.Sprintf("dropserve.json index %q must stay inside the app; using automatic index detection", *settings.Index)})
+			detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_index", Message: fmt.Sprintf("Site manifest index %q must stay inside the app; using automatic index detection", *settings.Index)})
 		}
 	}
 	detection.SPA = settings.SPA
@@ -381,7 +385,7 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 		detection.BaseHref = "auto"
 	default:
 		detection.BaseHref = "auto"
-		detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_base_href", Message: fmt.Sprintf("dropserve.json base_href %q is invalid; using auto", settings.BaseHref)})
+		detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_base_href", Message: fmt.Sprintf("Site manifest base_href %q is invalid; using auto", settings.BaseHref)})
 	}
 	switch visibility := strings.ToLower(strings.TrimSpace(settings.Visibility)); visibility {
 	case "", "lan":
@@ -390,7 +394,7 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 		detection.Visibility = visibility
 	default:
 		detection.Visibility = "lan"
-		detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_visibility", Message: fmt.Sprintf("dropserve.json visibility %q is invalid; using lan", settings.Visibility)})
+		detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_visibility", Message: fmt.Sprintf("Site manifest visibility %q is invalid; using lan", settings.Visibility)})
 	}
 	detection.Pinned = settings.Pinned
 	detection.Hidden = settings.Hidden
@@ -398,7 +402,7 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 	manifestType := strings.ToLower(strings.TrimSpace(settings.Type))
 	manifestCommand, commandErr := splitCommandLine(settings.Command)
 	if commandErr != nil {
-		detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_command", Message: "dropserve.json command has unmatched quoting; using automatic detection"})
+		detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_command", Message: "Site manifest command has unmatched quoting; using automatic detection"})
 		manifestCommand = nil
 	}
 	if manifestType != "" {
@@ -407,31 +411,31 @@ func withManifestSettings(detection Detection, settings manifestSettings) Detect
 			detection.Kind = KindStatic
 			detection.Command = nil
 			detection.Runtime = ""
-			detection.Reason = "Static app from dropserve.json type override"
+			detection.Reason = "Static site from manifest type override"
 		case KindPHP:
 			detection.Kind = KindPHP
 			detection.Command = nil
 			detection.Runtime = "php"
-			detection.Reason = "PHP app from dropserve.json type override"
+			detection.Reason = "PHP site from manifest type override"
 		case KindCommand:
 			command := manifestCommand
 			if len(command) == 0 && detection.Kind != KindCommand {
-				detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_command", Message: "dropserve.json type command needs a non-empty command; using automatic detection"})
+				detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_command", Message: "Site manifest type command needs a non-empty command; using automatic detection"})
 			} else {
 				detection.Kind = KindCommand
 				if len(command) != 0 {
 					detection.Command = command
 					detection.Runtime = commandRuntime(command[0])
 				}
-				detection.Reason = "Command app from dropserve.json type override"
+				detection.Reason = "Command site from manifest type override"
 			}
 		default:
-			detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_type", Message: fmt.Sprintf("dropserve.json type %q is invalid; using automatic detection", settings.Type)})
+			detection.Warnings = append(detection.Warnings, ManifestWarning{Code: "manifest_type", Message: fmt.Sprintf("Site manifest type %q is invalid; using automatic detection", settings.Type)})
 		}
 	} else if command := manifestCommand; len(command) != 0 && detection.Kind == KindCommand {
 		detection.Command = command
 		detection.Runtime = commandRuntime(command[0])
-		detection.Reason = "Command app with dropserve.json command override"
+		detection.Reason = "Command site with manifest command override"
 	}
 	return detection
 }

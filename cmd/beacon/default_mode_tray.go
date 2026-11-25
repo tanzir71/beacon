@@ -267,13 +267,17 @@ func configureTray(ctx context.Context, server *trayServer) {
 		for {
 			select {
 			case <-openDashboard.ClickedCh:
-				_ = launch.OpenURL(server.currentAddress())
+				_ = launch.OpenURL(desktopOperatorAddress(server.currentAddress(), server.options.StatePath))
 			case <-viewUpdate.ClickedCh:
 				if releaseURL := server.currentUpdateURL(); releaseURL != "" {
 					_ = launch.OpenURL(releaseURL)
 				}
 			case <-openApps.ClickedCh:
-				_ = launch.OpenPath(server.options.AppsRoot)
+				if server.options.AppsRoot == "" {
+					_ = launch.OpenURL(desktopOperatorAddress(server.currentAddress(), server.options.StatePath))
+				} else {
+					_ = launch.OpenPath(server.options.AppsRoot)
+				}
 			case <-copyLink.ClickedCh:
 				_ = copyText(ctx, server.currentAddress())
 			case <-pause.ClickedCh:

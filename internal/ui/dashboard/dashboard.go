@@ -55,6 +55,10 @@ type handler struct {
 	rescan               func() error
 	changeAppSettings    func(context.Context, string, AppSettingsChange) error
 	update               func() UpdateNotice
+	people               func(context.Context) (PeopleSnapshot, error)
+	messages             func(context.Context, string) ([]Message, error)
+	sendMessage          func(context.Context, string, string) (Message, error)
+	registerSite         func(context.Context, string) error
 }
 
 // LocalHTTPSStatus is the live opt-in local TLS and trust state.
@@ -116,6 +120,11 @@ type Options struct {
 	Rescan               func() error
 	ChangeAppSettings    func(context.Context, string, AppSettingsChange) error
 	Update               func() UpdateNotice
+	People               func(context.Context) (PeopleSnapshot, error)
+	Messages             func(context.Context, string) ([]Message, error)
+	SendMessage          func(context.Context, string, string) (Message, error)
+	// RegisterSite validates and registers an existing folder by reference, without changing it.
+	RegisterSite func(context.Context, string) error
 }
 
 // New returns the embedded dashboard handler.
@@ -172,6 +181,10 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		rescan:               options.Rescan,
 		changeAppSettings:    options.ChangeAppSettings,
 		update:               options.Update,
+		people:               options.People,
+		messages:             options.Messages,
+		sendMessage:          options.SendMessage,
+		registerSite:         options.RegisterSite,
 	}, nil
 }
 
@@ -184,6 +197,14 @@ func cloneAppWarnings(source map[string][]string) map[string][]string {
 }
 
 func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
+	if request.URL.Path == "/_beacon/api/sites" {
+		dashboard.serveRegisterSite(response, request)
+		return
+	}
+	if request.URL.Path == "/_beacon/api/people" || request.URL.Path == "/_beacon/api/messages" {
+		dashboard.serveDomain(response, request)
+		return
+	}
 	if request.Method == http.MethodPost && strings.HasPrefix(request.URL.Path, "/_beacon/api/apps/") && strings.HasSuffix(request.URL.Path, "/settings") {
 		dashboard.serveAppSettings(response, request)
 		return
@@ -244,6 +265,18 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=300")
 		content = dashboard.script
+	case "/_beacon/anek-latin.woff2":
+		content, _ = assets.ReadFile("assets/anek-latin.woff2")
+		response.Header().Set("Content-Type", "font/woff2")
+		response.Header().Set("Cache-Control", "public, max-age=3600")
+	case "/_beacon/OFL-Anek-Latin.txt":
+		content, _ = assets.ReadFile("assets/OFL-Anek-Latin.txt")
+		response.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		response.Header().Set("Cache-Control", "public, max-age=3600")
+	case "/_beacon/beam.svg":
+		content, _ = assets.ReadFile("assets/beam.svg")
+		response.Header().Set("Content-Type", "image/svg+xml")
+		response.Header().Set("Cache-Control", "public, max-age=3600")
 	case "/_beacon/help/dhcp-reservation":
 		response.Header().Set("Content-Type", "text/html; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=3600")
@@ -850,6 +883,10 @@ func (dashboard *handler) serveQR(response http.ResponseWriter, request *http.Re
 }
 
 func (dashboard *handler) serveJSON(response http.ResponseWriter, request *http.Request, value any) {
+	dashboard.serveJSONStatus(response, request, value, http.StatusOK)
+}
+
+func (dashboard *handler) serveJSONStatus(response http.ResponseWriter, request *http.Request, value any, status int) {
 	content, err := json.Marshal(value)
 	if err != nil {
 		http.Error(response, "Beacon could not encode its app index.", http.StatusInternalServerError)
@@ -858,7 +895,7 @@ func (dashboard *handler) serveJSON(response http.ResponseWriter, request *http.
 	response.Header().Set("Content-Type", "application/json; charset=utf-8")
 	response.Header().Set("Cache-Control", "no-store")
 	response.Header().Set("Content-Length", strconv.Itoa(len(content)))
-	response.WriteHeader(http.StatusOK)
+	response.WriteHeader(status)
 	if request.Method == http.MethodHead {
 		return
 	}
