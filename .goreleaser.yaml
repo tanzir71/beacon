@@ -84,7 +84,7 @@ nfpms:
     vendor: Beacon contributors
     homepage: https://github.com/tanzir71/beacon
     maintainer: Beacon contributors
-    description: A friendly local app server that turns folders into websites.
+    description: Blackout Beacon brings messages, people and sites into one app.
     license: MIT
     formats:
       - deb
@@ -101,7 +101,7 @@ checksum:
   name_template: checksums.txt
 
 snapshot:
-  version_template: "0.0.0-next"
+  version_template: '{{ if index .Env "BEACON_RELEASE_VERSION" }}{{ index .Env "BEACON_RELEASE_VERSION" }}{{ else }}0.0.0-next{{ end }}'
 
 changelog:
   use: git

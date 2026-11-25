@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 21
+**Iterations completed:** 22
 
 ## Milestone Progress
 
@@ -883,6 +883,48 @@
   No workflow, Action, source push, tag, release or OS setting changed. Product
   metadata is still null; all milestones and native timing acceptance stay open.
 
+### 22: Real Milestone Tag Packaging And Shared Builder Versions
+
+- Re-read STATE at `6aa5d49`; the preceding goal turn made progress and the
+  fresh isolated Linux baseline gate exited 0. New release-plan tests failed
+  first on the absent helper. The v-only workflow could not produce a release
+  for the handover's milestone tags.
+- Added scripts/releaseplan for u1-complete, b0-complete through b9-complete and
+  v-prefixed semantic tags. ADR-025 records build-version mappings, prerelease
+  rules and publication order. Numeric versions fit Inno's four 16-bit fields;
+  malformed/injected tags, leading zeroes and overflow fail before outputs.
+  The helper emits JSON and appends validated GitHub outputs directly, preserving
+  existing step values and avoiding a Windows dependency on jq/path conversion.
+- Release workflow now accepts milestone tags, serializes releases, requires
+  both Windows and Linux full gates, and feeds the same plan to archives and
+  Windows builds/installer. Milestone snapshots are uploaded to a draft for the
+  actual milestone tag. GoReleaser configuration validation precedes packaging;
+  snapshot mode does not replace the gate or invent a semver product tag.
+- A new strict-template regression first rejected the unset environment key.
+  Changed lookup to index, retaining the local 0.0.0-next default while accepting
+  an explicit planned version. Native race checks passed for plans, GitHub output
+  append/refusal and scripts (1.060s/1.429s), including installer version limits.
+- Downloaded GoReleaser 2.20.3 and actionlint 1.7.12 plus the existing pinned
+  Syft 1.51.1, verifying their SHA-256 against official release digests. Pinned
+  GoReleaser in the workflow. actionlint and goreleaser check pass on the updated
+  files. No application dependency or source-floor change was required.
+- In a disposable copied repository on an internal-only Docker network, made
+  a fixture commit/tag solely for the packaging test. The actual plan drove
+  GoReleaser snapshot packaging: eight binaries, six archives, four Linux
+  packages and ten SPDX SBOMs. First build took 7m12s; after the template repair
+  the relevant rebuild passed in 44s. Verified all twenty checksum entries and
+  SPDX identities, and executed the built Linux binary: version 0.1.0-b0.
+  Publishing was disabled; the product checkout has no new product tag.
+- Final full isolated Linux gate exited 0: full lint, all race tests (plan
+  1.027s, scripts 1.475s), version injection, all three zero-CGO targets, tray and
+  shipped scan. Suites ran sequentially. Windows full-suite timing acceptance
+  stays open and is now a release prerequisite, not bypassed by snapshot mode.
+- Found an existing downstream signing gap: Windows ZIP executables are built
+  on Linux, while the Windows job currently signs only its own installer inputs.
+  Before promotion, ZIP contents must also be signed and their SBOM/checksums
+  regenerated. Publication/metadata/Pages wiring remains unfinished. No Action,
+  source push, product tag, release or host OS integration was executed.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -907,12 +949,12 @@
 
 ## Next Target
 
-Wire the tag-only release workflow to collect the published release record and
-actual artifact bytes, run the now-tested metadata producer, commit the file and
-fail if its update is absent. Resolve the existing draft/publication boundary
-and prove anonymous artifact availability before exposing links. Keep the hold
-on Actions, pushes, tags and releases; prepare/test code locally without running
-those external actions or advertising a draft as a public release.
+Finish publication orchestration with offline tests: repair Windows ZIP signing
+and final SBOM/checksums before promotion, verify draft bytes, promote only after
+successful checks, prove anonymous downloads, generate/commit exact metadata,
+request the Pages build explicitly and verify its commit/live JSON. Preserve
+failure behavior and the hold on Actions, pushes, product tags and releases;
+prepare/test code locally, never advertise draft URLs as public downloads.
 Remaining CLI workflows need their actual services before the whole CLI
 criterion can be ticked.
 Then finish B0 and B1 acceptance in ladder order. Keep the native timing blocker

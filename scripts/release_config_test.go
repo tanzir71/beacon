@@ -1,10 +1,41 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"strings"
 	"testing"
+	"text/template"
 )
+
+func TestSnapshotVersionUsesPlanAndKeepsLocalDefault(t *testing.T) {
+	config, err := os.ReadFile("../.goreleaser.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var source string
+	for _, line := range strings.Split(string(config), "\n") {
+		if strings.HasPrefix(line, "  version_template: '") {
+			source = strings.TrimSuffix(strings.TrimPrefix(line, "  version_template: '"), "'")
+		}
+	}
+	if source == "" {
+		t.Fatal("missing snapshot version template")
+	}
+	parsed, err := template.New("version").Option("missingkey=error").Parse(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		environment map[string]string
+		want        string
+	}{{map[string]string{}, "0.0.0-next"}, {map[string]string{"BEACON_RELEASE_VERSION": "0.1.0-b0"}, "0.1.0-b0"}} {
+		var result bytes.Buffer
+		if err := parsed.Execute(&result, map[string]any{"Env": tc.environment}); err != nil || result.String() != tc.want {
+			t.Fatalf("snapshot version = %q, %v; want %q", result.String(), err, tc.want)
+		}
+	}
+}
 
 func TestGoReleaserProducesLinuxPackagesAndSBOMs(t *testing.T) {
 	t.Parallel()
