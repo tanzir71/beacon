@@ -41,7 +41,7 @@ type Options struct {
 // Warning describes an app that could not be mounted exactly as discovered.
 type Warning struct {
 	Code    string
-	Path    string
+	Path    string // Source entry, or the existing site directory for manifest warnings.
 	Message string
 }
 
@@ -239,7 +239,7 @@ func (collector *collector) add(root string, entry fs.DirEntry) error {
 		for _, warning := range detection.Warnings {
 			collector.result.Warnings = append(collector.result.Warnings, Warning{
 				Code:    warning.Code,
-				Path:    filepath.Join(fullPath, "dropserve.json"),
+				Path:    fullPath,
 				Message: warning.Message,
 			})
 		}
@@ -251,8 +251,8 @@ func (collector *collector) add(root string, entry fs.DirEntry) error {
 				} else {
 					collector.result.Warnings = append(collector.result.Warnings, Warning{
 						Code:    "manifest_index_missing",
-						Path:    filepath.Join(fullPath, "dropserve.json"),
-						Message: fmt.Sprintf("dropserve.json index %q is not a readable file; using automatic index detection", *detection.Index),
+						Path:    fullPath,
+						Message: fmt.Sprintf("Site manifest index %q is not a readable file; using automatic index detection", *detection.Index),
 					})
 				}
 			}

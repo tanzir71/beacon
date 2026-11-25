@@ -225,7 +225,7 @@ func singleExecutable(root string) (string, bool, error) {
 	}
 	var candidate os.DirEntry
 	for _, entry := range entries {
-		if entry.Name() == "beacon.json" || entry.Name() == "dropserve.json" {
+		if IsManifestFile(entry.Name()) {
 			continue
 		}
 		if candidate != nil {
@@ -292,24 +292,31 @@ type manifestSettings struct {
 }
 
 func readManifestSettings(root string) (manifestSettings, error) {
-	manifestPath := filepath.Join(root, "beacon.json")
+	manifestPath := filepath.Join(root, manifestName)
 	// #nosec G304 -- root is an app path from the read-only scanner.
 	content, err := os.ReadFile(manifestPath)
 	if errors.Is(err, os.ErrNotExist) {
-		manifestPath = filepath.Join(root, "dropserve.json")
+		manifestPath = filepath.Join(root, legacyManifestName)
 		content, err = os.ReadFile(manifestPath) // #nosec G304 -- read-only legacy manifest in the same selected site.
 	}
 	if errors.Is(err, os.ErrNotExist) {
 		return manifestSettings{}, nil
 	}
 	if err != nil {
-		return manifestSettings{}, fmt.Errorf("read %q: %w", manifestPath, err)
+		// The compatibility filename is an input detail, not product copy. Keep
+		// the real site location and filesystem cause without leaking that name
+		// through os.PathError's formatted path.
+		var pathError *os.PathError
+		if errors.As(err, &pathError) {
+			err = pathError.Err
+		}
+		return manifestSettings{}, fmt.Errorf("read site manifest in %q: %w", root, err)
 	}
 	var settings manifestSettings
 	if err := json.Unmarshal(content, &settings); err != nil {
 		return manifestSettings{Warnings: []ManifestWarning{{
 			Code:    "manifest_parse",
-			Message: fmt.Sprintf("Could not parse %s; Beacon used automatic detection instead: %v", manifestPath, err),
+			Message: fmt.Sprintf("Could not parse the site manifest; Beacon used automatic detection instead: %v", err),
 		}}}, nil
 	}
 	var fields map[string]json.RawMessage

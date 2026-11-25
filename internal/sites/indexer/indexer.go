@@ -368,7 +368,7 @@ func indexFileNames(appPath string, looseFile bool) []string {
 			}
 			return nil
 		}
-		if depth > 3 {
+		if depth > 3 || (depth == 1 && app.IsManifestFile(entry.Name())) {
 			return nil
 		}
 		fileNames = append(fileNames, entry.Name())

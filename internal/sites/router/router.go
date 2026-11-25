@@ -117,7 +117,7 @@ func serveVisibilityDenied(response http.ResponseWriter, request *http.Request, 
 	case "tailnet":
 		explanation = "This app is set to tailnet visibility and can only be opened through Tailscale."
 	}
-	content := `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>App access blocked · Beacon</title><body><main><h1>Beacon blocked this request.</h1><p>` + explanation + `</p><p>Change the app's <code>visibility</code> in <code>dropserve.json</code> if this was not intended.</p></main></body></html>`
+	content := `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>App access blocked · Beacon</title><body><main><h1>Beacon blocked this request.</h1><p>` + explanation + `</p><p>Change the app's <code>visibility</code> in <code>beacon.json</code> if this was not intended.</p></main></body></html>`
 	response.Header().Set("Content-Type", "text/html; charset=utf-8")
 	response.Header().Set("Content-Length", strconv.Itoa(len(content)))
 	response.WriteHeader(http.StatusForbidden)

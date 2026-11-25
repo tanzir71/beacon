@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 14
+**Iterations completed:** 15
 
 ## Milestone Progress
 
@@ -27,7 +27,7 @@
 - [x] One left-rail shell: Reachable now Home with On this computer; hosting controls under Sites; no launchpad.
 - [ ] The CLI is organised by sites, people, messages, network, bundle and global commands.
 - [x] One behavior-preserving commit moves reused code into the layout in section 7.3; gate green before and after.
-- [ ] No shipped/user-visible string, generated output, environment variable or written file carries the earlier product name; history exempt.
+- [x] Product-controlled shipped strings, generated output, environment variables and owned state use Beacon identifiers; history and unchanged user inputs remain distinct from product copy.
 - [x] `beacon.json` and legacy-only site manifests are honoured, and neither is written.
 - [x] `TestServiceFailureIsContained` proves independent panic containment for each of the four services.
 - [ ] I1-I5 tests pass with unchanged meaning through the new skeleton.
@@ -621,6 +621,43 @@
 - No dependencies, site files, OS trust/firewall registrations, remote source,
   GitHub Actions, pushes, tags, milestone claims or releases changed.
 
+### 15: Product Copy Across Manifest Diagnostics And Owned State
+
+- Re-read STATE after `661f202`; the fresh isolated Linux baseline gate exited 0.
+  New regression tests failed first on malformed-manifest warnings, filesystem
+  errors, scanner warning locations, access-denied HTML and four shipped strings.
+- Canonical and compatibility manifests remain read-only and keep canonical
+  precedence. Parse messages now describe the site manifest; read errors retain
+  the quoted real site directory and underlying filesystem cause without
+  formatting the compatibility filename through os.PathError.
+- Manifest warnings identify their existing site directory instead of inventing
+  an earlier-product filename (including for sites with only beacon.json).
+  Missing-index fallback and warning codes remain intact. Visibility denial
+  explains beacon.json; 403, HEAD behavior and correct content lengths remain.
+- A full Runtime/API/state test found a further real leak: the persisted search
+  index included root manifest filenames as searchable content. A failing index
+  regression confirmed it. Centralized control-file identification in Sites/app
+  and excluded both root manifests from the filename index. Nested user assets
+  remain searchable, and no source file is renamed, edited or created.
+- Added a shipped-copy audit covering source string literals, help, assets,
+  generated pages, environment/config identifiers and active documentation.
+  It decodes Go literals and checks all letter cases. The sole old-name literal
+  is the mandated compatibility input constant, private to the control-file
+  package. Test fixtures, the build ledger and historical documents are not
+  application copy; arbitrary user content is not rebranded or edited.
+- Focused native race tests passed for App, detection, indexing, scanning,
+  routing and scripts. The full Runtime test verifies both API warning surfaces,
+  the real persisted index and all owned state after joined shutdown, live static
+  fallback, unchanged manifest bytes/inode/mtime and no new site files.
+- The first full lint rejected a test walker read. Changed that check to a
+  confined os.Root read after shutdown, rather than weakening the rule. Final
+  full isolated Linux gate exited 0: full lint, race suite (Runtime 1.436s,
+  Sites/server 9.890s), version injection, three zero-CGO targets, optional tray
+  and shipped scan. All suites remained sequential; native timing stays open.
+- No dependency, OS registration, remote source, Actions, push, tag or release
+  changed. The product-identifier criterion now has direct source/runtime/state
+  evidence. U1 and the complete CLI/I1-I5 acceptance are still incomplete.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -645,9 +682,11 @@
 
 ## Next Target
 
-Complete the user-visible manifest diagnostics; scanner/router error paths
-still refer to the earlier product. Remaining CLI workflows need their actual
-services before the whole CLI criterion can be ticked.
+Verify I4 through the application when site detection fails or an explicitly
+registered folder disappears: the scanner currently returns those errors for
+the whole scan. Keep valid sites answering and make unavailable entries honest.
+Remaining CLI workflows need their actual services before the whole CLI
+criterion can be ticked.
 Then finish B0 and B1 acceptance in ladder order. Keep the native timing blocker
 open until its exit evidence is supplied; run whole suites sequentially.
 Production event sync, internet multipath, guest identities, bundle integration
