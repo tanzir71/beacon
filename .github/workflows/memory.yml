@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   memory:
-    name: Five-minute RSS floor
+    name: Sites-only five-minute RSS floor
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -21,3 +21,26 @@ jobs:
           cache: true
       - name: Soak 50 static apps
         run: go run ./scripts/memory -soak=5m
+
+  application-footprint:
+    name: Full application five-minute RSS floor
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version: stable
+          cache: true
+      - uses: actions/setup-node@v6.4.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check measurement admission and failure cleanup
+        run: make footprint-test
+      - name: Build the actual application
+        run: go build -trimpath -buildvcs=false -ldflags='-s -w' -o bin/beacon-footprint ./cmd/beacon
+      - name: Measure all four real services with 50 static sites
+        run: node scripts/footprint/measure.cjs --binary "$GITHUB_WORKSPACE/bin/beacon-footprint" --profile lan --seconds 300 --output "$RUNNER_TEMP/beacon-footprint.json"

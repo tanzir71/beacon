@@ -1,4 +1,4 @@
-.PHONY: check build test lint run clean landing landing-browser demo demo-browser
+.PHONY: check build test lint run clean landing landing-browser demo demo-browser footprint-build footprint-test
 
 REPO_SLUG := tanzir71/beacon
 
@@ -32,3 +32,9 @@ demo:
 
 demo-browser:
 	node scripts/demo/browser.cjs
+
+footprint-build:
+	node scripts/footprint/build.cjs
+
+footprint-test:
+	node --test scripts/footprint/measure.test.cjs

@@ -108,6 +108,33 @@ security sandbox. Site folders are never written. Exposure beyond the LAN,
 router mappings, lighthouse roles and OS trust installation require explicit,
 specific consent in the current session. See [SECURITY.md](SECURITY.md).
 
+## Footprint Measurements
+
+For S4 footprint measurements, `make footprint-build` rebuilds the pre-integration
+foreground CLI and current app with the same Go module versions and zero-CGO build
+flags. Outputs and their hashes are in `bin/footprint/`. This is a source/dependency
+comparison, not a historical release or a libp2p-only size delta.
+The comparison build requires repository history containing commit `4c52a11`.
+`make footprint-test` checks measurement admission and owned-process cleanup.
+
+On Windows, measure the actual foreground executable with:
+
+```powershell
+$footprintBinary = (Resolve-Path bin/footprint/current-windows-amd64-cli.exe).Path
+node scripts/footprint/measure.cjs --binary $footprintBinary --profile lan --seconds 300 --output bin/footprint/windows-lan.json
+```
+
+On Linux, pass the absolute path of `bin/footprint/current-linux-amd64` instead.
+The tool creates fifty temporary sample sites, verifies real service/identity/store
+readiness, exercises their HTTP paths and samples only the server process's RSS.
+It checks that the sample sites were not changed. `loopback` measures the current
+app with LAN discovery disabled; `skeleton` is only for the historical Sites-only
+foreground CLI, whose runtime skeleton was not wired into that command yet.
+Short runs report measurements without claiming five-minute acceptance. Full runs
+retain the 60 MiB final-RSS floor. Windows working-set observation terminates its
+owned foreground process afterward; it does not prove graceful Windows shutdown.
+The original Sites-only five-minute memory check remains separate and unchanged.
+
 ## Release Verification
 
 There are no downloadable Beacon binaries yet. The release design includes

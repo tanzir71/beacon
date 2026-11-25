@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 28
+**Iterations completed:** 29
 
 ## Milestone Progress
 
@@ -1272,6 +1272,75 @@
   signing identity, Pages source change or host OS integration ran. S4/full
   localization, remaining CLI/backend flows and later milestones remain unfinished.
 
+### 29: S4 Actual-Binary Size And Resident-Memory Evidence
+
+- Prior goal turn made authoritative progress in 95c3cb1. Re-read STATE/spec and
+  verified the clean checkout; a fresh full isolated Linux baseline gate passed.
+  S4 was still absent, and the retained memory tool exercises Sites alone. Added
+  failing measurement-admission tests before implementing the actual-process tool.
+- Added scripts/footprint and reproducible build/test targets. The builder
+  archives 4c52a11 and rebuilds it plus current 95c3cb1 with the current dependency
+  graph, Go 1.27.4, release-style stripping, trimpath and zero CGO. It modifies no
+  checkout, ref or remote. Per-target dependency inspection and each actual
+  binary's build info verify target/CGO settings. All eight comparison builds
+  passed; a host-to-target inspection correction retained every measured hash.
+- Current Linux amd64 is 35,365,024 bytes (33.73 MiB), up 17.37 MiB; Windows
+  amd64 foreground 36,039,168 bytes (34.37 MiB), up 17.58 MiB; GUI/tray
+  36,211,200 bytes (34.53 MiB), up 17.58 MiB; macOS arm64 34,393,170 bytes
+  (32.80 MiB), up 16.80 MiB. These combine runtime/identity/events/network/UI
+  integration, not an isolated libp2p cost. Dependency versions are held constant.
+- The first historical readiness fixture failed. Source inspection showed that
+  commit's foreground CLI still serves Sites directly, even though runtime
+  skeleton work existed elsewhere. The historical profile now checks that real
+  scope and leaves four-service/store proof unset. Current LAN/loopback profiles
+  retain all four running-service counters plus real identity/discovery and
+  Events conversation API probes. No current readiness assertion was removed.
+- Each experiment owns fifty temporary static sites, separate state/config,
+  actual compiled foreground process and cleanup. It warms up five seconds,
+  issues paced HTTP reads, samples the child process RSS and checks site inputs
+  unchanged. No mocks, forced GC or GC/GOMAXPROCS override. All experiment
+  commands ran sequentially. Readiness failure and invalid/zero/overflow counter
+  tests prevent an unready app or unreadable counter becoming memory evidence.
+- The actual Linux LAN app completed 26,037 requests over 300.06 seconds; final
+  reported RSS 43,868,160 bytes (41.84 MiB), sampled maximum 42.15 MiB, below the
+  retained 60 MiB final-RSS floor. Four services stayed healthy without restart;
+  sites were unchanged, and SIGINT joined with exit 0. Short comparisons used
+  the same first-minute window: Linux historical / current loopback / current LAN
+  medians 19.56 / 36.05 / 41.27 MiB; Windows 28.96 / 36.38 / 44.39 MiB.
+  Observed LAN increases over historical / current-loopback: Linux 21.72 / 5.22
+  MiB; Windows 15.42 / 8.01 MiB. Sample counts/work differ and are recorded.
+- Windows observations were sixty seconds, ending with owned process termination;
+  they do not establish five-minute or graceful-shutdown acceptance. macOS and
+  GUI/tray residency are not measured. Linux counters are approximate VmRSS;
+  Windows uses fresh WorkingSet64. Both include shared resident mappings. These
+  are idle-network/static-site observations, not peer/message/adversarial load,
+  whole-app WAN-silence or B9 acceptance. Limits and precise scope are in ADR-029.
+- Added the machine-readable S4 record with every sample, binary/source/module
+  hashes, platform settings and deltas. It validates each measured binary against
+  the build matrix. The existing Sites-only five-minute memory job/60 MiB limit
+  stays unchanged; a separate full-app job now checks that final-RSS floor with
+  real Links/Events readiness. Short/historical/loopback profiles leave full
+  five-minute LAN acceptance unset. No new module/version was introduced.
+- Docker Desktop stopped before the container build began. Its missing API and
+  stopped Desktop state were verified; Desktop was restored. The original idle
+  measurement container was confirmed exited 137 before resuming it. Native
+  builds supplied all binaries, including the Linux targets. No live measurement
+  was replaced because an observation timed out. All observation handles were
+  followed through completion; owned application processes and fixture roots close.
+- Five Node admission/lifetime tests passed natively and on Linux, including a
+  real wrong-executable child failure with joined exit and removed fixture.
+  actionlint passes the updated memory workflow. The final whole isolated Linux
+  gate exited 0: lint 0 issues, all race tests (scripts 1.532s, landing 1.163s;
+  unchanged packages use normal cache), version injection, all three zero-CGO
+  targets, optional tray and shipped scan. No size/memory bound or existing test
+  assertion, deadline, scheduling/concurrency setting was weakened.
+- ADR-029 accepts S4's observed footprint and retains standard go-libp2p TCP/QUIC
+  and cryptography; later load/field measurements must revisit capacity. No
+  milestone was closed. Native whole-suite timing and remaining U1/B1 criteria
+  stay open. No Action, push, product tag, release, signing, host installation,
+  trust/firewall change or publication ran. Product metadata remains null and
+  the shipped-feature list empty.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1298,8 +1367,10 @@
 
 ## Next Target
 
-Continue U1/B1 application acceptance: finish S4 binary-size/resident-memory
-measurements and full interface localization through internal/i18n. Home uses
+Continue U1/B1 application acceptance: finish full interface localization through
+internal/i18n, including static fallback and missing bundled interface font
+coverage. S4 now has actual-binary size/residency evidence and its scoped ADR;
+later Windows/macOS/load acceptance remains separate. Home uses
 fresh real LAN evidence within the core UI budget. The labelled demo and honest
 status ledger are ready locally; main /docs deployment and the live-demo URL
 must be verified after the owner permits publication. Remaining CLI flows need
