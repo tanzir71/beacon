@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 16
+**Iterations completed:** 17
 
 ## Milestone Progress
 
@@ -689,6 +689,36 @@
   can still fail globally on an unreadable root/tree; that separate I4 path is
   next. No dependencies, remote source, Actions, pushes, tags or releases changed.
 
+### 17: Keep Native Watching Alive Beside Failed Roots And Subtrees
+
+- Re-read STATE at `9927dbc`; a fresh isolated Linux baseline gate exited 0.
+  Failing tests then reproduced a real self-referencing filesystem link: native
+  watcher construction aborted, and the actual Runtime returned 503 for a
+  healthy root with Sites in backoff. Other services remained independent.
+- Watch refresh now attempts every root, site and readable sibling subtree
+  within the existing depth/watch limits. Local failures are accumulated with
+  their paths in LastRefreshError rather than aborting all watching. The initial
+  diagnostic is retained; a successful later refresh clears it and reinstalls
+  watches after repair. Failure to create the native watcher itself stays fatal.
+- The runtime regression verifies healthy serving, an operator root warning,
+  a newly added file reaching the real UI index/route within two seconds using
+  the normal native debounce, and no Sites failure/restart. This also passed
+  natively on Windows (0.61s), alongside watch-budget and root-recovery checks.
+- Added a real mode-000 subtree test. The privileged Linux gate and Windows
+  cannot exercise that denial, so it explicitly skips there. Separately built
+  its race-instrumented test binary and ran it as uid/gid 65534 in an offline
+  Linux container: the preceding implementation failed on permission denied;
+  the new code passed. It verifies native events from a healthy site and a
+  readable sibling, diagnostic recovery and events from the repaired subtree.
+- A focused run briefly overlapped a restarted gate during reproduction; that
+  validation run is discarded. Subsequent focused checks and the final gate ran
+  sequentially. Lint required two narrowly documented G302 exceptions to restore
+  owner traversal on a test-owned directory; no lint rule or test limit changed.
+- Final full isolated Linux gate exited 0: full lint, race suite (Runtime 1.939s,
+  Sites/server 8.566s, watcher 1.055s), version injection, three zero-CGO targets,
+  optional tray and shipped scan. U1/I1-I5 and native full-suite timing remain
+  open. No dependencies, Actions, push, tag, release or site-source writes.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -713,9 +743,9 @@
 
 ## Next Target
 
-Verify I4 when a configured root or site tree cannot be watched: scanner errors
-are now isolated, but native-watch setup can still abort Sites as a whole.
-Keep healthy roots watched and make degraded watching observable and recoverable.
+Verify the remaining I4 handler-construction path: an ordinary returned error
+from one PHP/command handler currently aborts the complete routing rebuild.
+Keep healthy sites available without weakening independent service panic tests.
 Remaining CLI workflows need their actual services before the whole CLI
 criterion can be ticked.
 Then finish B0 and B1 acceptance in ladder order. Keep the native timing blocker

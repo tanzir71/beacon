@@ -3,6 +3,7 @@ package watcher
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -110,8 +111,7 @@ func New(options Options) (*Watcher, error) {
 		watcher.roots = append(watcher.roots, filepath.Clean(root))
 	}
 	if err := watcher.refreshWatches(); err != nil {
-		_ = native.Close()
-		return nil, err
+		watcher.diagnostics.LastRefreshError = err.Error()
 	}
 	go watcher.run()
 	return watcher, nil
@@ -243,50 +243,62 @@ func (watcher *Watcher) reconcile() {
 }
 
 func (watcher *Watcher) refreshWatches() error {
+	var failures error
 	for _, root := range watcher.roots {
-		info, err := os.Stat(root)
-		if errors.Is(err, os.ErrNotExist) {
-			ancestor, ancestorErr := nearestExistingDirectory(root)
-			if ancestorErr != nil {
-				return ancestorErr
-			}
-			if ancestor != "" {
-				if err := watcher.add(ancestor); err != nil {
-					return err
-				}
-			}
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		if !info.IsDir() {
-			continue
-		}
-		if err := watcher.add(root); err != nil {
-			return err
-		}
-		entries, err := os.ReadDir(root)
-		if err != nil {
-			return err
-		}
-		for _, entry := range entries {
-			if !entry.IsDir() || ignoredDirectory(entry.Name()) {
-				continue
-			}
-			if err := watcher.addAppTree(filepath.Join(root, entry.Name())); err != nil {
-				return err
-			}
+		if err := watcher.refreshRoot(root); err != nil {
+			failures = errors.Join(failures, fmt.Errorf("watch Apps folder %q: %w", root, err))
 		}
 	}
-	return nil
+	return failures
+}
+
+func (watcher *Watcher) refreshRoot(root string) error {
+	info, err := os.Stat(root)
+	if errors.Is(err, os.ErrNotExist) {
+		ancestor, ancestorErr := nearestExistingDirectory(root)
+		if ancestorErr != nil {
+			return ancestorErr
+		}
+		if ancestor != "" {
+			return watcher.add(ancestor)
+		}
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return nil
+	}
+	if err := watcher.add(root); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return err
+	}
+	var failures error
+	for _, entry := range entries {
+		if !entry.IsDir() || ignoredDirectory(entry.Name()) {
+			continue
+		}
+		if err := watcher.addAppTree(filepath.Join(root, entry.Name())); err != nil {
+			failures = errors.Join(failures, err)
+		}
+	}
+	return failures
 }
 
 func (watcher *Watcher) addAppTree(appRoot string) error {
 	watchCount := 0
-	return filepath.WalkDir(appRoot, func(path string, entry fs.DirEntry, walkErr error) error {
+	var failures error
+	err := filepath.WalkDir(appRoot, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
-			return walkErr
+			failures = errors.Join(failures, walkErr)
+			if entry != nil && entry.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
 		}
 		if !entry.IsDir() {
 			return nil
@@ -309,11 +321,13 @@ func (watcher *Watcher) addAppTree(appRoot string) error {
 			return filepath.SkipDir
 		}
 		if err := watcher.add(path); err != nil {
-			return err
+			failures = errors.Join(failures, fmt.Errorf("watch site directory %q: %w", path, err))
+			return filepath.SkipDir
 		}
 		watchCount++
 		return nil
 	})
+	return errors.Join(failures, err)
 }
 
 func (watcher *Watcher) add(path string) error {
