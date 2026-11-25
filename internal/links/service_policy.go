@@ -52,6 +52,39 @@ type lanGater struct {
 	dials             int
 	allowedDials      uint64
 	deniedDials       uint64
+	// Ownership extends through transport cleanup, beyond a cancelled swarm
+	// request. TCP and QUIC share this per-peer reservation boundary.
+	pendingDials map[peer.ID]chan struct{}
+}
+
+func (g *lanGater) beginDial(ctx context.Context, id peer.ID) (func(), error) {
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		g.mu.Lock()
+		active := g.pendingDials[id]
+		if active == nil {
+			if g.pendingDials == nil {
+				g.pendingDials = make(map[peer.ID]chan struct{})
+			}
+			active = make(chan struct{})
+			g.pendingDials[id] = active
+			g.mu.Unlock()
+			return func() {
+				g.mu.Lock()
+				defer g.mu.Unlock()
+				delete(g.pendingDials, id)
+				close(active)
+			}, nil
+		}
+		g.mu.Unlock()
+		select {
+		case <-active:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 }
 
 func interfacePolicy() (*lanGater, []ma.Multiaddr, error) {

@@ -32,6 +32,11 @@ func (t *dialLimitedTransport) Dial(ctx context.Context, addr ma.Multiaddr, id p
 }
 
 func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Multiaddr, id peer.ID, updates chan<- transport.DialUpdate) (transport.CapableConn, error) {
+	finish, err := t.gater.beginDial(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	defer finish()
 	if err := t.gater.reserveDial(ctx, addr); err != nil {
 		return nil, err
 	}

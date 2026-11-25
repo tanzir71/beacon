@@ -2,8 +2,8 @@
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
-**Gate status:** full isolated Linux gate passes with reaping init; native full-suite timing failures remain open
-**Iterations completed:** 44
+**Gate status:** full isolated Linux gate passes after LAN dial ownership repair; native full-suite timing failures remain open
+**Iterations completed:** 45
 
 ## Milestone Progress
 
@@ -2113,6 +2113,51 @@
   configuration or installed startup/trust change. Human/read-aloud, installer,
   field, native acceptance and remaining milestone requirements stay open.
 
+### 45: Gate Repair for LAN Dial Reservation Ownership
+
+- Read STATE on clean main at 69303b1. The fresh isolated baseline failed before
+  feature work: TestTwoApplicationsDeliverEncryptedMessagesAndRecoverOffline
+  rejected its initial introduction on all four current TCP/QUIC endpoints with
+  "cannot reserve outbound connection: resource limit exceeded" (test 0.51s,
+  command package 6.884s). Kept this whole iteration repair-only under section 11.
+- A resource-manager/swarm-debug diagnostic run passed thirty application tests
+  (80.490s) without reproducing the rejection. This does not erase the failed
+  baseline or establish which resource scope rejected it. No unchanged full-gate
+  retry was used to claim repair.
+- Pinned swarm code permits a cancelled caller to return before backend dial
+  cleanup completes. Introduction ownership and address ranking did not cover
+  overlap between retiring and new workers. A controlled real-resource-manager
+  regression failed first when a fresh same-peer QUIC dial entered while a
+  cancelled TCP dial retained its reservation.
+- TCP/QUIC now share per-peer backend ownership until Dial/DialWithUpdates
+  returns. A waiting replacement retains its caller context and spends no dial
+  credit; other peers proceed. Completed attempts remove their ownership record.
+  No new retry, detached worker, socket, dependency or cryptographic change.
+  Connection/stream/request/address caps, actual dial rate, LAN/DNS policy,
+  deadlines, TCP dial updates and event ACK/retry behavior are unchanged.
+- The new regression proves cleanup admission, independent peer progress, caller
+  deadline, credit accounting, subsequent admission and ownership removal.
+  Fresh isolated focused races passed six tests twenty times (120 results),
+  covering actual encrypted app delivery/offline recovery, normal mDNS restart,
+  stale discovery cancellation, arriving authenticated connections, dial cleanup
+  and hard caps. Selected links tests passed in 11.930s. The explicit same-key
+  replacement test is also covered by the complete native/Linux links suites.
+- Full affected native races passed: command 10.890s, links 65.611s, including the
+  mandatory 60-second idle/no-WAN-dial proof. Full native lint reports zero
+  issues. These scoped results do not close the older native whole-suite blocker.
+- Final full isolated Linux gate exited 0: lint zero issues; complete races
+  (command 11.985s, links 66.412s, i18n 3.414s; unchanged packages use the normal
+  Go cache), version injection, Windows/Linux/macOS zero-CGO builds, optional
+  tray and shipped-file scan. Validated source tree:
+  7b46403565ad5fbf1f3dc5deb616b90091c9e8e9. Only evidence text changed afterward.
+- All handles reached terminal status before removing four stopped/no-OOM
+  containers (baseline exit 1; diagnostic, repetitions and final exit 0) and their
+  internal network. Logs/archive artifacts and shared build cache remain.
+  ADR-044 records the decision; ADR-020 links the reservation-ownership extension.
+- CLI/service integration, all unticked acceptance and human/field/release work
+  remain open. Local main commit only: no PR, Actions, push, tag, release,
+  publication, remote configuration or installed OS setting change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -2162,6 +2207,10 @@
   platform failures preserve bindings, and cancelled port acquisition avoids a
   bind while keeping its cause (ADR-043).
 
+- LAN transport attempts retain per-peer ownership through backend cleanup, so
+  cancelled workers cannot overlap their replacements or spend waiting credits;
+  existing hard caps stay intact (ADR-044).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -2179,7 +2228,10 @@
 
 ## Next Target
 
-Continue U1/B1 application acceptance with the remaining CLI/service integration:
+Continue U1/B1 application acceptance with the remaining CLI/service integration.
+Iteration 45 repaired a red baseline first: shared TCP/QUIC ownership now covers
+retiring backend dial reservations; keep all original traffic/resource limits.
+Resume the unmet CLI behavior next:
 network and bundle flows plus address-book/invite dependencies still need their
 real behavior and end-to-end proof before the CLI criterion can be ticked.
 Access/PIN, startup/launch/update, watcher/port and PHP/stream presentation now have

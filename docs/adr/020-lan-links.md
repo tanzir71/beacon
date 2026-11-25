@@ -301,3 +301,14 @@ Its original timing cause was not established. Windows zeroconf emitted
 closed-socket multicast warnings during rapid shutdown/restart; lifecycle and
 race assertions passed. No full application gate, B1 milestone completion,
 signed broadcast, internet reach, ISP reach, or external transport is claimed.
+
+
+## Dial Reservation Ownership (iteration 45)
+
+ADR-044 extends admission through the actual TCP/QUIC backend call, including
+cancelled-request cleanup. Per-peer attempts share ownership until the backend
+returns; a waiting replacement retains its caller context and spends no dial
+credit. Other peers proceed independently. The original connection, stream,
+request, address, LAN and dial-rate limits stay intact. See
+[ADR-044](044-lan-dial-reservation-ownership.md) for the failed baseline,
+controlled regression and verification evidence.
