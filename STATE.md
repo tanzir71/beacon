@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 17
+**Iterations completed:** 18
 
 ## Milestone Progress
 
@@ -719,6 +719,36 @@
   optional tray and shipped scan. U1/I1-I5 and native full-suite timing remain
   open. No dependencies, Actions, push, tag, release or site-source writes.
 
+### 18: Isolate Returned Handler Errors And Restore Repaired Sites
+
+- Re-read STATE at `4b60993`; a fresh isolated Linux baseline gate exited 0.
+  The preceding goal turn made progress. New actual-Runtime tests first failed
+  with healthy sites returning 503: a directory at one command's log-file path
+  aborted Sites startup in both synchronous and asynchronous modes. A returned
+  PHP handler error caused the same service-wide failure.
+- Routing rebuilds now retain only successfully constructed site handlers and
+  their observed metadata, with site_handler_unavailable warnings identifying
+  the failed site and actual cause. Failed handlers are neither mounted nor
+  indexed; no PHP source/static fallback is exposed. Each iteration owns its
+  error so a preceding failure cannot contaminate the next healthy site.
+- Tests run real Node sites beside the log failure, verify static and command
+  neighbors plus truthful UI index/status, remove the test-owned blocker and
+  confirm recovery. PHP tests also withdraw a previously valid route on a later
+  error while publishing a newly added healthy site. No ordinary handler error
+  restarts any of the four application services.
+- Kept panic containment behavior and its tests unchanged. The constructor
+  rollback test now causes a real service-owned state-storage error after
+  acquiring preferences and the manager, rather than using an ordinary site
+  error as its trigger. It retains the original error-chain and worker-join
+  assertions; constructor-fatal resource cleanup still has direct coverage.
+- Focused native race tests passed for both modes, PHP recovery, constructor
+  rollback and independent service panic containment (Runtime 2.074s). Final
+  full isolated Linux gate exited 0: full lint, all race tests (Runtime 2.539s,
+  Sites/server 15.834s), version injection, three zero-CGO targets, tray and
+  shipped-file scan. All suites ran sequentially; no deadlines/rules changed.
+- U1 remains open for the complete CLI and I1-I5 acceptance with native timing
+  proof. No dependencies, Actions, remote source, pushes, tags or releases changed.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -743,9 +773,10 @@
 
 ## Next Target
 
-Verify the remaining I4 handler-construction path: an ordinary returned error
-from one PHP/command handler currently aborts the complete routing rebuild.
-Keep healthy sites available without weakening independent service panic tests.
+Finish the B0 landing language/privacy behavior against section 9.2: current
+code only uses browser language and does not implement the country lookup or
+Asia/Dhaka fallback. Add browser regressions before fixing it, verify the one
+lookup candidate from a real Pages-origin browser, and record S6 evidence.
 Remaining CLI workflows need their actual services before the whole CLI
 criterion can be ticked.
 Then finish B0 and B1 acceptance in ladder order. Keep the native timing blocker

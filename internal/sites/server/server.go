@@ -441,48 +441,50 @@ func (server *Server) reconcileLocked() (err error) {
 		return err
 	}
 	mounts := make([]router.Mount, 0, len(result.Apps))
-	for applicationIndex := range result.Apps {
-		application := result.Apps[applicationIndex]
+	available := make([]app.App, 0, len(result.Apps))
+	for _, application := range result.Apps {
 		var applicationHandler http.Handler
+		var handlerErr error
 		switch application.Kind {
 		case app.KindCommand:
 			if server.options.AsyncCommandStart {
-				applicationHandler, err = server.supervisor.HandlerAsync(application)
+				applicationHandler, handlerErr = server.supervisor.HandlerAsync(application)
 			} else {
-				applicationHandler, err = server.supervisor.Handler(application)
+				applicationHandler, handlerErr = server.supervisor.Handler(application)
 			}
 			if commandState, found := server.supervisor.Snapshot(application.Slug); found {
 				application.Status = commandState.Status
 				application.Port = commandState.Port
 				application.PrefersOwnPort = commandState.PrefersOwnPort
-				result.Apps[applicationIndex].Status = commandState.Status
-				result.Apps[applicationIndex].Port = commandState.Port
-				result.Apps[applicationIndex].PrefersOwnPort = commandState.PrefersOwnPort
 			}
 		case app.KindPHP:
 			if server.options.PHPHandler == nil {
 				application.Status = "needs-runtime"
-				result.Apps[applicationIndex].Status = application.Status
 				applicationHandler = needsPHPRuntimeHandler()
 			} else {
-				applicationHandler, err = server.options.PHPHandler(application)
-				if err == nil && applicationHandler == nil {
+				applicationHandler, handlerErr = server.options.PHPHandler(application)
+				if handlerErr == nil && applicationHandler == nil {
 					application.Status = "needs-runtime"
-					result.Apps[applicationIndex].Status = application.Status
 					applicationHandler = needsPHPRuntimeHandler()
 				}
 			}
 		default:
 			applicationHandler = staticserver.New(application)
 		}
-		if err != nil {
-			return err
+		if handlerErr != nil {
+			result.Warnings = append(result.Warnings, scanner.Warning{
+				Code: "site_handler_unavailable", Path: application.Path,
+				Message: fmt.Sprintf("Cannot serve site %s: %v; Beacon will retry on the next scan", application.Slug, handlerErr),
+			})
+			continue
 		}
+		available = append(available, application)
 		mounts = append(mounts, router.Mount{
 			App:     application,
 			Handler: applicationHandler,
 		})
 	}
+	result.Apps = available
 	if err := server.supervisor.Reconcile(result.Apps); err != nil {
 		return err
 	}

@@ -2,7 +2,6 @@ package server
 
 import (
 	"errors"
-	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
@@ -17,18 +16,32 @@ import (
 
 func TestConstructorFailureJoinsAcquiredManager(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "index.php"), []byte("<?php echo 'fixture';"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "index.html"), []byte("fixture"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	want := errors.New("injected PHP handler failure")
+	state := filepath.Join(t.TempDir(), "state")
+	if err := os.Mkdir(state, 0700); err != nil {
+		t.Fatal(err)
+	}
+	var want error
 	var manager *supervisor.Manager
 	server, err := newWithManager(Options{
-		Scanner: scanner.Options{Registered: []string{root}},
-		PHPHandler: func(app.App) (http.Handler, error) {
-			return nil, want
-		},
+		Scanner: scanner.Options{Registered: []string{root}}, IndexPath: filepath.Join(state, "index.json"),
 	}, func(options supervisor.Options) *supervisor.Manager {
 		manager = supervisor.NewManager(options)
+		// Break service-owned state after preferences and the manager are acquired.
+		// An ordinary site handler error is now isolated instead of constructor-fatal.
+		if err := os.Remove(state); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(state, []byte("not a state directory"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var pathError *os.PathError
+		if err := os.MkdirAll(state, 0700); !errors.As(err, &pathError) {
+			t.Fatalf("state failure was not a filesystem error: %v", err)
+		}
+		want = pathError.Err
 		return manager
 	})
 	if manager == nil {
