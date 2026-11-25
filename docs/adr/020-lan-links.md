@@ -9,9 +9,10 @@ dependency, a persisted installation identity, honest peer evidence, bounded
 resource use, and independent service lifetime. ADR-019 established that the
 same secp256k1 installation key serves Nostr and libp2p authentication.
 
-This decision implements transport, not the whole B1 milestone. It does not
-replace or modify `internal/links/discovery` and does not implement its signed
-broadcast, legacy listener, UI, application supervision, or messaging storage.
+This initial decision covers transport, not the whole B1 milestone. It does not
+replace `internal/links/discovery`. ADR-026 now adds signed UDP announcements and
+the legacy listener; application supervision and messaging integration are
+recorded separately. No whole-B1 completion follows from the transport alone.
 
 ## Service API
 

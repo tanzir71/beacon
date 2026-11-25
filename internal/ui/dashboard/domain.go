@@ -16,6 +16,7 @@ type Person struct {
 	LastSeen  int64  `json:"last_seen"`
 	Reachable bool   `json:"reachable"`
 	Transport string `json:"transport"`
+	Legacy    bool   `json:"legacy,omitempty"`
 }
 
 // IdentityInfo is the local public identity, never its private key.

@@ -6,10 +6,10 @@ const { minify } = require(process.env.BEACON_TERSER || 'terser');
 (async () => {
   const source = await fs.readFile(path.join(__dirname, 'source/app.js'), 'utf8');
   const script = await minify(source, {
-    compress: { defaults: false, conditionals: true, if_return: true, booleans: true },
+    compress: { defaults: true, join_vars: false, toplevel: false, passes: 2 },
     mangle: { reserved: ['item', 'ownURL', 'status'] },
     keep_fnames: true,
-    format: { beautify: true, indent_level: 0, quote_style: 1, semicolons: false },
+    format: { beautify: true, width: 1e6, indent_level: 0, quote_style: 1, semicolons: false },
   });
   await fs.writeFile(path.join(__dirname, 'assets/app.js'), script.code + '\n');
   const css = await fs.readFile(path.join(__dirname, 'source/app.css'), 'utf8');

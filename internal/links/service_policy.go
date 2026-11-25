@@ -17,30 +17,41 @@ import (
 
 // Fixed B1 limits. These are LAN-only, not the later WAN traffic policy.
 const (
-	MaxPayload            = 256 << 10
-	MaxConnections        = 32
-	maxStreams            = 64
-	maxRequests           = 16
-	maxPeers              = 256
-	maxAddresses          = 8
-	maxPublicAddresses    = 4
-	maxAddressLength      = 512
-	maxPeerIDLength       = 128
-	discoveryQueue        = 64
-	requestTimeout        = 10 * time.Second
-	connectionDialTimeout = 3 * time.Second
-	peerFreshness         = 2 * time.Minute
+	MaxPayload               = 256 << 10
+	MaxConnections           = 32
+	maxStreams               = 64
+	maxRequests              = 16
+	maxPeers                 = 256
+	maxAddresses             = 8
+	maxPublicAddresses       = 4
+	maxAddressLength         = 512
+	maxPeerIDLength          = 128
+	discoveryQueue           = 64
+	requestTimeout           = 10 * time.Second
+	connectionDialTimeout    = 3 * time.Second
+	peerFreshness            = 2 * time.Minute
+	discoveryPort            = 50505
+	legacyDiscoveryPort      = 50504
+	discoveryInterval        = 5 * time.Second
+	discoveryPacketFreshness = 30 * time.Second
+	discoveryClockSkew       = 5 * time.Second
+	maxDiscoveryPacket       = 1200
+	maxLegacyPacket          = 512
+	maxLegacyPeers           = 64
+	maxBroadcastTargets      = 8
+	discoveryInputsPerSecond = 64
 )
 
 var errLANOnly = errors.New("links: only direct on-link IP addresses are permitted")
 
 type lanGater struct {
-	prefixes     []netip.Prefix
-	mu           sync.Mutex
-	window       time.Time
-	dials        int
-	allowedDials uint64
-	deniedDials  uint64
+	prefixes          []netip.Prefix
+	broadcastPrefixes []netip.Prefix
+	mu                sync.Mutex
+	window            time.Time
+	dials             int
+	allowedDials      uint64
+	deniedDials       uint64
 }
 
 func interfacePolicy() (*lanGater, []ma.Multiaddr, error) {
@@ -70,6 +81,9 @@ func interfacePolicy() (*lanGater, []ma.Multiaddr, error) {
 				continue
 			}
 			g.prefixes = append(g.prefixes, prefix.Masked())
+			if ip.Is4() && iface.Flags&net.FlagBroadcast != 0 && iface.Flags&net.FlagLoopback == 0 {
+				g.broadcastPrefixes = append(g.broadcastPrefixes, prefix.Masked())
+			}
 			family := "ip6"
 			if ip.Is4() {
 				family = "ip4"

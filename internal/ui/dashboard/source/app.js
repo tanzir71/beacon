@@ -88,14 +88,15 @@ const EN = {
   yourIdentity: 'Your identity',
   copyFingerprint: 'Copy public fingerprint',
   peopleEmpty: 'Current discovery snapshot has no people.',
-  peopleLoaded: 'Current discovery snapshot. Names are not verified identities.',
-  peopleFailed: 'People unavailable: discovery is not implemented or refresh failed. Previous entries do not prove current reach.',
+  peopleLoaded: 'Names are not verified identities.',
+  peopleFailed: 'People unavailable. Previous entries do not prove current reach.',
   messagesFailed: 'Messaging is not implemented or unavailable. No messages can be sent or received without it. Below is the last loaded snapshot.',
   noMessages: 'No stored messages in this conversation.',
   reachable: 'Reachable',
   notReachable: 'Not currently reachable',
   lastSeen: 'Last seen',
   messageContact: 'Message',
+  legacyPeer: 'Legacy Beacon · unsigned announcement; messaging unavailable',
   queued: 'Queued',
   delivered: 'Delivered',
   failed: 'Failed',
@@ -184,6 +185,7 @@ const BN = {
   notReachable: 'Ekhon jogajog nei',
   lastSeen: 'Shesh dekha',
   messageContact: 'Message',
+  legacyPeer: 'Ag-er Beacon · sign chara khobor; message pathano jabe na',
   queued: 'Opekkhay',
   delivered: 'Pouchheche',
   failed: 'Byartho',
@@ -1339,9 +1341,11 @@ function renderPeople() {
     const key = document.createElement('code');
     key.textContent = person.id;
     const evidence = document.createElement('p');
-    evidence.textContent = [ peopleFailed ? text('unknown') : `${person.reachable ? '●' : '○'} ${text(person.reachable ? 'reachable' : 'notReachable')}`, person.transport, `${text('lastSeen')}: ${timestamp(person.last_seen)}`, person.peer_id ].filter(Boolean).join(' · ');
+    evidence.textContent = [ peopleFailed || person.legacy ? text('unknown') : `${person.reachable ? '●' : '○'} ${text(person.reachable ? 'reachable' : 'notReachable')}`, person.legacy ? text('legacyPeer') : person.transport, `${text('lastSeen')}: ${timestamp(person.last_seen)}`, person.peer_id ].filter(Boolean).join(' · ');
     const button = actionButton(text('messageContact'), 'message-contact');
     button.className = 'mini-button';
+    button.disabled = !!person.legacy;
+    if (person.legacy) button.title = text('legacyPeer');
     button.addEventListener('click', () => {
       chooseConversation(person.id);
       location.hash = 'messages';

@@ -79,19 +79,23 @@ type Service struct {
 	listenForTest      []ma.Multiaddr
 	disableMDNSForTest bool
 	mdnsServiceForTest string
+	datagramsForTest   *datagramSettings
+	lastBroadcast      time.Time
 }
 
 type serviceScope struct {
-	ctx      context.Context
-	localID  peer.ID
-	h        host.Host
-	gater    *lanGater
-	mu       sync.Mutex
-	closing  bool
-	wg       sync.WaitGroup
-	requests chan struct{}
-	found    chan peer.AddrInfo
-	peers    map[string]Peer
+	ctx       context.Context
+	localID   peer.ID
+	h         host.Host
+	gater     *lanGater
+	mu        sync.Mutex
+	closing   bool
+	wg        sync.WaitGroup
+	requests  chan struct{}
+	found     chan peer.AddrInfo
+	peers     map[string]Peer
+	datagrams *datagramScope
+	failures  chan error
 }
 
 // NewService does not open sockets, start workers, or mutate the identity.
@@ -246,6 +250,7 @@ func (s *Service) Run(ctx context.Context) error {
 	if s.listenForTest != nil {
 		listen = s.listenForTest
 		gater.prefixes = nil
+		gater.broadcastPrefixes = nil
 	}
 	rm, err := newResourceManager()
 	if err != nil {
@@ -287,7 +292,7 @@ func (s *Service) Run(ctx context.Context) error {
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	r := &serviceScope{ctx: runCtx, localID: h.ID(), h: h, gater: gater,
-		requests: make(chan struct{}, maxRequests), found: make(chan peer.AddrInfo, discoveryQueue), peers: make(map[string]Peer)}
+		requests: make(chan struct{}, maxRequests), found: make(chan peer.AddrInfo, discoveryQueue), peers: make(map[string]Peer), failures: make(chan error, 3)}
 	var discovery mdns.Service
 	defer func() {
 		s.mu.Lock()
@@ -297,6 +302,10 @@ func (s *Service) Run(ctx context.Context) error {
 		r.mu.Unlock()
 		s.mu.Unlock()
 		cancel()
+		if r.datagrams != nil {
+			_ = r.datagrams.modern.Close()
+			_ = r.datagrams.legacy.Close()
+		}
 		if discovery != nil {
 			_ = discovery.Close()
 		}
@@ -322,6 +331,9 @@ func (s *Service) Run(ctx context.Context) error {
 		if err := discovery.Start(); err != nil {
 			return fmt.Errorf("links mDNS: %w", err)
 		}
+	}
+	if err := s.startDatagrams(r); err != nil {
+		return err
 	}
 	r.wg.Add(1)
 	go func() {
@@ -355,8 +367,12 @@ func (s *Service) Run(ctx context.Context) error {
 	s.mu.Lock()
 	s.scope = r
 	s.mu.Unlock()
-	<-runCtx.Done()
-	return nil
+	select {
+	case <-runCtx.Done():
+		return nil
+	case err := <-r.failures:
+		return err
+	}
 }
 
 func (r *serviceScope) admit() bool {

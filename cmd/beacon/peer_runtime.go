@@ -85,6 +85,9 @@ func (runtime *peerRuntime) people(context.Context) (dashboard.PeopleSnapshot, e
 			LastSeen: peer.LastSeen.Unix(), Reachable: true, Transport: "LAN",
 		})
 	}
+	for _, peer := range runtime.links.LegacyPeers() {
+		people = append(people, dashboard.Person{ID: "legacy:" + peer.Address + ":" + peer.ID, Name: peer.Name, LastSeen: peer.LastSeen.Unix(), Transport: "legacy-udp", Legacy: true})
+	}
 	return dashboard.PeopleSnapshot{
 		People: people, Available: true,
 		Identity: dashboard.IdentityInfo{PublicKey: runtime.identity.NostrPublicKey().Hex(), PeerID: runtime.identity.PeerID().String(), Name: name},

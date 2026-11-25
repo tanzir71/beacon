@@ -2,6 +2,10 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,7 +14,69 @@ import (
 
 	"github.com/tanzir71/beacon/internal/identity"
 	"github.com/tanzir71/beacon/internal/platform/config"
+	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
+
+func TestLegacyDatagramAppearsInPeopleAPIWithoutReachOrMessagingIdentity(t *testing.T) {
+	configuration := config.Default()
+	p, cleanup, err := newPeerRuntime(t.TempDir(), true, func() config.Config { return configuration })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- p.links.Run(ctx) }()
+	t.Cleanup(func() {
+		cancel()
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Error(err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Error("links did not join")
+		}
+	})
+	deadline := time.Now().Add(5 * time.Second)
+	for !p.links.Ready() && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if !p.links.Ready() {
+		t.Fatal("links not ready")
+	}
+	client, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.ParseIP("127.0.0.1")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = client.Close() }()
+	if _, err := client.WriteToUDP([]byte("BEACON2|DISCOVER|api-legacy-unique|Old neighbour|8080"), &net.UDPAddr{IP: net.ParseIP("127.255.255.255"), Port: 50504}); err != nil {
+		t.Fatal(err)
+	}
+	handler, err := dashboard.NewWithOptions(nil, dashboard.Options{People: p.people})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline = time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequestWithContext(ctx, http.MethodGet, "http://beacon.test/_beacon/api/people", nil))
+		var snapshot dashboard.PeopleSnapshot
+		if err := json.Unmarshal(response.Body.Bytes(), &snapshot); err != nil {
+			t.Fatal(err)
+		}
+		for _, person := range snapshot.People {
+			if person.Name == "Old neighbour" {
+				if response.Code != http.StatusOK || !person.Legacy || person.Reachable || person.PeerID != "" || !strings.HasPrefix(person.ID, "legacy:") {
+					t.Fatalf("untrusted legacy API facts: %+v", person)
+				}
+				return
+			}
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatal("legacy datagram absent from people API")
+}
 
 func TestPeerRuntimeKeepsOneInstallationIdentity(t *testing.T) {
 	directory := t.TempDir()

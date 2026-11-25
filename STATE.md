@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 25
+**Iterations completed:** 26
 
 ## Milestone Progress
 
@@ -1081,6 +1081,72 @@
   open. The acceptance audit also confirms docs/status.json is still absent;
   add an honest feature ledger before any milestone/landing completion claim.
 
+### 26: Signed UDP Discovery And Honest Legacy Presence
+
+- Prior goal turn made authoritative progress in 5ec60f4. Re-read STATE, verified
+  the clean checkout and ran the fresh full isolated Linux baseline gate: exit 0.
+  Audit confirmed production Links had mDNS but no signed UDP announcement or
+  prototype listener. Added failing codec/socket/API tests before implementation.
+- Added ADR-026 and production Links datagram lifetime. IPv4 broadcast targets
+  derive only from up broadcast-capable interfaces; one global announcement per
+  five seconds rotates across at most eight subnets, with the rate clock retained
+  across supervised restarts. Source-bound transient sender sockets advertise
+  only their own actual listener IP, covering multiple addresses on one subnet.
+  No fixed host/IP literal, DNS probe, new direct module or custom cryptography.
+- BEACON3|DISCOVER| carries the pinned libp2p signed PeerRecord envelope, with
+  the installation peer ID, direct addresses and timestamp sequence. It includes
+  no display name. Verification binds key/ID, canonical payload, on-link source
+  and exact advertised IP, with four addresses/1,200 bytes, 30-second age and
+  five-second future skew. Wrong key, tampering, replay, unsupported/DNS/WAN/zero
+  port and mismatched source inputs are dropped before discovery admission.
+  Hints use the existing bounded queue, dial policy and authenticated handshake;
+  UDP alone never creates reachable or messaging identity evidence.
+- Read-only UDP 50504 validates the bounded BEACON2 prototype format and stores
+  only fresh unsigned observations, separately from authenticated peers. It never
+  emits that format, replies or dials the observed port. Both listeners share a
+  64-input/second budget; caches cap legacy observations at 64 and signed hint
+  sequences at 256, with two-minute expiry. All workers/sockets and cancellation
+  callbacks are owned/joined; failure/restart clears presence and retains identity.
+- Native real-socket/API regressions prove standard signature/key validation,
+  no plaintext name, source/time/address checks, rate/replay/cache bounds,
+  shared loopback broadcast, automatic reciprocal peers with mDNS off, read-only
+  legacy receipt, failure cleanup and a real datagram in the people HTTP API.
+  The API marks legacy=true without a libp2p ID, messaging key or reach claim.
+- A new oversized-packet regression first stopped Links on Windows WSAEMSGSIZE.
+  Fixed that platform truncation error to drop input and continue receiving;
+  other socket/worker failures still return to the supervisor. A multihomed
+  source-selection regression also precedes the explicit source-binding fix.
+  Focused native race suites passed (Links 1.882s, command/API 1.374s).
+- UI labels unsigned legacy observations in English/Banglish, uses unknown reach
+  and disables Message. The initial output exceeded the unchanged 100 KB cap by
+  487 bytes. Enabled ordinary Terser compression while retaining named functions,
+  translation markers and reviewable output; compacted redundant English copy.
+  Current embedded total is 99,892 bytes, with font/license/assets retained.
+  The People outage browser assertion now checks explicit unavailability/stale
+  evidence instead of claiming the newly implemented protocol does not exist;
+  all other existing assertions/deadlines remain. Full shell browser suite passes,
+  including long legacy names/IDs, no messaging action, locale changes, axe AA
+  and no horizontal overflow in both themes/languages at 320/1440 px.
+- Two isolated LAN containers ran the actual race-built default Links code with
+  mDNS disabled and no explicit addresses/introductions. A confined fixture volume
+  supplies only public identities/readiness/ACK barriers. Both default broadcasts
+  produced reciprocal authenticated peers and acknowledged signed-event payloads:
+  final 51.347ms / 48.885ms after both nodes ready, under the five-second limit.
+  Earlier runs passed at 84/81ms and, after source binding, 42/40ms. The initial
+  fixture command failed before tests because PowerShell split unquoted dotted
+  flags; corrected quoting without changing any test or deadline. Full-gate lint
+  then exposed unconfined fixture path analysis; switched coordination I/O to
+  os.Root and reran the pair. No peer address comes from the fixture volume.
+- Final full isolated Linux gate exited 0: lint 0 issues; all race tests, including
+  the unchanged 60-second I8 idle audit (Links 62.888s), application/CLI 9.807s,
+  app 2.559s, Sites server 10.048s, dashboard 1.089s and scripts 1.672s; version
+  injection, all three zero-CGO targets, tray and shipped scan. Whole fixture
+  suites ran sequentially. Native whole-suite timing acceptance stays open.
+- No whole-B1, encrypted application delivery, NAT/Internet or field-test proof
+  follows from this scoped LAN fixture. Home network grouping, S4 measurements,
+  remaining CLI/backend flows and later acceptance remain open. Product metadata
+  stays null; no Action, push, product tag, release or host OS integration ran.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -1105,11 +1171,12 @@
 
 ## Next Target
 
-Return to U1/B1 application acceptance: inspect production discovery against the
-signed broadcast, legacy listener and WAN-policy requirements, and implement the
-lowest missing service behavior with failing tests first. Remaining CLI flows
-need their actual services before the whole CLI criterion can be ticked. Add the
-missing docs/status.json with only proved feature states before milestone claims.
+Continue U1/B1 application acceptance: add the Home On this network group from
+actual fresh peer evidence, preserving explicit unavailable/legacy states and the
+core UI budget. Finish B1 size/memory and full localization evidence. Remaining
+CLI flows need address-book/invite, network and bundle services before the whole
+CLI criterion can be ticked. Add the missing docs/status.json with only proved
+feature states before milestone claims.
 Installer shelves and real signing/install/publication proofs remain release
 gaps. Preserve the hold on Actions, pushes, product tags and releases. Then finish
 B0 and B1 acceptance in ladder order; keep the native timing blocker open until

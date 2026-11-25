@@ -156,7 +156,9 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
         assert.equal(await page.locator('#message-compose').isVisible(), false);
       }
       if (name === 'people') await page.waitForFunction(() => document.querySelector('#people-state').textContent.includes('unavailable'));
-      assert.match(await page.locator(`#area-${name}`).innerText(), /not implemented/);
+      // People now has a real discovery owner; an outage must remain explicit
+      // without claiming that the implemented protocol does not exist.
+      assert.match(await page.locator(`#area-${name}`).innerText(), name === 'people' ? /Previous entries do not prove current reach/ : /not implemented/);
       assert.equal(await page.locator(`nav a[href="#${name}"]`).getAttribute('aria-current'), 'page');
     }
     await page.locator('nav a[href="#network"]').click();
@@ -256,6 +258,35 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
     assert.match(await page.locator('.person-row').textContent(), /Not currently reachable/);
     assert.equal(await page.locator('#people-list img').count(), 0);
     assert.equal(await page.locator('#identity-key').textContent(), ownKey);
+    people.people.push({ id: `legacy:127.0.0.1:${'1'.repeat(64)}`, name: `Legacy neighbour ${'x'.repeat(100)}`, peer_id: '', last_seen: 1700000000, reachable: false, transport: 'legacy-udp', legacy: true });
+    const legacy = page.locator('.person-row').filter({ hasText: 'Legacy neighbour' });
+    await legacy.waitFor();
+    assert.match(await legacy.textContent(), /Status unavailable.*Legacy Beacon.*unsigned announcement.*messaging unavailable/);
+    assert.equal(await legacy.locator('button').isDisabled(), true);
+    await legacy.locator('button').evaluate(button => button.click());
+    assert.equal(new URL(page.url()).hash, '#people');
+    await page.locator('#language-toggle').click();
+    assert.match(await legacy.textContent(), /Ag-er Beacon.*sign chara.*message pathano jabe na/);
+    await page.locator('#language-toggle').click();
+    for (const language of ['en', 'bn']) {
+      if (language === 'bn') await page.locator('#language-toggle').click();
+      for (const scheme of ['dark', 'light']) {
+        await page.emulateMedia({ colorScheme: scheme });
+        for (const width of [320, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'legacy evidence must wrap within the viewport');
+          if (process.env.BEACON_AXE) {
+            await page.addScriptTag({ path: process.env.BEACON_AXE });
+            const results = await page.evaluate(() => axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }));
+            assert.deepEqual(results.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })), [], `legacy-${language}-${scheme}-${width}`);
+          }
+        }
+      }
+    }
+    await page.locator('#language-toggle').click();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    people.people.pop();
+    await page.waitForFunction(() => document.querySelectorAll('.person-row').length === 1);
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
     await page.locator('#identity-copy').click();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), ownKey);
