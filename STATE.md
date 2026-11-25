@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-25
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 20
+**Iterations completed:** 21
 
 ## Milestone Progress
 
@@ -840,6 +840,49 @@
   signed artifact or complete B0/U1 proof is claimed. No dependencies, Actions,
   source push, tag, release or OS integration changed. Native timing stays open.
 
+### 21: Deterministic Metadata From Published Records And Actual Bytes
+
+- Re-read STATE at `1b2b86c`; a fresh isolated Linux baseline gate exited 0.
+  New producer tests failed first at the absent command implementation. Checked
+  GitHub's primary REST release schema for draft/publication, uploaded state,
+  browser download URLs and digests; ADR-024 links the exact source.
+- Added offline scripts/releases with required repository/tag, saved REST record,
+  downloaded artifact directory and output arguments. Require an explicit
+  non-draft state, publication timestamp, expected repository/tag and completed
+  uploads. Classify actual Beacon archive, package and setup filenames; verify
+  regular files, exact byte sizes and standard-library SHA-256 against the
+  published digest. Missing/changed/unproven inputs fail instead of making links.
+- The producer opens inputs through confined os.Root handles, rejects artifact
+  symlinks/path traversal/duplicates, bounds record/output sizes and file reads,
+  and forbids output over its record or inside the artifacts directory. It writes
+  a complete candidate, syncs/closes it, then renames it over the destination.
+  Invalid inputs preserve existing metadata. No input artifact is modified.
+- Publication dates use the record's UTC timestamp. Sorting is deterministic
+  across API ordering. Tests cover sixteen invalid input/file cases, unchanged
+  previous output, no temporary output left, repeated output equality, UTC date
+  boundaries, ambiguous/oversized JSON, output/input separation and a safe
+  separate-volume output on Windows. Focused native race checks passed (1.317s).
+- Browser integration now creates real test files and a release record, runs the
+  Go command, compares its complete output, serves that generated metadata to
+  actual pages and verifies a downloaded fixture against the displayed checksum.
+  The first integration assertion used locale collation rather than byte-order
+  URLs; corrected the expected ordering without loosening content equality.
+  All download failure/schema/platform/share/no-JavaScript checks and both-theme
+  axe/320 px checks pass with the producer output. Fixture cleanup checks its
+  resolved path stays inside the owned temporary area before recursive removal.
+- Full lint initially rejected two error strings beginning with proper nouns.
+  Added lowercase articles, preserving their meaning and every rule. Final full
+  isolated Linux gate exited 0: full lint, all race tests (producer 1.106s), version
+  injection, three zero-CGO targets, optional tray and shipped scan. All suites
+  ran sequentially. No dependency or production landing asset changed in this
+  iteration, so the preceding HTML/layout proof remains applicable.
+- This completes the local producer, not release publication. The existing
+  workflow still leaves drafts and does not update docs/releases.json. It must
+  establish public artifact availability before committing public metadata;
+  offline record validation alone does not prove anonymous download availability.
+  No workflow, Action, source push, tag, release or OS setting changed. Product
+  metadata is still null; all milestones and native timing acceptance stay open.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -864,10 +907,12 @@
 
 ## Next Target
 
-Build and verify a deterministic release-metadata producer from actual artifact
-bytes, then wire the tag-only release workflow to update the file and fail if
-that update is absent. Preserve draft/publication honesty and the existing hold
-on Actions, pushes, tags and releases; test the producer locally with fixtures.
+Wire the tag-only release workflow to collect the published release record and
+actual artifact bytes, run the now-tested metadata producer, commit the file and
+fail if its update is absent. Resolve the existing draft/publication boundary
+and prove anonymous artifact availability before exposing links. Keep the hold
+on Actions, pushes, tags and releases; prepare/test code locally without running
+those external actions or advertising a draft as a public release.
 Remaining CLI workflows need their actual services before the whole CLI
 criterion can be ticked.
 Then finish B0 and B1 acceptance in ladder order. Keep the native timing blocker

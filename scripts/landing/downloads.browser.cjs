@@ -4,6 +4,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const http = require('node:http');
 const path = require('node:path');
+const os = require('node:os');
+const { spawnSync } = require('node:child_process');
 const { chromium } = require(process.env.BEACON_PLAYWRIGHT || require.resolve('@playwright/test', { paths: [path.join(__dirname, '../accessibility')] }));
 const axePath = process.env.BEACON_AXE || require.resolve('axe-core/axe.min.js', { paths: [path.join(__dirname, '../accessibility')] });
 const payload = Buffer.from('test-only release artifact\n');
@@ -16,6 +18,28 @@ let metadata = { body: 'null' };
 let reads = [];
 
 (async () => {
+  const fixtureDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'beacon-release-browser-'));
+  let generated;
+  try {
+    const artifacts = path.join(fixtureDirectory, 'artifacts');
+    await fs.mkdir(artifacts);
+    for (const item of release.assets) await fs.writeFile(path.join(artifacts, path.basename(new URL(item.url).pathname)), payload);
+    const record = path.join(fixtureDirectory, 'release.json');
+    const output = path.join(fixtureDirectory, 'releases.json');
+    await fs.writeFile(record, JSON.stringify({
+      tag_name: 'v' + release.version, draft: false, prerelease: true,
+      published_at: release.date + 'T12:00:00Z', html_url: repository + '/releases/tag/v' + release.version,
+      assets: release.assets.map(item => ({ name: path.basename(new URL(item.url).pathname), state: 'uploaded', size: item.size, digest: 'sha256:' + item.sha256, browser_download_url: item.url })),
+    }));
+    const built = spawnSync('go', ['run', './scripts/releases', '--release', record, '--artifacts', artifacts, '--repository', repository, '--tag', 'v' + release.version, '--output', output], { cwd: path.join(__dirname, '../..'), encoding: 'utf8' });
+    assert.equal(built.status, 0, built.error?.message || built.stderr);
+    generated = JSON.parse(await fs.readFile(output, 'utf8'));
+    assert.deepEqual(generated, { ...release, assets: [...release.assets].sort((a, b) => a.url < b.url ? -1 : a.url > b.url ? 1 : 0) });
+  } finally {
+    const relative = path.relative(await fs.realpath(os.tmpdir()), await fs.realpath(fixtureDirectory));
+    assert.ok(relative && relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative), 'fixture cleanup must stay within the temporary directory');
+    await fs.rm(fixtureDirectory, { recursive: true });
+  }
   const server = http.createServer(async (request, response) => {
     try {
       const pathname = new URL(request.url, 'http://localhost').pathname;
@@ -141,7 +165,7 @@ let reads = [];
       await result.context.close();
       console.log('PASS rejected release metadata: ' + name);
     }
-    metadata = { body: JSON.stringify(release) };
+    metadata = { body: JSON.stringify(generated) };
     for (const tc of [{ platform: 'Win32', label: 'Windows', os: 'windows' }, { platform: 'Linux x86_64', label: 'Linux', os: 'linux' }, { platform: 'MacIntel', label: 'macOS', os: 'darwin' }]) {
       const result = await open(tc);
       const primary = result.page.locator('[data-download-primary]');
