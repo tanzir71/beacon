@@ -84,6 +84,7 @@ function switchArea(focus = false) {
   if (activeArea === 'messages') renderMessages();
   pollDomain();
   renderNetworkPaths();
+  renderContactControls();
 }
 
 window.addEventListener('hashchange', () => {
@@ -118,6 +119,7 @@ async function changeLanguage(next) {
   render();
   renderLocalFacts();
   renderNetworkPaths();
+  renderContactControls();
   renderPeople();
   renderMessages();
   renderLocalHTTPS(lastStatus?.https);
@@ -426,13 +428,14 @@ function actionButton(label, action) {
 
 
 async function postSharing(path, payload) {
-  if (!csrfToken) await loadStatus();
-  if (!csrfToken) throw new Error(text('uiRefreshTheDashboardAndTryAgain'));
+  const status = await loadStatus();
+  const token = status?.csrf_token;
+  if (!token) throw new Error(text('uiRefreshTheDashboardAndTryAgain'));
   const response = await apiFetch(path, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Beacon-CSRF': csrfToken
+      'X-Beacon-CSRF': token
     },
     body: JSON.stringify(payload)
   });
@@ -914,6 +917,32 @@ function renderNetworkPaths() {
   });
 }
 document.addEventListener('visibilitychange', renderNetworkPaths);
+
+let contactsLoading;
+function renderContactControls() {
+  if (activeArea !== 'people' && !window.beaconContacts) return;
+  if (!contactsLoading) contactsLoading = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = new URL('contacts.js', assetBase);
+    script.onload = () => {
+      document.querySelector('#contact-controls-error')?.remove();
+      window.beaconContacts ? resolve() : reject(new Error('unavailable'));
+    };
+    script.onerror = () => { script.remove(); contactsLoading = null; reject(new Error('unavailable')); };
+    document.head.append(script);
+  });
+  contactsLoading.then(() => window.beaconContacts.refresh()).catch(() => {
+    let state = document.querySelector('#contact-controls-error');
+    if (!state) {
+      state = document.createElement('p');
+      state.id = 'contact-controls-error';
+      state.setAttribute('role', 'status');
+      document.querySelector('#area-people').append(state);
+    }
+    state.textContent = text('unavailable');
+  });
+}
+document.addEventListener('visibilitychange', renderContactControls);
 
 // Chat is fetched only after entering Messages; all requests retain apiFetch.
 let chatLoading;

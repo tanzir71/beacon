@@ -16,6 +16,8 @@ The dashboard uses this API, and local tools may use it as an integration surfac
 | `GET`, `HEAD` | `/_beacon/api/network/reach` | No-store reach state, active observation coverage, server observation/expiry times and fresh target/transport outcomes. GET performs no probe; POST is refused. |
 | `GET`, `HEAD` | `/_beacon/api/network/paths` | Active message policy, optional valid saved mode, and separate supported/allowed/running/count facts for LAN and internet paths. No-store; no reach claim. |
 | `GET`, `HEAD` | `/_beacon/api/people` | Public installation identity and fresh authenticated LAN peer facts. An available empty list differs from an unavailable service. Names derived from transport keys are not human verification. |
+| `GET`, `HEAD` | `/_beacon/api/contacts` | Operator-only saved contacts, local petnames, human-comparison state, safety numbers, record expiry and separate current LAN reachability. No-store. |
+| `GET`, `HEAD` | `/_beacon/api/contacts/invite` | Operator-only JSON with a complete signed QR introduction, Unix expiry and base64 PNG. Captures current Beacon listener addresses; performs no dial. No-store. |
 | `GET`, `HEAD` | `/_beacon/api/messages?peer=<public-key>` | Bounded stored conversation, including canonical event ID, body, timestamp, status and evidenced path. Requires operator authorization below. |
 | `GET` | `/_beacon/api/apps` | Visible app index. Add `?include_hidden=1` to include hidden cards. |
 | `GET` | `/_beacon/api/apps/{slug}` | One app with detection details and warnings. |
@@ -72,6 +74,8 @@ request language without translating filenames or ordinary file content.
 |---|---|---|
 | `POST` | `/_beacon/api/sites` | `{"path":"<absolute existing folder>"}`. Operator-only reference registration; does not upload, create or modify site files. Returns 204 after configuration/reconciliation. |
 | `POST` | `/_beacon/api/messages` | `{"recipient":"<64-character public key>","body":"text"}`. Operator-only encrypted queue insertion; returns 202 and the stored queued message. The events service accepts up to 4096 UTF-8 bytes. |
+| `POST` | `/_beacon/api/contacts/accept` | `{"invite":"beacon:invite:v1:…","petname":"optional local name"}`. Operator-only atomic acceptance as an unverified contact; returns 204. |
+| `POST` | `/_beacon/api/contacts/verify` | `{"public_key":"<64-character public key>","safety_number":"<full grouped number>","confirmed":true}`. Operator-only explicit comparison; returns 204 after persistence. |
 | `POST` | `/_beacon/api/apps/{slug}/restart` | `{}` |
 | `POST` | `/_beacon/api/apps/{slug}/settings` | `{"pinned":true}` and/or `{"hidden":true}` |
 | `POST` | `/_beacon/api/rescan` | `{}` |
@@ -157,3 +161,27 @@ monotonic elapsed request time and drops confirmation on expiry or an API outage
 No API read opens a socket to a target, guesses geography from IP, or contacts a
 well-known public host. See ADR-046 for classification, negative evidence and
 scope limits. Internet/lighthouse measurements and the B5 lab remain unfinished.
+
+
+Private contacts remain available when transport policy disables LAN delivery.
+All contacts routes require the same OS-local operator capability and loopback
+boundary as messages; they disclose no names or comparison state to the public
+people endpoint. Accept/verify also require the existing exact-origin and fresh
+CSRF checks. Unknown fields, trailing JSON and bodies over 40 KiB are refused.
+Malformed/expired invites and wrong safety comparisons return 400, capacity
+returns 409, and unavailable/corrupt storage returns 503. An absent owner is 503.
+
+The contacts response is `{"contacts":[...]}`. Each row contains `public_key`,
+`peer_id`, `name`, `verified`, `verified_at`, `expires_at`, `record_expired`,
+`safety_number` and `reachable`. Verification is an identity comparison, not an
+address freshness or connectivity assertion. Records can expire while a saved
+verified person remains in the list. Reachable requires current authenticated
+LAN evidence; imports create no dial. Reaccepting a fresh record for the same key
+preserves prior comparison state. A new public key starts unverified.
+
+
+The UI invocation owns an opaque random CSRF nonce. Publishing changed site/config
+snapshots preserves that nonce so a legitimate read/POST pair cannot race a
+render. Restarting the UI invocation creates a new nonce and rejects the old
+one. Clients should still read current status before mutations; no mutation is
+retried automatically. Exact-origin and operator checks apply independently.

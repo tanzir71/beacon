@@ -81,6 +81,10 @@ func (b *Book) Close() error {
 // times use the smaller canonical event ID, independent of arrival order.
 // Expired entries retain their high-water mark and still occupy their slot.
 func (b *Book) Import(ctx context.Context, wire []byte, now time.Time) (bool, error) {
+	return b.importRecord(ctx, wire, now, nil)
+}
+
+func (b *Book) importRecord(ctx context.Context, wire []byte, now time.Time, petname *string) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
@@ -90,6 +94,12 @@ func (b *Book) Import(ctx context.Context, wire []byte, now time.Time) (bool, er
 	}
 	if err := validAt(candidate.record, now); err != nil {
 		return false, err
+	}
+	if petname != nil && !validPetname(*petname) {
+		return false, ErrContact
+	}
+	if petname != nil && candidate.record.PublicKey == b.id.NostrPublicKey().Hex() {
+		return false, ErrContact
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -102,6 +112,7 @@ func (b *Book) Import(ctx context.Context, wire []byte, now time.Time) (bool, er
 	}
 	defer func() { _ = tx.Rollback() }()
 	var encrypted string
+	recordChanged := true
 	err = tx.QueryRowContext(ctx, "SELECT payload FROM records WHERE public_key=?", candidate.record.PublicKey).Scan(&encrypted)
 	switch {
 	case err == nil:
@@ -110,7 +121,7 @@ func (b *Book) Import(ctx context.Context, wire []byte, now time.Time) (bool, er
 			return false, err
 		}
 		if !newer(candidate, current) {
-			return false, nil
+			recordChanged = false
 		}
 	case errors.Is(err, sql.ErrNoRows):
 		var count int
@@ -123,21 +134,40 @@ func (b *Book) Import(ctx context.Context, wire []byte, now time.Time) (bool, er
 	default:
 		return false, storeError(err)
 	}
-	encrypted, err = b.id.Signer().Encrypt(ctx, rowMarker+string(candidate.wire), b.id.NostrPublicKey())
-	if err != nil {
-		return false, storeError(err)
-	}
-	if len(encrypted) > maxCipher {
-		return false, ErrStore
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO records(public_key,payload) VALUES(?,?)
+	if recordChanged {
+		encrypted, err = b.id.Signer().Encrypt(ctx, rowMarker+string(candidate.wire), b.id.NostrPublicKey())
+		if err != nil {
+			return false, storeError(err)
+		}
+		if len(encrypted) > maxCipher {
+			return false, ErrStore
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO records(public_key,payload) VALUES(?,?)
 		ON CONFLICT(public_key) DO UPDATE SET payload=excluded.payload`, candidate.record.PublicKey, encrypted); err != nil {
-		return false, storeError(err)
+			return false, storeError(err)
+		}
+	}
+	contactChanged := false
+	if petname != nil {
+		details, exists, err := b.loadDetails(ctx, tx, candidate.record.PublicKey)
+		if err != nil {
+			return false, err
+		}
+		if !exists || details.Petname != *petname {
+			details.Petname = *petname
+			if err := b.saveDetails(ctx, tx, details); err != nil {
+				return false, err
+			}
+			contactChanged = true
+		}
+	}
+	if !recordChanged && !contactChanged {
+		return false, nil
 	}
 	if err := tx.Commit(); err != nil {
 		return false, storeError(err)
 	}
-	return true, nil
+	return recordChanged || contactChanged, nil
 }
 
 // Records returns independent canonical signed bytes ordered by public key.
@@ -209,7 +239,8 @@ func (b *Book) initialize(ctx context.Context) error {
 	_, err := b.db.ExecContext(ctx, `PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
 		PRAGMA max_page_count=8192;
 		CREATE TABLE IF NOT EXISTS owner(singleton INTEGER PRIMARY KEY CHECK(singleton=1), proof TEXT NOT NULL);
-		CREATE TABLE IF NOT EXISTS records(public_key TEXT PRIMARY KEY, payload TEXT NOT NULL);`)
+		CREATE TABLE IF NOT EXISTS records(public_key TEXT PRIMARY KEY, payload TEXT NOT NULL);
+		CREATE TABLE IF NOT EXISTS contacts(public_key TEXT PRIMARY KEY, payload TEXT NOT NULL);`)
 	if err != nil {
 		return storeError(err)
 	}
@@ -222,7 +253,7 @@ func (b *Book) initialize(ctx context.Context) error {
 	err = tx.QueryRowContext(ctx, "SELECT proof FROM owner WHERE singleton=1").Scan(&proof)
 	if errors.Is(err, sql.ErrNoRows) {
 		var count int
-		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM records").Scan(&count); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM records)+(SELECT count(*) FROM contacts)").Scan(&count); err != nil {
 			return storeError(err)
 		}
 		if count != 0 {
@@ -246,6 +277,9 @@ func (b *Book) initialize(ctx context.Context) error {
 		return ErrStore
 	}
 	if _, err := b.readAll(ctx, tx); err != nil {
+		return err
+	}
+	if _, err := b.readContacts(ctx, tx); err != nil {
 		return err
 	}
 	return storeError(tx.Commit())

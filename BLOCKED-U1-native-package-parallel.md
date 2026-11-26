@@ -128,3 +128,30 @@ of 7400 at the failure. Contention, transient OS state and child teardown remain
 unseparated possibilities. No cause or repair is claimed, and the failed fixture
 was not retried unchanged to obtain a green result. This adds native evidence;
 it does not close or broaden Linux evidence into Windows acceptance.
+
+
+## Iteration 49 Native Affected-Package Evidence, 2026-11-26
+
+A default-scheduled affected-package race run passed invite, address-book,
+identity, i18n, dashboard, app, links, scripts and demo packages. The command
+package failed TestDeliveryModeChangesReachRealWatcherAndTransport: at its
+unchanged five-second transition deadline the saved/active mode was beacon and
+LAN was allowed but not running (test 18.38s, package 37.579s). The test did not
+capture its service lifecycle at that failure; subsequent failure diagnostics
+now include that snapshot without changing its assertion/deadline.
+
+No root cause is established by this timing. This iteration adds a locally owned
+contact store to Links, but the observed deadline alone cannot separate that
+work from existing native lifecycle/interface contention. An earlier focused
+mode/application run passed, and the actual serve/CLI Network browser later
+passed transport stop/restart and cautious/outage checks. Those are scoped
+proofs and do not close default-scheduled native acceptance. The failed affected
+suite was not retried unchanged to obtain green.
+
+A separate CLI localization fixture failed because it did not supply the newly
+required private contact array. It now supplies that real schema and checks the
+original raw discovery/identity data plus literal contact-name data in Banglish.
+The client also rejects missing/null arrays. Corrected targeted native command
+checks passed (2.684s); this repair does not explain the restart timing failure.
+Native component races passed: addressbook 4.037s, identity 4.597s, invite 1.533s,
+dashboard 3.169s, i18n 3.555s. The existing blocker and every exit condition remain.

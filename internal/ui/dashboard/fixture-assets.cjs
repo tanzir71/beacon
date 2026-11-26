@@ -11,7 +11,9 @@ async function fixtureAsset(name, request) {
   }
   if (name === 'i18n/en.json' || name === 'i18n/bn.json') return Buffer.from(JSON.stringify(data.catalogs[name.slice(5, 7)]));
   if (name === 'i18n/paths/en.json' || name === 'i18n/paths/bn.json') return Buffer.from(JSON.stringify(data.paths[name.slice(11, 13)]));
-  if (['chat.js', 'sites.js', 'network.js'].includes(name)) return fs.readFile(path.join(__dirname, 'modules', name));
+  const contactLocale = /^i18n\/contacts\/(en|bn)\.json$/.exec(name);
+  if (contactLocale) return Buffer.from(JSON.stringify(data.contacts[contactLocale[1]]));
+  if (['chat.js', 'sites.js', 'network.js', 'contacts.js', 'contacts.css'].includes(name)) return fs.readFile(path.join(__dirname, 'modules', name));
   if (name === 'beam.svg') return fs.readFile(path.join(__dirname, '../resources', name));
   if (['anek-latin.woff2', 'jetbrains-mono.woff2', 'OFL-Anek-Latin.txt', 'OFL-JetBrains-Mono.txt'].includes(name)) return fs.readFile(path.join(__dirname, '../resources/fonts', name));
   if (['app.js', 'app.css'].includes(name)) return fs.readFile(path.join(__dirname, 'assets', name));

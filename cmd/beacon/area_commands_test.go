@@ -57,6 +57,10 @@ func TestAreaLiveLists(t *testing.T) {
 			calls := 0
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				calls++
+				if tc.area == "people" && tc.action == "list" && r.URL.Path == "/_beacon/api/contacts" && r.Method == http.MethodGet {
+					_, _ = fmt.Fprint(w, `{"contacts":[{"public_key":"saved","verified":false}]}`)
+					return
+				}
 				if r.Method != http.MethodGet || r.URL.Path != tc.path {
 					t.Errorf("request = %s %s", r.Method, r.URL)
 				}
@@ -81,9 +85,14 @@ func TestAreaLiveLists(t *testing.T) {
 			if tc.action == "identity" {
 				want = want.(map[string]any)["identity"]
 			}
+			wantCalls := 1
+			if tc.area == "people" && tc.action == "list" {
+				want.(map[string]any)["contacts"] = []any{map[string]any{"public_key": "saved", "verified": false}}
+				wantCalls = 2
+			}
 			gotJSON, _ := json.Marshal(got)
 			wantJSON, _ := json.Marshal(want)
-			if !bytes.Equal(gotJSON, wantJSON) || calls != 1 || diagnostic.Len() != 0 {
+			if !bytes.Equal(gotJSON, wantJSON) || calls != wantCalls || diagnostic.Len() != 0 {
 				t.Fatalf("got=%s want=%s calls=%d stderr=%s", gotJSON, wantJSON, calls, &diagnostic)
 			}
 		})

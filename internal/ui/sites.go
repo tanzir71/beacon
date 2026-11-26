@@ -32,11 +32,16 @@ type SiteView struct {
 	indexPath   string
 	preferences *preferences.Store
 	onChange    func()
+	csrf        *dashboard.CSRFToken
 }
 
 // NewSiteView loads UI preferences without scanning or starting any sites.
 func NewSiteView(indexPath string, onChange func()) (*SiteView, error) {
-	view := &SiteView{indexPath: indexPath, onChange: onChange}
+	token, err := dashboard.NewCSRFToken()
+	if err != nil {
+		return nil, err
+	}
+	view := &SiteView{indexPath: indexPath, onChange: onChange, csrf: token}
 	if indexPath != "" {
 		store, err := preferences.Open(filepath.Join(filepath.Dir(indexPath), "dashboard.json"))
 		if err != nil {
@@ -104,6 +109,7 @@ func (view *SiteView) publishLocked(data indexer.Snapshot, options dashboard.Opt
 			return sqlitebrowser.Browse(ctx, path)
 		}
 	}
+	options.CSRFToken = view.csrf
 	handler, err := dashboard.NewWithOptions(entries, options)
 	if err != nil {
 		return err

@@ -1,0 +1,194 @@
+package links
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/skip2/go-qrcode"
+	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/identity"
+	"github.com/tanzir71/beacon/internal/invite"
+	"github.com/tanzir71/beacon/internal/links/addressbook"
+)
+
+var (
+	// ErrContactsUnavailable means the Links contact-store scope is not ready.
+	ErrContactsUnavailable = i18n.Errorf("contacts.errorUnavailable")
+	// ErrContactsBusy means the bounded contact request queue is full.
+	ErrContactsBusy = i18n.Errorf("contacts.errorBusy")
+)
+
+// ContactInfo is an explicitly accepted identity and local comparison evidence.
+// It carries no network-reach or delivery assertion.
+type ContactInfo struct {
+	PublicKey    string
+	PeerID       string
+	Name         string
+	VerifiedAt   int64
+	ExpiresAt    int64
+	SafetyNumber string
+}
+
+// ContactsService owns the durable address book within the Links service's
+// lifecycle. Network policy can stop transport while this local owner stays ready.
+type ContactsService struct {
+	id     *identity.Identity
+	path   string
+	runMu  sync.Mutex
+	mu     sync.Mutex
+	active *contactsScope
+}
+
+type contactsScope struct {
+	ctx      context.Context
+	book     *addressbook.Book
+	slots    chan struct{}
+	requests sync.WaitGroup
+}
+
+// NewContactsService performs no I/O. Run owns the trusted local state path.
+func NewContactsService(id *identity.Identity, path string) *ContactsService {
+	return &ContactsService{id: id, path: path}
+}
+
+// Ready reports whether the store accepts operations, independently of transport.
+func (s *ContactsService) Ready() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.active != nil && s.active.ctx.Err() == nil
+}
+
+// Run opens and verifies the store, then joins all operations before closing it.
+func (s *ContactsService) Run(ctx context.Context) (result error) {
+	if !s.runMu.TryLock() {
+		return i18n.Errorf("contacts.errorAlreadyRunning")
+	}
+	defer s.runMu.Unlock()
+	if ctx.Err() != nil {
+		return nil
+	}
+	book, err := addressbook.Open(ctx, s.path, s.id)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
+		return err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	a := &contactsScope{ctx: ctx, book: book, slots: make(chan struct{}, 16)}
+	s.mu.Lock()
+	s.active = a
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.active = nil
+		cancel()
+		s.mu.Unlock()
+		a.requests.Wait()
+		result = i18n.Join(result, book.Close())
+	}()
+	<-ctx.Done()
+	return nil
+}
+
+func (s *ContactsService) acquire(ctx context.Context) (*addressbook.Book, context.Context, func(), error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a := s.active
+	if a == nil || a.ctx.Err() != nil {
+		return nil, nil, nil, ErrContactsUnavailable
+	}
+	select {
+	case a.slots <- struct{}{}:
+	default:
+		return nil, nil, nil, ErrContactsBusy
+	}
+	a.requests.Add(1)
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(a.ctx, cancel)
+	return a.book, ctx, func() { stop(); cancel(); <-a.slots; a.requests.Done() }, nil
+}
+
+// List returns accepted contacts, with expired addresses kept separate from trust.
+func (s *ContactsService) List(ctx context.Context) ([]ContactInfo, error) {
+	book, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	contacts, err := book.Contacts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]ContactInfo, 0, len(contacts))
+	for _, c := range contacts {
+		number, err := identity.SafetyNumber(s.id.NostrPublicKey().Hex(), c.Record.PublicKey)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, ContactInfo{PublicKey: c.Record.PublicKey, PeerID: c.Record.PeerID, Name: c.Petname, VerifiedAt: c.VerifiedAt, ExpiresAt: c.Record.ExpiresAt, SafetyNumber: number})
+	}
+	return result, nil
+}
+
+// CreateInvite captures current signed listener addresses without dialing them.
+// The caller supplies only this installation's current public listener snapshot.
+func (s *ContactsService) CreateInvite(ctx context.Context, addresses []string) (invite.Invitation, error) {
+	_, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return invite.Invitation{}, err
+	}
+	defer release()
+	if len(addresses) == 0 {
+		return invite.Invitation{}, i18n.Errorf("contacts.errorNoAddresses")
+	}
+	now := time.Now()
+	r := addressbook.Record{PublicKey: s.id.NostrPublicKey().Hex(), PeerID: s.id.PeerID().String(), Addresses: addresses, Roles: []string{}, IssuedAt: now.Unix(), ExpiresAt: now.Add(24 * time.Hour).Unix()}
+	wire, err := addressbook.Sign(ctx, s.id, r, now)
+	if err != nil {
+		return invite.Invitation{}, err
+	}
+	text, err := invite.EncodeQR(wire, now)
+	if err != nil {
+		return invite.Invitation{}, err
+	}
+	png, err := qrcode.Encode(text, qrcode.Medium, 640)
+	if err != nil {
+		return invite.Invitation{}, err
+	}
+	return invite.Invitation{Text: text, ExpiresAt: r.ExpiresAt, PNG: png}, nil
+}
+
+// Accept imports a valid invite as an unverified contact. It performs no dial.
+func (s *ContactsService) Accept(ctx context.Context, text, petname string) error {
+	book, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	now := time.Now()
+	wire, err := invite.DecodeQR(text, now)
+	if err != nil {
+		return err
+	}
+	r, err := addressbook.Verify(wire, now)
+	if err != nil {
+		return err
+	}
+	if r.PublicKey == s.id.NostrPublicKey().Hex() {
+		return invite.ErrOwn
+	}
+	_, err = book.Accept(ctx, wire, petname, now)
+	return err
+}
+
+// Confirm persists an explicit safety-number match for an accepted identity.
+func (s *ContactsService) Confirm(ctx context.Context, public, number string) error {
+	book, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return book.Confirm(ctx, public, number, time.Now())
+}

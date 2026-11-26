@@ -14,8 +14,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/invite"
+	"github.com/tanzir71/beacon/internal/links/addressbook"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/platform/launch"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
@@ -61,7 +64,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		}
 		key, value, inline := strings.Cut(argument, "=")
 		switch key {
-		case "--state", "--config", "--peer", "--to", "--body", "--mode":
+		case "--state", "--config", "--peer", "--to", "--body", "--mode", "--invite", "--name", "--safety-number":
 		default:
 			return fail(2, i18n.Errorf("cli.unknownOptionUseHelp", key))
 		}
@@ -99,7 +102,11 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		allowed["--peer"] = true
 	case "messages send":
 		allowed["--to"], allowed["--body"] = true, true
-	case "sites list", "sites rescan", "people list", "people identity", "network status", "network reach":
+	case "people accept":
+		allowed["--invite"], allowed["--name"] = true, true
+	case "people verify":
+		allowed["--peer"], allowed["--safety-number"] = true, true
+	case "sites list", "sites rescan", "people list", "people identity", "people invite", "network status", "network reach":
 	default:
 		return fail(2, i18n.Errorf("cli.unknownCommandUseHelp", command))
 	}
@@ -121,12 +128,18 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		}
 	}
 	for _, key := range []string{"--peer", "--to"} {
-		if (command == "messages list" && key == "--peer") || (command == "messages send" && key == "--to") {
+		if ((command == "messages list" || command == "people verify") && key == "--peer") || (command == "messages send" && key == "--to") {
 			decoded, err := hex.DecodeString(options[key])
 			if err != nil || len(decoded) != 32 {
 				return fail(2, i18n.Errorf("cli.requiresA64CharacterHexPublicKey", key))
 			}
 		}
+	}
+	if command == "people accept" && (options["--invite"] == "" || len(options["--invite"]) > invite.MaxQRText || len(options["--name"]) > 4*addressbook.MaxPetnameCharacters || utf8.RuneCountInString(options["--name"]) > addressbook.MaxPetnameCharacters) {
+		return fail(2, i18n.Errorf("contacts.acceptUsage"))
+	}
+	if command == "people verify" && (options["--safety-number"] == "" || len(options["--safety-number"]) > 90) {
+		return fail(2, i18n.Errorf("contacts.verifyUsage"))
 	}
 	if command == "messages send" && (strings.TrimSpace(options["--body"]) == "" || len(options["--body"]) > 32<<10) {
 		return fail(2, i18n.Errorf("cli.bodyRequiresNonblankTextOfAtMost32KiB"))
@@ -148,6 +161,16 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			switch command {
+			case "people invite":
+				var raw json.RawMessage
+				err = api.get(ctx, "/_beacon/api/contacts/invite", &raw)
+				result = raw
+			case "people accept":
+				err = api.post(ctx, "/_beacon/api/contacts/accept", map[string]string{"invite": options["--invite"], "petname": options["--name"]})
+				result = map[string]bool{"accepted": true}
+			case "people verify":
+				err = api.post(ctx, "/_beacon/api/contacts/verify", map[string]any{"public_key": options["--peer"], "safety_number": options["--safety-number"], "confirmed": true})
+				result = map[string]any{"public_key": options["--peer"], "verified": true}
 			case "network paths":
 				if mode, changing := options["--mode"]; changing {
 					err = api.post(ctx, "/_beacon/api/network/paths", map[string]string{"mode": mode})
@@ -226,6 +249,25 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 							err = i18n.Errorf("cli.localPublicIdentityUnavailable")
 						}
 						result = snapshot.Identity
+					}
+					if err == nil && action == "list" {
+						var saved struct {
+							Contacts json.RawMessage `json:"contacts"`
+						}
+						err = api.get(ctx, "/_beacon/api/contacts", &saved)
+						if err == nil {
+							var entries []json.RawMessage
+							if json.Unmarshal(saved.Contacts, &entries) != nil || entries == nil {
+								err = i18n.Errorf("contacts.errorUnavailable")
+								break
+							}
+							var combined map[string]json.RawMessage
+							err = json.Unmarshal(raw, &combined)
+							if err == nil {
+								combined["contacts"] = saved.Contacts
+								result = combined
+							}
+						}
 					}
 				}
 			}

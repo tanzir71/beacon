@@ -24,7 +24,8 @@ func main() {
 		Pages    map[string]string            `json:"pages"`
 		Catalogs map[string]map[string]string `json:"catalogs"`
 		Paths    map[string]map[string]string `json:"paths"`
-	}{pages, map[string]map[string]string{"en": i18n.TableFor("en", ""), "bn": i18n.TableFor("bn", "")}, map[string]map[string]string{"en": i18n.TableFor("en", "paths"), "bn": i18n.TableFor("bn", "paths")}}); err != nil {
+		Contacts map[string]map[string]string `json:"contacts"`
+	}{pages, map[string]map[string]string{"en": i18n.TableFor("en", ""), "bn": i18n.TableFor("bn", "")}, map[string]map[string]string{"en": i18n.TableFor("en", "paths"), "bn": i18n.TableFor("bn", "paths")}, map[string]map[string]string{"en": i18n.TableFor("en", "contacts"), "bn": i18n.TableFor("bn", "contacts")}}); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

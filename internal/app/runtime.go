@@ -132,6 +132,8 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		}
 		request.Body = http.MaxBytesReader(response, request.Body, maximumBody)
 		switch {
+		case (request.URL.Path == "/_beacon/api/contacts" || strings.HasPrefix(request.URL.Path, "/_beacon/api/contacts/")) && !runtime.operatorAuthorized(request):
+			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)
 		case request.URL.Path == "/_beacon/relay":
 			if runtime.relay == nil {
 				http.Error(response, i18n.Text(i18n.Select(request), "service.httpRelayUnavailable"), http.StatusServiceUnavailable)

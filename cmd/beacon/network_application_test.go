@@ -98,7 +98,9 @@ func TestDeliveryModeChangesReachRealWatcherAndTransport(t *testing.T) {
 				break
 			}
 			if time.Now().After(deadline) {
-				t.Fatal("saved mode did not reach active transport", paths)
+				var lifecycle json.RawMessage
+				statusErr := api.get(t.Context(), "/_beacon/api/services", &lifecycle)
+				t.Fatal("saved mode did not reach active transport", paths, "lifecycle", string(lifecycle), "status error", statusErr)
 			}
 			time.Sleep(10 * time.Millisecond)
 		}

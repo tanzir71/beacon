@@ -231,3 +231,28 @@ Both nodes run the serve command. The script observes actual discovery/answers,
 departure and policy-stopped monitoring, both languages/themes, 320px and axe;
 no product API data is replaced. Classifier fixtures separately cover all six
 specified states and failed-attempt/expiry rules without making public probes.
+
+
+Private contact storage is owned by the supervised Links lifecycle alongside
+transport, including when policy stops transport. Warm records and explicitly
+accepted contacts are separate; importing a record cannot grant human trust.
+Changes must retain atomic accept/name updates, wrong-key/corruption rejection,
+expiry high-water marks, explicit safety confirmation and public/private API
+separation. See [ADR-048](docs/adr/048-contact-invites-and-human-verification.md).
+
+The actual two-node invite browser proof uses the built command/race-test binary,
+Playwright/axe settings above, and a development-only independent QR reader.
+Install `zxing-cpp==3.2.0` into an isolated Python directory and provide that path
+as `BEACON_QR_READER_PATH`; Pillow must be available to the verification Python.
+These are verification tools and are not dependencies of the shipped binary.
+
+```sh
+BEACON_CONTACTS_COMMAND_BINARY=/tmp/beacon-network BEACON_CONTACTS_BROWSER_TEST_BINARY=/tmp/beacon-network.test BEACON_QR_READER_PATH=/tmp/beacon-qr-reader node internal/ui/dashboard/contacts.live.browser.cjs
+```
+
+Both serve instances, operator credentials, SQLite stores and CLI calls are real.
+The script decodes each original PNG, imports its decoded text, checks independent
+unverified/verified transitions, wrong comparisons, guest refusal, local names,
+policy-disabled storage, drafts/focus, both languages/themes, 320px and axe. It
+opens no external service and changes no installed OS setting. QR reader/camera
+behavior on physical phones remains a separate field proof.

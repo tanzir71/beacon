@@ -18,6 +18,7 @@ import (
 type peerRuntime struct {
 	identity *identity.Identity
 	links    *peerlinks.Service
+	contacts *peerlinks.ContactsService
 	events   *events.Service
 	config   func() config.Config
 	allowLAN bool
@@ -39,6 +40,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		return nil, func() {}, i18n.Errorf("cli.openInstallationIdentity", err)
 	}
 	runtime := &peerRuntime{identity: key, config: configuration, allowLAN: allowLAN}
+	runtime.contacts = peerlinks.NewContactsService(key, filepath.Join(directory, "contacts.db"))
 	runtime.events = events.NewService(events.Options{
 		Identity: key, DatabasePath: filepath.Join(directory, "messages.db"),
 		Deliver: func(ctx context.Context, recipient string, payload []byte) error {
@@ -64,6 +66,10 @@ func (runtime *peerRuntime) peerPathsAllowed() bool {
 }
 
 func (runtime *peerRuntime) runLinks(ctx context.Context) error {
+	return runNetworkWorkers(ctx, runtime.contacts.Run, runtime.runTransport)
+}
+
+func (runtime *peerRuntime) runTransport(ctx context.Context) error {
 	if !runtime.peerPathsAllowed() {
 		<-ctx.Done()
 		return nil

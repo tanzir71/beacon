@@ -271,6 +271,10 @@ func TestCLIRequestsSelectedLanguageWithoutChangingJSONData(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/_beacon/api/contacts" {
+			_, _ = w.Write([]byte(`{"contacts":[{"name":"Saved %s বাংলা <b>","verified":false}]}`))
+			return
+		}
 		_, _ = w.Write([]byte(payload))
 	}))
 	defer server.Close()
@@ -286,6 +290,7 @@ func TestCLIRequestsSelectedLanguageWithoutChangingJSONData(t *testing.T) {
 	if err := json.Unmarshal([]byte(payload), &want); err != nil {
 		t.Fatal(err)
 	}
+	want.(map[string]any)["contacts"] = []any{map[string]any{"name": "Saved %s বাংলা <b>", "verified": false}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("localization changed JSON schema/data: %s", &out)
 	}

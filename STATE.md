@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 48
+**Iterations completed:** 49
 
 ## Milestone Progress
 
@@ -2324,6 +2324,93 @@
   installed OS setting or remote configuration changed. Local main commit only;
   no PR, Actions, push, tag, release or publication.
 
+### 49: Real QR Invites, Private Contacts and Explicit Human Verification
+
+- Read STATE on clean main at 11eeaa4 and completed the fresh full isolated Linux
+  baseline before changes. First tests failed on missing invite/contact/safety
+  APIs. All milestone boxes remain unchanged; this is the QR vertical flow.
+- The supervised Links lifecycle now owns the durable local contact worker
+  alongside transport/monitor. Transport-disabled policy keeps the local store
+  available. Sixteen local request slots are cancelled/joined before store close;
+  no fifth service, listener, dial path or transport/resource-policy change.
+- Warm records and accepted contacts are distinct. Atomic Accept stores the
+  valid signed record and encrypted local petname; Import cannot create human
+  trust. Canonical encrypted metadata binds the public key and comparison time.
+  Names permit 80 Unicode code points/320 bytes, with no controls/outer whitespace.
+  Rejection leaves no partial record/contact. Corrupt/orphan metadata fails
+  closed. Address refresh/reacceptance preserves trust only for the same key.
+- The QR text contains the complete SDK-signed peer record, zlib compressed and
+  strict unpadded base64url encoded. Text is capped at 2200 characters and
+  decompression at 16 KiB plus a sentinel. Trailing data, bad signatures/binding,
+  expansion and expiry are rejected. Current listener snapshots expire after
+  24 hours and carry no names/roles/bucket claim. Missing listeners is explicit.
+- Original-image QR checks exposed inconsistent OpenCV 4.12.0 decoding. Kept the
+  full signed payload, compressed it and increased actual PNG resolution to
+  640px at medium correction. Pinned development-only ZXing-C++ 3.2.0/Pillow
+  decoded original PNGs without resizing and matched UI text before acceptance.
+  No runtime dependency or physical-camera compatibility claim was added.
+- The full standard-library SHA-256 fingerprint of the two sorted raw event keys
+  is displayed as 78 decimal digits in thirteen groups. A separate Python
+  cryptography/hashlib vector pins it. The explicit comparison accepts all digits
+  with optional ASCII spaces; wrong/different keys fail. Confirmation is local,
+  persists once and never propagates another node's verified flag. No cipher,
+  signature, curve or key-derivation implementation was written.
+- Operator-only contacts/invite GET/HEAD and accept/verify POST routes retain
+  loopback, exact-origin, current CSRF, strict JSON/body bounds and no-store.
+  Invalid input is 400, capacity 409, unavailable/corrupt storage 503; a regression
+  first caught store failure misreported as 400. Public discovery has no private
+  names/trust. CLI people invite/accept/verify is real; list combines discovery
+  with a required private contact array. Missing/null data cannot become empty.
+- Lazy People controls show acceptance, comparison, expiry and reach separately.
+  Keyed rows preserve drafts/details/focus through polls/language changes; saved
+  contacts open Messages and queue without a route. Literal markup remains text.
+  Added 43 scoped keys (1365 each locale), demo/fixture assets and ADR-048.
+- The actual two-serve/built-CLI browser passed independent decoding of both PNGs,
+  reciprocal unverified acceptance, wrong-number rejection, independent explicit
+  verification, private guest refusal, persisted state through policy restart,
+  offline queued message with empty path, current CSRF read before POST, drafts/
+  focus, both languages/themes, 320px and axe AA. Final screenshots were inspected.
+  Existing actual Network stop/restart/cautious/outage and complete shell browser
+  regressions passed, including all prior assertions. Missing Go PATH in the
+  first shell launch was a harness setup error; corrected before its execution.
+- The shell exposed missing lazy-asset fixture mappings and a loader failure
+  overwriting public People status. Added the real mappings and a separate
+  private-loader status. The queued-message flow exposed cached CSRF after UI
+  publication; the common mutation helper now reads current status and sends once.
+- The first final full gate caught a separate read/POST CSRF race during render
+  publication plus a 75-byte Banglish initial-load overrun. A deterministic view
+  regression first failed with 403. The UI invocation now owns an opaque random
+  nonce across snapshots; a new invocation rotates it. Wrong-token/origin and
+  other-invocation rejection remain tested. People-only CSS is now lazy; both
+  original embedded/complete-initial 100 KB bounds pass without changing a limit.
+- A native affected run passed components but failed the existing five-second
+  delivery restart transition (18.38s test, 37.579s command package), plus an
+  outdated CLI language fixture. Corrected that fixture without changing raw data
+  assertions; native component races passed (book 4.037s, identity 4.597s, invite
+  1.533s, dashboard 3.169s, i18n 3.555s); targeted CLI passed 2.684s. After the
+  nonce repair targeted view/budget/origin/mode/contact races passed (UI 1.369s,
+  dashboard 1.181s, command 3.406s). Full native lint is zero issues. The failed
+  native timing run was not retried unchanged, no timing cause/repair is claimed,
+  and BLOCKED-U1-native-package-parallel.md records the evidence. Failure
+  diagnostics now include lifecycle facts without changing the deadline/assertion.
+- QR parsing passed a 60-second native fuzz run: 444294 inputs, terminal PASS at
+  61.114s, including a signed seed and bounded decompression. Other B9 parsers/
+  security/soak proofs remain open; the previous peer-record fuzz proof remains.
+- The repaired full isolated gate exited 0: lint zero issues; all races (command
+  18.616s, app 6.222s, i18n 3.919s, server 27.358s, UI 2.341s, dashboard 4.396s;
+  unchanged packages use the normal cache); version injection; all three zero-CGO
+  builds; optional tray; shipped scan. Validated source tree:
+  d81ca4dcc731f9e55366ea8c51c12ce08932a3ea. Only STATE/ADR evidence changed after
+  that gate. No assertion, concurrency, deadline, font or resource bound weakened.
+- All handles were terminal. Inspected baseline/first-final/repaired-final exits
+  0/1/0, all stopped with no OOM, before removing the three owned containers and
+  their internal network. Shared cache/log/archive/browser/decoder artifacts stay.
+  No milestone, feature ID, release metadata, Go dependency, installed OS setting,
+  remote configuration, PR, Actions, push, tag, release or publication changed.
+- SMS/spoken invites, record republication/provenance/backoff, authenticated peer
+  exchange/quotas, seed bundles, USB merge, phone guests and wider paths remain
+  open. The whole CLI and B4/I6/B5/B9 acceptance are not established by this flow.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -2388,6 +2475,9 @@
 - Signed peer records bind both existing key identities; encrypted transactional
   rows retain expiry high-water marks without granting dial/human trust (ADR-047).
 
+- QR acceptance is a private local contact choice; comparison is a separate human
+  step, and UI nonces belong to an invocation rather than a render (ADR-048).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -2410,13 +2500,15 @@ Network paths now exposes and changes the real message policy, with distinct
 saved/active/capability evidence, lazy UI and actual command/browser proof.
 Network reach now has a live LAN evidence API/CLI/card and the full six-state
 reducer; wider observation owners, signed lists and B5 route-loss/NAT/field proof
-remain unavailable. Signed peer-record validation and the durable encrypted-payload
-address-book component now have race/reconciliation/fuzz proof. Next wire its
-lifecycle into Links and build actual invite/accept plus safety-number confirmation
-through People API/CLI/UI; stored records alone grant no dial or human trust.
-Network lighthouse/drill, bundle and invite flows still need real services and
-end-to-end proof before the full CLI criterion can be ticked. Internet multipath
-is not implemented.
+remain unavailable. QR invite/accept, private saved contacts, explicit safety
+comparison and saved-contact queued messaging now run through the real Links
+lifecycle, API, CLI and UI with original-image/browser/race/fuzz evidence.
+Continue the remaining invite/record-routing work: SMS/spoken formats, scheduled
+republication, provenance/budgets/backoff, authenticated peer exchange and signed
+seed bundles. Network lighthouse/drill and bundle flows still need real services
+and end-to-end proof before the whole CLI criterion can be ticked. Internet
+multipath is not implemented. Preserve UI-invocation CSRF ownership, fresh client
+status reads and lazy People assets under the original initial-load bounds.
 Preserve shared TCP/QUIC cleanup ownership and all original resource/traffic limits.
 Access/PIN, startup/launch/update, watcher/port and PHP/stream presentation now have
 scoped native/browser and whole isolated Linux evidence. Preserve upstream SDK/OS
@@ -2452,8 +2544,8 @@ later Windows/macOS/load acceptance remains separate. Home uses
 fresh real LAN evidence within the core UI budget. The labelled demo and honest
 status ledger are ready locally; main /docs deployment and the live-demo URL
 must be verified after the owner permits publication. Remaining CLI flows need
-address-book/invite, network and bundle services before the whole CLI criterion
-can be ticked. Keep shipped IDs empty until the required milestone evidence exists.
+network and bundle services; SMS/spoken invites and record routing remain open
+before the whole CLI criterion can be ticked. Keep shipped IDs empty until the required milestone evidence exists.
 Installer shelves and real signing/install/publication proofs remain release
 gaps. Preserve the hold on Actions, pushes, product tags and releases. Then finish
 B0 and B1 acceptance in ladder order; keep the native timing blocker open until

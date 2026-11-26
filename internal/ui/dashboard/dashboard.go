@@ -3,9 +3,7 @@ package dashboard
 
 import (
 	"context"
-	"crypto/rand"
 	"embed"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -66,6 +64,7 @@ type handler struct {
 	deliveryPaths        pathSnapshot
 	changeDeliveryMode   func(context.Context, string) error
 	networkReach         reachSnapshot
+	contacts             ContactActions
 }
 
 // LocalHTTPSStatus is the live opt-in local TLS and trust state.
@@ -139,6 +138,10 @@ type Options struct {
 	DeliveryPaths      func(context.Context) (DeliveryPaths, error)
 	ChangeDeliveryMode func(context.Context, string) error
 	NetworkReach       reachSnapshot
+	Contacts           ContactActions
+	// CSRFToken is supplied by the owning UI invocation, never by HTTP/config.
+	// Nil/zero creates an independent random token for this standalone handler.
+	CSRFToken *CSRFToken
 }
 
 // New returns the embedded dashboard handler.
@@ -150,9 +153,13 @@ func New(applications []indexer.Entry) (http.Handler, error) {
 func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler, error) {
 	stylesheet, _ := assets.ReadFile("assets/app.css")
 	script, _ := assets.ReadFile("assets/app.js")
-	tokenBytes := make([]byte, 32)
-	if _, err := rand.Read(tokenBytes); err != nil {
-		return nil, i18n.Errorf("service.errorCreateDashboardSecurityToken", err)
+	token := options.CSRFToken
+	if token == nil || token.value == "" {
+		var err error
+		token, err = NewCSRFToken()
+		if err != nil {
+			return nil, err
+		}
 	}
 	title := strings.TrimSpace(options.Title)
 	if title == "" {
@@ -185,7 +192,7 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		apps:                 indexer.CloneEntries(applications),
 		appWarnings:          cloneAppWarnings(options.AppWarnings),
 		started:              time.Now(),
-		csrfToken:            hex.EncodeToString(tokenBytes),
+		csrfToken:            token.value,
 		warnings:             i18n.CloneNotices(options.Warnings),
 		discovery:            options.Discovery,
 		funnel:               options.Funnel,
@@ -210,6 +217,7 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		deliveryPaths:        options.DeliveryPaths,
 		changeDeliveryMode:   options.ChangeDeliveryMode,
 		networkReach:         options.NetworkReach,
+		contacts:             options.Contacts,
 	}, nil
 }
 
@@ -229,6 +237,10 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 
 	if request.URL.Path == "/_beacon/api/network/paths" {
 		dashboard.serveDeliveryPaths(response, request)
+		return
+	}
+	if request.URL.Path == "/_beacon/api/contacts" || strings.HasPrefix(request.URL.Path, "/_beacon/api/contacts/") {
+		dashboard.serveContacts(response, request)
 		return
 	}
 
@@ -306,7 +318,7 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=300")
 		content = dashboard.script
-	case "/_beacon/chat.js", "/_beacon/sites.js", "/_beacon/network.js":
+	case "/_beacon/chat.js", "/_beacon/sites.js", "/_beacon/network.js", "/_beacon/contacts.js":
 		name := "modules/chat.js"
 		if request.URL.Path == "/_beacon/sites.js" {
 			name = "modules/sites.js"
@@ -314,8 +326,24 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		if request.URL.Path == "/_beacon/network.js" {
 			name = "modules/network.js"
 		}
+		if request.URL.Path == "/_beacon/contacts.js" {
+			name = "modules/contacts.js"
+		}
 		content, _ = modules.ReadFile(name)
 		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		response.Header().Set("Cache-Control", "public, max-age=300")
+	case "/_beacon/contacts.css":
+		content, _ = modules.ReadFile("modules/contacts.css")
+		response.Header().Set("Content-Type", "text/css; charset=utf-8")
+		response.Header().Set("Cache-Control", "public, max-age=300")
+	case "/_beacon/i18n/contacts/en.json", "/_beacon/i18n/contacts/bn.json":
+		locale := "en"
+		if request.URL.Path == "/_beacon/i18n/contacts/bn.json" {
+			locale = "bn"
+		}
+		content = i18n.JSONFor(locale, "contacts")
+		response.Header().Set("Content-Type", "application/json; charset=utf-8")
+		response.Header().Set("Content-Language", i18n.Language(locale))
 		response.Header().Set("Cache-Control", "public, max-age=300")
 	case "/_beacon/i18n/paths/en.json", "/_beacon/i18n/paths/bn.json":
 		locale := "en"
