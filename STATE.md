@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 57
+**Iterations completed:** 58
 
 ## Milestone Progress
 
@@ -2990,6 +2990,73 @@
   timing acceptance and the hold on PRs/Actions/pushes/tags/releases/publication
   remain open.
 
+### 58: Signed WSS Introductions and Revocable Source Approval
+
+- Previous turn was progress in 81c10ca. Fresh complete isolated baseline at
+  that commit passed before edits. New tests failed first on absent version-two
+  endpoint fields and source APIs. Extended the existing registry instead of
+  introducing another approval store or cryptographic construction.
+- Manifest version 2 adds signed canonical internet_endpoints and supports
+  entries=[] for endpoint-only lists. Combined computers/endpoints retain the
+  original 32-introduction limit, 32 KiB bundle, eight signers/lists and 30-day
+  lifetime. A legacy explicit-structure signature still verifies, and version-one
+  canonical content omits the new field. Complete SDK proofs, exact digest
+  consent, issuance high-water and encrypted owner-bound approvals are retained.
+- Canonical WSS validation performs no resolver/network I/O; it bounds ASCII
+  URL bytes and refuses credentials/query/fragment forms, unsafe/ambiguous
+  authorities/paths, invalid ports/labels and duplicate canonical aliases. The
+  focused delimiter regression failed on empty # before explicit checks fixed
+  that case and unbracketed IPv6. Lint's character-check style issue was repaired.
+  URL fuzzing passed 71,585 executions in ten seconds with two bounded fuzz
+  workers; whole-gate default scheduling and all original assertions are intact.
+- InternetSeedRoutes exposes only current enabled fully verified introductions.
+  Source authorization rechecks exact sealed URL/wire/proofs/list/digest/expiry
+  and live approval epoch. Mutable URL fields, stale/disabled/expired/re-enabled
+  scopes cannot widen authority. Contexts expire/revoke on list changes/book
+  close/caller cancellation. Contacts exposes the same source-only contract;
+  policy, DNS/address, retry/destination/traffic and connection admission remain
+  mandatory future transport work. No endpoint becomes a libp2p target or contact.
+- The existing private API/CLI sign/co-sign/review/import/disable/export carries
+  both versions through the actual Contacts owner. The lazy bilingual Connection
+  lists card displays inert endpoint text before approval and in saved details,
+  including zero-computer lists, combined counts and all signer evidence.
+  Screenshot review caught computer-only consent; it now explicitly includes
+  message addresses. No new route, trust grant or supported/running Internet
+  claim is introduced. Two new scoped keys give 1462 matching catalog keys;
+  initial core/Home/font budgets and source/connection limits remain unchanged.
+- Affected native races passed first across book 11.818s, Links 108.219s,
+  command 38.255s, dashboard 2.694s and i18n 2.706s. Final book/command/dashboard/
+  i18n races after URL hardening passed 11.374s/21.093s/3.392s/3.574s. Native full
+  lint reports zero issues, including the new fuzz target. Actual CLI/race test
+  fixture binaries were rebuilt after the consent correction.
+- Real SDK/API/CLI/browser checks passed mixed lists and endpoint-only review,
+  complete co-signatures, exact/stale/invalid consent, raw ambiguous JSON refusal,
+  approve/disable/export, private guest refusal, stopped transport, focus/drafts,
+  both languages/themes at 320px and WCAG 2.2 AA. Final rebuilt consent assertion
+  passed; an initial invocation used the wrong fixture environment variable and
+  failed before spawning an app, then the correct documented variable was used.
+  All observed browser requests remained local. Existing full shell passed
+  without weakened legacy assertions. Current Night English and Day Banglish
+  screenshots were inspected; regenerated lazy demo assets are current.
+- Complete isolated Linux gate exited 0 at source tree
+  57890b8119d0c6280ea19533afacaf8bbdec2d6d: format, zero lint issues, all races
+  (command 16.809s, app 3.933s, Events 30.354s, i18n 2.128s, Links 79.878s,
+  book 6.625s, Sites/server 12.701s, dashboard 2.132s), version injection,
+  Windows/Linux/macOS zero-CGO targets, optional tray and shipped scan. Normal
+  unchanged-package cache use remains; only STATE/ADR-057 evidence changed after
+  the validated snapshot. No unchanged whole-suite retry, package scheduling or
+  resource-limit change, timeout increase or weakened assertion obtained green.
+- All native/fuzz/build/browser/gate handles reached terminal results. Inspected
+  exact baseline/final owned containers stopped at exit 0/no OOM, then removed
+  both with their owned internal network. Shared cache/log/archive/binary/browser
+  artifacts remain. The native whole-suite timing blocker stays open.
+- ADR-057 records compatibility, URL/source authority and remaining work. The
+  built-in endpoint list stays empty. S7 qualified infrastructure/default-list
+  approval, owned bounded WSS client, resolver/TLS and durable WAN budget/retry
+  admission, four-connection lifecycle/SDK limits, qualified receipt completion/
+  replay and mailbox retention remain open. No Internet/backend/reach/milestone
+  is promoted; native whole-suite timing acceptance and publication hold remain.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3084,6 +3151,11 @@
   generation/invocation leases and actual sender consumption govern completion
   (ADR-056). Internet completion/replay remains unfinished.
 
+- Version-two seed manifests introduce signed WSS addresses through the existing
+  private approval registry, with unchanged version-one signatures and resource
+  ceilings. Revocable source context is not a dial permit or running Internet
+  capability (ADR-057).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -3102,6 +3174,15 @@
 ## Next Target
 
 Continue U1/B1 application acceptance with the remaining CLI/service integration.
+Signed WSS introductions now round-trip through existing SDK proofs, private
+encrypted approvals, API/CLI and lazy review UI, with source-only revocation
+contexts. The next B2 transport work must consume those exact scopes through a
+policy-enforcing resolver/TLS dialer with durable WAN destination/retry budgets,
+shared connection admission and at most four owned WSS connections. Bound SDK
+readers, keepalive and cancellation/lifecycle; retain zero discovery/crawling,
+empty defaults and no host literals. Saving endpoints cannot enable unsupported
+capability. S7 retention/default approval and qualified receipt completion/replay
+remain required; ordinary forwarding acceptance cannot clear pending returns.
 The B2 recipient receipt boundary now authenticates forwarded arrivals and
 preserves confirmation across late callbacks, replay and restart. Keep controls
 out of chat, bounded references private and receipt return/retry owned by the

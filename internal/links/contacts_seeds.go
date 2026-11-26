@@ -89,6 +89,31 @@ func (s *ContactsService) SeedRoutes(ctx context.Context, now time.Time) ([]addr
 	return book.SeedRoutes(ctx, now)
 }
 
+// InternetSeedRoutes supplies approved endpoint introductions, without enabling
+// a backend or bypassing the transport's policy and traffic admission.
+func (s *ContactsService) InternetSeedRoutes(ctx context.Context, now time.Time) ([]addressbook.InternetSeedRoute, error) {
+	book, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return book.InternetSeedRoutes(ctx, now)
+}
+
+// AuthorizeInternetSeedRoute is source validation only; no connection is opened.
+// Link the returned lease to the caller, not this short operation's context.
+func (s *ContactsService) AuthorizeInternetSeedRoute(ctx context.Context, route addressbook.InternetSeedRoute, now time.Time) (context.Context, context.CancelFunc, error) {
+	book, opCtx, release, err := s.acquire(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer release()
+	if err := opCtx.Err(); err != nil {
+		return nil, nil, err
+	}
+	return book.AuthorizeInternetSeedRoute(ctx, route, now)
+}
+
 // ReserveSeedDial commits its shared retry step before any transport wait.
 func (s *ContactsService) ReserveSeedDial(ctx context.Context, route addressbook.SeedRoute, now time.Time) (*addressbook.DialReservation, error) {
 	book, ctx, release, err := s.acquire(ctx)

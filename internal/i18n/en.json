@@ -1398,12 +1398,12 @@
   "seeds.confirmFirst": "Review the signers and approve this exact lighthouse list before importing.",
   "seeds.errorFile": "Could not read the lighthouse-list file: %w",
   "seeds.cliHelp": "Usage:\n  beacon network seeds list [--state PATH]\n  beacon network seeds review FILE [--state PATH]\n  beacon network seeds import FILE --confirm DIGEST [--state PATH]\n  beacon network seeds enable KEY [--state PATH]\n  beacon network seeds disable KEY [--state PATH]\n  beacon network seeds export KEY [--state PATH]\n  beacon network seeds sign MANIFEST_FILE [--state PATH]\n  beacon network seeds cosign BUNDLE_FILE [--state PATH]\nReview shows every signer. Import requires the exact reviewed digest and your trust in those signers. Signing uses this computer's existing identity and does not import the list. Files are bounded to 32 KiB of JSON. Output is JSON.\n",
-  "seeds.title": "Lighthouse lists",
-  "seeds.explanation": "Choose which signers you trust to introduce computers. Enabling a list lets Beacon try its addresses within your delivery setting. This does not verify a person.",
+  "seeds.title": "Connection lists",
+  "seeds.explanation": "Choose which signers you trust to introduce computers and Internet message addresses. Enabling a list allows only connections your delivery setting permits. This does not verify a person.",
   "seeds.fileLabel": "Choose a signed list file",
   "seeds.inputLabel": "Or paste the signed list text",
   "seeds.reviewButton": "Review signatures",
-  "seeds.confirmLabel": "I trust these signers to introduce the computers in this list.",
+  "seeds.confirmLabel": "I trust these signers to introduce the computers and message addresses in this list.",
   "seeds.importButton": "Import approved list",
   "seeds.approvedTitle": "Your approved lists",
   "seeds.none": "No approved lighthouse lists yet.",
@@ -1458,5 +1458,7 @@
   "delivery.totals": "Confirmed {0}; accepted {1}; failed {2}; unavailable {3}; interrupted {4}.",
   "delivery.recent": "Recent attempts",
   "delivery.attempt": "Attempt {0} · {1} · {2}",
-  "delivery.receipt": "Recipient confirmed arrival · {0} · {1}"
+  "delivery.receipt": "Recipient confirmed arrival · {0} · {1}",
+  "seeds.internetAddresses": "Internet addresses",
+  "seeds.introductions": "Listed computers ({0}) · Internet addresses ({1})"
 }

@@ -333,3 +333,13 @@ consumption retires a return; forwarding acceptance remains pending. The real
 two-app test discards the immediate receipt and proves its return through the
 secure Links adapter. Public Internet completion/replay still needs a qualified
 protocol; see [ADR-056](docs/adr/056-durable-recipient-receipt-returns.md).
+
+Seed manifest version 2 supports signed WSS introductions through the existing
+store/API/CLI/card. Preserve version-one canonical content/signatures, the
+combined 32-introduction limit, strict signed JSON, every proof and exact reviewed
+consent. The endpoint route/context proves only current source approval, never
+transport admission. Source checks perform no DNS or network I/O and revocation
+must cancel leases. The actual seeds browser includes endpoint-only review and
+mixed lists with inert address text; it does not prove an Internet backend. Use
+`BEACON_SEEDS_BROWSER_TEST_BINARY` and `BEACON_SEEDS_COMMAND_BINARY` for the owned
+fixture. See [ADR-057](docs/adr/057-signed-internet-endpoint-introductions.md).

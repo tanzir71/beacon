@@ -222,6 +222,12 @@ Internet client remains unfinished; see
 [ADR-055](docs/adr/055-authenticated-recipient-receipts.md) and
 [ADR-056](docs/adr/056-durable-recipient-receipt-returns.md).
 
+Connection lists can now include signed WSS message addresses as well as
+computer introductions. Review shows every address and signer before exact
+approval. Saved addresses remain inert introductions; the Internet client and
+its policy/budget/completion checks are still required. See
+[ADR-057](docs/adr/057-signed-internet-endpoint-introductions.md).
+
 The intended message encryption has no forward secrecy in this milestone
 ladder. Internet relays see recipient keys, source addresses and ciphertext;
 network providers can see that Beacon runs and the addresses it contacts.

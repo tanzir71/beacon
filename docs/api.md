@@ -266,3 +266,14 @@ an oversized request returns 413, and an unavailable store returns 503. A
 structurally valid but invalid-signature/expired review returns 200 with `valid`
 false and complete signer evidence. Format and persistent authority bounds are
 in ADR-052; API/CLI/lazy-interface ownership is in ADR-053.
+
+Manifest version 2 adds optional `internet_endpoints`: canonical public WSS URL
+strings covered by every proof and the exact review digest. Version 2 may use
+`entries: []` for an endpoint-only list; computer entries plus endpoints retain
+the combined 32-introduction limit. Review and list responses include the same
+optional endpoint array. Version-one content and signatures remain unchanged.
+Signing canonicalizes a private copy; review never repairs signed input. Stored
+endpoint approval is revocable source evidence and adds no connection/backend.
+Internet supported/running remain false until the qualified client exists. No
+new HTTP endpoint, trust grant or public discovery metadata is added. See
+[ADR-057](adr/057-signed-internet-endpoint-introductions.md).
