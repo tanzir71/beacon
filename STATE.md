@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 72
+**Iterations completed:** 73
 
 ## Milestone Progress
 
@@ -3895,6 +3895,42 @@
   incomplete. No dependency, SDK/crypto, schema, default, service count, PR,
   Actions, push, tag, release, publication or remote configuration change.
 
+### 73: Authenticate the Maximum Encrypted Startup Journal Once
+
+- Fresh complete isolated Linux baseline passed at af46f27. A new native race
+  regression with 10,000 encrypted journal rows and 256 sources failed the
+  unchanged five-second readiness helper. Its fixture contains one genuine
+  committed message and synthetic journal IDs with real identity encryption;
+  it does not claim 10,000 actual messages or network deliveries.
+- Startup now authenticates each journal record once and checks associations
+  against a bounded set of message IDs authenticated in that same transaction.
+  This removes duplicate decryption and one SQL probe per consumed row. All
+  source/index/ID/class/timestamp/deferred/retry checks and original global bounds
+  remain. Every envelope/control signature still finishes through the existing
+  four-worker/four-queue verifier before commit and readiness.
+- The native maximum-journal test now logs readiness in 1.9688544s. Corrupting
+  the final inserted journal row prevents readiness, returns ErrStore before
+  its separate five-second context expires and rolls back tentative envelope
+  index backfill. Association cases reject missing canonical messages for
+  consumed originals, retries and deferred receipts, while preserving recovery
+  of unconsumed deferred originals. Scoped native race regressions passed in
+  2.940s; Events lint reports zero issues.
+- Final whole isolated Linux gate passed at source tree
+  6575f9f42d6b7600f70e7c47fe6eb71a6c3389d9: format, lint, default race suite
+  (command 17.744s, Events 94.180s, i18n 3.297s, Links 83.284s, transport
+  537.650s, server 10.770s, dashboard 2.048s), version injection, all three
+  zero-CGO targets, tray and shipped scan. Whole gates stayed sequential with
+  default package concurrency and the original four-CPU/six-GiB fixtures.
+- Both owned containers were inspected stopped at exit 0 without OOM and
+  removed with their empty internal network. All owned regression/lint/gate/
+  cleanup handles terminated; artifacts use beacon-startup73-*. Only STATE
+  and ADR-072 evidence changed after the validated source archive.
+- Genuine maximum-message/envelope startup, wider hostile/maximum-load fairness,
+  pre-upgrade pressure, native host/wire, S7 approval/retention and full B2/I6/I7
+  remain open. The native whole-suite blocker and milestone flags are unchanged.
+  No crypto, SDK, dependency, schema, service, deadline, limit, PR, Actions,
+  push, tag, release, publication or remote configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -4054,6 +4090,10 @@
   checkpoint invalidation and native credit wakes preserve control progress;
   public OK remains distinct from device delivery and retention (ADR-071).
 
+- Startup authenticates each bounded journal record once and checks canonical
+  associations against authenticated message IDs from its own transaction;
+  every signature still finishes before commit/readiness (ADR-072).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -4098,9 +4138,11 @@ progress. Maximum 10,000-entry encrypted catalog enumeration now uses bounded
 authenticated pages with local competing-source/Send and restart/corruption
 proof. Controlled four-source/four-peer traffic now completes eight original/
 receipt/terminal exchanges within shared windows while keeping every source
-connected and retiring all return work. Next qualify maximum-store startup,
-broader hostile/maximum-load fairness, remaining pre-upgrade pressure and native
-wire measurement. Verified byte waits and catalog pages retain two-second
+connected and retiring all return work. Maximum journal startup now authenticates
+10,000 encrypted entries and 256 sources within the existing readiness bound,
+using one genuine message anchor. Next qualify genuine maximum-message/envelope
+startup, broader hostile/maximum-load fairness, remaining pre-upgrade pressure
+and native wire measurement. Verified byte waits and catalog pages retain two-second
 started-body/operation bounds.
 Keep optional direct support/connection facts distinct from S7 retention/default
 approval and qualified mailbox contracts. Windows supplies offline

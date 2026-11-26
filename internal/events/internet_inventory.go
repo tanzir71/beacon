@@ -90,10 +90,18 @@ func (s *Service) inventorySources(ctx context.Context, tx *sql.Tx) (map[string]
 	return sources, rows.Err()
 }
 
-func (s *Service) readInternetSeen(ctx context.Context, id, source, encrypted string) (InternetInventoryItem, error) {
+func (s *Service) readInternetSeenRecord(ctx context.Context, id, source, encrypted string) (internetSeenRecord, error) {
 	var record internetSeenRecord
 	if s.inventoryDecrypt(ctx, encrypted, &record) != nil || record.Marker != internetSeenMarker || record.Source != source || record.ID != id || !canonicalEventID(id) || !canonicalEventID(record.MessageID) || record.CreatedAt < 0 || record.CreatedAt == math.MaxInt64 || record.Class > internetClassMessage || (record.Deferred || record.Retry) && record.Class == 0 || record.Deferred && record.Retry {
-		return InternetInventoryItem{}, ErrStore
+		return internetSeenRecord{}, ErrStore
+	}
+	return record, nil
+}
+
+func (s *Service) readInternetSeen(ctx context.Context, id, source, encrypted string) (InternetInventoryItem, error) {
+	record, err := s.readInternetSeenRecord(ctx, id, source, encrypted)
+	if err != nil {
+		return InternetInventoryItem{}, err
 	}
 	parsed, err := nostr.IDFromHex(id)
 	if err != nil {
@@ -102,7 +110,7 @@ func (s *Service) readInternetSeen(ctx context.Context, id, source, encrypted st
 	return InternetInventoryItem{ID: parsed, CreatedAt: record.CreatedAt, deferred: record.Deferred || record.Retry, unconsumed: record.Deferred, class: record.Class}, nil
 }
 
-func (s *Service) validateInternetInventory(ctx context.Context, tx *sql.Tx) error {
+func (s *Service) validateInternetInventory(ctx context.Context, tx *sql.Tx, messageIDs map[string]struct{}) error {
 	sources, err := s.inventorySources(ctx, tx)
 	if err != nil {
 		return err
@@ -119,16 +127,12 @@ func (s *Service) validateInternetInventory(ctx context.Context, tx *sql.Tx) err
 			return err
 		}
 		count++
-		if _, err := s.readInternetSeen(ctx, id, source, record); err != nil || sources[source] == "" || count > MaxMessages {
+		value, err := s.readInternetSeenRecord(ctx, id, source, record)
+		if err != nil || sources[source] == "" || count > MaxMessages {
 			return ErrStore
 		}
-		var value internetSeenRecord
-		if s.inventoryDecrypt(ctx, record, &value) != nil {
-			return ErrStore
-		}
-		var exists int
 		if !value.Deferred || value.Class != internetClassMessage {
-			if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM messages WHERE id=?", value.MessageID).Scan(&exists); err != nil || exists != 1 {
+			if _, exists := messageIDs[value.MessageID]; !exists {
 				return ErrStore
 			}
 		}

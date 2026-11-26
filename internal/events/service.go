@@ -315,6 +315,9 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	}
 	verifier := newStartupVerifier(ctx)
 	defer verifier.close()
+	// This bounded set contains only message rows authenticated in this exact
+	// startup transaction. Catalog associations need no repeated SQL probes.
+	messageIDs := make(map[string]struct{})
 	rows, err := tx.QueryContext(ctx, "SELECT id,record,wrapped FROM messages LIMIT ?", MaxMessages+1)
 	if err != nil {
 		return err
@@ -333,6 +336,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 			_ = rows.Close()
 			return ErrStore
 		}
+		messageIDs[m.ID] = struct{}{}
 		interrupted := false
 		for index := range m.Paths {
 			if m.Paths[index].Status == "attempting" {
@@ -375,7 +379,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	if err := s.validateControlOutboxWith(ctx, tx, true, verifier.verify); err != nil {
 		return err
 	}
-	if err := s.validateInternetInventory(ctx, tx); err != nil {
+	if err := s.validateInternetInventory(ctx, tx, messageIDs); err != nil {
 		return err
 	}
 	if err := verifier.finish(); err != nil {
