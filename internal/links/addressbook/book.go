@@ -32,13 +32,15 @@ var (
 
 // Book owns a local SQLite file, serializes operations with Close and encrypts
 // signed records to the installation using the SDK's NIP-44 self-encryption.
-// Only contact public keys are plaintext indexes. Callers must Close the book.
-// Opening or importing never grants permission to dial or human verification.
+// Public identity keys and seed-list digests are plaintext indexes. Callers must
+// Close the book. Every dial still needs a current scoped policy authorization;
+// stored curator approvals and subject records never grant human verification.
 type Book struct {
-	mu    sync.Mutex
-	db    *sql.DB
-	id    *identity.Identity
-	limit int
+	mu         sync.Mutex
+	db         *sql.DB
+	id         *identity.Identity
+	limit      int
+	seedEpochs map[string]*seedEpoch
 }
 
 // Open opens a trusted local state path, validates its encrypted identity proof
@@ -71,6 +73,10 @@ func (b *Book) Close() error {
 	if b.db == nil {
 		return nil
 	}
+	for _, epoch := range b.seedEpochs {
+		epoch.cancel()
+	}
+	b.seedEpochs = nil
 	err := b.db.Close()
 	b.db = nil
 	return storeError(err)
@@ -242,7 +248,8 @@ func (b *Book) initialize(ctx context.Context) error {
 		CREATE TABLE IF NOT EXISTS records(public_key TEXT PRIMARY KEY, payload TEXT NOT NULL);
 		CREATE TABLE IF NOT EXISTS contacts(public_key TEXT PRIMARY KEY, payload TEXT NOT NULL);
 		CREATE TABLE IF NOT EXISTS dial_state(public_key TEXT PRIMARY KEY, payload TEXT NOT NULL);
-		CREATE TABLE IF NOT EXISTS local_record(singleton INTEGER PRIMARY KEY CHECK(singleton=1), payload TEXT NOT NULL);`)
+		CREATE TABLE IF NOT EXISTS local_record(singleton INTEGER PRIMARY KEY CHECK(singleton=1), payload TEXT NOT NULL);
+		CREATE TABLE IF NOT EXISTS seed_lists(list_key TEXT PRIMARY KEY, payload TEXT NOT NULL);`)
 	if err != nil {
 		return storeError(err)
 	}
@@ -255,7 +262,7 @@ func (b *Book) initialize(ctx context.Context) error {
 	err = tx.QueryRowContext(ctx, "SELECT proof FROM owner WHERE singleton=1").Scan(&proof)
 	if errors.Is(err, sql.ErrNoRows) {
 		var count int
-		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM records)+(SELECT count(*) FROM contacts)+(SELECT count(*) FROM dial_state)+(SELECT count(*) FROM local_record)").Scan(&count); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM records)+(SELECT count(*) FROM contacts)+(SELECT count(*) FROM dial_state)+(SELECT count(*) FROM local_record)+(SELECT count(*) FROM seed_lists)").Scan(&count); err != nil {
 			return storeError(err)
 		}
 		if count != 0 {

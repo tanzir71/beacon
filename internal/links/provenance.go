@@ -17,6 +17,7 @@ const (
 	dialExplicit     = "explicit-user"
 	dialLANDiscovery = "lan-discovery"
 	dialSignedRecord = "signed-peer-record"
+	dialApprovedSeed = "approved-seed"
 )
 
 // ErrNoIntroduction is returned before transport I/O for missing/stale authority.
@@ -26,9 +27,10 @@ var ErrNoIntroduction = i18n.Errorf("transport.errorDialNeedsIntroduction")
 var ErrDialPolicy = i18n.Errorf("transport.errorDialPolicyDenied")
 
 type dialProvenance struct {
-	Source    string
-	RecordID  string
-	PublicKey string
+	Source      string
+	RecordID    string
+	PublicKey   string
+	SeedListKey string
 }
 
 type provenanceKey struct{}
@@ -44,6 +46,7 @@ type dialAuthorization struct {
 	addresses map[string]struct{}
 	proof     dialProvenance
 	expires   time.Time
+	approval  context.Context
 }
 
 func recordIntroduction(wire []byte, now time.Time) (peer.AddrInfo, dialProvenance, time.Time, error) {
@@ -83,15 +86,40 @@ func (g *lanGater) authorize(ctx context.Context, info peer.AddrInfo, source str
 	}
 	proof := dialProvenance{Source: source}
 	var expires time.Time
-	if source == dialSignedRecord {
-		original, verified, until, err := recordIntroduction(wire, time.Now())
+	var approval context.Context
+	if source == dialSignedRecord || source == dialApprovedSeed {
+		if len(receipts) != 1 || receipts[0] == nil {
+			return nil, ErrNoIntroduction
+		}
+		var original peer.AddrInfo
+		var verified dialProvenance
+		var until time.Time
+		var err error
+		if source == dialSignedRecord {
+			// A curator receipt cannot be relabelled as a subject signature.
+			if receipts[0].SeedContext() != nil {
+				return nil, ErrNoIntroduction
+			}
+			original, verified, until, err = recordIntroduction(wire, time.Now())
+		} else {
+			if len(wire) != 0 {
+				return nil, ErrNoIntroduction
+			}
+			var route addressbook.SeedRoute
+			route, err = receipts[0].SeedAuthority(time.Now())
+			if err == nil {
+				original, err = seedIntroduction(route)
+				verified = dialProvenance{Source: dialApprovedSeed, RecordID: route.Digest, PublicKey: route.Entry.PublicKey, SeedListKey: route.ListKey}
+				until, approval = time.Unix(route.ExpiresAt, 0), receipts[0].SeedContext()
+			}
+		}
 		if err != nil {
 			return nil, err
 		}
 		if original.ID != info.ID {
 			return nil, ErrNoIntroduction
 		}
-		if len(receipts) != 1 || !receipts[0].Matches(verified.PublicKey, verified.RecordID) {
+		if !receipts[0].Matches(verified.PublicKey, verified.RecordID) {
 			return nil, ErrNoIntroduction
 		}
 		permitted := make(map[string]bool, len(original.Addrs))
@@ -114,8 +142,17 @@ func (g *lanGater) authorize(ctx context.Context, info peer.AddrInfo, source str
 		}
 		addresses[addr.String()] = struct{}{}
 	}
-	owned, cancel := context.WithCancel(ctx)
-	lease := &dialAuthorization{ctx: owned, cancel: cancel, addresses: addresses, proof: proof, expires: expires}
+	owned, cancelOwned := context.WithCancel(ctx)
+	stopApproval := func() bool { return true }
+	if approval != nil {
+		if approval.Err() != nil {
+			cancelOwned()
+			return nil, ErrNoIntroduction
+		}
+		stopApproval = context.AfterFunc(approval, cancelOwned)
+	}
+	cancel := func() { stopApproval(); cancelOwned() }
+	lease := &dialAuthorization{ctx: owned, cancel: cancel, addresses: addresses, proof: proof, expires: expires, approval: approval}
 	g.mu.Lock()
 	if g.authorizations == nil {
 		g.authorizations = make(map[peer.ID]*dialAuthorization)
@@ -125,7 +162,7 @@ func (g *lanGater) authorize(ctx context.Context, info peer.AddrInfo, source str
 		cancel()
 		return nil, ErrBusy
 	}
-	if source == dialSignedRecord && !receipts[0].Consume(proof.PublicKey, proof.RecordID) {
+	if (source == dialSignedRecord || source == dialApprovedSeed) && !receipts[0].Consume(proof.PublicKey, proof.RecordID) {
 		g.mu.Unlock()
 		cancel()
 		return nil, ErrNoIntroduction
@@ -149,7 +186,7 @@ func (g *lanGater) authorization(id peer.ID, addr ma.Multiaddr) (*dialAuthorizat
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	lease := g.authorizations[id]
-	if lease != nil && lease.ctx.Err() == nil && (lease.expires.IsZero() || time.Now().Before(lease.expires)) {
+	if lease != nil && lease.ctx.Err() == nil && (lease.approval == nil || lease.approval.Err() == nil) && (lease.expires.IsZero() || time.Now().Before(lease.expires)) {
 		if _, ok := lease.addresses[addr.String()]; ok {
 			return lease, nil
 		}

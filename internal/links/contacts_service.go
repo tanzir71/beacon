@@ -38,12 +38,13 @@ type ContactInfo struct {
 // ContactsService owns the durable address book within the Links service's
 // lifecycle. Network policy can stop transport while this local owner stays ready.
 type ContactsService struct {
-	id      *identity.Identity
-	path    string
-	runMu   sync.Mutex
-	mu      sync.Mutex
-	active  *contactsScope
-	changes chan struct{}
+	id          *identity.Identity
+	path        string
+	runMu       sync.Mutex
+	mu          sync.Mutex
+	active      *contactsScope
+	changes     chan struct{}
+	seedChanges chan struct{}
 }
 
 type contactsScope struct {
@@ -55,7 +56,7 @@ type contactsScope struct {
 
 // NewContactsService performs no I/O. Run owns the trusted local state path.
 func NewContactsService(id *identity.Identity, path string) *ContactsService {
-	return &ContactsService{id: id, path: path, changes: make(chan struct{}, 1)}
+	return &ContactsService{id: id, path: path, changes: make(chan struct{}, 1), seedChanges: make(chan struct{}, 1)}
 }
 
 // Ready reports whether the store accepts operations, independently of transport.
@@ -87,6 +88,7 @@ func (s *ContactsService) Run(ctx context.Context) (result error) {
 	s.active = a
 	s.mu.Unlock()
 	s.routingChanged()
+	s.seedsChanged()
 	defer func() {
 		s.mu.Lock()
 		s.active = nil

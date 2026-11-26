@@ -439,6 +439,7 @@ func (s *Service) Run(ctx context.Context) error {
 	s.scope = r
 	s.mu.Unlock()
 	s.startRecordRouting(r)
+	s.startSeedRouting(r)
 	s.startRecordExchange(r)
 	select {
 	case <-runCtx.Done():
@@ -530,6 +531,8 @@ func (s *Service) introduceWithRecord(ctx context.Context, r *serviceScope, info
 	}
 	if wire != nil {
 		source = dialSignedRecord
+	} else if receipt != nil {
+		source = dialApprovedSeed
 	}
 	var receipts []*addressbook.DialReservation
 	if receipt != nil {

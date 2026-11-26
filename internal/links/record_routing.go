@@ -68,6 +68,9 @@ func (r *recordRouter) tick(ctx context.Context, now time.Time) error {
 			continue
 		}
 		reservation, err := r.source.ReserveDial(ctx, wire, now)
+		if errors.Is(err, addressbook.ErrRetryFull) {
+			continue
+		}
 		if err != nil {
 			return err
 		}

@@ -49,6 +49,7 @@ func RetryDelay(step int) time.Duration {
 
 // Counts counts actual transport calls, separated from candidate filtering.
 type Counts struct {
+	ApprovedSeed        uint64 `json:"approved_seed"`
 	SignedRecord        uint64 `json:"signed_record"`
 	LANDiscovery        uint64 `json:"lan_discovery"`
 	Explicit            uint64 `json:"explicit"`

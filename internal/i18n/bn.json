@@ -1373,6 +1373,7 @@
   "contacts.smsReady": "Ei code ekti SMS-e copy korun. Onno bekti People-e accept kore safety number milaben.",
   "transport.errorDialNeedsIntroduction": "Connection-er jonno meyad thaka signed porichoy ba nirdishto utsho dorkar.",
   "transport.errorRecordRouterPanicked": "Signed record routing-er worker panic koreche: %v",
+  "transport.errorSeedRouterPanicked": "Onumodito talikar jogajog worker panic koreche: %v",
   "paths.dialTitle": "Connection-er cheshta",
   "paths.dialLimits": "LAN-er shima: second-e {0} bar cheshta, {1} connection, {2} stream, {3} request, {4} peer mone rakha ar proti peer-er {5} address. WAN-e connection kora jay na.",
   "paths.dialRetries": "Save kora address-e {0}, {1}, {2}, tarpor {3} second pore abar cheshta hoy; shomoy {4} percent porjonto kom-beshi hote pare. Restart-er poreo ei shomoy thake.",
@@ -1387,5 +1388,10 @@
   "paths.recordUnavailable": "Meyad thaka signed address record ekhon pawa jacche na.",
   "paths.recordExchangeCounts": "Ei transport chalu howar por {0} bar adan-prodan hoyeche, {1} notun ba bodlano signed record rakha hoyeche, ar {2} bar adan-prodan thamano hoyeche. Ete manusher porichoy verify hoy na.",
   "paths.recordExchangeLimits": "Proti {0} second-e: peer-proti shorboccho {1} request, shob miliye {2}. Dui diker protitite record frame-er shima: peer-proti {3} KiB ar {4} record; shob miliye {5} KiB ar {6} record.",
-  "paths.recordExchangeFrame": "Ek frame-e {1} KiB-er moddhe shorboccho {0} record thake. Listener bodlale ar proti {2} ghontay record abar sign hoy. WAN-e adan-prodan ekhon nei."
+  "paths.recordExchangeFrame": "Ek frame-e {1} KiB-er moddhe shorboccho {0} record thake. Listener bodlale ar proti {2} ghontay record abar sign hoy. WAN-e adan-prodan ekhon nei.",
+  "seeds.errorBundle": "Ei lighthouse talikar format, signature ba meyad thik nei.",
+  "seeds.errorApproval": "Import-er age ei talika dekhe jara sign korechen tader bishwas koren kina nishchit korun.",
+  "seeds.errorRollback": "Ei talika onumodito songskoroner cheye purono ba tar shonge mele na.",
+  "seeds.errorFull": "Bondho talika-shoho shorboccho aat-ti lighthouse talika rakha jay.",
+  "seeds.errorRetryFull": "Ei computer-e abar jogajoger cheshtar hisab rakhar jayga shesh."
 }

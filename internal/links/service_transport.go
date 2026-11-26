@@ -71,12 +71,14 @@ func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Mult
 		return nil, err
 	}
 	t.gater.mu.Lock()
-	if lease.proof.Source == dialSignedRecord {
+	if lease.proof.Source == dialSignedRecord || lease.proof.Source == dialApprovedSeed {
 		delete(lease.addresses, addr.String())
 	}
 	switch lease.proof.Source {
 	case dialSignedRecord:
 		t.gater.sourceCounts.SignedRecord++
+	case dialApprovedSeed:
+		t.gater.sourceCounts.ApprovedSeed++
 	case dialExplicit:
 		t.gater.sourceCounts.Explicit++
 	case dialLANDiscovery:

@@ -23,6 +23,7 @@ type dialState struct {
 	LastAttempt int64  `json:"last_attempt"`
 	NextAttempt int64  `json:"next_attempt"`
 	Step        int    `json:"step"`
+	SeedOrigin  bool   `json:"seed_origin,omitempty"`
 }
 
 // DialReservation is a persisted due time and an optional claimed retry receipt.
@@ -30,6 +31,7 @@ type DialReservation struct {
 	state   dialState
 	granted bool
 	used    *atomic.Bool
+	seed    *SeedRoute
 }
 
 // Granted separates a newly claimed attempt from an existing future due time.
@@ -89,22 +91,43 @@ func (b *Book) ReserveDial(ctx context.Context, wire []byte, now time.Time) (*Di
 	if current.event.ID != v.event.ID {
 		return nil, nil
 	}
-	state, err := b.loadDialState(ctx, tx, v.record.PublicKey)
+	reservation, err := b.reserveDialState(ctx, tx, v.record.PublicKey, v.event.ID.Hex(), now, false)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, storeError(err)
+	}
+	return reservation, nil
+}
+
+func (b *Book) reserveDialState(ctx context.Context, tx *sql.Tx, public, recordID string, now time.Time, seed bool) (*DialReservation, error) {
+	if now.UnixMilli() <= 0 || now.UnixMilli() > math.MaxInt64-int64(2*time.Hour/time.Millisecond) {
+		return nil, ErrRecord
+	}
+	state, err := b.loadDialState(ctx, tx, public)
 	if err != nil {
 		return nil, err
 	}
 	if now.UnixMilli() < state.NextAttempt {
 		return &DialReservation{state: state}, nil
 	}
-	state.RecordID = v.event.ID.Hex()
+	if state.LastAttempt == 0 {
+		var count int
+		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM dial_state").Scan(&count); err != nil {
+			return nil, storeError(err)
+		}
+		if count >= maxDialStates {
+			return nil, ErrRetryFull
+		}
+	}
+	state.SeedOrigin = state.SeedOrigin || seed
+	state.RecordID = recordID
 	state.LastAttempt = now.UnixMilli()
 	state.NextAttempt = now.Add(policy.RetryDelay(state.Step)).UnixMilli()
 	state.Step = min(state.Step+1, 3)
 	if err := b.saveDialState(ctx, tx, state); err != nil {
 		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, storeError(err)
 	}
 	return &DialReservation{state: state, granted: true, used: &atomic.Bool{}}, nil
 }
@@ -197,8 +220,12 @@ func (b *Book) saveDialState(ctx context.Context, tx *sql.Tx, state dialState) e
 }
 
 func (b *Book) validateDialStates(ctx context.Context, tx *sql.Tx) error {
+	_, err := b.readSeedLists(ctx, tx)
+	if err != nil {
+		return err
+	}
 	rows, err := tx.QueryContext(ctx, `SELECT d.public_key,d.payload,r.public_key FROM dial_state d
-		LEFT JOIN records r ON r.public_key=d.public_key LIMIT ?`, MaxRecords+1)
+		LEFT JOIN records r ON r.public_key=d.public_key LIMIT ?`, maxDialStates+1)
 	if err != nil {
 		return storeError(err)
 	}
@@ -211,11 +238,16 @@ func (b *Book) validateDialStates(ctx context.Context, tx *sql.Tx) error {
 			return storeError(err)
 		}
 		count++
-		if !bound.Valid || count > MaxRecords {
+		if count > maxDialStates {
 			return ErrStore
 		}
-		if _, err := b.decodeDialState(ctx, public, payload); err != nil {
+		state, err := b.decodeDialState(ctx, public, payload)
+		if err != nil {
 			return err
+		}
+		// Removed seed targets retain authenticated retry history, never authority.
+		if !bound.Valid && !state.SeedOrigin {
+			return ErrStore
 		}
 	}
 	return storeError(rows.Err())

@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 52
+**Iterations completed:** 53
 
 ## Milestone Progress
 
@@ -2631,6 +2631,85 @@
   acceptance are not complete. Local main commit only; no PR, Actions, push,
   product tag, release, publication or remote configuration change.
 
+### 53: Signed Seed Approvals and Owned LAN Bootstrap
+
+- Began at d152492 with a fresh whole isolated Linux baseline, terminal exit 0.
+  Failing tests first required seed-only TCP/QUIC bootstrap and cancellation of
+  a waiting attempt when its list is disabled. This iteration implements the
+  format/store/routing foundation; operator API/CLI/UI import remains next.
+- A lighthouse bundle contains a canonical manifest and one to eight complete
+  SDK Nostr proofs under beacon/seed-bundle/v1. Every proof binds every entry,
+  address, role, name and time. Pure review reports each full signer key and
+  verified flag, independently of expiry/future validity. Import requires all
+  signatures and the exact review digest; a bad last signer buys no partial
+  import. Strict bounded UTF-8 JSON refuses duplicates, unknown/case-alias fields,
+  trailing data, noncanonical sets and excessive nesting before verification.
+- Curator introductions remain separate from subject-signed warm records and
+  human trust. Approval creates no contact, petname, comparison flag, live role,
+  reach or delivery claim. No initial curator/host is hardcoded or trusted.
+  Existing SDK signing/co-signing and NIP-44 self-encryption add no dependency,
+  cipher, identity or service. Six scoped keys bring both catalogs to 1395.
+- Encrypted seed_lists rows retain complete bundle, enabled flag and approval
+  time. Registry identity includes manifest ID and signer set; another signer
+  cannot overwrite a name. Older issuance and changed equal-time content are
+  refused. Disabled/expired lists preserve high-water and full signer evidence
+  across reopen. Export contains signed public bytes only. Local ContactsService
+  wrappers remain available while transport is stopped, with bounded operations
+  and a dedicated coalesced seed-routing wakeup channel.
+- Bounds: 32 KiB signed bundle, 32 entries/list, eight signatures, eight retained
+  lists including disabled/expired, thirty-day lifetime, existing five-minute
+  future tolerance and JSON depth sixteen. The retry ledger has 756 lifetime
+  identities (500 warm + 8 x 32 seeds), refuses new targets at capacity and keeps
+  existing schedules. An authenticated optional seed_origin tombstone permits
+  removed targets to reopen without granting current introduction authority.
+- Owned routing filters current enabled approvals through the unchanged LAN
+  policy and fairly schedules one group per tick. Subject records and seed
+  targets share durable per-key backoff; refresh, disable, remove/readd, restart
+  and source switching cannot reset it. Opaque single-use receipts bind exact
+  bundle/entry/lifetime and actual TCP/QUIC backend provenance approved-seed.
+  String tags, copied receipts and edited route fields cannot widen authority.
+- Updating/disabling an approval or closing its book cancels its epoch. Waiting
+  transport exits before spending credits/backend I/O; bundle expiry also bounds
+  backend contexts. Independent authentic records/connections are separate
+  authority. Public/DNS/circuit claims still cannot enable those paths. Existing
+  connection/stream/request/discovery caps, eight-attempt LAN rate and backend
+  cleanup ownership remain unchanged; no full I6/I7 claim is made.
+- A failing renewal test caught removed seed targets stranding retry history;
+  authenticated bounded tombstones repair reopen without erasing backoff. A
+  later signed extreme-timestamp test caught Go Time subtraction wrapping an
+  int64 far-future issuance into the past. Integer comparison repairs it while
+  retaining signature evidence and the exact fractional five-minute boundary.
+  The first whole final gate passed, but the subsequent timestamp fix required
+  another complete gate on changed source; no unchanged retry obtained green.
+- Native race checks passed Links 79.102s, addressbook 41.955s and i18n 10.982s;
+  the timestamp/signature regression group passed 3.039s. Tests cover exact
+  approval, mixed proofs, corruption, high-water, expiry, list/history capacity,
+  shared retries, removed/readded targets, exact backend source, receipt reuse,
+  cancellation before I/O, live-import wakeup and real seed-only TCP/QUIC Beacon
+  authentication with discovery disabled and no automatic human trust.
+  Corrected-source parser fuzzing passed 71,848 inputs over sixty seconds/four
+  workers (terminal PASS 62.000s). Native lint's two style findings were corrected;
+  the fresh whole Linux lint passed with zero issues.
+- Final whole isolated Linux gate passed at staged source tree
+  cf2d566a3f285c55733e328afcbe5ece51e6572c: format; lint zero issues; all race
+  packages (command 19.645s, i18n 3.762s, Links 97.614s, addressbook 13.338s,
+  discovery 1.240s, server 27.658s, dashboard 4.911s); version injection;
+  Windows/Linux/macOS zero-CGO targets; optional tray; shipped scan. Normal
+  unchanged-package cache use remains. Only STATE/ADR evidence changed afterward;
+  no gate assertion, timeout, scheduling option or network limit was weakened.
+- All native/fuzz/gate handles reached terminal results. Inspected baseline,
+  first-final and corrected-final containers stopped at exit 0/no OOM, then
+  removed those exact containers and their owned internal network. Shared cache,
+  logs, archives and unrelated containers remain. The Windows whole-suite timing
+  blocker is still open; scoped Linux acceptance does not close it.
+- ADR-052 records format/trust/lifetime/storage/authority/bounds. Next: concrete
+  private operator review/import/enable/export/sign controls through real API,
+  CLI and lazy UI with complete signer evidence, explicit reviewed approval,
+  CSRF/privacy/browser/accessibility proof and original initial-load budgets.
+  Spoken invites, distributed initial lists, WAN/B5 and later milestones remain
+  unfinished. No full criterion or landing feature is ticked. Local main commit
+  only: no PR, Actions, push, tag, release, publication or remote config change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -2707,6 +2786,9 @@
 - Self publication retains a durable issue high-water; bounded authenticated
   exchange shares signed events without importing local human trust (ADR-051).
 
+- Curator seed approvals remain distinct from subject records and human trust;
+  exact revocable leases share durable retry history and the LAN policy (ADR-052).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -2728,7 +2810,7 @@ Continue U1/B1 application acceptance with the remaining CLI/service integration
 Network paths now exposes and changes the real message policy, with distinct
 saved/active/capability evidence, lazy UI and actual command/browser proof.
 Network reach now has a live LAN evidence API/CLI/card and the full six-state
-reducer; wider observation owners, signed lists and B5 route-loss/NAT/field proof
+reducer; wider observation owners, seed operator flows and B5 route-loss/NAT/field proof
 remain unavailable. QR invite/accept, private saved contacts, explicit safety
 comparison and saved-contact queued messaging now run through the real Links
 lifecycle, API, CLI and UI with original-image/browser/race/fuzz evidence.
@@ -2740,7 +2822,14 @@ with backend provenance, one-use reservations and persistent jittered backoff;
 Network shows the live limits and sources. Durable self publication now renews
 on listener changes/six hours, and authenticated quota-limited LAN exchange
 learns current third-party records without importing local names or comparison
-flags. Continue the remaining work: signed seed bundles, spoken formats, WAN
+flags. Signed seed format, encrypted approvals and exact revocable LAN routing
+now have native race/fuzz and full isolated Linux proof. Next implement private
+operator seed review/import/enable/export/signing via real API/CLI and lazy UI,
+with every signer shown, explicit exact-digest approval, strict bounded raw JSON,
+CSRF/loopback capability enforcement and browser/CLI/accessibility evidence.
+Keep signing/co-signing on the existing SDK identity and require strict bounded
+unsigned-manifest parsing. Preserve drafts/focus and the original initial Home
+budget; seed metadata stays private even on GET/HEAD. Continue spoken formats, WAN
 exchange/provenance/destination budgets/backoff. Network lighthouse/drill and
 bundle flows still need real services
 and end-to-end proof before the whole CLI criterion can be ticked. Internet
@@ -2781,7 +2870,7 @@ later Windows/macOS/load acceptance remains separate. Home uses
 fresh real LAN evidence within the core UI budget. The labelled demo and honest
 status ledger are ready locally; main /docs deployment and the live-demo URL
 must be verified after the owner permits publication. Remaining CLI flows need
-network and bundle services; spoken invites and record routing remain open
+network and bundle services; spoken invites and WAN record routing remain open
 before the whole CLI criterion can be ticked. Keep shipped IDs empty until the required milestone evidence exists.
 Installer shelves and real signing/install/publication proofs remain release
 gaps. Preserve the hold on Actions, pushes, product tags and releases. Then finish
