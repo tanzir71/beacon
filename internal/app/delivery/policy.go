@@ -1,4 +1,4 @@
-// Package delivery owns the selection of allowed message path families.
+// Package delivery defines shared message limits and allowed path families.
 package delivery
 
 // Policy is independent of path availability or evidence of an arrival.

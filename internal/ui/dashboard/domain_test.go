@@ -122,10 +122,14 @@ func TestSendMessageUsesExistingMutationBoundaryAndStrictBudgets(t *testing.T) {
 		{"trailing object", `{"recipient":"contact","body":"hello"}{}`, token, "http://beacon.test", 400},
 		{"empty recipient", `{"recipient":"","body":"hello"}`, token, "http://beacon.test", 400},
 		{"empty body", `{"recipient":"contact","body":"  "}`, token, "http://beacon.test", 400},
-		{"body budget", `{"recipient":"contact","body":"` + strings.Repeat("x", 32769) + `"}`, token, "http://beacon.test", 413},
-		{"utf8 byte budget", `{"recipient":"contact","body":"` + strings.Repeat("\u20ac", 10923) + `"}`, token, "http://beacon.test", 413},
+		{"body budget", `{"recipient":"contact","body":"` + strings.Repeat("x", 4097) + `"}`, token, "http://beacon.test", 413},
+		{"utf8 byte budget", `{"recipient":"contact","body":"` + strings.Repeat("\u20ac", 1365) + `ab"}`, token, "http://beacon.test", 413},
+		{"four byte budget", `{"recipient":"contact","body":"` + strings.Repeat(`\ud83d\ude00`, 1024) + `a"}`, token, "http://beacon.test", 413},
 		{"request budget", strings.Repeat(" ", 50<<10), token, "http://beacon.test", 413},
-		{"exact body budget", `{"recipient":"contact","body":"` + strings.Repeat("x", 32768) + `"}`, token, "http://beacon.test", 202},
+		{"exact body budget", `{"recipient":"contact","body":"` + strings.Repeat("x", 4096) + `"}`, token, "http://beacon.test", 202},
+		{"exact utf8 byte budget", `{"recipient":"contact","body":"` + strings.Repeat("\u20ac", 1365) + `a"}`, token, "http://beacon.test", 202},
+		{"exact four byte budget", `{"recipient":"contact","body":"` + strings.Repeat(`\ud83d\ude00`, 1024) + `"}`, token, "http://beacon.test", 202},
+		{"escaped body budget", `{"recipient":"contact","body":"` + strings.Repeat(`\u0001`, 4096) + `"}`, token, "http://beacon.test", 202},
 		{"accepted", `{"recipient":"contact","body":"<script>text</script>"}`, token, "http://beacon.test", 202},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -154,7 +158,7 @@ func TestSendMessageUsesExistingMutationBoundaryAndStrictBudgets(t *testing.T) {
 			}
 		})
 	}
-	if calls != 2 {
+	if calls != 5 {
 		t.Fatalf("send callback invoked %d times; invalid requests must not reach domain", calls)
 	}
 }

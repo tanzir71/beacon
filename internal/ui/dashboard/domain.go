@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tanzir71/beacon/internal/app/delivery"
 	"github.com/tanzir71/beacon/internal/i18n"
 )
 
@@ -127,8 +128,8 @@ func (dashboard *handler) serveDomain(response http.ResponseWriter, request *htt
 		if !dashboard.decodeMutation(response, request, &payload) {
 			return
 		}
-		if len(payload.Body) > 32<<10 {
-			http.Error(response, localizedMessage(request, "uiMessageBodyExceeds32KiB"), http.StatusRequestEntityTooLarge)
+		if len(payload.Body) > delivery.MaxBodyBytes {
+			http.Error(response, localizedMessage(request, "uiMessageBodyExceeds4096UTF8Bytes"), http.StatusRequestEntityTooLarge)
 			return
 		}
 		if strings.TrimSpace(payload.Recipient) == "" || len(payload.Recipient) > 256 || strings.TrimSpace(payload.Body) == "" {

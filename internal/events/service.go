@@ -28,7 +28,7 @@ import (
 
 // Resource limits bound message bodies, persistence and public query results.
 const (
-	MaxBodyBytes    = 4096
+	MaxBodyBytes    = delivery.MaxBodyBytes
 	MaxPayloadBytes = 32768
 	MaxMessages     = 10000
 	MaxQueued       = 256

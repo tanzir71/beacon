@@ -157,6 +157,53 @@ func TestAreaMutationsUseRealSecurityBoundary(t *testing.T) {
 	}
 }
 
+func TestAreaMessageUTF8BodyLimitBeforeLocalAPI(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+		code       int
+	}{
+		{"ascii boundary", strings.Repeat("x", 4096), 0},
+		{"three byte boundary", strings.Repeat("€", 1365) + "a", 0},
+		{"four byte boundary", strings.Repeat("😀", 1024), 0},
+		{"escaped boundary", strings.Repeat("\x01", 4096), 0},
+		{"ascii overflow", strings.Repeat("x", 4097), 2},
+		{"three byte overflow", strings.Repeat("€", 1365) + "ab", 2},
+		{"four byte overflow", strings.Repeat("😀", 1024) + "a", 2},
+		{"invalid utf8", string([]byte{0xff}), 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			h, err := dashboard.NewWithOptions(nil, dashboard.Options{SendMessage: func(_ context.Context, recipient, body string) (dashboard.Message, error) {
+				if recipient != areaTestPeer || body != tc.body {
+					t.Error("CLI changed the submitted recipient or UTF-8 body")
+				}
+				return dashboard.Message{ID: "queued-boundary", To: recipient, Body: body, Status: "queued"}, nil
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				h.ServeHTTP(w, r)
+			}))
+			defer server.Close()
+			var out, diagnostic bytes.Buffer
+			code := areaCommand("messages", []string{"send", "--to", areaTestPeer, "--body", tc.body, "--state", areaTestState(t, server)}, &out, &diagnostic)
+			if code != tc.code {
+				t.Fatalf("exit=%d want=%d: %s", code, tc.code, &diagnostic)
+			}
+			if tc.code == 0 {
+				var stored dashboard.Message
+				if err := json.Unmarshal(out.Bytes(), &stored); err != nil || stored.Body != tc.body || stored.Status != "queued" || calls != 2 {
+					t.Fatalf("valid boundary did not round-trip: calls=%d err=%v", calls, err)
+				}
+			} else if calls != 0 || out.Len() != 0 || !strings.Contains(diagnostic.String(), "4096") {
+				t.Fatalf("invalid input reached the API or lost its limit diagnostic: calls=%d stderr=%s", calls, &diagnostic)
+			}
+		})
+	}
+}
+
 func TestAreaSiteReferencesLeaveFolderAndOtherConfigUnchanged(t *testing.T) {
 	t.Parallel()
 	folder := t.TempDir()

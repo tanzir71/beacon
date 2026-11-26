@@ -86,8 +86,8 @@ document.querySelector('#message-compose').addEventListener('submit', async even
   const peer = selectedPeer;
   const body = messageBody.value;
   if (!peer || !body.trim() || sendingMessage) return;
-  if ((new TextEncoder).encode(body).length > 32768) {
-    sendState.textContent = text('messageLimit');
+  if ((new TextEncoder).encode(body).length > messageBody.maxLength) {
+    sendState.textContent = text('uiMessageBodyExceeds4096UTF8Bytes');
     return;
   }
   sendingMessage = true;

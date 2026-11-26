@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/tanzir71/beacon/internal/app/delivery"
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/sites/indexer"
 )
@@ -61,7 +62,8 @@ func renderPage(name, locale, title, theme string) ([]byte, error) {
 	data := struct {
 		Language, Locale, Title, Theme string
 		Catalog                        template.JS
-	}{i18n.Language(locale), i18n.Normalize(locale), title, theme, template.JS(i18n.JSONFor(locale, ""))}
+		MaxMessageBodyBytes            int
+	}{i18n.Language(locale), i18n.Normalize(locale), title, theme, template.JS(i18n.JSONFor(locale, "")), delivery.MaxBodyBytes}
 	if err := page.Execute(&result, data); err != nil {
 		return nil, err
 	}

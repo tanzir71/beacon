@@ -74,7 +74,7 @@ request language without translating filenames or ordinary file content.
 | Method | Path | JSON body |
 |---|---|---|
 | `POST` | `/_beacon/api/sites` | `{"path":"<absolute existing folder>"}`. Operator-only reference registration; does not upload, create or modify site files. Returns 204 after configuration/reconciliation. |
-| `POST` | `/_beacon/api/messages` | `{"recipient":"<64-character public key>","body":"text"}`. Operator-only encrypted queue insertion; returns 202 and the stored queued message. The events service accepts up to 4096 UTF-8 bytes. |
+| `POST` | `/_beacon/api/messages` | `{"recipient":"<64-character public key>","body":"text"}`. Operator-only encrypted queue insertion; returns 202 and the stored queued message. Decoded text is limited to 4096 UTF-8 bytes; an oversized body returns 413 before queue insertion. The separate 40 KiB JSON request limit accommodates escaped valid text. |
 | `POST` | `/_beacon/api/contacts/accept` | `{"invite":"beacon:invite:v1:…","petname":"optional local name"}` or the complete `BS1:…` SMS code in the same field. Operator-only atomic acceptance as an unverified contact; verifies the signature and 24-hour expiry locally, then returns 204. |
 | `POST` | `/_beacon/api/contacts/verify` | `{"public_key":"<64-character public key>","safety_number":"<full grouped number>","confirmed":true}`. Operator-only explicit comparison; returns 204 after persistence. |
 | `POST` | `/_beacon/api/apps/{slug}/restart` | `{}` |

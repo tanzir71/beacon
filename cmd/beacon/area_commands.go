@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/tanzir71/beacon/internal/app/delivery"
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/invite"
 	"github.com/tanzir71/beacon/internal/links/addressbook"
@@ -152,8 +153,8 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 	if format, chosen := options["--format"]; chosen && format != "qr" && format != "sms" {
 		return fail(2, i18n.Errorf("contacts.chooseFormat"))
 	}
-	if command == "messages send" && (strings.TrimSpace(options["--body"]) == "" || len(options["--body"]) > 32<<10) {
-		return fail(2, i18n.Errorf("cli.bodyRequiresNonblankTextOfAtMost32KiB"))
+	if command == "messages send" && (strings.TrimSpace(options["--body"]) == "" || len(options["--body"]) > delivery.MaxBodyBytes || !utf8.ValidString(options["--body"])) {
+		return fail(2, i18n.Errorf("cli.bodyRequiresNonblankUTF8TextOfAtMost4096Bytes"))
 	}
 	var result any
 	var err error

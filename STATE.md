@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 70
+**Iterations completed:** 71
 
 ## Milestone Progress
 
@@ -3797,6 +3797,45 @@
   dependency, SDK/crypto construction, endpoint default, service count, PR,
   Actions, push, tag, release, publication or remote configuration change.
 
+### 71: Align Message Input With the Existing UTF-8 Bound
+
+- Fresh complete isolated baseline passed at a1a35af. Native regressions
+  reproduced API 202 and CLI success for 4097-byte ASCII/three-/four-byte text,
+  despite Events' existing 4096-byte bound. Invalid CLI UTF-8 also silently changed
+  during JSON encoding instead of being refused before a request.
+- One shared delivery constant now supplies Events' existing exported limit,
+  API/CLI checks and the rendered composer ceiling. The lazy chat module counts
+  UTF-8 bytes against that rendered bound; HTML maxlength alone counts UTF-16
+  units. Rejection preserves the draft and gives localized explanatory copy.
+  CLI invalid/oversized text issues no API request; oversized decoded API text
+  returns 413 before invoking its owner. Nonblank requirements and independent
+  40 KiB JSON/32 KiB packet/store/admission ceilings stay intact.
+- API/CLI native race cases cover exact/overflow ASCII, three-/four-byte Unicode,
+  JSON escape expansion, invalid CLI UTF-8 and no callback/request on rejection.
+  Focused packages passed (command 1.605s, dashboard 1.254s, Events 23.549s,
+  i18n 1.184s); scoped native lint reports zero issues. Regenerated app/demo
+  assets/catalogs and API documentation match the corrected input contract.
+- A real two-app browser/API/CLI/Events flow passed in 8.915s: exact 4096-byte
+  ASCII/three-/four-byte messages and a 4096-character HTML-escaped CLI body
+  persist and reach Delivered once at the recipient. Oversized UI drafts issue
+  no POST; direct oversized API requests return 413. Both languages/themes,
+  320px, axe AA, inspected screenshots, lazy chat and fixture shutdown passed.
+- Final complete isolated gate passed at source tree
+  caf17c39247d8bcb93c0122d332a0f59e9ca0062: format, zero lint issues, default race
+  packages (command 22.778s, app 5.825s, bundle 14.210s, Events 122.393s,
+  i18n 2.793s, Links 91.386s, book 14.063s, transport 314.690s, server 18.708s,
+  dashboard 2.837s, scripts/demo 1.329s), version injection, Windows/Linux/macOS
+  zero-CGO builds, tray and shipped scan. Only STATE/ADR evidence changed after
+  that snapshot. Gates stayed sequential with default package scheduling,
+  original four-CPU/six-GiB fixtures, limits, assertions and deadlines.
+- Both exact baseline/final containers exited 0 without OOM, were inspected and
+  removed with their sole internal network. All owned native/build/browser/gate/
+  cleanup runs reached terminal results; artifacts remain under beacon-body71-*.
+  ADR-070 records the boundary and flow evidence. Native whole-suite acceptance,
+  broader CLI/service integration, network fairness and full milestones stay open.
+  No dependency, schema, crypto, endpoint default, service count, PR, Actions,
+  push, tag, release, publication or remote configuration change is included.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3947,6 +3986,10 @@
   store-invocation binding, releasing all SQL/request leases between operations.
   Failed prefixes cannot establish reconciled membership (ADR-069).
 
+- Composer/API/CLI and Events share the existing decoded UTF-8 body bound.
+  JSON/packet framing retain their independent limits; rejected oversized
+  drafts stay intact and cannot start a send request (ADR-070).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -4010,10 +4053,10 @@ restart. Only actual sender consumption retires returns; ordinary public
 publication acceptance is insufficient. Authenticated terminal consumption and
 its durable replay cache and exact source-set recovery are implemented; the
 Internet client still needs sustained pressure/fairness and OS/wire qualification.
-Optional direct capability is implemented; mailbox retention remains unqualified. The
-composer/API/CLI still advertise a 32 KiB body while
-Events accepts 4096 UTF-8 bytes; align that existing boundary in a separate step
-without increasing the event/payload/store limits.
+Optional direct capability is implemented; mailbox retention remains unqualified.
+Composer/API/CLI now share Events' existing 4096-byte UTF-8 body bound, with
+pre-request draft rejection and actual two-app maximum-body delivery proof.
+Independent JSON, encrypted-packet, queue and store limits remain enforced.
 Network paths now exposes and changes the real message policy, with distinct
 saved/active/capability evidence, lazy UI and actual command/browser proof.
 Network reach now has a live LAN evidence API/CLI/card and the full six-state
