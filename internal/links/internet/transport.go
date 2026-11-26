@@ -68,24 +68,26 @@ func (t *Transport) Supported() bool {
 // Close joins socket cleanup; cancelling the source/policy invocation also closes
 // all its sockets. This is not a Nostr client or evidence of message delivery.
 type Client struct {
-	owner       *Transport
-	route       addressbook.InternetSeedRoute
-	endpoint    *url.URL
-	ctx         context.Context
-	cancel      context.CancelFunc
-	http        *http.Client
-	backend     *http.Transport
-	tlsConfig   *tls.Config
-	used        atomic.Bool
-	upgraded    atomic.Bool
-	succeeded   atomic.Bool
-	reservation *addressbook.InternetReservation
-	mu          sync.Mutex
-	conns       map[*guardedConn]struct{}
-	closing     bool
-	operations  sync.WaitGroup
-	trafficGate chan struct{}
-	credit      *policy.TrafficCredit // protected by mu; actual chunks retain their own funding.
+	owner         *Transport
+	route         addressbook.InternetSeedRoute
+	endpoint      *url.URL
+	ctx           context.Context
+	cancel        context.CancelFunc
+	http          *http.Client
+	backend       *http.Transport
+	tlsConfig     *tls.Config
+	used          atomic.Bool
+	upgraded      atomic.Bool
+	succeeded     atomic.Bool
+	reservation   *addressbook.InternetReservation
+	mu            sync.Mutex
+	conns         map[*guardedConn]struct{}
+	closing       bool
+	operations    sync.WaitGroup
+	trafficGate   chan struct{}
+	credit        *policy.TrafficCredit // protected by mu; actual chunks retain their own funding.
+	startupFinish func()                // protected by mu; retained through SDK validation of the upgrade.
+	creditChanged chan struct{}         // protected by mu; wakes native work already waiting for allowance.
 }
 
 // Client validates a live source without dialing. An empty/forged source or
@@ -128,6 +130,18 @@ func (c *Client) HTTP() *http.Client { return c.http }
 // Context is the long source lease, including expiry/revocation/owner shutdown.
 func (c *Client) Context() context.Context { return c.ctx }
 
+// IsCurrent checks validated upgrade, source lease, policy and closing state
+// without I/O. It grants no connection, destination or traffic reservation.
+func (c *Client) IsCurrent(ctx context.Context) bool {
+	if c == nil || ctx == nil || c.ctx == nil || c.owner == nil || c.owner.allowed == nil || !c.succeeded.Load() {
+		return false
+	}
+	c.mu.Lock()
+	closing := c.closing
+	c.mu.Unlock()
+	return !closing && c.check(ctx) == nil
+}
+
 // HandshakeSucceeded is called only AFTER the WSS library validates the complete
 // upgrade, not merely an HTTP 101. It resets the current retry's progression,
 // never its durable due time, and provides no evidence of message delivery.
@@ -151,7 +165,18 @@ func (c *Client) HandshakeSucceeded(ctx context.Context) error {
 		return err
 	}
 	c.succeeded.Store(true)
+	c.finishStartup()
 	return nil
+}
+
+func (c *Client) finishStartup() {
+	c.mu.Lock()
+	finish := c.startupFinish
+	c.startupFinish = nil
+	c.mu.Unlock()
+	if finish != nil {
+		finish()
+	}
 }
 
 // Never expose a network-capable native root pool. Windows uses its mandatory
@@ -208,6 +233,23 @@ func (c *Client) RoundTrip(req *http.Request) (*http.Response, error) {
 	ctx, cancel := context.WithTimeout(req.Context(), time.Duration(policy.Internet().AttemptMillis)*time.Millisecond)
 	stop := context.AfterFunc(c.ctx, cancel)
 	defer func() { stop(); cancel() }()
+	finish, ok := c.owner.traffic.BeginHandshake()
+	if !ok {
+		return nil, ErrAdmission
+	}
+	c.mu.Lock()
+	if c.closing {
+		c.mu.Unlock()
+		finish()
+		return nil, ErrAdmission
+	}
+	c.startupFinish = finish
+	c.mu.Unlock()
+	defer func() {
+		if !c.upgraded.Load() {
+			c.finishStartup()
+		}
+	}()
 	reservation, err := c.owner.sources.ReserveInternetDial(ctx, c.route, time.Now())
 	if err != nil {
 		return nil, err
@@ -253,6 +295,7 @@ func (c *Client) shutdown() error {
 	for _, conn := range owned {
 		result = errors.Join(result, conn.Close())
 	}
+	c.finishStartup()
 	return result
 }
 

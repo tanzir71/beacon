@@ -201,7 +201,7 @@ func TestEventsWSSRecoveryWaitsForBytesBeforeItsResponseDeadlineStarts(t *testin
 	readCtx, stopRead := context.WithTimeout(t.Context(), 500*time.Millisecond)
 	items, err := store.Messages(readCtx, a.NostrPublicKey().Hex())
 	stopRead()
-	if err != nil || len(items) != 0 || !client.Ready() {
+	if err != nil || len(items) != 0 || !client.Ready() || traffic.Snapshot().WaitingExchanges != 1 {
 		t.Fatal("byte admission blocked local message operations", items, err)
 	}
 	release()
@@ -288,7 +288,7 @@ func TestEventsWSSByteAdmissionTimeoutKeepsHealthyStreamForLaterPublication(t *t
 	if err == nil || result.Accepted || result.Acknowledged || publications.Load() != 0 {
 		t.Fatal("unfunded publication reached transport", result, err)
 	}
-	if !client.Ready() || capacity.Snapshot().Internet != 1 {
+	if !client.Ready() || capacity.Snapshot().Internet != 1 || traffic.Snapshot().WaitingExchanges != 0 {
 		t.Fatal("local byte admission timeout closed a healthy source")
 	}
 	release()

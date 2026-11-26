@@ -14,11 +14,13 @@ type trafficSecond struct {
 // The conservative 61-second window includes every byte from the last minute.
 // It is retained across service restarts; it is not a wire-bandwidth measurement.
 type TrafficBudget struct {
-	mu      sync.Mutex
-	seconds [trafficWindowSeconds]trafficSecond
-	latest  int64
-	pending int
-	changed chan struct{}
+	mu       sync.Mutex
+	seconds  [trafficWindowSeconds]trafficSecond
+	latest   int64
+	pending  int
+	changed  chan struct{}
+	requests [internetConnections]*TrafficRequest
+	starting int
 }
 
 // NewTrafficBudget performs no I/O or clock read.
@@ -26,7 +28,7 @@ func NewTrafficBudget() *TrafficBudget { return &TrafficBudget{} }
 
 // TrafficSnapshot counts actual completed socket payload and still-owned I/O or
 // funded exchanges. It is admission evidence, not a wire-bandwidth measurement.
-type TrafficSnapshot struct{ PayloadBytes, PendingBytes, LimitBytes int }
+type TrafficSnapshot struct{ PayloadBytes, PendingBytes, LimitBytes, WaitingExchanges, StartingConnections int }
 
 // Snapshot returns aggregate current-window usage without addresses or names.
 func (b *TrafficBudget) Snapshot() TrafficSnapshot {
@@ -35,7 +37,13 @@ func (b *TrafficBudget) Snapshot() TrafficSnapshot {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return TrafficSnapshot{PayloadBytes: b.advance(time.Now().Unix()), PendingBytes: b.pending, LimitBytes: Internet().SocketBytesMinute}
+	waiting := 0
+	for _, request := range b.requests {
+		if request != nil {
+			waiting++
+		}
+	}
+	return TrafficSnapshot{PayloadBytes: b.advance(time.Now().Unix()), PendingBytes: b.pending, LimitBytes: Internet().SocketBytesMinute, WaitingExchanges: waiting, StartingConnections: b.starting}
 }
 
 // Reserve fails closed rather than queueing unbounded network work. The caller
@@ -55,7 +63,7 @@ func (b *TrafficBudget) reserveAt(size int, now time.Time) (func(int), bool) {
 // with a non-nil changed channel means retry after a refund/completion signal or
 // retryAt, whichever comes first. Pending I/O has no expiry. Invalid requests
 // have no wake channel. The caller owns its wait, deadline and cancellation;
-// this budget allocates no goroutine, timer or per-waiter queue.
+// this raw-I/O observation allocates no goroutine, timer or per-waiter queue.
 func (b *TrafficBudget) ReserveOrWait(size int) (finish func(int), changed <-chan struct{}, retryAt time.Time) {
 	return b.reserve(size, time.Now(), true)
 }
@@ -75,13 +83,15 @@ func (b *TrafficBudget) reserveBytes(size int, now time.Time, observe bool) (boo
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	return b.reserveBytesLocked(size, now, observe)
+}
+
+func (b *TrafficBudget) reserveBytesLocked(size int, now time.Time, observe bool) (bool, <-chan struct{}, time.Time) {
+	limits := Internet()
 	total := b.advance(now.Unix())
 	if total+b.pending+size > limits.SocketBytesMinute {
 		if !observe {
 			return false, nil, time.Time{}
-		}
-		if b.changed == nil {
-			b.changed = make(chan struct{})
 		}
 		var first int64
 		for _, entry := range b.seconds {
@@ -93,7 +103,7 @@ func (b *TrafficBudget) reserveBytes(size int, now time.Time, observe bool) (boo
 		if first != 0 {
 			retryAt = time.Unix(first+limits.TrafficWindowSeconds, 0)
 		}
-		return false, b.changed, retryAt
+		return false, b.observeLocked(), retryAt
 	}
 	b.pending += size
 	return true, nil, time.Time{}
@@ -115,11 +125,22 @@ func (b *TrafficBudget) finishTicket(size int) func(int) {
 			index := b.latest % int64(len(b.seconds))
 			b.seconds[index].second = b.latest
 			b.seconds[index].bytes += size - unused
-			if b.changed != nil {
-				close(b.changed)
-				b.changed = nil
-			}
+			b.notifyLocked()
 		})
+	}
+}
+
+func (b *TrafficBudget) observeLocked() <-chan struct{} {
+	if b.changed == nil {
+		b.changed = make(chan struct{})
+	}
+	return b.changed
+}
+
+func (b *TrafficBudget) notifyLocked() {
+	if b.changed != nil {
+		close(b.changed)
+		b.changed = nil
 	}
 }
 

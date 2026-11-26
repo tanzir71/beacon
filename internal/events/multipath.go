@@ -318,6 +318,7 @@ func startPathOffers(ctx context.Context, paths []DeliveryPath, peer string, pay
 func (s *Service) offerPaths(ctx context.Context, a *invocation, m Message, peer string, payload []byte, attempts int) error {
 	attemptCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
+	attemptCtx = context.WithValue(attemptCtx, internetOriginalOfferKey{}, true)
 	paths, err := s.deliveryPaths(attemptCtx, peer)
 	if err != nil {
 		return err

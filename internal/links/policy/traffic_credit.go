@@ -16,8 +16,19 @@ type TrafficCredit struct {
 
 // ReserveCreditOrWait uses the SAME pending/window allowance as Reserve. A
 // missing credit grants nothing; changed/due describe when admission may change.
+// This observes without joining the queue and cannot barge ahead of its owners.
+// Waiting exchanges use NewCreditRequest to retain their bounded queue position.
 func (b *TrafficBudget) ReserveCreditOrWait(size int) (*TrafficCredit, <-chan struct{}, time.Time) {
-	ok, changed, due := b.reserveBytes(size, time.Now(), true)
+	now := time.Now()
+	if b == nil || size <= 0 || size > Internet().SocketBytesMinute || now.Unix() <= 0 {
+		return nil, nil, time.Time{}
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.requests[0] != nil || b.starting != 0 {
+		return nil, b.observeLocked(), time.Time{}
+	}
+	ok, changed, due := b.reserveBytesLocked(size, now, true)
 	if !ok {
 		return nil, changed, due
 	}

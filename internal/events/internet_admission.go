@@ -2,7 +2,7 @@ package events
 
 import "context"
 
-// A closed generation broadcasts committed capacity changes to every source.
+// A closed generation broadcasts committed capacity/source facts to every source.
 // Channels are replaced, not queued; a busy consumer can observe a generation
 // change after its query without losing an intervening release.
 func (a *invocation) admissionReleased() {

@@ -15,6 +15,7 @@ import (
 	"fiatjaf.com/nostr/nip77/negentropy"
 	"fiatjaf.com/nostr/nip77/negentropy/storage/vector"
 	"github.com/coder/websocket"
+	"github.com/tanzir71/beacon/internal/links/internet"
 )
 
 const internetReconcileBytes = 4096
@@ -103,11 +104,15 @@ func (a *internetSession) historyWrite(ctx context.Context, envelope nostr.Envel
 // Funding waits use the owned query lifetime, with no database/operation lease.
 // The original send and response deadlines begin only once I/O can start.
 func (a *internetSession) historyExchange(ctx context.Context, envelope nostr.Envelope, replyBytes int, receive func(context.Context) error) error {
+	return a.historyExchangeUntilChange(ctx, envelope, replyBytes, nil, receive)
+}
+
+func (a *internetSession) historyExchangeUntilChange(ctx context.Context, envelope nostr.Envelope, replyBytes int, changes <-chan struct{}, receive func(context.Context) error) error {
 	wire, err := envelope.MarshalJSON()
 	if err != nil {
 		return err
 	}
-	return a.transport.WithTrafficAllowance(ctx, len(wire)+replyBytes, true, func(ctx context.Context) error {
+	return a.transport.WithTrafficAllowanceUntilChange(ctx, len(wire)+replyBytes, true, changes, func(ctx context.Context) error {
 		if err := a.historyWriteWire(ctx, wire); err != nil {
 			return err
 		}
@@ -329,7 +334,7 @@ func (c *InternetClient) fetchInternetHistory(ctx context.Context, a *internetSe
 	a.fetchID, a.fetchEvent = id, eventID
 	a.mu.Unlock()
 	filter.IDs, filter.Limit = []nostr.ID{eventID}, 1
-	return a.historyExchange(ctx, &nostr.ReqEnvelope{SubscriptionID: id, Filters: []nostr.Filter{filter}}, MaxPayloadBytes+1024, func(ctx context.Context) error {
+	receive := func(ctx context.Context) error {
 		received := false
 		var postponed error
 		for {
@@ -363,7 +368,32 @@ func (c *InternetClient) fetchInternetHistory(ctx context.Context, a *internetSe
 			postponed = err
 			received = true
 		}
-	})
+	}
+	for {
+		op, cancel := internetOperation(ctx)
+		changes, err := c.options.History.recoveryChanges(op, a.historyStore)
+		if err != nil {
+			cancel()
+			return err
+		}
+		known, err := c.options.History.internetCheckpointConsumed(op, a.endpoint, eventID, a.historyStore)
+		cancel()
+		if err != nil {
+			return err
+		}
+		if known {
+			return nil
+		}
+		err = a.historyExchangeUntilChange(ctx, &nostr.ReqEnvelope{SubscriptionID: id, Filters: []nostr.Filter{filter}}, MaxPayloadBytes+1024, changes, receive)
+		if errors.Is(err, internet.ErrAdmission) && ctx.Err() == nil && a.ctx.Err() == nil {
+			select {
+			case <-changes:
+				continue
+			default:
+			}
+		}
+		return err
+	}
 }
 
 func (c *InternetClient) retryInternetDeferred(ctx context.Context, a *internetSession, pending map[nostr.ID]uint8, filter nostr.Filter) error {

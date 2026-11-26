@@ -82,6 +82,10 @@ func (c *guardedConn) socketAllowance(size int, deadline *streamingDeadline) (fu
 		if !at.IsZero() && !time.Now().Before(at) {
 			return nil, os.ErrDeadlineExceeded
 		}
+		credit, creditChanged := c.client.trafficCreditSnapshot()
+		if finish, funded := credit.Take(size); funded {
+			return finish, nil
+		}
 		finish, budgetChanged, retryAt := c.client.owner.traffic.ReserveOrWait(size)
 		if finish != nil {
 			return finish, nil
@@ -101,6 +105,7 @@ func (c *guardedConn) socketAllowance(size int, deadline *streamingDeadline) (fu
 		select {
 		case <-c.ctx.Done():
 		case <-budgetChanged:
+		case <-creditChanged:
 		case <-deadlineChanged:
 		case <-wake:
 		}

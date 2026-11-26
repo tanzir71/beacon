@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 71
+**Iterations completed:** 72
 
 ## Milestone Progress
 
@@ -3836,6 +3836,65 @@
   No dependency, schema, crypto, endpoint default, service count, PR, Actions,
   push, tag, release, publication or remote configuration change is included.
 
+### 72: Progress Under Four-Source Byte Pressure
+
+- Fresh complete isolated baseline passed at e9ed711. Four-source pressure
+  exposed early recovery starving handshakes, unordered funding and then strict
+  ordering blocking affordable small work, repeated acknowledged originals
+  exhausting receiver allowance, stale recovery fetches after live arrivals,
+  missing commit wakes and native reads unable to adopt subsequently installed
+  credit. Each targeted change has a failing regression; no timer, original
+  ceiling, fixture assertion or package concurrency was weakened to obtain green.
+- Funded requests now own a bounded four-slot queue. Oldest affordable work keeps
+  priority; an unaffordable head permits at most three smaller exchanges before
+  further funded bypasses stop. Cancelled requests release only queue positions.
+  Pending guarded handshakes pause new funding until validated upgrade or cleanup;
+  native sockets still use their original authority, counters and byte budget.
+- Only automatic original offers may reuse a matching exact-source positive OK
+  for one traffic window within this Run. Hits do not extend it; at most 256
+  metadata entries are retained. Source/policy/closing state is checked on every
+  hit. Queued status and other delivery lanes keep their existing behavior;
+  explicit publications and receipt/terminal replays always send afresh.
+- Exact authenticated source checkpoints now avoid obsolete fetches after live
+  commits. Deferred/pending controls cannot be skipped, ciphertext is verified
+  and replacement Runs are rejected. Internet commits broadcast progress only
+  after success. A local change can abandon unstarted funding; started frames
+  retain their existing contexts. No SQL/request lease spans network admission.
+- Already-waiting native socket work observes new exchange credit and transfers
+  its existing funding instead of deadlocking on the exhausted raw allowance.
+  Independent native-pipe and committed-checkpoint regressions reproduced both
+  missing wakes. Focused packages pass (Events 4.208s, transport 2.147s); queue
+  accounting passes in 1.100s. Existing timeout, source/SDK, policy/revocation/
+  retry and pending-publisher regressions pass in 17.597s. Native lint is clean.
+- A real five-store test recovers eight genuine messages from four sending peers
+  through four approved guarded TLS/WSS sources. Original, device receipt and
+  terminal consumption work finishes in 185.262s after receiver startup (native
+  test 192.580s/package 193.878s), inside the unchanged readiness and three-window
+  owner bounds. All four sources stay connected. Every sampled completed-plus-
+  pending total stays within 59,000, queue/startup counts within four and physical
+  caps within 32/four per installation. All eight messages retain one Internet
+  device receipt, source checkpoints are complete, chat is deduplicated and all
+  ordinary returns retire. Stop leaves zero funding, waiters, startup slots and
+  sockets. Peak funding waiters reached four; no private traffic clock/rate override.
+- Final complete isolated gate passed at source tree
+  7764b771f772d760e375449b0d46936fb482d5aa: format, zero lint issues, default race
+  packages (command 27.727s, app 5.965s, Events 116.429s, i18n 3.734s,
+  Links 95.136s, book 18.118s, transport 505.819s, policy 1.100s, server 23.203s,
+  dashboard 2.195s, demo 1.352s), version injection, Windows/Linux/macOS zero-CGO
+  builds, tray and shipped scan. Only STATE/ADR evidence changed afterward.
+  Whole gates stayed sequential with default scheduling and four-CPU/six-GiB
+  fixtures. Native whole-suite timing acceptance remains separately blocked.
+- Docker stopped before the first final fixture could start. It was restored;
+  the earlier successful baseline container was already absent and could not be
+  reinspected. The corrected final container exited 0 without OOM, was inspected
+  and removed with its sole internal network. All owned native/gate/cleanup runs
+  reached terminal results; artifacts use beacon-fair72-*. Temporary tracing was
+  removed. ADR-071 records the decisions and proof limits. Maximum-store startup,
+  hostile/maximum-load fairness, remaining pre-upgrade pressure, native host/wire,
+  S7 approval/retention and full B2/I6/I7 remain open. All milestone flags remain
+  incomplete. No dependency, SDK/crypto, schema, default, service count, PR,
+  Actions, push, tag, release, publication or remote configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3990,6 +4049,11 @@
   JSON/packet framing retain their independent limits; rejected oversized
   drafts stay intact and cannot start a send request (ADR-070).
 
+- Shared funding protects pending handshakes and bounded oldest-first progress
+  with limited small-work bypasses. Same-Run original acceptance pacing, exact
+  checkpoint invalidation and native credit wakes preserve control progress;
+  public OK remains distinct from device delivery and retention (ADR-071).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -4032,9 +4096,12 @@ facts stay unknown. Request/reply funding now preserves healthy streams while
 waiting for local byte allowance, with actual multi-window data/receipt/terminal
 progress. Maximum 10,000-entry encrypted catalog enumeration now uses bounded
 authenticated pages with local competing-source/Send and restart/corruption
-proof. Next qualify sustained competing-peer/four-source wire fairness,
-maximum-store startup costs and pre-upgrade pressure. Verified byte waits and
-catalog pages do not remove two-second started-body/operation bounds.
+proof. Controlled four-source/four-peer traffic now completes eight original/
+receipt/terminal exchanges within shared windows while keeping every source
+connected and retiring all return work. Next qualify maximum-store startup,
+broader hostile/maximum-load fairness, remaining pre-upgrade pressure and native
+wire measurement. Verified byte waits and catalog pages retain two-second
+started-body/operation bounds.
 Keep optional direct support/connection facts distinct from S7 retention/default
 approval and qualified mailbox contracts. Windows supplies offline
 native verification/configured DNS; Linux retains bounded numeric local resolver

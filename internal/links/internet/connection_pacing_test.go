@@ -7,11 +7,58 @@ import (
 	"io"
 	"net"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/tanzir71/beacon/internal/links/policy"
 )
+
+func TestStreamingReadAlreadyWaitingForBytesCanUseNewExchangeCredit(t *testing.T) {
+	conn, remote, cancel, release := streamingPipe(t)
+	release(policy.Internet().SocketBytesMinute)
+	credit, _, _ := conn.client.owner.traffic.ReserveCreditOrWait(policy.Internet().SocketBytesMinute)
+	if credit == nil {
+		t.Fatal("credit fixture refused")
+	}
+	defer credit.Close()
+	done := make(chan error, 2)
+	var workers sync.WaitGroup
+	workers.Go(func() { _, err := conn.Read(make([]byte, 1024)); done <- err })
+	workers.Go(func() { _, err := remote.Write([]byte{'x'}); done <- err })
+	t.Cleanup(func() { cancel(); _ = conn.Close(); _ = remote.Close(); workers.Wait() })
+	until := time.Now().Add(time.Second)
+	for {
+		conn.readDeadline.mu.Lock()
+		waiting := conn.readDeadline.changed != nil
+		conn.readDeadline.mu.Unlock()
+		if waiting {
+			break
+		}
+		if time.Now().After(until) {
+			t.Fatal("socket did not enter admission wait")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	conn.client.mu.Lock()
+	conn.client.credit = credit
+	conn.client.mu.Unlock()
+	// A deadline update wakes the existing wait without returning any budget.
+	// It must now use its already-funded exchange instead of waiting for refill.
+	if err := conn.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatal("funded reply still waited on the exhausted raw budget", err)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("funded socket work did not complete")
+		}
+	}
+}
 
 func streamingPipe(t *testing.T) (*guardedConn, net.Conn, context.CancelFunc, func(int)) {
 	t.Helper()

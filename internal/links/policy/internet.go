@@ -5,7 +5,10 @@ import (
 	"time"
 )
 
-const trafficWindowSeconds = 61
+const (
+	trafficWindowSeconds = 61
+	internetConnections  = 4
+)
 
 // InternetLimits defines admission limits; it does not install a WAN transport.
 type InternetLimits struct {
@@ -55,7 +58,7 @@ type InternetLimits struct {
 // Internet returns a copy of the fixed admission policy, not caller-editable state.
 func Internet() InternetLimits {
 	return InternetLimits{
-		OrdinaryConnections: MaxConnections, InternetConnections: 4,
+		OrdinaryConnections: MaxConnections, InternetConnections: internetConnections,
 		DestinationsHour: 20, DestinationsAfterReach: 60, DestinationsDay: 200,
 		HourSeconds: 3600, DaySeconds: 86400,
 		AttemptMillis: 10000, ClockSlackMillis: 1000, RetryTargets: 256,

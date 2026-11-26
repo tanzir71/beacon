@@ -520,10 +520,16 @@ func (s *Service) receiveEventFromSource(ctx context.Context, sender *nostr.PubK
 	}
 	if isReceiptCompletion(rumor) {
 		err := s.receiveReceiptCompletion(ctx, a, rumor, s.internetCheckpoint(ctx, endpoint, wrap, rumor))
+		if err == nil && endpoint != "" {
+			a.admissionReleased()
+		}
 		return false, nil, s.deferInternet(ctx, a, endpoint, wrap, rumor, err)
 	}
 	if isReceipt(rumor) {
 		reply, err := s.receiveReceipt(ctx, a, rumor, wrap.ID.Hex(), arrival, s.internetCheckpoint(ctx, endpoint, wrap, rumor))
+		if err == nil && endpoint != "" {
+			a.admissionReleased()
+		}
 		if err == nil && arrival != "" {
 			select {
 			case a.wake <- struct{}{}:
@@ -553,6 +559,9 @@ func (s *Service) receiveEventFromSource(ctx context.Context, sender *nostr.PubK
 		}
 	}
 	inserted, receipt, err := s.insertAtomic(ctx, a.db, m, rumor.PubKey.Hex(), payload, false, afterWrite)
+	if err == nil && endpoint != "" {
+		a.admissionReleased()
+	}
 	if err == nil && arrival != "" {
 		select {
 		case a.wake <- struct{}{}:

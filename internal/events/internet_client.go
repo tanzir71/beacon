@@ -59,33 +59,34 @@ type internetPending struct {
 	answer chan bool
 }
 type internetSession struct {
-	ctx              context.Context
-	cancel           context.CancelCauseFunc
-	conn             *websocket.Conn
-	incoming         chan internetIncoming
-	done             chan struct{}
-	requests         sync.WaitGroup
-	publish          chan struct{}
-	ready            atomic.Bool
-	authSeen         atomic.Bool
-	mu               sync.Mutex
-	pending          map[*internetPending]struct{}
-	endpoint         string
-	incomingBudget   chan struct{}
-	historyIncoming  chan internetIncoming
-	historyGate      chan struct{}
-	historyTrigger   chan struct{}
-	historyWorkers   sync.WaitGroup
-	historyAvailable atomic.Bool
-	reconciled       atomic.Bool
-	historySequence  int64
-	historyID        string
-	fetchID          string
-	fetchEvent       nostr.ID
-	hasDeferred      atomic.Bool
-	deferredEpoch    uint64 // protected by mu; live deferral invalidates an older snapshot.
-	historyStore     *invocation
-	transport        *internet.Client
+	ctx               context.Context
+	cancel            context.CancelCauseFunc
+	conn              *websocket.Conn
+	incoming          chan internetIncoming
+	done              chan struct{}
+	requests          sync.WaitGroup
+	publish           chan struct{}
+	ready             atomic.Bool
+	authSeen          atomic.Bool
+	mu                sync.Mutex
+	pending           map[*internetPending]struct{}
+	endpoint          string
+	incomingBudget    chan struct{}
+	historyIncoming   chan internetIncoming
+	historyGate       chan struct{}
+	historyTrigger    chan struct{}
+	historyWorkers    sync.WaitGroup
+	historyAvailable  atomic.Bool
+	reconciled        atomic.Bool
+	historySequence   int64
+	historyID         string
+	fetchID           string
+	fetchEvent        nostr.ID
+	hasDeferred       atomic.Bool
+	deferredEpoch     uint64 // protected by mu; live deferral invalidates an older snapshot.
+	historyStore      *invocation
+	transport         *internet.Client
+	acceptedOriginals map[nostr.ID]time.Time // same-source/Run positive OK pacing; protected by mu
 }
 
 // NewInternetClient allocates configuration only; Run owns all native resources.
@@ -510,7 +511,9 @@ func (a *internetSession) offer(ctx context.Context, id nostr.ID, envelope nostr
 	return accepted, err
 }
 
-// Publish reports only the relay's matching OK. It NEVER asserts device arrival.
+// Publish reports only the exact source's matching OK. Automatic originals may
+// reuse that acknowledgement within this Run's traffic window; controls always
+// send afresh. It NEVER asserts device arrival or remote retention.
 // One user publication is admitted at a time, alongside one bounded auth control.
 func (c *InternetClient) Publish(ctx context.Context, recipient string, packet []byte) (DeliveryResult, error) {
 	if err := ctx.Err(); err != nil {
@@ -539,6 +542,16 @@ func (c *InternetClient) Publish(ctx context.Context, recipient string, packet [
 	ctx, cancel := internetOperation(ctx)
 	stop := context.AfterFunc(a.ctx, cancel)
 	defer func() { stop(); cancel() }()
+	if !a.transport.IsCurrent(ctx) {
+		return DeliveryResult{}, ErrNoPath
+	}
+	original, _ := ctx.Value(internetOriginalOfferKey{}).(bool)
+	if original && a.recentOriginalAcceptance(event.ID, time.Now()) {
+		return DeliveryResult{Accepted: true}, nil
+	}
 	accepted, err := a.offer(ctx, event.ID, &nostr.EventEnvelope{Event: event})
+	if original && accepted && err == nil {
+		a.rememberOriginalAcceptance(event.ID, time.Now())
+	}
 	return DeliveryResult{Accepted: accepted}, err
 }

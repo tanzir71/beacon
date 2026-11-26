@@ -12,6 +12,12 @@ import (
 // original deadlines once I/O starts. wait=false never queues maintenance work.
 // Admission failure never calls operation or changes a healthy socket deadline.
 func (c *Client) WithTrafficAllowance(ctx context.Context, plainBytes int, wait bool, operation func(context.Context) error) error {
+	return c.WithTrafficAllowanceUntilChange(ctx, plainBytes, wait, nil, operation)
+}
+
+// WithTrafficAllowanceUntilChange abandons obsolete local work only while
+// admission is waiting. A change never interrupts an operation after it starts.
+func (c *Client) WithTrafficAllowanceUntilChange(ctx context.Context, plainBytes int, wait bool, changes <-chan struct{}, operation func(context.Context) error) error {
 	limits := policy.Internet()
 	if plainBytes <= 0 || int64(plainBytes) > limits.WSMessageBytes || operation == nil || !c.succeeded.Load() || !c.beginOperation() {
 		return ErrAdmission
@@ -24,6 +30,8 @@ func (c *Client) WithTrafficAllowance(ctx context.Context, plainBytes int, wait 
 		select {
 		case c.trafficGate <- struct{}{}:
 		case <-ctx.Done():
+			return ErrAdmission
+		case <-changes:
 			return ErrAdmission
 		}
 	} else {
@@ -41,19 +49,42 @@ func (c *Client) WithTrafficAllowance(ctx context.Context, plainBytes int, wait 
 	if size > limits.SocketBytesMinute {
 		return ErrAdmission
 	}
+	var request *policy.TrafficRequest
+	if wait {
+		request = c.owner.traffic.NewCreditRequest(size)
+		if request == nil {
+			return ErrAdmission
+		}
+		defer request.Close()
+	}
 	for {
 		if c.check(ctx) != nil {
 			return ErrAdmission
 		}
-		credit, changed, due := c.owner.traffic.ReserveCreditOrWait(size)
+		select {
+		case <-changes:
+			return ErrAdmission
+		default:
+		}
+		var credit *policy.TrafficCredit
+		var changed <-chan struct{}
+		var due time.Time
+		if request != nil {
+			credit, changed, due = request.ReserveOrWait()
+		} else {
+			credit, changed, due = c.owner.traffic.ReserveCreditOrWait(size)
+		}
 		if credit != nil {
 			defer credit.Close()
-			c.mu.Lock()
-			c.credit = credit
-			c.mu.Unlock()
-			defer func() { c.mu.Lock(); c.credit = nil; c.mu.Unlock() }()
+			c.setTrafficCredit(credit)
+			defer c.setTrafficCredit(nil)
 			if c.check(ctx) != nil {
 				return ErrAdmission
+			}
+			select {
+			case <-changes:
+				return ErrAdmission
+			default:
 			}
 			return operation(ctx)
 		}
@@ -67,6 +98,11 @@ func (c *Client) WithTrafficAllowance(ctx context.Context, plainBytes int, wait 
 			next = timer.C
 		}
 		select {
+		case <-changes:
+			if timer != nil {
+				timer.Stop()
+			}
+			return ErrAdmission
 		case <-ctx.Done():
 			if timer != nil {
 				timer.Stop()
@@ -78,5 +114,24 @@ func (c *Client) WithTrafficAllowance(ctx context.Context, plainBytes int, wait 
 		if timer != nil {
 			timer.Stop()
 		}
+	}
+}
+
+func (c *Client) trafficCreditSnapshot() (*policy.TrafficCredit, <-chan struct{}) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.creditChanged == nil {
+		c.creditChanged = make(chan struct{})
+	}
+	return c.credit, c.creditChanged
+}
+
+func (c *Client) setTrafficCredit(credit *policy.TrafficCredit) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.credit = credit
+	if c.creditChanged != nil {
+		close(c.creditChanged)
+		c.creditChanged = nil
 	}
 }
