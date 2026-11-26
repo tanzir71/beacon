@@ -290,6 +290,32 @@ type pathResult struct {
 	at     time.Time
 }
 
+// Both user and receipt dispatch share copying, panic containment and joining.
+func startPathOffers(ctx context.Context, paths []DeliveryPath, peer string, payload []byte) (<-chan pathResult, func()) {
+	results := make(chan pathResult, len(paths))
+	start := make(chan struct{})
+	var workers sync.WaitGroup
+	for _, path := range paths {
+		workers.Add(1)
+		go func(path DeliveryPath) {
+			defer workers.Done()
+			value := pathResult{kind: path.Kind}
+			defer func() {
+				if recover() != nil {
+					value.result = DeliveryResult{}
+					value.err = ErrDeliveryPaths
+				}
+				value.at = time.Now()
+				results <- value
+			}()
+			<-start
+			value.result, value.err = path.Deliver(ctx, peer, bytes.Clone(payload))
+		}(path)
+	}
+	close(start)
+	return results, workers.Wait
+}
+
 func (s *Service) offerPaths(ctx context.Context, a *invocation, m Message, peer string, payload []byte, attempts int) error {
 	attemptCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
@@ -337,28 +363,8 @@ func (s *Service) offerPaths(ctx context.Context, a *invocation, m Message, peer
 	if err := s.savePathEvidence(ctx, a, m, attempts, now.Add(4*time.Second)); err != nil {
 		return err
 	}
-	results := make(chan pathResult, len(paths))
-	start := make(chan struct{})
-	var workers sync.WaitGroup
-	for _, path := range paths {
-		workers.Add(1)
-		go func(path DeliveryPath) {
-			defer workers.Done()
-			value := pathResult{kind: path.Kind}
-			defer func() {
-				if recover() != nil {
-					value.result = DeliveryResult{}
-					value.err = ErrDeliveryPaths
-				}
-				value.at = time.Now()
-				results <- value
-			}()
-			<-start
-			value.result, value.err = path.Deliver(attemptCtx, peer, bytes.Clone(payload))
-		}(path)
-	}
-	defer workers.Wait()
-	close(start)
+	results, join := startPathOffers(attemptCtx, paths, peer, payload)
+	defer join()
 	var first time.Time
 	allHardFailures := true
 	var saveErr error

@@ -324,3 +324,12 @@ The shell browser fixture covers receipt-only and acceptance-plus-receipt
 rendering; it does not establish actual Internet delivery. Production forwarding
 adapters must own policy-admitted receipt return and retry. See
 [ADR-055](docs/adr/055-authenticated-recipient-receipts.md).
+
+The receipt outbox commits with the incoming message and uses the existing
+Events worker/path admission. Preserve its generation/invocation leases,
+canonical ciphertext reuse, 256 pending-return bound, private 200-offer snapshot,
+record/database limits and commit/cancellation semantics. Only actual sender
+consumption retires a return; forwarding acceptance remains pending. The real
+two-app test discards the immediate receipt and proves its return through the
+secure Links adapter. Public Internet completion/replay still needs a qualified
+protocol; see [ADR-056](docs/adr/056-durable-recipient-receipt-returns.md).

@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 56
+**Iterations completed:** 57
 
 ## Milestone Progress
 
@@ -2927,6 +2927,69 @@
   milestones remain open. Local main commit only; no PR, Actions, push, tag,
   release, publication or remote configuration change.
 
+### 57: Durable Receipt Outbox and Owned Return Dispatch
+
+- Previous turn was progress: 516edcf added the authenticated receipt boundary.
+  A fresh complete isolated baseline at that commit passed before edits. New
+  outbox regressions failed first on absent queue/completion APIs.
+- ReceiveVia now atomically commits its incoming message, gift-wrap index and
+  canonical SDK receipt return. Receipt admission/storage failure rolls all
+  three back. Replays reuse the same signed packet, retain one conversation
+  event, and increment the lane's generation without allocating duplicate slots.
+- Added a versioned SDK self-encrypted outbox row per original, capped at 10,000
+  rows/four lanes each and 256 pending returns. Snapshots expose at most 200
+  private copies through an internal Go API, with no new HTTP route. Outer
+  signatures, owner/message bindings, encrypted pending/due indices, orphan rows
+  and total bounds are checked on open. An absent owner proof cannot bless an
+  existing message, envelope or receipt store. Packet/record/page limits remain
+  4 KiB/64 KiB/128 MiB; original user-message and transport limits are unchanged.
+- The existing serial Events loop considers one user message then one due
+  return, using the same current-policy path filtering and independent transport
+  admission. Both dispatchers share payload copying, panic containment and joined
+  cancellation under the original two-second offer deadline. Reserve receipt
+  retries before I/O and retain the existing four-second logical schedule. No
+  transaction/connection is held over network I/O; no fifth service/dial/listener/
+  endpoint/key/primitive/dependency is added.
+- Completion leases bind original/lane/generation/exact Run. Stale generations,
+  changed public lane fields and prior invocations cannot erase newer pending
+  returns. Only successful sender-consumption acknowledgement retires work;
+  forwarding acceptance, errors, unavailable paths and cancellation remain
+  durable. Completed packets remain bounded replay records. Returning controls
+  through another family does not rewrite the original arrival evidence or add
+  chat events, acknowledgement loops or invented user-message offers.
+- Core outbox races passed 8.081s and the changed real two-app integration passed
+  6.309s. The test discards Bob's immediate receipt bytes: its owned worker must
+  return through the actual secure Links adapter and retire only after Alice
+  consumes it. All original LAN/offline/deduplication/API assertions remain.
+  Controlled forward input is not a production Internet transport.
+- Final affected native races passed: Events 36.889s and command 24.188s; native
+  full lint has zero issues. A new fixture initially JSON-encoded an already raw
+  WrappedEvents packet; corrected that fixture to use the actual bytes. Lint
+  caught an unused test setup; removed it. No assertion/deadline/scheduling/bound
+  was weakened. The actual CLI and race fixture binaries built successfully.
+- Rebuilt real-delivery browser passed private API/CLI/UI evidence, one recipient
+  event, focus/disclosures/drafts, lazy catalog, both languages/themes, 320px and
+  axe AA. No frontend string/asset changed; catalogs retain 1460 matching keys.
+- Complete isolated Linux gate exited 0 at source tree
+  f850b3c54c71718bf4b95f91bb2f5219b25ff4d8: format, zero lint issues, all races
+  (command 20.193s, Events 37.446s, i18n 3.454s, Links 87.701s, Sites/server
+  16.011s, dashboard 2.875s; normal unchanged-package cache use), version
+  injection, all three zero-CGO targets, optional tray and shipped scan. Only
+  STATE/ADR-056 evidence text changed afterward; no unchanged whole-suite retry,
+  scheduling change, timeout increase or weakened assertion obtained green.
+- Every native/build/browser/gate handle reached a terminal result. Both exact
+  owned baseline/final containers were inspected stopped at exit 0/no OOM, then
+  removed with their owned internal network. Shared cache/log/archive/binary/
+  screenshot artifacts remain. The native whole-suite timing blocker stays open.
+- ADR-056 supersedes ADR-055's caller-only return ownership. Ordinary public
+  publication acceptance is not qualified completion: a future Internet client
+  still needs a consumption/replay protocol, signed editable endpoint lists, S7,
+  retention and admission/budget proof. Bounded pending returns may backpressure
+  while no qualified completion path exists. No Internet/mailbox capability,
+  reach, retention, read state or milestone is promoted. Native whole-suite
+  timing acceptance and the hold on PRs/Actions/pushes/tags/releases/publication
+  remain open.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3014,7 +3077,12 @@
 
 - Recipient receipts use the existing SDK and identity, require exact original
   bindings and commit before return, and merge private confirmations separately
-  from callback history; the return transport remains future work (ADR-055).
+  from callback history (ADR-055); ADR-056 extends their initial return ownership.
+
+- Canonical receipt returns commit atomically with incoming messages, survive
+  restart in a bounded encrypted outbox, and use the existing admitted paths;
+  generation/invocation leases and actual sender consumption govern completion
+  (ADR-056). Internet completion/replay remains unfinished.
 
 ## Open Human Work
 
@@ -3037,11 +3105,13 @@ Continue U1/B1 application acceptance with the remaining CLI/service integration
 The B2 recipient receipt boundary now authenticates forwarded arrivals and
 preserves confirmation across late callbacks, replay and restart. Keep controls
 out of chat, bounded references private and receipt return/retry owned by the
-future policy-admitted client. This boundary adds no Internet capability or
-mailbox retention proof. Upstream duplicate-publication suppression means that
-client must retain/retry receipts across restart, using a bounded durable outbox
-or deliberate stored-event replay; original publication retries alone are not a
-receipt-return guarantee. The composer/API/CLI still advertise a 32 KiB body while
+existing policy-admitted return worker and future Internet client. The bounded
+encrypted receipt outbox now commits atomically with messages and survives
+restart. Only actual sender consumption retires returns; ordinary public
+publication acceptance is insufficient. The Internet client still needs its
+qualified completion/replay protocol and signed endpoint/admission/budget
+contract. This adds no Internet capability or mailbox retention proof. The
+composer/API/CLI still advertise a 32 KiB body while
 Events accepts 4096 UTF-8 bytes; align that existing boundary in a separate step
 without increasing the event/payload/store limits.
 Network paths now exposes and changes the real message policy, with distinct

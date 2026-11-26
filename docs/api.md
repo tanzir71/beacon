@@ -221,8 +221,12 @@ have receipt evidence without a locally recorded offer, and an earlier forwardin
 attempt may remain `accepted` after a later recipient receipt establishes
 Delivered. Replays preserve the first receipt per lane and the first confirmed
 delivery. Existing messages can lack observation times and receipt fields. The
-recipient boundary can generate/consume receipts; a production forwarding client
-that returns them is still required. See ADR-055.
+recipient boundary generates/consumes receipts and commits a bounded encrypted
+return outbox with each explicit forwarded arrival. Events retries returns
+through existing admitted paths and retains them until actual sender consumption;
+ordinary forwarding acceptance does not retire pending work. The production
+Internet completion/replay client remains required. The internal queue/lease
+methods add no HTTP route or public discovery metadata. See ADR-055 and ADR-056.
 
 ## Private lighthouse lists
 

@@ -156,6 +156,12 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 			}
 			return err
 		}
+		if err := s.retryReceipt(ctx, a); err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
 		select {
 		case <-ctx.Done():
 			return nil
@@ -220,7 +226,10 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		CREATE TABLE IF NOT EXISTS giftwraps (
 		id TEXT PRIMARY KEY, rumor TEXT NOT NULL, recipient TEXT NOT NULL,
 		created INTEGER NOT NULL, author TEXT NOT NULL, payload BLOB NOT NULL);
-		CREATE INDEX IF NOT EXISTS giftwraps_recipient ON giftwraps(recipient,created DESC,id DESC);`)
+		CREATE INDEX IF NOT EXISTS giftwraps_recipient ON giftwraps(recipient,created DESC,id DESC);
+		CREATE TABLE IF NOT EXISTS receipt_outbox (
+		id TEXT PRIMARY KEY, record TEXT NOT NULL, pending INTEGER NOT NULL, next INTEGER NOT NULL);
+		CREATE INDEX IF NOT EXISTS receipt_outbox_due ON receipt_outbox(pending,next,id);`)
 	if err != nil {
 		return i18n.Errorf("message.errorInitializeMessageStore", err)
 	}
@@ -233,7 +242,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	err = tx.QueryRowContext(ctx, "SELECT proof FROM owner WHERE singleton=1").Scan(&proof)
 	if errors.Is(err, sql.ErrNoRows) {
 		var count int
-		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM messages").Scan(&count); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)").Scan(&count); err != nil {
 			return err
 		}
 		if count != 0 {
@@ -309,6 +318,9 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	}
 	if count > MaxMessages {
 		return ErrStore
+	}
+	if err := s.validateReceiptOutbox(ctx, tx); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
@@ -450,16 +462,21 @@ func (s *Service) receiveEvent(ctx context.Context, sender *nostr.PubKey, payloa
 	if sender != nil {
 		path = "beacon"
 	}
-	var receipt []byte
 	if arrival != "" {
 		path, _ = arrival.policy()
-		receipt, err = s.prepareReceipt(ctx, rumor, arrival)
-		if err != nil {
-			return false, nil, err
-		}
 	}
 	m := Message{ID: rumor.ID.Hex(), From: rumor.PubKey.Hex(), To: s.options.Identity.NostrPublicKey().Hex(), Body: rumor.Content, CreatedAt: int64(rumor.CreatedAt), Status: "delivered", Path: path}
-	inserted, err := s.insert(ctx, a.db, m, rumor.PubKey.Hex(), payload, false)
+	var afterWrite func(*sql.Tx) ([]byte, error)
+	if arrival != "" {
+		afterWrite = func(tx *sql.Tx) ([]byte, error) { return s.queueReceipt(ctx, tx, m, rumor, arrival) }
+	}
+	inserted, receipt, err := s.insertAtomic(ctx, a.db, m, rumor.PubKey.Hex(), payload, false, afterWrite)
+	if err == nil && arrival != "" {
+		select {
+		case a.wake <- struct{}{}:
+		default:
+		}
+	}
 	if err == nil && inserted && expected == nil {
 		select {
 		case a.relay.broadcast <- wrap:
@@ -476,50 +493,71 @@ func (s *Service) receiveEvent(ctx context.Context, sender *nostr.PubKey, payloa
 }
 
 func (s *Service) insert(ctx context.Context, db *sql.DB, m Message, peer string, payload []byte, outgoing bool) (bool, error) {
+	inserted, _, err := s.insertAtomic(ctx, db, m, peer, payload, outgoing, nil)
+	return inserted, err
+}
+
+// afterWrite performs bounded local work within the same transaction; it must
+// never perform transport I/O. Nothing is returned until the whole commit succeeds.
+func (s *Service) insertAtomic(ctx context.Context, db *sql.DB, m Message, peer string, payload []byte, outgoing bool, afterWrite func(*sql.Tx) ([]byte, error)) (bool, []byte, error) {
 	if len(payload) > MaxPayloadBytes {
-		return false, i18n.Errorf("message.errorTheEncryptedMessageIsTooLarge")
+		return false, nil, i18n.Errorf("message.errorTheEncryptedMessageIsTooLarge")
 	}
 	record, err := s.encrypt(ctx, m)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	commit := func(inserted bool) (bool, []byte, error) {
+		var reply []byte
+		if afterWrite != nil {
+			var err error
+			reply, err = afterWrite(tx)
+			if err != nil {
+				return false, nil, err
+			}
+		}
+		if err := tx.Commit(); err != nil {
+			return false, nil, err
+		}
+		return inserted, reply, nil
+	}
 	var existing string
 	err = tx.QueryRowContext(ctx, "SELECT record FROM messages WHERE id=?", m.ID).Scan(&existing)
 	if err == nil {
 		stored, err := s.decrypt(ctx, m.ID, existing)
 		if err != nil || stored.From != m.From || stored.To != m.To || stored.Body != m.Body || stored.CreatedAt != m.CreatedAt {
-			return false, ErrStore
+			return false, nil, ErrStore
 		}
 		inserted, err := s.insertWrap(ctx, tx, m.ID, m.To, payload)
 		if err != nil {
-			return false, err
+			return false, nil, err
 		}
-		return inserted, tx.Commit()
+		return commit(inserted)
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
-		return false, err
+		return false, nil, err
 	}
 	var total, queued int
 	if err := tx.QueryRowContext(ctx, "SELECT count(*),coalesce(sum(status='queued' AND outgoing=1),0) FROM messages").Scan(&total, &queued); err != nil {
-		return false, err
+		return false, nil, err
 	}
 	if total >= MaxMessages || (outgoing && queued >= MaxQueued) {
-		return false, i18n.Errorf("message.errorTheMessageStoreIsFullFreeSpaceBeforeSendingMoreMessages")
+		return false, nil, i18n.Errorf("message.errorTheMessageStoreIsFullFreeSpaceBeforeSendingMoreMessages")
 	}
 	_, err = tx.ExecContext(ctx, "INSERT INTO messages(id,peer,created,status,record,wrapped,outgoing) VALUES(?,?,?,?,?,?,?)", m.ID, peer, m.CreatedAt, m.Status, record, payload, outgoing)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	inserted, err := s.insertWrap(ctx, tx, m.ID, m.To, payload)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
-	return inserted, tx.Commit()
+	return commit(inserted)
 }
 
 func (s *Service) insertWrap(ctx context.Context, tx *sql.Tx, rumor, recipient string, payload []byte) (bool, error) {

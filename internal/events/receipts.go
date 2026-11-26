@@ -37,8 +37,9 @@ var errReceipt = i18n.Errorf("message.errorTheMessageAuthorOrRecipientDoesNotMat
 // ReceiveVia is the recipient boundary for a forwarding adapter that knows the
 // actual arrival lane. The adapter must enforce policy and its source/I/O budget.
 // It returns an SDK-encrypted recipient-signed receipt ONLY after durable commit.
-// The caller owns returning that control packet: a lost receipt can be regenerated
-// by reoffering the original message. No worker, dial or durable outbox is added.
+// The same transaction queues a canonical return packet. Run retries it through
+// the existing admitted paths; forwarding acceptance does not clear the outbox.
+// Reoffering the original reuses that packet and invalidates stale completions.
 // Receiving a receipt consumes it and returns no further receipt.
 func (s *Service) ReceiveVia(ctx context.Context, arrival PathKind, payload []byte) ([]byte, error) {
 	if family, _ := arrival.policy(); family == "" {

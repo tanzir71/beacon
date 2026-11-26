@@ -12,9 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"fiatjaf.com/nostr"
-	"fiatjaf.com/nostr/nip17"
 	application "github.com/tanzir71/beacon/internal/app"
+	"github.com/tanzir71/beacon/internal/events"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
 	beaconr "github.com/tanzir71/beacon/internal/sites/server"
@@ -92,27 +91,24 @@ func TestTwoApplicationsDeliverEncryptedMessagesAndRecoverOffline(t *testing.T) 
 	if len(stored) != 1 || stored[0].Body != first.Body || stored[0].ID != first.ID {
 		t.Fatalf("recipient did not store the signed message exactly once: %#v", stored)
 	}
-	// The actual private API also carries later signed receipt evidence without
-	// replacing the earlier LAN acknowledgement or creating another chat event.
-	content, err := json.Marshal(struct {
-		Version   int    `json:"version"`
-		MessageID string `json:"message_id"`
-		Arrival   string `json:"arrival"`
-	}{1, first.ID, "internet"})
-	if err != nil {
+	// A controlled forwarded replay queues a receipt at Bob. Discard the returned
+	// bytes: its durable worker must return the control through the actual secure
+	// Links adapter, without replacing the earlier LAN confirmation or chat row.
+	wrapped, err := alicePeers.events.WrappedEvents(ctx)
+	if err != nil || len(wrapped) != 1 {
+		t.Fatal("original envelope missing", len(wrapped), err)
+	}
+	if _, err := bobPeers.events.ReceiveVia(ctx, events.PathInternet, wrapped[0]); err != nil {
 		t.Fatal(err)
 	}
-	_, receipt, err := nip17.PrepareMessage(ctx, string(content), nostr.Tags{{"d", "beacon/receipt/v1"}, {"e", first.ID}}, bobPeers.identity.Signer(), alicePeers.identity.NostrPublicKey(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	packet, err := json.Marshal(receipt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := alicePeers.events.ReceiveWrapped(ctx, packet); err != nil {
-		t.Fatal(err)
-	}
+	waitMessaging(ctx, t, func() bool {
+		values := getAppMessages(ctx, t, aliceHTTP, bobKey)
+		return len(values) == 1 && len(values[0].Receipts) == 1
+	})
+	waitMessaging(ctx, t, func() bool {
+		values, err := bobPeers.events.PendingReceipts(ctx)
+		return err == nil && len(values) == 0
+	})
 	confirmed := getAppMessages(ctx, t, aliceHTTP, bobKey)
 	if len(confirmed) != 1 || confirmed[0].FirstPath != "beacon" || confirmed[0].ConfirmedAt != sent[0].ConfirmedAt || len(confirmed[0].Receipts) != 1 || confirmed[0].Receipts[0].Kind != "internet" {
 		t.Fatal("private API lost receipt evidence or replaced first confirmation", confirmed)

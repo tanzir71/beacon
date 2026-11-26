@@ -3,6 +3,8 @@
 Date: 2026-11-26. Status: recipient protocol boundary and private evidence
 implemented; production forwarding clients and receipt-return integration remain
 open. This advances B2 without claiming a running Internet or mailbox backend.
+ADR-056 subsequently adds durable return ownership and the admitted return worker;
+this document retains the original receipt format and its initial implementation.
 
 ## Contract
 
@@ -61,7 +63,8 @@ preventing a late accepted/failed result from reverting Delivered or erasing a
 receipt. SQLite retains its existing single connection, durable transaction,
 request slots, store/body/payload/queue limits and cancellation ownership.
 
-No durable receipt outbox is added in this step. The caller owns returning the
+Initial implementation, superseded by ADR-056 for return ownership: no durable
+receipt outbox was added in this step. The caller owned returning the
 packet through an admitted path. Lost replies are regenerated when the still
 unconfirmed sender reoffers its original event to this boundary. Upstream
 services may suppress duplicate publications, so original publication retries

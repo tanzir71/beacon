@@ -215,9 +215,12 @@ delivery, prove mailbox storage or enable wider network access. See
 
 Recipient-signed receipts can now confirm forwarded arrivals through the internal
 Events boundary. Private message details preserve that confirmation separately
-from earlier forwarding attempts. The production client that returns those
-receipts remains unfinished; see
-[ADR-055](docs/adr/055-authenticated-recipient-receipts.md).
+from earlier forwarding attempts. A bounded encrypted outbox now preserves
+receipts across restart and returns them through the existing admitted Beacon
+paths. Forwarding acceptance cannot erase pending receipt work. The production
+Internet client remains unfinished; see
+[ADR-055](docs/adr/055-authenticated-recipient-receipts.md) and
+[ADR-056](docs/adr/056-durable-recipient-receipt-returns.md).
 
 The intended message encryption has no forward secrecy in this milestone
 ladder. Internet relays see recipient keys, source addresses and ciphertext;
