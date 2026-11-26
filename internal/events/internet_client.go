@@ -84,6 +84,7 @@ type internetSession struct {
 	fetchEvent       nostr.ID
 	hasDeferred      atomic.Bool
 	deferredEpoch    uint64 // protected by mu; live deferral invalidates an older snapshot.
+	historyStore     *invocation
 }
 
 // NewInternetClient allocates configuration only; Run owns all native resources.
@@ -119,6 +120,20 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 	if c.options.History != nil && (c.options.History.options.Identity == nil || c.options.History.options.Identity.NostrPublicKey() != c.options.Identity.NostrPublicKey()) {
 		return ErrUnavailable
 	}
+	var historyStore *invocation
+	if c.options.History != nil {
+		var release func()
+		var err error
+		historyStore, _, release, err = c.options.History.acquire(ctx)
+		if err != nil {
+			return err
+		}
+		release()
+		parent, cancelParent := context.WithCancel(ctx)
+		stop := context.AfterFunc(historyStore.ctx, cancelParent)
+		defer func() { stop(); cancelParent() }()
+		ctx = parent
+	}
 	client, err := c.options.Transport.Client(ctx, route)
 	if err != nil {
 		return err
@@ -145,6 +160,7 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 	}
 	a := &internetSession{ctx: connectionCtx, cancel: cancel, conn: conn, incoming: make(chan internetIncoming, policy.Internet().WSIncoming), done: make(chan struct{}), publish: make(chan struct{}, policy.Internet().WSUserPublications), pending: make(map[*internetPending]struct{})}
 	a.endpoint = route.URL
+	a.historyStore = historyStore
 	a.incomingBudget = make(chan struct{}, policy.Internet().WSIncoming)
 	a.historyIncoming = make(chan internetIncoming, policy.Internet().WSIncoming)
 	a.historyGate, a.historyTrigger = make(chan struct{}, 1), make(chan struct{}, 1)
@@ -258,7 +274,7 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 				op, cancel := internetOperation(a.ctx)
 				var err error
 				if c.options.History != nil {
-					err = c.options.History.ReceiveInternet(op, a.endpoint, item.packet)
+					err = c.options.History.receiveInternetFor(op, a.endpoint, item.packet, a.historyStore)
 				} else {
 					err = c.options.Receive(op, item.packet)
 				}

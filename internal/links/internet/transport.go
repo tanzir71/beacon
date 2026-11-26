@@ -58,6 +58,12 @@ func New(sources Sources, connections *policy.ConnectionBudget, traffic *policy.
 	return &Transport{sources: sources, connections: connections, traffic: traffic, allowed: allowed}
 }
 
+// Supported reports the installed offline trust/DNS implementation without I/O.
+// Explicit fixture roots are available only in the test package variant.
+func (t *Transport) Supported() bool {
+	return t != nil && (t.roots != nil || runtime.GOOS == "windows" || runtime.GOOS == "linux")
+}
+
 // Client owns exactly one signed endpoint attempt, its HTTP upgrade and sockets.
 // Close joins socket cleanup; cancelling the source/policy invocation also closes
 // all its sockets. This is not a Nostr client or evidence of message delivery.

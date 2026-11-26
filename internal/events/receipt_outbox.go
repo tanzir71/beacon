@@ -353,6 +353,9 @@ func (s *Service) updateControlOffer(ctx context.Context, a *invocation, offer R
 	if err := tx.Commit(); err != nil {
 		return false, err
 	}
+	if acknowledged {
+		a.admissionReleased()
+	}
 	return true, nil
 }
 
@@ -361,7 +364,7 @@ func (s *Service) retryReceipt(ctx context.Context, a *invocation) error {
 }
 
 func (s *Service) retryControl(ctx context.Context, a *invocation, completion bool) error {
-	if s.options.Deliver == nil && s.options.Paths == nil {
+	if !s.hasDeliveryPaths() {
 		return nil
 	}
 	var id, encrypted string

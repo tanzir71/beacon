@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 66
+**Iterations completed:** 67
 
 ## Milestone Progress
 
@@ -3552,6 +3552,77 @@
   remain open. Local main only; no PR, Actions, push, product tag, release,
   publication or remote configuration change.
 
+### 67: Events-Owned Approved Internet Sources and Admission Wakes
+
+- Fresh complete isolated baseline passed at c96b62b. The new constructor test
+  failed first on missing runtime APIs. Read-only retry observations and broadcast
+  admission generations then gained native proofs. A fixture initially used wall
+  time against its fixed signed-list clock; its observations now use recordTime.
+- Events now owns the optional direct Internet manager after store initialization,
+  within the same four services. Constructors do no I/O. At most four source
+  workers include those still joining; no replacement can overlap a retiring URL.
+  Exact signed introductions, current policy and all existing transport guards
+  remain authoritative. Source failures preserve local messaging; controller
+  failures cancel Events and return through the supervisor.
+- Independent Internet hints cannot be consumed by LAN routing. One bounded local
+  timer catches policy changes; successful route scans refresh at a minute or on
+  source/configuration/completion hints. Read failures retain only existing live
+  leases and start no cached source. Source expiry/revocation and Contacts stop
+  still cancel exact leases. Round-robin selection reads durable origin due times;
+  only actual guarded I/O reserves a dial. Re-enabling lists, changing modes and
+  restarting Events cannot reset retries. A local cooldown bounds pre-reservation
+  errors. Default source lists stay empty and discovery/crawling stays absent.
+- The real app supplies shared connection capacity and one shared Internet byte
+  budget retained across restarts. Events installs the actual Internet delivery
+  lane, including ordinary/receipt/terminal retry presence checks, and joins each
+  bounded fan-out. Public OK remains Accepted only; authenticated recipient proof
+  alone supplies Delivered. Cautious, Beacon-only and mailbox-only policies cannot
+  use this direct lane. An empty source set records unavailable path evidence.
+- InternetStatus exposes actual Windows/Linux direct capability and connected
+  reader counts without addresses, retention or delivery claims; macOS stays
+  unsupported by default. The config watcher signals this owner before restarting
+  Links. No fifth service, qualified mailbox, default approval or landing/status
+  milestone flag is added. Unknown idle/battery state suppresses keepalives until
+  a real OS owner exists.
+- Recovery clients capture the exact Events invocation without retaining an
+  operation slot across I/O. Snapshot/admission/receive calls refuse replacement
+  stores. Committed capacity releases close/replace a broadcast generation;
+  every source can observe it after a busy query. Stale/no-op completion and
+  rollbacks do not signal. Deferred recovery waits for its existing query owner,
+  requires initial EOSE, and wakes with keepalives suppressed.
+- Native four-source/revocation/policy/restart and read-only due checks passed
+  (transport 4.647s, book 2.104s). The automatic exchange test exposed a missing
+  owned-lane retry guard; fixing that guard and giving each fixture installation
+  its own approval/retry book produced the complete message/receipt/terminal
+  exchange in 5.203s. Public acceptance alone stayed queued. Native stale-store
+  checks passed with Events 5.097s. The real-app LAN/offline recovery test passed
+  in 6.327s with its original ACK checks plus explicit unavailable Internet proof.
+- Complete gate attempts required two corrections: a variable shadowed Go's copy
+  builtin, and the old real-app assertion expected only one lane. The latter now
+  waits for all offered lanes to finish and requires Beacon Delivered plus
+  Internet Unavailable with zero acceptance/dials. No original ACK assertion,
+  deadline, gate scheduling or fixture CPU/memory limit was weakened.
+- Full isolated race evidence includes Events 86.305s, Links 92.845s, book 19.492s
+  and transport 229.024s. This includes the real 60-second empty-approved-set
+  runtime with zero worker starts/sockets/socket-byte use, and all 256 ordinary
+  return slots occupied while an authenticated local terminal wakes deferred WSS
+  recovery without a ping or caller Reconcile. The final complete gate passed at
+  source tree ed771cf2630f5ac1be3114f88323ee60baa1da83: format, zero lint issues,
+  default race packages (command 24.191s, i18n 2.457s, server 15.202s, dashboard
+  3.220s; unchanged successful packages cached), version injection, Windows/Linux/
+  macOS zero-CGO builds, tray and shipped scan. Only STATE/ADR evidence changed
+  afterward. Failed complete gates were corrected before their sequential reruns.
+- Baseline/final fixtures exited 0; the two failed attempts exited 1. All four
+  exact owned containers were inspected without OOM and removed with their sole
+  internal network. All verification/cleanup handles reached terminal results.
+  Logs, archives, toolchains and caches remain under beacon-runtime67-*.
+- ADR-066 records ownership and capability boundaries. Original queue/catalog/
+  socket/traffic/store ceilings, 19 direct graph entries, module versions, SDK
+  sources and crypto constructions are unchanged. Native whole-suite acceptance,
+  OS idle/battery ownership, sustained pressure/fairness and wire proof, macOS
+  native support, S7 approval/retention and full B2/I6/I7 remain open. Local main
+  only; no PR, Actions, push, tag, release, publication or remote configuration.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3684,6 +3755,11 @@
   first admission can recover through full ordinary receipt queues. Startup joins
   bounded signature workers before commit/readiness, retaining all checks (ADR-065).
 
+- Events owns optional direct Internet source scheduling, bounded publication and
+  post-commit broadcast admission wakes. Actual installed/connected capability is
+  separate from default-list approval, mailbox retention and device delivery;
+  durable retry and exact invocation/source leases survive restarts (ADR-066).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -3710,21 +3786,20 @@ concrete guarded transport, with bounded readers/queues/publications, exact sign
 URLs, current-attempt handshake success and source-owned cancellation/join.
 Two real encrypted Events stores exchange ciphertext and authenticated recipient
 receipts and terminal consumption proofs over it with deduplication; ordinary
-public OK still cannot retire the receiver's return. It is not installed as an
-application Internet backend.
+public OK still cannot retire the receiver's return. The real app now installs
+this optional direct backend for explicitly reviewed custom signed sources.
 Source-bound SDK retained-set recovery now handles identical timestamps, missed
 live notifications, deduplicating publication and durable restart progress beyond
 the initial 200-result page. Deferred discovery now allows later terminal proofs
 to free full ordinary return queues without claiming unconsumed messages.
-Next build bounded four-source scheduling/retry ownership within Events, including
-actual admission-change wakes and snapshot/request pacing for sustained queue/
-traffic pressure. Verified byte waits do not remove two-second started-body/
-operation bounds. Use the
-SAME runtime connection/payload budgets as LAN and policy invocations cancelled
-on mode changes and stop. Add actual OS idle/battery ownership for the keepalive
-predicate.
-Do not claim S7 retention/default approval or enable supported/running until the
-complete production contract has real blocked/open proof. Windows supplies offline
+Four-source scheduling, durable retry ownership and post-commit broadcast wakes
+now run within Events, sharing application connection capacity and Internet byte
+budgets and joining retiring clients on source/policy/store changes. Next add
+actual OS idle/battery ownership for the conservative keepalive predicate, then
+qualify sustained backlog, snapshot/request pacing and fairness. Verified byte
+waits do not remove two-second started-body/operation bounds.
+Keep optional direct support/connection facts distinct from S7 retention/default
+approval and qualified mailbox contracts. Windows supplies offline
 native verification/configured DNS; Linux retains bounded numeric local resolver
 configuration and the existing DNS codec without hidden address-sort probes.
 macOS offline native verification/configuration and native-host proof remain
@@ -3735,14 +3810,13 @@ S7 human approval, idle wire measurement and full I6/I7/B2 acceptance remain ope
 The B2 recipient receipt boundary now authenticates forwarded arrivals and
 preserves confirmation across late callbacks, replay and restart. Keep controls
 out of chat, bounded references private and receipt return/retry owned by the
-existing policy-admitted return worker and future Internet client. The bounded
+existing policy-admitted return worker and owned Internet clients. The bounded
 encrypted receipt outbox now commits atomically with messages and survives
 restart. Only actual sender consumption retires returns; ordinary public
 publication acceptance is insufficient. Authenticated terminal consumption and
 its durable replay cache and exact source-set recovery are implemented; the
-Internet client still needs sustained pressure/fairness qualification and runtime
-source/admission/budget integration.
-This adds no Internet capability or mailbox retention proof. The
+Internet client still needs sustained pressure/fairness and OS/wire qualification.
+Optional direct capability is implemented; mailbox retention remains unqualified. The
 composer/API/CLI still advertise a 32 KiB body while
 Events accepts 4096 UTF-8 bytes; align that existing boundary in a separate step
 without increasing the event/payload/store limits.
@@ -3770,15 +3844,15 @@ budget. Metadata stays private even on GET/HEAD; current list claims do not
 establish live lighthouse services or human trust. Multipath dispatch now owns
 concurrent policy-selected lanes and encrypted first/all outcome evidence, with
 real Beacon API/CLI/UI integration and bounded recent history. Preserve current
-recipient-commit ACK semantics and raw legacy descriptors. The application still
-installs no Internet backend or retention-qualified mailbox protocol; controlled test
-adapters are not those backends. Continue remaining message/
+recipient-commit ACK semantics and raw legacy descriptors. The application installs
+the concrete guarded direct Internet backend; retention-qualified mailbox
+protocols and approved defaults remain open. Continue remaining message/
 network integration: S7's signed internet-list and production delivery contract,
 explicit-session lighthouse/mapping controls, spoken formats, WAN
 exchange/provenance/destination budgets/backoff. Network lighthouse/drill and
 bundle flows still need real services
-and end-to-end proof before the whole CLI criterion can be ticked. Internet
-multipath is not implemented. Preserve UI-invocation CSRF ownership, fresh client
+and end-to-end proof before the whole CLI criterion can be ticked. Full Internet
+multipath qualification remains open. Preserve UI-invocation CSRF ownership, fresh client
 status reads and lazy People assets under the original initial-load bounds.
 Preserve shared TCP/QUIC cleanup ownership and all original resource/traffic limits.
 Access/PIN, startup/launch/update, watcher/port and PHP/stream presentation now have
@@ -3821,7 +3895,7 @@ Installer shelves and real signing/install/publication proofs remain release
 gaps. Preserve the hold on Actions, pushes, product tags and releases. Then finish
 B0 and B1 acceptance in ladder order; keep the native timing blocker open until
 its exit evidence is supplied, and run whole suites sequentially.
-Production event sync, internet multipath, guest identities, bundle integration
+Full production event/Internet qualification, guest identities, bundle integration
 and the later milestones remain unfinished. Never call a partial preview the
 full app or publish a milestone release without every required proof. No GitHub
 Actions, weakened limits or unchanged retries to claim a flaky check repaired.

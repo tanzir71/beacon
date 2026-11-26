@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -82,7 +83,8 @@ func TestDeliveryModeChangesReachRealWatcherAndTransport(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if paths := read(); paths.Policy.Mode != "automatic" || !paths.LAN.Allowed || !paths.LAN.Running || paths.Internet.Supported || paths.Internet.Running {
+	supported := runtime.GOOS == "windows" || runtime.GOOS == "linux"
+	if paths := read(); paths.Policy.Mode != "automatic" || !paths.LAN.Allowed || !paths.LAN.Running || paths.Internet.Supported != supported || !paths.Internet.Allowed || paths.Internet.Running || paths.Internet.Connections != 0 {
 		t.Fatal("initial runtime path facts", paths)
 	}
 	for _, mode := range []string{"internet", "beacon", "automatic"} {

@@ -20,6 +20,15 @@ import (
 )
 
 func TestEventsWSSFullReceiptQueueStillRecoversLaterTerminalAndPostponedMessage(t *testing.T) {
+	testEventsWSSFullReceiptQueue(t, false)
+}
+
+func TestEventsWSSCommittedCapacityReleaseWakesDeferredRecoveryWithKeepaliveSuppressed(t *testing.T) {
+	testEventsWSSFullReceiptQueue(t, true)
+}
+
+func testEventsWSSFullReceiptQueue(t *testing.T, localRelease bool) {
+	t.Helper()
 	a, b := fixtureIdentity(t), fixtureIdentity(t)
 	sender := events.NewService(events.Options{Identity: a, DatabasePath: filepath.Join(t.TempDir(), "a.db")})
 	runHistoryStore(t, sender)
@@ -96,15 +105,26 @@ func TestEventsWSSFullReceiptQueueStillRecoversLaterTerminalAndPostponedMessage(
 	}
 	hub.mu.Lock()
 	fetchedBefore := len(hub.fetched)
-	hub.stored[terminal.ID] = terminal
+	if !localRelease {
+		hub.stored[terminal.ID] = terminal
+	}
 	hub.mu.Unlock()
 	if fetchedBefore != 0 {
 		t.Fatal("unchanged full queue repeatedly downloaded the blocked body", fetchedBefore)
 	}
+	if localRelease {
+		// This authenticated completion arrives through another path. It must
+		// wake the connected deferred query without a ping or caller Reconcile.
+		if _, err := receiver.ReceiveVia(t.Context(), events.PathInternet, terminalPacket); err != nil {
+			t.Fatal(err)
+		}
+	}
 	deadline := time.Now().Add(6 * time.Second)
 	for !client.Reconciled() {
-		if err := client.Reconcile(t.Context()); err != nil && !errors.Is(err, events.ErrBusy) {
-			t.Fatal(err)
+		if !localRelease {
+			if err := client.Reconcile(t.Context()); err != nil && !errors.Is(err, events.ErrBusy) {
+				t.Fatal(err)
+			}
 		}
 		if time.Now().After(deadline) {
 			t.Fatal("later terminal did not free the blocked message")
@@ -112,12 +132,20 @@ func TestEventsWSSFullReceiptQueueStillRecoversLaterTerminalAndPostponedMessage(
 		time.Sleep(time.Millisecond)
 	}
 	items, err := receiver.InternetInventory(t.Context(), route.URL)
-	if err != nil || len(items) != 2 {
+	want := 2
+	if localRelease {
+		want = 1
+	}
+	if err != nil || len(items) != want {
 		t.Fatal("terminal and postponed body were not really consumed", items, err)
 	}
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
-	if len(hub.fetched) != 2 || hub.fetched[0] != terminal.ID || hub.fetched[1] != later.ID {
+	if localRelease {
+		if len(hub.fetched) != 1 || hub.fetched[0] != later.ID {
+			t.Fatal("committed release did not wake exact deferred body", hub.fetched)
+		}
+	} else if len(hub.fetched) != 2 || hub.fetched[0] != terminal.ID || hub.fetched[1] != later.ID {
 		t.Fatal("recovery did not prioritize capacity-releasing proof", hub.fetched)
 	}
 }

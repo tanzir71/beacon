@@ -175,9 +175,16 @@ func (s *Service) receiveReceiptCompletion(ctx context.Context, a *invocation, r
 	if item.Consumed {
 		return commitCheckpoint(tx, checkpoint)
 	}
+	released := item.Pending
 	item.Pending, item.Next, item.Consumed = false, 0, true
 	if err := s.writeReceiptOutbox(ctx, tx, value); err != nil {
 		return err
 	}
-	return commitCheckpoint(tx, checkpoint)
+	if err := commitCheckpoint(tx, checkpoint); err != nil {
+		return err
+	}
+	if released {
+		a.admissionReleased()
+	}
+	return nil
 }

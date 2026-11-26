@@ -49,8 +49,8 @@ func (s *Service) deferInternet(ctx context.Context, a *invocation, endpoint str
 	return &internetDeferredError{class: internetPacketClass(rumor)}
 }
 
-func (s *Service) internetRecoveryAdmission(ctx context.Context) (receipts, terminals int, err error) {
-	a, ctx, release, err := s.acquire(ctx)
+func (s *Service) internetRecoveryAdmissionFor(ctx context.Context, scope *invocation) (receipts, terminals int, err error) {
+	a, ctx, release, err := s.acquireFor(ctx, scope)
 	if err != nil {
 		return 0, 0, err
 	}

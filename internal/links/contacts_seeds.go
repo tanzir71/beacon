@@ -24,11 +24,28 @@ func (s *ContactsService) SignSeedBundle(ctx context.Context, wire []byte, cosig
 // SeedUpdates is a separate bounded hint so record routing cannot consume it.
 func (s *ContactsService) SeedUpdates() <-chan struct{} { return s.seedChanges }
 
+// InternetSeedUpdates has a separate consumer from LAN seed routing.
+func (s *ContactsService) InternetSeedUpdates() <-chan struct{} { return s.internetChanges }
+
 func (s *ContactsService) seedsChanged() {
+	select {
+	case s.internetChanges <- struct{}{}:
+	default:
+	}
 	select {
 	case s.seedChanges <- struct{}{}:
 	default:
 	}
+}
+
+// InternetRetryAt observes the current book's schedule without reserving I/O.
+func (s *ContactsService) InternetRetryAt(ctx context.Context, route addressbook.InternetSeedRoute, now time.Time) (time.Time, error) {
+	book, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return time.Time{}, err
+	}
+	defer release()
+	return book.InternetRetryAt(ctx, route, now)
 }
 
 // SeedBundles lists local approvals without requiring an active transport.

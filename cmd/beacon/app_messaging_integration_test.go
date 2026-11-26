@@ -88,9 +88,33 @@ func TestTwoApplicationsDeliverEncryptedMessagesAndRecoverOffline(t *testing.T) 
 	}
 	first := postAppMessage(ctx, t, aliceHTTP, bobKey, "A real private message between two app instances")
 	waitMessaging(ctx, t, func() bool { return messageStatus(ctx, t, aliceHTTP, bobKey, first.ID) == "delivered" })
+	wantPaths := 1
+	if alicePeers.events.InternetStatus().Supported {
+		wantPaths++
+	}
+	// First confirmed arrival is visible before all concurrent lanes finish.
+	// Inspect the completed evidence after every offered lane has joined.
+	waitMessaging(ctx, t, func() bool {
+		values := getAppMessages(ctx, t, aliceHTTP, bobKey)
+		if len(values) != 1 || len(values[0].Paths) != wantPaths {
+			return false
+		}
+		for _, path := range values[0].Paths {
+			if path.Status == "attempting" {
+				return false
+			}
+		}
+		return true
+	})
 	sent := getAppMessages(ctx, t, aliceHTTP, bobKey)
-	if len(sent) != 1 || sent[0].FirstPath != "beacon" || len(sent[0].Paths) != 1 || sent[0].Paths[0].Status != "delivered" || sent[0].Paths[0].Outcomes["delivered"] != 1 || len(sent[0].Paths[0].Recent) == 0 {
+	if len(sent) != 1 || sent[0].FirstPath != "beacon" || len(sent[0].Paths) != wantPaths || sent[0].Paths[0].Kind != "beacon" || sent[0].Paths[0].Status != "delivered" || sent[0].Paths[0].Outcomes["delivered"] != 1 || len(sent[0].Paths[0].Recent) == 0 {
 		t.Fatal("real application API lost path acknowledgement evidence", sent)
+	}
+	if wantPaths == 2 {
+		path := sent[0].Paths[1]
+		if path.Kind != "internet" || path.Status != "unavailable" || path.Outcomes["unavailable"] != 1 || path.Outcomes["accepted"] != 0 || path.Outcomes["delivered"] != 0 || len(path.Recent) != 1 || alicePeers.connections.Snapshot().Internet != 0 {
+			t.Fatal("empty approved set invented Internet acceptance or a dial", path)
+		}
 	}
 	stored := getAppMessages(ctx, t, bobHTTP, aliceKey)
 	if len(stored) != 1 || stored[0].Body != first.Body || stored[0].ID != first.ID {

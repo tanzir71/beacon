@@ -9,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tanzir71/beacon/internal/app/delivery"
 	"github.com/tanzir71/beacon/internal/i18n"
 )
 
@@ -209,7 +208,7 @@ func (s *Service) deliveryPaths(ctx context.Context, peer string) ([]DeliveryPat
 		var err error
 		paths, err = s.options.Paths(ctx, peer)
 		if errors.Is(err, ErrNoPath) {
-			return nil, nil
+			paths, err = nil, nil
 		}
 		if err != nil {
 			return nil, err
@@ -219,6 +218,9 @@ func (s *Service) deliveryPaths(ctx context.Context, peer string) ([]DeliveryPat
 			err := s.options.Deliver(ctx, peer, payload)
 			return DeliveryResult{Acknowledged: err == nil}, err
 		}}}
+	}
+	if s.internet != nil && s.internet.options.Transport.Supported() {
+		paths = append(append([]DeliveryPath(nil), paths...), DeliveryPath{Kind: PathInternet, Deliver: s.internet.publish})
 	}
 	if len(paths) > MaxDeliveryPaths {
 		return nil, ErrDeliveryPaths
@@ -231,10 +233,7 @@ func (s *Service) deliveryPaths(ctx context.Context, peer string) ([]DeliveryPat
 		}
 		seen[path.Kind] = true
 	}
-	policy := delivery.Policy{Mode: "automatic"}
-	if s.options.Policy != nil {
-		policy = s.options.Policy()
-	}
+	policy := s.currentDeliveryPolicy()
 	if !policy.Valid() {
 		return nil, ErrDeliveryPaths
 	}

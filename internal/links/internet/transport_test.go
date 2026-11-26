@@ -28,6 +28,11 @@ func dialSocket(ctx context.Context, endpoint string, client *http.Client) (*web
 }
 
 func approvedRoute(t *testing.T, endpoint string) (*addressbook.Book, addressbook.InternetSeedRoute) {
+	book, routes := approvedRoutes(t, endpoint)
+	return book, routes[0]
+}
+
+func approvedRoutes(t *testing.T, endpoints ...string) (*addressbook.Book, []addressbook.InternetSeedRoute) {
 	t.Helper()
 	id, err := identity.Open(filepath.Join(t.TempDir(), "identity.key"))
 	if err != nil {
@@ -39,7 +44,7 @@ func approvedRoute(t *testing.T, endpoint string) (*addressbook.Book, addressboo
 	}
 	t.Cleanup(func() { _ = book.Close() })
 	now := time.Now()
-	manifest := addressbook.SeedManifest{Version: 2, ID: "transport-test", Name: "Local fixture", IssuedAt: now.Unix(), ExpiresAt: now.Add(time.Hour).Unix(), Entries: []addressbook.SeedEntry{}, InternetEndpoints: []string{endpoint}}
+	manifest := addressbook.SeedManifest{Version: 2, ID: "transport-test", Name: "Local fixture", IssuedAt: now.Unix(), ExpiresAt: now.Add(time.Hour).Unix(), Entries: []addressbook.SeedEntry{}, InternetEndpoints: endpoints}
 	wire, err := addressbook.CreateSeedBundle(t.Context(), id, manifest, now)
 	if err != nil {
 		t.Fatal(err)
@@ -52,10 +57,10 @@ func approvedRoute(t *testing.T, endpoint string) (*addressbook.Book, addressboo
 		t.Fatal(err)
 	}
 	routes, err := book.InternetSeedRoutes(t.Context(), now)
-	if err != nil || len(routes) != 1 {
+	if err != nil || len(routes) != len(endpoints) {
 		t.Fatal("approved route unavailable", err)
 	}
-	return book, routes[0]
+	return book, routes
 }
 
 func socketFixture(t *testing.T) (*httptest.Server, *atomic.Int32) {

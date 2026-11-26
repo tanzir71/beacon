@@ -74,28 +74,41 @@ type Options struct {
 	// Each callback must honor ctx; only Acknowledged proves recipient persistence.
 	Paths  func(context.Context, string) ([]DeliveryPath, error)
 	Policy func() delivery.Policy
+	// Internet installs an optional, explicitly approved direct delivery lane.
+	Internet *InternetOptions
 }
 
 // Service owns the encrypted message store and its context-bound workers.
 type Service struct {
-	options Options
-	runMu   sync.Mutex
-	mu      sync.Mutex
-	active  *invocation
+	options  Options
+	runMu    sync.Mutex
+	mu       sync.Mutex
+	active   *invocation
+	internet *internetManager
 }
 
 type invocation struct {
-	ctx      context.Context
-	db       *sql.DB
-	requests sync.WaitGroup
-	slots    chan struct{}
-	wake     chan struct{}
-	relay    *relayRuntime
-	evidence sync.Mutex // Serialize short read/merge/write sections, never network I/O.
+	ctx              context.Context
+	db               *sql.DB
+	requests         sync.WaitGroup
+	slots            chan struct{}
+	wake             chan struct{}
+	relay            *relayRuntime
+	evidence         sync.Mutex // Serialize short read/merge/write sections, never network I/O.
+	admissionMu      sync.Mutex
+	admissionChanged chan struct{}
 }
 
 // NewService does no I/O. Configuration errors are returned by Run.
-func NewService(options Options) *Service { return &Service{options: options} }
+func NewService(options Options) *Service {
+	s := &Service{options: options}
+	if options.Internet != nil {
+		owned := *options.Internet
+		s.options.Internet = &owned
+		s.internet = &internetManager{service: s, options: owned, refresh: make(chan struct{}, 1)}
+	}
+	return s
+}
 
 // Ready reports whether the current Run accepts message operations.
 func (s *Service) Ready() bool {
@@ -134,7 +147,7 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 	if err := s.initialize(ctx, db); err != nil {
 		return err
 	}
-	a := &invocation{ctx: ctx, db: db, slots: make(chan struct{}, 32), wake: make(chan struct{}, 1)}
+	a := &invocation{ctx: ctx, db: db, slots: make(chan struct{}, 32), wake: make(chan struct{}, 1), admissionChanged: make(chan struct{})}
 	a.relay = s.newRelay(a)
 	s.mu.Lock()
 	s.active = a
@@ -147,6 +160,27 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 		a.relay.close()
 		a.requests.Wait()
 	}()
+	if s.internet != nil {
+		finished := make(chan error, 1)
+		go func() {
+			var err error
+			defer func() {
+				if recover() != nil {
+					err = ErrUnavailable
+				}
+				if ctx.Err() == nil && err == nil {
+					err = ErrUnavailable
+				}
+				finished <- err
+				cancel()
+			}()
+			err = s.internet.run(ctx)
+		}()
+		defer func() {
+			cancel()
+			runErr = i18n.Join(runErr, <-finished)
+		}()
+	}
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
 	for {
@@ -677,7 +711,7 @@ func (s *Service) Messages(ctx context.Context, peerNostrHex string) ([]Message,
 }
 
 func (s *Service) retry(ctx context.Context, a *invocation) error {
-	if s.options.Deliver == nil && s.options.Paths == nil {
+	if !s.hasDeliveryPaths() {
 		return nil
 	}
 	// One bounded, serial worker. No transaction/connection is held over Deliver.

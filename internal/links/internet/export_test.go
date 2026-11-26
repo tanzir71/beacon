@@ -20,3 +20,8 @@ func NewFixtureTransport(sources Sources, connections *policy.ConnectionBudget, 
 func ApprovedFixtureRoute(t *testing.T, endpoint string) (*addressbook.Book, addressbook.InternetSeedRoute) {
 	return approvedRoute(t, endpoint)
 }
+
+// ApprovedFixtureRoutes supplies one real reviewed signed list for composition.
+func ApprovedFixtureRoutes(t *testing.T, endpoints ...string) (*addressbook.Book, []addressbook.InternetSeedRoute) {
+	return approvedRoutes(t, endpoints...)
+}

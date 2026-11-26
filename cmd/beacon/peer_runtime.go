@@ -11,6 +11,7 @@ import (
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
 	peerlinks "github.com/tanzir71/beacon/internal/links"
+	"github.com/tanzir71/beacon/internal/links/internet"
 	"github.com/tanzir71/beacon/internal/links/policy"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
@@ -24,6 +25,7 @@ type peerRuntime struct {
 	config      func() config.Config
 	allowLAN    bool
 	connections *policy.ConnectionBudget
+	traffic     *policy.TrafficBudget
 }
 
 func newPeerRuntime(directory string, allowLAN bool, configuration func() config.Config) (*peerRuntime, func(), error) {
@@ -41,12 +43,13 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		cleanup()
 		return nil, func() {}, i18n.Errorf("cli.openInstallationIdentity", err)
 	}
-	runtime := &peerRuntime{identity: key, config: configuration, allowLAN: allowLAN, connections: policy.NewConnectionBudget()}
+	runtime := &peerRuntime{identity: key, config: configuration, allowLAN: allowLAN, connections: policy.NewConnectionBudget(), traffic: policy.NewTrafficBudget()}
 	runtime.contacts = peerlinks.NewContactsService(key, filepath.Join(directory, "contacts.db"))
 	runtime.events = events.NewService(events.Options{
 		Identity: key, DatabasePath: filepath.Join(directory, "messages.db"),
-		Paths:  runtime.messagePaths,
-		Policy: runtime.deliveryPolicy,
+		Paths:    runtime.messagePaths,
+		Policy:   runtime.deliveryPolicy,
+		Internet: &events.InternetOptions{Sources: runtime.contacts, Transport: internet.New(runtime.contacts, runtime.connections, runtime.traffic, runtime.internetPathsAllowed)},
 	})
 	runtime.links = peerlinks.NewService(peerlinks.Options{
 		Identity: key, DisplayName: configuration().People.DisplayName,
@@ -59,6 +62,10 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 
 func (runtime *peerRuntime) peerPathsAllowed() bool {
 	return runtime.allowLAN && runtime.deliveryPolicy().Allows("beacon", false)
+}
+
+func (runtime *peerRuntime) internetPathsAllowed() bool {
+	return runtime.deliveryPolicy().Allows("internet", false)
 }
 
 func (runtime *peerRuntime) runLinks(ctx context.Context) error {

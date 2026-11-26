@@ -144,10 +144,14 @@ func (s *Service) InternetInventory(ctx context.Context, endpoint string) ([]Int
 }
 
 func (s *Service) internetRecoveryInventory(ctx context.Context, endpoint string, discoveries bool) ([]InternetInventoryItem, error) {
+	return s.internetRecoveryInventoryFor(ctx, endpoint, discoveries, nil)
+}
+
+func (s *Service) internetRecoveryInventoryFor(ctx context.Context, endpoint string, discoveries bool, scope *invocation) ([]InternetInventoryItem, error) {
 	if !validInventoryEndpoint(endpoint) {
 		return nil, ErrStore
 	}
-	a, ctx, release, err := s.acquire(ctx)
+	a, ctx, release, err := s.acquireFor(ctx, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -200,10 +204,14 @@ func (s *Service) internetRecoveryInventory(ctx context.Context, endpoint string
 // absent from InternetInventory until consumed. Invalid packets and a full
 // checkpoint store create no discovery. This method performs no network I/O.
 func (s *Service) ReceiveInternet(ctx context.Context, endpoint string, packet []byte) error {
+	return s.receiveInternetFor(ctx, endpoint, packet, nil)
+}
+
+func (s *Service) receiveInternetFor(ctx context.Context, endpoint string, packet []byte, scope *invocation) error {
 	if !validInventoryEndpoint(endpoint) {
 		return ErrStore
 	}
-	_, _, err := s.receiveEventFromSource(ctx, nil, packet, nil, PathInternet, endpoint)
+	_, _, err := s.receiveEventFromSource(ctx, nil, packet, scope, PathInternet, endpoint)
 	return err
 }
 

@@ -139,25 +139,41 @@ func (c *InternetClient) Reconciled() bool {
 // source checkpoints advance only in the receive transaction. One query owner
 // can run at a time; Run cancels and joins it before returning.
 func (c *InternetClient) Reconcile(ctx context.Context) (runErr error) {
+	return c.reconcile(ctx, false)
+}
+
+func (c *InternetClient) reconcile(ctx context.Context, wait bool) (runErr error) {
 	c.mu.Lock()
 	a := c.active
 	if c.options.History == nil || a == nil || a.ctx.Err() != nil || !a.historyAvailable.Load() {
 		c.mu.Unlock()
 		return ErrNoPath
 	}
-	select {
-	case a.historyGate <- struct{}{}:
-	default:
-		c.mu.Unlock()
-		return ErrBusy
+	if !wait {
+		select {
+		case a.historyGate <- struct{}{}:
+		default:
+			c.mu.Unlock()
+			return ErrBusy
+		}
 	}
 	a.requests.Add(1)
 	c.mu.Unlock()
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(a.ctx, cancel)
+	if wait {
+		select {
+		case a.historyGate <- struct{}{}:
+		case <-ctx.Done():
+			stop()
+			cancel()
+			a.requests.Done()
+			return ctx.Err()
+		}
+	}
 	a.mu.Lock()
 	epoch := a.deferredEpoch
 	a.mu.Unlock()
-	ctx, cancel := context.WithCancel(ctx)
-	stop := context.AfterFunc(a.ctx, cancel)
 	defer func() {
 		stop()
 		cancel()
@@ -187,7 +203,7 @@ func (c *InternetClient) Reconcile(ctx context.Context) (runErr error) {
 	}()
 	a.reconciled.Store(false)
 	op, stopOp := internetOperation(ctx)
-	items, err := c.options.History.internetRecoveryInventory(op, a.endpoint, true)
+	items, err := c.options.History.internetRecoveryInventoryFor(op, a.endpoint, true, a.historyStore)
 	stopOp()
 	if err != nil {
 		return err
@@ -313,7 +329,7 @@ func (c *InternetClient) fetchInternetHistory(ctx context.Context, a *internetSe
 			return ErrDeliveryPaths
 		}
 		op, cancel := internetOperation(ctx)
-		err = c.options.History.ReceiveInternet(op, a.endpoint, item.packet)
+		err = c.options.History.receiveInternetFor(op, a.endpoint, item.packet, a.historyStore)
 		cancel()
 		if err != nil && !errors.Is(err, errInternetDeferred) {
 			return err
@@ -340,7 +356,7 @@ func (c *InternetClient) retryInternetDeferred(ctx context.Context, a *internetS
 		if !loaded {
 			op, cancel := internetOperation(ctx)
 			var err error
-			receipts, terminals, err = c.options.History.internetRecoveryAdmission(op)
+			receipts, terminals, err = c.options.History.internetRecoveryAdmissionFor(op, a.historyStore)
 			cancel()
 			if err != nil {
 				return err
@@ -368,15 +384,33 @@ func (c *InternetClient) retryInternetDeferred(ctx context.Context, a *internetS
 
 func (c *InternetClient) historyLoop(a *internetSession) {
 	defer a.historyWorkers.Done()
+	var observed <-chan struct{}
 	for {
+		op, cancel := internetOperation(a.ctx)
+		changes, err := c.options.History.recoveryChanges(op, a.historyStore)
+		cancel()
+		if err != nil {
+			a.cancel(err)
+			return
+		}
+		changed := observed != nil && observed != changes
+		observed = changes
+		if changed && a.hasDeferred.Load() && a.historyAvailable.Load() {
+			if err := c.reconcile(a.ctx, true); err != nil && !errors.Is(err, ErrBusy) {
+				a.cancel(err)
+				return
+			}
+			continue
+		}
 		select {
 		case <-a.ctx.Done():
 			return
 		case <-a.historyTrigger:
-			if err := c.Reconcile(a.ctx); err != nil && !errors.Is(err, ErrBusy) {
+			if err := c.reconcile(a.ctx, true); err != nil && !errors.Is(err, ErrBusy) {
 				a.cancel(err)
 				return
 			}
+		case <-changes:
 		}
 	}
 }

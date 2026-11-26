@@ -799,7 +799,10 @@ func serveCommandContextWithReady(
 	if *configPath != "" {
 		background.Go(func() {
 			watchErr := config.Watch(ctx, *configPath, func(updated config.Config) {
-				if policyErr := applyDeliveryConfiguration(&liveConfiguration, updated, func() error { return handler.Services().Restart("links") }); policyErr != nil {
+				if policyErr := applyDeliveryConfiguration(&liveConfiguration, updated, func() error {
+					peers.events.RefreshInternet()
+					return handler.Services().Restart("links")
+				}); policyErr != nil {
 					_, _ = commandPrintf(stderr, "paths.restartFailed", policyErr)
 				}
 				if len(roots) != 0 {

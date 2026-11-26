@@ -35,6 +35,8 @@ type historyFixture struct {
 	opened       chan struct{}
 	live         *nostr.Event
 	closed       chan struct{}
+	forwardLive  bool
+	subscribers  map[*websocket.Conn]string
 }
 
 // This bounded local fixture intentionally drops ALL live notifications and
@@ -50,6 +52,7 @@ func (h *historyFixture) serve(t *testing.T, w http.ResponseWriter, r *http.Requ
 		return
 	}
 	defer func() { _ = conn.CloseNow() }()
+	defer func() { h.mu.Lock(); delete(h.subscribers, conn); h.mu.Unlock() }()
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	var protocol *negentropy.Negentropy
@@ -150,6 +153,14 @@ func (h *historyFixture) serve(t *testing.T, w http.ResponseWriter, r *http.Requ
 			}
 			filter := message.Filters[0]
 			if message.SubscriptionID == "beacon-private" {
+				if h.forwardLive {
+					h.mu.Lock()
+					if h.subscribers == nil {
+						h.subscribers = make(map[*websocket.Conn]string)
+					}
+					h.subscribers[conn] = filter.Tags["p"][0]
+					h.mu.Unlock()
+				}
 				if !filter.LimitZero || filter.Limit != 0 {
 					t.Error("history mode redownloaded an initial page")
 					return
@@ -197,7 +208,22 @@ func (h *historyFixture) serve(t *testing.T, w http.ResponseWriter, r *http.Requ
 			}
 			h.stored[message.ID] = message.Event
 			h.publications++
+			var targets []*websocket.Conn
+			if h.forwardLive {
+				for socket, recipient := range h.subscribers {
+					if message.Tags.ContainsAny("p", []string{recipient}) {
+						targets = append(targets, socket)
+					}
+				}
+			}
 			h.mu.Unlock()
+			for _, socket := range targets {
+				id := "beacon-private"
+				wire, err := (&nostr.EventEnvelope{SubscriptionID: &id, Event: message.Event}).MarshalJSON()
+				if err != nil || socket.Write(ctx, websocket.MessageText, wire) != nil {
+					return
+				}
+			}
 			if err := write(&nostr.OKEnvelope{EventID: message.ID, OK: true}); err != nil {
 				return
 			}

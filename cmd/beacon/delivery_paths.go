@@ -14,8 +14,7 @@ import (
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
 
-// messagePaths exposes only implemented lanes. Internet support stays absent
-// until a real signed-list client exists; policy alone cannot manufacture it.
+// messagePaths supplies the Beacon lane. Events adds its owned Internet lane.
 func (runtime *peerRuntime) messagePaths(ctx context.Context, _ string) ([]events.DeliveryPath, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -59,12 +58,12 @@ func (runtime *peerRuntime) deliveryPaths(ctx context.Context) (dashboard.Delive
 	}
 	policy := runtime.deliveryPolicy()
 	dialing := runtime.links.DialSnapshot()
+	internet := runtime.events.InternetStatus()
 	return dashboard.DeliveryPaths{
 		Policy: policy,
 		LAN: dashboard.PathState{Supported: true, Allowed: runtime.allowLAN && policy.Allows("beacon", false),
 			Running: dialing.Available, Connections: dialing.ConnectedPeers},
-		// No internet backend is installed yet. Policy alone cannot make it live.
-		Internet: dashboard.PathState{Allowed: policy.Allows("internet", true)},
+		Internet: dashboard.PathState{Supported: internet.Supported, Allowed: policy.Allows("internet", false), Running: internet.Ready > 0, Connections: internet.Ready},
 		Dialing:  &dialing,
 	}, nil
 }
