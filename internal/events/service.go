@@ -238,7 +238,11 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		CREATE INDEX IF NOT EXISTS receipt_outbox_due ON receipt_outbox(pending,next,id);
 		CREATE TABLE IF NOT EXISTS receipt_completions (
 		id TEXT PRIMARY KEY, record TEXT NOT NULL, pending INTEGER NOT NULL, next INTEGER NOT NULL);
-		CREATE INDEX IF NOT EXISTS receipt_completions_due ON receipt_completions(pending,next,id);`)
+		CREATE INDEX IF NOT EXISTS receipt_completions_due ON receipt_completions(pending,next,id);
+		CREATE TABLE IF NOT EXISTS internet_sources (id TEXT PRIMARY KEY, record TEXT NOT NULL);
+		CREATE TABLE IF NOT EXISTS internet_seen (id TEXT NOT NULL, source TEXT NOT NULL,
+		record TEXT NOT NULL, PRIMARY KEY(id,source));
+		CREATE INDEX IF NOT EXISTS internet_seen_source ON internet_seen(source,id);`)
 	if err != nil {
 		return i18n.Errorf("message.errorInitializeMessageStore", err)
 	}
@@ -251,7 +255,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	err = tx.QueryRowContext(ctx, "SELECT proof FROM owner WHERE singleton=1").Scan(&proof)
 	if errors.Is(err, sql.ErrNoRows) {
 		var count int
-		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)+(SELECT count(*) FROM receipt_completions)").Scan(&count); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)+(SELECT count(*) FROM receipt_completions)+(SELECT count(*) FROM internet_sources)+(SELECT count(*) FROM internet_seen)").Scan(&count); err != nil {
 			return err
 		}
 		if count != 0 {
@@ -332,6 +336,9 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 	if err := s.validateControlOutbox(ctx, tx, true); err != nil {
+		return err
+	}
+	if err := s.validateInternetInventory(ctx, tx); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -448,6 +455,10 @@ func (s *Service) receiveWrapped(ctx context.Context, sender *nostr.PubKey, payl
 }
 
 func (s *Service) receiveEvent(ctx context.Context, sender *nostr.PubKey, payload []byte, expected *invocation, arrival PathKind) (bool, []byte, error) {
+	return s.receiveEventFromSource(ctx, sender, payload, expected, arrival, "")
+}
+
+func (s *Service) receiveEventFromSource(ctx context.Context, sender *nostr.PubKey, payload []byte, expected *invocation, arrival PathKind, endpoint string) (bool, []byte, error) {
 	if len(payload) == 0 || len(payload) > MaxPayloadBytes {
 		return false, nil, i18n.Errorf("message.errorTheEncryptedMessageIsTooLargeOrEmpty")
 	}
@@ -468,10 +479,10 @@ func (s *Service) receiveEvent(ctx context.Context, sender *nostr.PubKey, payloa
 		return false, nil, i18n.Errorf("message.errorTheMessageAuthorOrRecipientDoesNotMatch")
 	}
 	if isReceiptCompletion(rumor) {
-		return false, nil, s.receiveReceiptCompletion(ctx, a, rumor)
+		return false, nil, s.receiveReceiptCompletion(ctx, a, rumor, s.internetCheckpoint(ctx, endpoint, wrap, rumor))
 	}
 	if isReceipt(rumor) {
-		reply, err := s.receiveReceipt(ctx, a, rumor, wrap.ID.Hex(), arrival)
+		reply, err := s.receiveReceipt(ctx, a, rumor, wrap.ID.Hex(), arrival, s.internetCheckpoint(ctx, endpoint, wrap, rumor))
 		if err == nil && arrival != "" {
 			select {
 			case a.wake <- struct{}{}:
@@ -490,7 +501,15 @@ func (s *Service) receiveEvent(ctx context.Context, sender *nostr.PubKey, payloa
 	m := Message{ID: rumor.ID.Hex(), From: rumor.PubKey.Hex(), To: s.options.Identity.NostrPublicKey().Hex(), Body: rumor.Content, CreatedAt: int64(rumor.CreatedAt), Status: "delivered", Path: path}
 	var afterWrite func(*sql.Tx) ([]byte, error)
 	if arrival != "" {
-		afterWrite = func(tx *sql.Tx) ([]byte, error) { return s.queueReceipt(ctx, tx, m, rumor, arrival) }
+		afterWrite = func(tx *sql.Tx) ([]byte, error) {
+			reply, err := s.queueReceipt(ctx, tx, m, rumor, arrival)
+			if err == nil {
+				if checkpoint := s.internetCheckpoint(ctx, endpoint, wrap, rumor); checkpoint != nil {
+					err = checkpoint(tx)
+				}
+			}
+			return reply, err
+		}
 	}
 	inserted, receipt, err := s.insertAtomic(ctx, a.db, m, rumor.PubKey.Hex(), payload, false, afterWrite)
 	if err == nil && arrival != "" {

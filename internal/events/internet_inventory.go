@@ -1,0 +1,269 @@
+package events
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"math"
+	"net/url"
+	"strings"
+	"unicode/utf8"
+
+	"fiatjaf.com/nostr"
+	"github.com/tanzir71/beacon/internal/links/policy"
+)
+
+const internetSourceMarker = "beacon/events/internet-source/v1"
+const internetSeenMarker = "beacon/events/internet-seen/v1"
+
+// InternetInventoryItem is a private committed-set snapshot, not a UI message.
+type InternetInventoryItem struct {
+	ID        nostr.ID
+	CreatedAt nostr.Timestamp
+}
+
+type internetSourceRecord struct {
+	Marker   string `json:"marker"`
+	ID       string `json:"id"`
+	Endpoint string `json:"endpoint"`
+}
+
+type internetSeenRecord struct {
+	Marker    string          `json:"marker"`
+	Source    string          `json:"source"`
+	ID        string          `json:"id"`
+	MessageID string          `json:"message_id"`
+	CreatedAt nostr.Timestamp `json:"created_at"`
+}
+
+func validInventoryEndpoint(endpoint string) bool {
+	u, err := url.Parse(endpoint)
+	return err == nil && len(endpoint) <= 2048 && utf8.ValidString(endpoint) && u.Scheme == "wss" && u.Host != "" && u.User == nil && u.RawQuery == "" && u.Fragment == "" && !u.ForceQuery && !strings.ContainsAny(endpoint, "\r\n\t ") && u.String() == endpoint
+}
+
+func (s *Service) inventoryEncrypt(ctx context.Context, value any) (string, error) {
+	wire, err := json.Marshal(value)
+	if err != nil {
+		return "", err
+	}
+	return s.options.Identity.Signer().Encrypt(ctx, string(wire), s.options.Identity.NostrPublicKey())
+}
+
+func (s *Service) inventoryDecrypt(ctx context.Context, encrypted string, value any) error {
+	if len(encrypted) > 8192 {
+		return ErrStore
+	}
+	plain, err := s.options.Identity.Signer().Decrypt(ctx, encrypted, s.options.Identity.NostrPublicKey())
+	if err != nil || json.Unmarshal([]byte(plain), value) != nil {
+		return ErrStore
+	}
+	return nil
+}
+
+func (s *Service) inventorySources(ctx context.Context, tx *sql.Tx) (map[string]string, error) {
+	rows, err := tx.QueryContext(ctx, "SELECT id,record FROM internet_sources LIMIT ?", policy.Internet().RetryTargets+1)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	sources := make(map[string]string)
+	endpoints := make(map[string]bool)
+	for rows.Next() {
+		var id, encrypted string
+		var record internetSourceRecord
+		if err := rows.Scan(&id, &encrypted); err != nil {
+			return nil, err
+		}
+		if s.inventoryDecrypt(ctx, encrypted, &record) != nil || record.Marker != internetSourceMarker || record.ID != id || len(id) != 26 || !validInventoryEndpoint(record.Endpoint) || endpoints[record.Endpoint] || len(sources) >= policy.Internet().RetryTargets {
+			return nil, ErrStore
+		}
+		sources[id], endpoints[record.Endpoint] = record.Endpoint, true
+	}
+	return sources, rows.Err()
+}
+
+func (s *Service) readInternetSeen(ctx context.Context, id, source, encrypted string) (InternetInventoryItem, error) {
+	var record internetSeenRecord
+	if s.inventoryDecrypt(ctx, encrypted, &record) != nil || record.Marker != internetSeenMarker || record.Source != source || record.ID != id || !canonicalEventID(id) || !canonicalEventID(record.MessageID) || record.CreatedAt < 0 || record.CreatedAt == math.MaxInt64 {
+		return InternetInventoryItem{}, ErrStore
+	}
+	parsed, err := nostr.IDFromHex(id)
+	if err != nil {
+		return InternetInventoryItem{}, ErrStore
+	}
+	return InternetInventoryItem{ID: parsed, CreatedAt: record.CreatedAt}, nil
+}
+
+func (s *Service) validateInternetInventory(ctx context.Context, tx *sql.Tx) error {
+	sources, err := s.inventorySources(ctx, tx)
+	if err != nil {
+		return err
+	}
+	rows, err := tx.QueryContext(ctx, "SELECT id,source,record FROM internet_seen LIMIT ?", MaxMessages+1)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	count := 0
+	for rows.Next() {
+		var id, source, record string
+		if err := rows.Scan(&id, &source, &record); err != nil {
+			return err
+		}
+		count++
+		if _, err := s.readInternetSeen(ctx, id, source, record); err != nil || sources[source] == "" || count > MaxMessages {
+			return ErrStore
+		}
+		var value internetSeenRecord
+		if s.inventoryDecrypt(ctx, record, &value) != nil {
+			return ErrStore
+		}
+		var exists int
+		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM messages WHERE id=?", value.MessageID).Scan(&exists); err != nil || exists != 1 {
+			return ErrStore
+		}
+	}
+	return rows.Err()
+}
+
+// InternetInventory exposes only packets committed from this exact source. A
+// different source must replay its controls even if another source supplied them.
+// The protocol snapshot is bounded by MaxMessages, independently of UI queries.
+func (s *Service) InternetInventory(ctx context.Context, endpoint string) ([]InternetInventoryItem, error) {
+	if !validInventoryEndpoint(endpoint) {
+		return nil, ErrStore
+	}
+	a, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	tx, err := a.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	sources, err := s.inventorySources(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	var source string
+	for id, value := range sources {
+		if value == endpoint {
+			source = id
+		}
+	}
+	items := make([]InternetInventoryItem, 0)
+	if source == "" {
+		return items, nil
+	}
+	rows, err := tx.QueryContext(ctx, "SELECT id,record FROM internet_seen WHERE source=? ORDER BY id LIMIT ?", source, MaxMessages+1)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id, record string
+		if err := rows.Scan(&id, &record); err != nil {
+			return nil, err
+		}
+		item, err := s.readInternetSeen(ctx, id, source, record)
+		if err != nil || len(items) >= MaxMessages {
+			return nil, ErrStore
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+// ReceiveInternet commits an authenticated message/control and its source-set
+// checkpoint atomically. An invalid packet or full checkpoint store advances
+// neither delivery state nor reconciliation. This method performs no network I/O.
+func (s *Service) ReceiveInternet(ctx context.Context, endpoint string, packet []byte) error {
+	if !validInventoryEndpoint(endpoint) {
+		return ErrStore
+	}
+	_, _, err := s.receiveEventFromSource(ctx, nil, packet, nil, PathInternet, endpoint)
+	return err
+}
+
+func (s *Service) internetCheckpoint(ctx context.Context, endpoint string, event, rumor nostr.Event) func(*sql.Tx) error {
+	if endpoint == "" {
+		return nil
+	}
+	messageID := rumor.ID.Hex()
+	if isReceipt(rumor) {
+		var body struct {
+			MessageID string `json:"message_id"`
+		}
+		if json.Unmarshal([]byte(rumor.Content), &body) != nil {
+			messageID = ""
+		} else {
+			messageID = body.MessageID
+		}
+	}
+	return func(tx *sql.Tx) error {
+		if !canonicalEventID(messageID) || event.CreatedAt < 0 || event.CreatedAt == math.MaxInt64 {
+			return ErrStore
+		}
+		sources, err := s.inventorySources(ctx, tx)
+		if err != nil {
+			return err
+		}
+		var source string
+		for id, value := range sources {
+			if value == endpoint {
+				source = id
+			}
+		}
+		if source == "" {
+			if len(sources) >= policy.Internet().RetryTargets {
+				return ErrBusy
+			}
+			source = rand.Text() // Database grouping nonce, never an identity or protocol key.
+			record, err := s.inventoryEncrypt(ctx, internetSourceRecord{Marker: internetSourceMarker, ID: source, Endpoint: endpoint})
+			if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, "INSERT INTO internet_sources(id,record) VALUES(?,?)", source, record); err != nil {
+				return err
+			}
+		}
+		var existing string
+		err = tx.QueryRowContext(ctx, "SELECT record FROM internet_seen WHERE id=? AND source=?", event.ID.Hex(), source).Scan(&existing)
+		if err == nil {
+			item, err := s.readInternetSeen(ctx, event.ID.Hex(), source, existing)
+			if err != nil || item.CreatedAt != event.CreatedAt {
+				return ErrStore
+			}
+			return nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		var count int
+		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM internet_seen").Scan(&count); err != nil {
+			return err
+		}
+		if count >= MaxMessages {
+			return ErrBusy
+		}
+		record, err := s.inventoryEncrypt(ctx, internetSeenRecord{Marker: internetSeenMarker, Source: source, ID: event.ID.Hex(), MessageID: messageID, CreatedAt: event.CreatedAt})
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, "INSERT INTO internet_seen(id,source,record) VALUES(?,?,?)", event.ID.Hex(), source, record)
+		return err
+	}
+}
+
+func commitCheckpoint(tx *sql.Tx, checkpoint func(*sql.Tx) error) error {
+	if checkpoint != nil {
+		if err := checkpoint(tx); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}

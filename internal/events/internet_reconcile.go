@@ -1,0 +1,334 @@
+package events
+
+import (
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"math"
+	"strconv"
+
+	"fiatjaf.com/nostr"
+	"fiatjaf.com/nostr/nip77"
+	"fiatjaf.com/nostr/nip77/negentropy"
+	"fiatjaf.com/nostr/nip77/negentropy/storage/vector"
+	"github.com/coder/websocket"
+)
+
+const internetReconcileBytes = 4096
+const internetReconcileRounds = 256
+
+func validReconcileMessage(wire string) bool {
+	if len(wire) == 0 || len(wire) > 2*internetReconcileBytes || len(wire)%2 != 0 {
+		return false
+	}
+	decoded, err := hex.DecodeString(wire)
+	return err == nil && hex.EncodeToString(decoded) == wire
+}
+
+// The SDK emits IDs through its bounded channel. Drain it concurrently with
+// each owned round, abort and join on cancellation, and contain parser panics.
+func reconcileInternetRound(ctx context.Context, protocol *negentropy.Negentropy, wire string) (string, []nostr.ID, error) {
+	if ctx.Err() != nil {
+		return "", nil, ctx.Err()
+	}
+	if !validReconcileMessage(wire) {
+		return "", nil, ErrDeliveryPaths
+	}
+	type result struct {
+		next string
+		err  error
+	}
+	finished := make(chan result, 1)
+	go func() {
+		var value result
+		defer func() {
+			if recover() != nil {
+				value.err = ErrDeliveryPaths
+			}
+			finished <- value
+		}()
+		value.next, value.err = protocol.Reconcile(wire)
+	}()
+	ids := make([]nostr.ID, 0)
+	input := protocol.HaveNots
+	for {
+		select {
+		case <-ctx.Done():
+			protocol.Abort()
+			<-finished
+			return "", nil, ctx.Err()
+		case id, ok := <-input:
+			if !ok {
+				input = nil
+				continue
+			}
+			ids = append(ids, id)
+		case value := <-finished:
+			for {
+				select {
+				case id, ok := <-input:
+					if !ok {
+						input = nil
+						continue
+					}
+					ids = append(ids, id)
+				default:
+					if len(ids) > MaxMessages || value.next != "" && !validReconcileMessage(value.next) {
+						return "", nil, ErrBusy
+					}
+					return value.next, ids, value.err
+				}
+			}
+		}
+	}
+}
+
+func (a *internetSession) nextHistoryID(prefix string) (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.historySequence == math.MaxInt64 {
+		return "", ErrBusy
+	}
+	a.historySequence++
+	return prefix + strconv.FormatInt(a.historySequence, 10), nil
+}
+
+func (a *internetSession) historyWrite(ctx context.Context, envelope nostr.Envelope) error {
+	wire, err := envelope.MarshalJSON()
+	if err != nil {
+		return err
+	}
+	op, cancel := internetOperation(ctx)
+	defer cancel()
+	return a.conn.Write(op, websocket.MessageText, wire)
+}
+
+func (a *internetSession) historyNext(ctx context.Context, subscription string) (internetIncoming, error) {
+	op, cancel := internetOperation(ctx)
+	defer cancel()
+	for {
+		select {
+		case <-op.Done():
+			return internetIncoming{}, op.Err()
+		case item := <-a.historyIncoming:
+			<-a.incomingBudget
+			if item.subscription != subscription {
+				continue // A retired invocation's response cannot enter this query.
+			}
+			if item.historyError {
+				return internetIncoming{}, ErrNoPath
+			}
+			return item, nil
+		}
+	}
+}
+
+// Reconciled reports a successful retained-set snapshot in this Run only. It
+// asserts neither retention duration nor future delivery or relay honesty.
+func (c *InternetClient) Reconciled() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.active != nil && c.active.ctx.Err() == nil && c.active.reconciled.Load()
+}
+
+// Reconcile uses the admitted WSS connection and SDK NIP-77, then fetches each
+// missing ID through an exact, recipient-bound single-event query. Durable
+// source checkpoints advance only in the receive transaction. One query owner
+// can run at a time; Run cancels and joins it before returning.
+func (c *InternetClient) Reconcile(ctx context.Context) (runErr error) {
+	c.mu.Lock()
+	a := c.active
+	if c.options.History == nil || a == nil || a.ctx.Err() != nil || !a.historyAvailable.Load() {
+		c.mu.Unlock()
+		return ErrNoPath
+	}
+	select {
+	case a.historyGate <- struct{}{}:
+	default:
+		c.mu.Unlock()
+		return ErrBusy
+	}
+	a.requests.Add(1)
+	c.mu.Unlock()
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(a.ctx, cancel)
+	defer func() {
+		stop()
+		cancel()
+		a.mu.Lock()
+		a.historyID, a.fetchID = "", ""
+		a.mu.Unlock()
+		for {
+			select {
+			case <-a.historyIncoming:
+				<-a.incomingBudget
+			default:
+				goto drained
+			}
+		}
+	drained:
+		if failure := recover(); failure != nil {
+			runErr = ErrUnavailable
+		}
+		if runErr != nil {
+			a.cancel(runErr)
+		}
+		<-a.historyGate
+		a.requests.Done()
+	}()
+	a.reconciled.Store(false)
+	op, stopOp := internetOperation(ctx)
+	items, err := c.options.History.InternetInventory(op, a.endpoint)
+	stopOp()
+	if err != nil {
+		return err
+	}
+	data := vector.New()
+	for _, item := range items {
+		data.Insert(item.CreatedAt, item.ID)
+	}
+	data.Seal()
+	protocol := negentropy.New(data, internetReconcileBytes, false, true)
+	defer protocol.Abort()
+	id, err := a.nextHistoryID("beacon-neg-")
+	if err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.historyID = id
+	a.mu.Unlock()
+	filter := nostr.Filter{Kinds: []nostr.Kind{1059}, Tags: nostr.TagMap{"p": []string{c.options.Identity.NostrPublicKey().Hex()}}}
+	wire := protocol.Start()
+	if !validReconcileMessage(wire) {
+		return ErrBusy
+	}
+	if err := a.historyWrite(ctx, &nip77.OpenEnvelope{SubscriptionID: id, Filter: filter, Message: wire}); err != nil {
+		return err
+	}
+	missing := make(map[nostr.ID]struct{})
+	complete := false
+	for range internetReconcileRounds {
+		item, err := a.historyNext(ctx, id)
+		if err != nil {
+			return err
+		}
+		op, stop := internetOperation(ctx)
+		next, ids, err := reconcileInternetRound(op, protocol, item.negMessage)
+		stop()
+		if err != nil {
+			return err
+		}
+		for _, eventID := range ids {
+			if _, exists := missing[eventID]; exists {
+				continue
+			}
+			missing[eventID] = struct{}{}
+			if len(missing) > MaxMessages {
+				return ErrBusy
+			}
+			// Checkpoint each bounded batch before asking for another SDK round.
+			// Budget loss/disconnect can then resume from durable set progress.
+			if err := c.fetchInternetHistory(ctx, a, eventID, filter); err != nil {
+				return err
+			}
+		}
+		if next == "" {
+			complete = true
+			break
+		}
+		if err := a.historyWrite(ctx, &nip77.MessageEnvelope{SubscriptionID: id, Message: next}); err != nil {
+			return err
+		}
+	}
+	if !complete {
+		return ErrBusy
+	}
+	if err := a.historyWrite(ctx, &nip77.CloseEnvelope{SubscriptionID: id}); err != nil {
+		return err
+	}
+	a.reconciled.Store(true)
+	return nil
+}
+
+func (c *InternetClient) fetchInternetHistory(ctx context.Context, a *internetSession, eventID nostr.ID, filter nostr.Filter) error {
+	id, err := a.nextHistoryID("beacon-fetch-")
+	if err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.fetchID, a.fetchEvent = id, eventID
+	a.mu.Unlock()
+	filter.IDs, filter.Limit = []nostr.ID{eventID}, 1
+	if err := a.historyWrite(ctx, &nostr.ReqEnvelope{SubscriptionID: id, Filters: []nostr.Filter{filter}}); err != nil {
+		return err
+	}
+	received := false
+	for {
+		item, err := a.historyNext(ctx, id)
+		if err != nil {
+			return err
+		}
+		if item.eose {
+			if !received {
+				return ErrNoPath
+			}
+			closeRequest := nostr.CloseEnvelope(id)
+			return a.historyWrite(ctx, &closeRequest)
+		}
+		if len(item.packet) == 0 || received {
+			return ErrDeliveryPaths
+		}
+		op, cancel := internetOperation(ctx)
+		err = c.options.History.ReceiveInternet(op, a.endpoint, item.packet)
+		cancel()
+		if err != nil {
+			return err
+		}
+		received = true
+	}
+}
+
+func (c *InternetClient) historyLoop(a *internetSession) {
+	defer a.historyWorkers.Done()
+	for {
+		select {
+		case <-a.ctx.Done():
+			return
+		case <-a.historyTrigger:
+			if err := c.Reconcile(a.ctx); err != nil && !errors.Is(err, ErrBusy) {
+				a.cancel(err)
+				return
+			}
+		}
+	}
+}
+
+func parseInternetNeg(wire []byte) (internetIncoming, bool) {
+	var parts []json.RawMessage
+	if json.Unmarshal(wire, &parts) != nil || len(parts) != 3 {
+		return internetIncoming{}, false
+	}
+	var label, id string
+	if json.Unmarshal(parts[0], &label) != nil || json.Unmarshal(parts[1], &id) != nil || len(id) > 64 {
+		return internetIncoming{}, false
+	}
+	item := internetIncoming{subscription: id}
+	switch label {
+	case "NEG-MSG":
+		var message nip77.MessageEnvelope
+		if message.FromJSON(string(wire)) != nil || !validReconcileMessage(message.Message) {
+			return internetIncoming{}, false
+		}
+		item.negMessage = message.Message
+	case "NEG-ERR":
+		var message nip77.ErrorEnvelope
+		if message.FromJSON(string(wire)) != nil || len(message.Reason) > 1024 {
+			return internetIncoming{}, false
+		}
+		item.historyError = true
+	default:
+		return internetIncoming{}, false
+	}
+	return item, true
+}

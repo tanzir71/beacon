@@ -135,7 +135,7 @@ func (s *Service) queueReceiptCompletion(ctx context.Context, tx *sql.Tx, m Mess
 
 // A terminal control is proof by the ORIGINAL sender that the exact canonical
 // recipient receipt was consumed. It never generates another control or chat.
-func (s *Service) receiveReceiptCompletion(ctx context.Context, a *invocation, rumor nostr.Event) error {
+func (s *Service) receiveReceiptCompletion(ctx context.Context, a *invocation, rumor nostr.Event, checkpoint func(*sql.Tx) error) error {
 	body, err := parseReceiptCompletion(rumor, s.options.Identity.NostrPublicKey())
 	if err != nil {
 		return err
@@ -173,11 +173,11 @@ func (s *Service) receiveReceiptCompletion(ctx context.Context, a *invocation, r
 		return errReceipt
 	}
 	if item.Consumed {
-		return nil
+		return commitCheckpoint(tx, checkpoint)
 	}
 	item.Pending, item.Next, item.Consumed = false, 0, true
 	if err := s.writeReceiptOutbox(ctx, tx, value); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return commitCheckpoint(tx, checkpoint)
 }

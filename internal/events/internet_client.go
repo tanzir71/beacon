@@ -24,11 +24,14 @@ const internetSubscription = "beacon-private"
 // InternetClientOptions binds one WSS reader to an admitted transport and the
 // Events receive boundary. Receive must honor ctx and commit before returning.
 // KeepaliveAllowed reflects the owner's idle/battery state, never server input.
+// History selects committed source-set recovery and owns receiving; Receive is
+// used only when History is nil. History must use the same installation identity.
 type InternetClientOptions struct {
 	Identity         *identity.Identity
 	Transport        *internet.Transport
 	Receive          func(context.Context, []byte) error
 	KeepaliveAllowed func() bool
+	History          *Service
 }
 
 // InternetClient owns one source connection per Run. New performs no I/O.
@@ -42,27 +45,42 @@ type InternetClient struct {
 }
 
 type internetIncoming struct {
-	packet     []byte
-	challenge  string
-	authClosed bool
-	eose       bool
+	packet       []byte
+	challenge    string
+	authClosed   bool
+	eose         bool
+	subscription string
+	negMessage   string
+	historyError bool
 }
 type internetPending struct {
 	id     nostr.ID
 	answer chan bool
 }
 type internetSession struct {
-	ctx      context.Context
-	cancel   context.CancelCauseFunc
-	conn     *websocket.Conn
-	incoming chan internetIncoming
-	done     chan struct{}
-	requests sync.WaitGroup
-	publish  chan struct{}
-	ready    atomic.Bool
-	authSeen atomic.Bool
-	mu       sync.Mutex
-	pending  map[*internetPending]struct{}
+	ctx              context.Context
+	cancel           context.CancelCauseFunc
+	conn             *websocket.Conn
+	incoming         chan internetIncoming
+	done             chan struct{}
+	requests         sync.WaitGroup
+	publish          chan struct{}
+	ready            atomic.Bool
+	authSeen         atomic.Bool
+	mu               sync.Mutex
+	pending          map[*internetPending]struct{}
+	endpoint         string
+	incomingBudget   chan struct{}
+	historyIncoming  chan internetIncoming
+	historyGate      chan struct{}
+	historyTrigger   chan struct{}
+	historyWorkers   sync.WaitGroup
+	historyAvailable atomic.Bool
+	reconciled       atomic.Bool
+	historySequence  int64
+	historyID        string
+	fetchID          string
+	fetchEvent       nostr.ID
 }
 
 // NewInternetClient allocates configuration only; Run owns all native resources.
@@ -92,7 +110,10 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 	if ctx.Err() != nil {
 		return nil
 	}
-	if c.options.Identity == nil || c.options.Identity.Signer() == nil || c.options.Transport == nil || c.options.Receive == nil || c.options.KeepaliveAllowed == nil {
+	if c.options.Identity == nil || c.options.Identity.Signer() == nil || c.options.Transport == nil || c.options.Receive == nil && c.options.History == nil || c.options.KeepaliveAllowed == nil {
+		return ErrUnavailable
+	}
+	if c.options.History != nil && (c.options.History.options.Identity == nil || c.options.History.options.Identity.NostrPublicKey() != c.options.Identity.NostrPublicKey()) {
 		return ErrUnavailable
 	}
 	client, err := c.options.Transport.Client(ctx, route)
@@ -120,6 +141,10 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 		return err
 	}
 	a := &internetSession{ctx: connectionCtx, cancel: cancel, conn: conn, incoming: make(chan internetIncoming, policy.Internet().WSIncoming), done: make(chan struct{}), publish: make(chan struct{}, policy.Internet().WSUserPublications), pending: make(map[*internetPending]struct{})}
+	a.endpoint = route.URL
+	a.incomingBudget = make(chan struct{}, policy.Internet().WSIncoming)
+	a.historyIncoming = make(chan internetIncoming, policy.Internet().WSIncoming)
+	a.historyGate, a.historyTrigger = make(chan struct{}, 1), make(chan struct{}, 1)
 	go c.readInternet(a)
 	defer func() {
 		c.mu.Lock()
@@ -128,6 +153,7 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 		c.mu.Unlock()
 		_ = conn.CloseNow()
 		<-a.done
+		a.historyWorkers.Wait()
 		a.requests.Wait()
 		if failure := recover(); failure != nil {
 			runErr = ErrUnavailable
@@ -135,6 +161,9 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 	}()
 	subscribe := func() error {
 		request := nostr.ReqEnvelope{SubscriptionID: internetSubscription, Filters: []nostr.Filter{{Kinds: []nostr.Kind{1059}, Tags: nostr.TagMap{"p": []string{c.options.Identity.NostrPublicKey().Hex()}}, Limit: QueryLimit}}}
+		if c.options.History != nil {
+			request.Filters[0].Limit, request.Filters[0].LimitZero = 0, true
+		}
 		wire, err := request.MarshalJSON()
 		if err != nil {
 			return err
@@ -150,6 +179,10 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 	c.mu.Lock()
 	c.active = a
 	c.mu.Unlock()
+	if c.options.History != nil {
+		a.historyWorkers.Add(1)
+		go c.historyLoop(a)
+	}
 	timer := time.NewTimer(policy.InternetKeepaliveDelay())
 	defer timer.Stop()
 	var authTimer *time.Timer
@@ -175,11 +208,18 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 				if err != nil {
 					return err
 				}
+				if c.options.History != nil && a.historyAvailable.Load() {
+					select {
+					case a.historyTrigger <- struct{}{}:
+					default:
+					}
+				}
 			}
 			timer.Reset(policy.InternetKeepaliveDelay())
 		case <-authTimeout:
 			return ErrNoPath
 		case item := <-a.incoming:
+			<-a.incomingBudget
 			if item.challenge != "" {
 				event := nip42.CreateUnsignedAuthEvent(item.challenge, c.options.Identity.NostrPublicKey(), route.URL)
 				op, cancel := internetOperation(a.ctx)
@@ -213,11 +253,18 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 				authTimeout = authTimer.C
 			} else if len(item.packet) != 0 {
 				op, cancel := internetOperation(a.ctx)
-				err := c.options.Receive(op, item.packet)
+				var err error
+				if c.options.History != nil {
+					err = c.options.History.ReceiveInternet(op, a.endpoint, item.packet)
+				} else {
+					err = c.options.Receive(op, item.packet)
+				}
 				cancel()
 				if err != nil {
 					return err
 				}
+			} else if item.eose && c.options.History != nil && a.historyAvailable.CompareAndSwap(false, true) {
+				a.historyTrigger <- struct{}{}
 			}
 		}
 	}
@@ -242,10 +289,17 @@ func (c *InternetClient) readInternet(a *internetSession) {
 		}
 		envelope, err := nostr.ParseMessage(string(wire))
 		if err != nil {
+			if item, ok := parseInternetNeg(wire); ok && c.options.History != nil {
+				if !a.queueInternet(item, true) {
+					return
+				}
+				continue
+			}
 			a.cancel(ErrDeliveryPaths)
 			return
 		}
 		var item internetIncoming
+		historical := false
 		switch message := envelope.(type) {
 		case *nostr.OKEnvelope:
 			a.mu.Lock()
@@ -261,7 +315,22 @@ func (c *InternetClient) readInternet(a *internetSession) {
 			a.mu.Unlock()
 			continue
 		case *nostr.EventEnvelope:
-			if message.SubscriptionID == nil || *message.SubscriptionID != internetSubscription || message.Kind != 1059 || !hasRecipient(message.Tags, c.options.Identity.NostrPublicKey()) || message.ID != message.GetID() || !message.VerifySignature() {
+			if message.SubscriptionID == nil {
+				continue
+			}
+			item.subscription = *message.SubscriptionID
+			a.mu.Lock()
+			fetchID, fetchEvent := a.fetchID, a.fetchEvent
+			a.mu.Unlock()
+			historical = item.subscription == fetchID && fetchID != ""
+			if item.subscription != internetSubscription && !historical {
+				continue
+			}
+			if message.Kind != 1059 || !hasRecipient(message.Tags, c.options.Identity.NostrPublicKey()) || message.ID != message.GetID() || !message.VerifySignature() || historical && message.ID != fetchEvent {
+				if historical {
+					a.cancel(ErrDeliveryPaths)
+					return
+				}
 				continue
 			}
 			packet, err := message.Event.MarshalJSON()
@@ -277,6 +346,13 @@ func (c *InternetClient) readInternet(a *internetSession) {
 			}
 			item.challenge = *message.Challenge
 		case *nostr.ClosedEnvelope:
+			a.mu.Lock()
+			fetchID := a.fetchID
+			a.mu.Unlock()
+			if message.SubscriptionID == fetchID && fetchID != "" {
+				item.subscription, item.historyError, historical = fetchID, true, true
+				break
+			}
 			if message.SubscriptionID != internetSubscription {
 				continue
 			}
@@ -287,22 +363,51 @@ func (c *InternetClient) readInternet(a *internetSession) {
 			a.ready.Store(false)
 			item.authClosed = true
 		case *nostr.EOSEEnvelope:
-			if message.SubscriptionID != internetSubscription {
+			a.mu.Lock()
+			fetchID := a.fetchID
+			a.mu.Unlock()
+			historical = message.SubscriptionID == fetchID && fetchID != ""
+			if message.SubscriptionID != internetSubscription && !historical {
 				continue
 			}
-			item.eose = true
+			item.subscription, item.eose = message.SubscriptionID, true
 		case *nostr.NoticeEnvelope:
 			continue
 		default:
 			a.cancel(ErrDeliveryPaths)
 			return
 		}
-		select {
-		case a.incoming <- item:
-		default:
-			a.cancel(ErrBusy)
+		if !a.queueInternet(item, historical) {
 			return
 		}
+	}
+}
+
+// Both consumers share the original eight-item queue allowance. The history
+// channel does not create an additional payload backlog.
+func (a *internetSession) queueInternet(item internetIncoming, historical bool) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if historical && (item.subscription == "" || item.subscription != a.historyID && item.subscription != a.fetchID) {
+		return true
+	}
+	select {
+	case a.incomingBudget <- struct{}{}:
+	default:
+		a.cancel(ErrBusy)
+		return false
+	}
+	queue := a.incoming
+	if historical {
+		queue = a.historyIncoming
+	}
+	select {
+	case queue <- item:
+		return true
+	default:
+		<-a.incomingBudget
+		a.cancel(ErrBusy)
+		return false
 	}
 }
 

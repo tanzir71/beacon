@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 64
+**Iterations completed:** 65
 
 ## Milestone Progress
 
@@ -3424,6 +3424,74 @@
   wire measurement, full B2/I6/I7 and native whole-suite timing acceptance stay
   open. Application Internet supported/running remains false.
 
+### 65: Exact Retained Sets and Durable Per-Source Recovery
+
+- Fresh complete isolated baseline passed at 930831b before edits. Missing
+  checkpoint/SDK-round APIs failed first. Events now uses the already pinned
+  SDK's NIP-77 envelopes, Negentropy and vector storage on the same guarded WSS
+  connection. No timestamp-only cursor or saturated-second skip is introduced.
+- An optional same-identity History owner selects the existing Events store,
+  recipient-bound live subscription with limit zero and one owned recovery
+  worker. Initial EOSE starts reconciliation; allowed keepalive ticks coalesce
+  later recovery. Idle/battery suppression and actual OS ownership stay explicit.
+  Legacy initial-query mode remains compatible and cannot claim Reconciled.
+- One owner reconciles up to 10,000 distinct missing IDs in at most 256 SDK
+  rounds, with 4 KiB binary/8 KiB hex messages. Drain the SDK's bounded channel
+  concurrently, contain parser panics and abort/join on cancellation. History and
+  live consumers share the original eight-item allowance; payload/frame/callback/
+  publication/pending-OK/socket/traffic limits remain unchanged.
+- Fetch each missing exact ID with kind/recipient binding and limit one, fresh
+  subscription identity and explicit close. Verify canonical outer signature,
+  complete private unwrap/original bindings and committed receive before its
+  EOSE can complete a fetch. Unsupported/refused, malformed/oversized, missing,
+  stale or stalled responses cannot create a completed snapshot or chat control.
+- Self-encrypted source/seen records bind exact URL, random grouping nonce,
+  packet ID, original message and timestamp. The source and checkpoint are
+  written in the SAME message/receipt/terminal transaction. Capacity failure
+  rolls back business state and reply work. Keep 256 lifetime source records,
+  10,000 TOTAL source/packet checkpoints and the original 128 MiB database cap.
+  URLs/message associations are encrypted; plaintext indices reveal only outer
+  IDs and opaque grouping. Open validates owner/counts/ciphertext/index/source/
+  original-message relations, including refusal of source-only owner adoption.
+- Progress belongs to each exact source: a receipt consumed through one relay
+  cannot suppress canonical terminal replay through another. Duplicate controls
+  preserve first evidence, and consumed terminals checkpoint idempotently.
+  Each bounded SDK batch commits before requesting another round, so disconnect,
+  cancellation or queue/traffic pressure leaves durable progress for the next Run.
+- Native tests proved source separation, private snapshots, restart, capacity
+  rollback, owner/corruption refusal, SDK channel draining and 201 equal-timestamp
+  IDs. A real guarded WSS fixture's missing packet is deliberately the largest
+  lexical ID outside its first 200 results: only that packet is fetched and a
+  second sync fetches none. Negative/overlap/revocation checks passed in 2.886s;
+  focused inventory/history runs passed in 3.714s/26.363s, interrupted/full-control
+  recovery in 3.805s. Scoped lint reports zero issues. Envelope fuzzing passed
+  18,149 cases in ten seconds/two workers; maintained SDK sources are unchanged.
+- Two real Events stores and their actual workers recover original, receipt and
+  signed terminal with EVERY live notification dropped and publication deduped.
+  Public OK still cannot claim delivery. Another fixture commits one item,
+  disconnects on the next, restarts Events and downloads only the remainder.
+  Fixture admission state is independently approved; existing durable WAN retry
+  restart proof remains separate. These are local protocol/ownership proofs,
+  not public-relay retention or full pressure/fairness qualification.
+- Final complete isolated Linux gate passed at source tree
+  0d7367b11d28ddbc30b48d78141759e5522fe244: format, zero lint issues, default
+  race packages (command 35.139s, Events 83.463s, i18n 4.694s, Links 100.978s,
+  transport 168.722s, server 34.451s, dashboard 4.108s; unchanged packages cached),
+  version injection, Windows/Linux/macOS zero-CGO builds, tray and shipped scan.
+  Only STATE/ADR-064 evidence changed after that snapshot. Gate/native/fuzz and
+  cleanup handles reached terminal results. Both exact owned fixtures exited 0
+  without OOM and were removed with their internal network; cache/log/source
+  artifacts remain under beacon-reconcile65-*. No unchanged suite retry or weaker
+  assertion/deadline/scheduling/resource cap obtained green.
+- ADR-064 records the contract. Modules, SDK sources, catalogs and UI are unchanged;
+  still 19 direct module-graph entries including main. Queue/traffic-pressure
+  fairness and sustained backlog qualification, runtime four-source/retry ownership,
+  OS idle/battery integration, S7 retention/default approval, macOS native proof,
+  wire measurement and full B2/I6/I7 remain open. Internet supported/running and
+  all milestone completion flags remain false. Native whole-suite timing acceptance
+  remains open. Local main only; no PR, Actions, push, product tag, release,
+  publication or remote configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3548,6 +3616,10 @@
   actual sockets retain capacity. Changed deadlines/cancellation interrupt waits;
   started message bodies have bounded completion time (ADR-063).
 
+- SDK retained-set reconciliation fetches exact IDs; encrypted per-source
+  checkpoints commit with message/control state and survive interrupted recovery.
+  Declared-set completion is distinct from retention/runtime qualification (ADR-064).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -3576,15 +3648,14 @@ Two real encrypted Events stores exchange ciphertext and authenticated recipient
 receipts and terminal consumption proofs over it with deduplication; ordinary
 public OK still cannot retire the receiver's return. It is not installed as an
 application Internet backend.
-Next: complete bounded history beyond the current 200-event initial query, with
-durable progress, incoming backpressure and request pacing under the unchanged
-byte/body limits.
-Inclusive time bounds and saturated same-second results cannot be silently skipped;
-randomized gift-wrap times prohibit a latest-seen-time-only resume cursor. Prove
-receipt/terminal recovery after missed notifications and deduplicating relay
-publication, across restart. Verified stream byte waits are now available, but
-started bodies retain their two-second bound and history scheduling must respect
-that limit. Then build bounded four-source scheduling owned by Events, using the
+Source-bound SDK retained-set recovery now handles identical timestamps, missed
+live notifications, deduplicating publication and durable restart progress beyond
+the initial 200-result page. Exact fetched controls still use authenticated
+receipt/terminal boundaries. Next qualify sustained backlog and queue/traffic
+pressure, including terminal-recovery fairness when new message admission is
+full, bounded snapshot/request pacing and source retry ownership. Verified byte
+waits do not remove two-second started-body/operation bounds. Then build bounded
+four-source scheduling owned by Events, using the
 SAME runtime connection/payload budgets as LAN and policy invocations cancelled
 on mode changes and stop. Add actual OS idle/battery ownership for the keepalive
 predicate.
@@ -3604,8 +3675,9 @@ existing policy-admitted return worker and future Internet client. The bounded
 encrypted receipt outbox now commits atomically with messages and survives
 restart. Only actual sender consumption retires returns; ordinary public
 publication acceptance is insufficient. Authenticated terminal consumption and
-its durable replay cache are implemented; the Internet client still needs full
-historical reconciliation and runtime source/admission/budget integration.
+its durable replay cache and exact source-set recovery are implemented; the
+Internet client still needs sustained pressure/fairness qualification and runtime
+source/admission/budget integration.
 This adds no Internet capability or mailbox retention proof. The
 composer/API/CLI still advertise a 32 KiB body while
 Events accepts 4096 UTF-8 bytes; align that existing boundary in a separate step
@@ -3635,7 +3707,7 @@ establish live lighthouse services or human trust. Multipath dispatch now owns
 concurrent policy-selected lanes and encrypted first/all outcome evidence, with
 real Beacon API/CLI/UI integration and bounded recent history. Preserve current
 recipient-commit ACK semantics and raw legacy descriptors. The application still
-has no Internet client or retention-qualified mailbox protocol; controlled test
+installs no Internet backend or retention-qualified mailbox protocol; controlled test
 adapters are not those backends. Continue remaining message/
 network integration: S7's signed internet-list and production delivery contract,
 explicit-session lighthouse/mapping controls, spoken formats, WAN

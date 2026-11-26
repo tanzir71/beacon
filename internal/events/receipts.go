@@ -104,7 +104,7 @@ func parseReceipt(rumor nostr.Event, recipient nostr.PubKey) (receiptBody, error
 	return body, nil
 }
 
-func (s *Service) receiveReceipt(ctx context.Context, a *invocation, rumor nostr.Event, packetID string, arrival PathKind) ([]byte, error) {
+func (s *Service) receiveReceipt(ctx context.Context, a *invocation, rumor nostr.Event, packetID string, arrival PathKind, checkpoint func(*sql.Tx) error) ([]byte, error) {
 	body, err := parseReceipt(rumor, s.options.Identity.NostrPublicKey())
 	if err != nil {
 		return nil, err
@@ -154,7 +154,7 @@ func (s *Service) receiveReceipt(ctx context.Context, a *invocation, rumor nostr
 			return nil, err
 		}
 	}
-	if err := tx.Commit(); err != nil {
+	if err := commitCheckpoint(tx, checkpoint); err != nil {
 		return nil, err
 	}
 	return reply, nil
