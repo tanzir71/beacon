@@ -1460,5 +1460,7 @@
   "delivery.attempt": "Attempt {0} · {1} · {2}",
   "delivery.receipt": "Recipient confirmed arrival · {0} · {1}",
   "seeds.internetAddresses": "Internet addresses",
-  "seeds.introductions": "Listed computers ({0}) · Internet addresses ({1})"
+  "seeds.introductions": "Listed computers ({0}) · Internet addresses ({1})",
+  "seeds.errorInternetBudget": "Internet connection budget exhausted. Please wait before retrying.",
+  "seeds.errorInternetClock": "The clock moved backwards. Internet connection limits remain in effect."
 }

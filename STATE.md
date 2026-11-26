@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 58
+**Iterations completed:** 59
 
 ## Milestone Progress
 
@@ -3057,6 +3057,76 @@
   replay and mailbox retention remain open. No Internet/backend/reach/milestone
   is promoted; native whole-suite timing acceptance and publication hold remain.
 
+### 59: Durable WAN Admission and Shared Connection Accounting
+
+- Previous turn was progress in 0711145. A fresh complete isolated baseline
+  passed before edits. New ledger/resource regressions failed first on absent
+  implementations; no source-only introduction was treated as a dial permit.
+- Added local reservation, actual-IP admission and one-use consumption stages
+  to the owner-verified Contacts book. Recheck exact signed full URL/digest/epoch/
+  current approval/expiry and retry identity after waits. Plans have a ten-second
+  start window; old-book, stale, revoked, re-enabled, wrong-IP or reused permits
+  cannot authorize work. No resolver/socket operation is performed by these APIs.
+- Persist 30s/2m/10m/1h ±20% retries before resolution/connection work, preserving
+  due time through restart and success. Retry identity is canonical host/port,
+  with the full signed URL retained in each attempt. A path-renewal regression
+  first reset progression to about 30s; origin indexing repairs that bypass.
+  Success only resets the same current attempt, never brings due forward, and
+  stale success cannot reset a newer attempt. Keep 256 lifetime retry origins.
+- One SDK self-encrypted rolling ledger caps admitted distinct normalized IPs
+  at 20/hour steady, 60/hour after an owned reach change, 200/day. Repeated reach
+  changes do not erase history. Tests run 10,000 hostile ticks and prove hourly,
+  burst, daily and expiry boundaries. Mapped aliases share an identity. The
+  address-edge test first admitted broadcast; canonical unicast checks now also
+  reject scoped mapped, unspecified, multicast, broadcast and link-local inputs.
+- Clock high-water clamps up to one second of queued observation reordering
+  without refilling windows and refuses larger backward movement. Usage counts
+  are conservative admissions, not actual/successful physical dials. Private
+  URLs/IPs/times/counters stay encrypted; only a public origin fingerprint indexes
+  retries. Authenticate bounds, ownership/canonical data and ledger consistency
+  on open. Corrupt/missing ledger/owner state is refused. Existing book page and
+  64 KiB cipher ceilings remain; retries have an 8 KiB ceiling, both tested at
+  maximal metadata sizes. Retry tombstones and budgets survive source renewal.
+- Central shared connection accounting holds 32 total scopes with at most four
+  Internet scopes inside that total. Runtime/standalone constructors do no I/O.
+  Actual libp2p connection scopes now reserve/release the same runtime budget,
+  retained across Run restarts and until backend scope retirement. Four borrowed
+  Internet scopes plus 28 actual LAN scopes refuse a 33rd; double retirement is
+  idempotent. Original per-peer/stream/FD/memory caps, source gates, eight LAN
+  attempts/second and TCP/QUIC cleanup ownership remain unchanged.
+- Focused resource/retirement tests passed 1.503s; actual two-app LAN/message/
+  receipt/offline API integration passed 7.010s with an added assertion that
+  real LAN connections charge runtime accounting. Broader native races passed:
+  policy 1.135s, book 12.592s, Links 89.572s, command 20.428s and i18n 3.968s.
+  Final book after origin/address hardening passed 11.267s; policy was cached.
+  New maximal retry/cipher checks passed 1.530s. Native full lint has zero issues
+  after adding required exported API comments, without suppressions.
+- Rebuilt final CLI/race fixture and actual delivery browser passed private
+  API/CLI/UI acknowledgement evidence, recipient deduplication, focus/disclosure/
+  draft retention, lazy catalog, both languages/themes, 320px and axe AA. Only two
+  scoped diagnostics/demo catalog entries were added (1464 matching keys); no
+  frontend flow, Home/core/font asset, dependency, key or service is added.
+- Full isolated Linux gate exited 0 at source tree
+  32aadab28d2aed4e97fd308da20c12b87b59ffbf: format, zero lint issues, all races
+  (command 27.920s, app 4.836s, Events 53.885s, i18n 3.648s, Links 83.245s,
+  book 9.123s, policy 1.028s, Sites/server 21.527s, dashboard 4.193s), version
+  injection, all three zero-CGO targets, optional tray and shipped scan. Normal
+  unchanged-package cache use remains. Only STATE/ADR-058 evidence changed after
+  the validated snapshot; no unchanged suite retry, package scheduling/limit
+  change, timeout increase or weakened assertion obtained green.
+- All native/build/browser/gate/cleanup handles reached terminal results. Both
+  exact owned baseline/final containers were inspected stopped at exit 0/no OOM,
+  then removed with their owned internal network. Shared cache/log/archive/
+  binary/browser artifacts remain. Native whole-suite timing acceptance stays
+  open; the isolated green gate does not close that separate blocker.
+- ADR-058 records the admission/transport distinction. Actual hostname/IP binding,
+  resolver/TLS/WSS I/O, shared-budget consumption by that client, DNS/socket retry
+  ownership, SDK frame/keepalive/battery/lifecycle bounds, live usage publication,
+  qualified receipt completion/replay, mailbox retention, S7/default approval and
+  full I6/I7/B2 acceptance remain open. Internet supported/running remains false.
+  Native whole-suite timing acceptance and the publication/Actions/push/tag/
+  release hold remain; local main commits only, no PR.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3156,6 +3226,11 @@
   ceilings. Revocable source context is not a dial permit or running Internet
   capability (ADR-057).
 
+- WAN retry/destination history is durable and origin-bound, with exact one-use
+  full-URL/IP permits and conservative 20/60/200 rolling admission. Actual LAN
+  resource scopes share 32-total/four-Internet accounting. No WAN transport is
+  enabled until the real resolver/client consumes these guards (ADR-058).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -3174,6 +3249,15 @@
 ## Next Target
 
 Continue U1/B1 application acceptance with the remaining CLI/service integration.
+WAN admission now has encrypted durable retry/origin history, rolling destination
+limits, revocable one-use socket permits and runtime connection accounting shared
+with actual LAN scopes. The next consumer must bind selected IPs to authorized
+resolution, enforce policy/address admission before DNS and again after waits,
+and consume permits immediately at actual I/O. Contacts operation cancellation
+and the long-lived source/connection context need separate ownership so a short
+store-call release cannot cancel an active connection, while service shutdown
+still revokes it promptly. DNS retries/destinations and existing ordinary capacity
+must be accounted as well. This local ledger alone is not a resolver/dialer.
 Signed WSS introductions now round-trip through existing SDK proofs, private
 encrypted approvals, API/CLI and lazy review UI, with source-only revocation
 contexts. The next B2 transport work must consume those exact scopes through a

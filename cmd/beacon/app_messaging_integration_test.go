@@ -81,6 +81,11 @@ func TestTwoApplicationsDeliverEncryptedMessagesAndRecoverOffline(t *testing.T) 
 		waitMessaging(ctx, t, func() bool { return hasPeer(alicePeers, bobKey) && hasPeer(bobPeers, aliceKey) })
 	}
 	connect()
+	for _, runtime := range []*peerRuntime{alicePeers, bobPeers} {
+		if counts := runtime.connections.Snapshot(); counts.Total == 0 || counts.Total > 32 || counts.Internet != 0 {
+			t.Fatal("actual LAN bypassed shared admission", counts)
+		}
+	}
 	first := postAppMessage(ctx, t, aliceHTTP, bobKey, "A real private message between two app instances")
 	waitMessaging(ctx, t, func() bool { return messageStatus(ctx, t, aliceHTTP, bobKey, first.ID) == "delivered" })
 	sent := getAppMessages(ctx, t, aliceHTTP, bobKey)

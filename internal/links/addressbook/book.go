@@ -249,7 +249,9 @@ func (b *Book) initialize(ctx context.Context) error {
 		CREATE TABLE IF NOT EXISTS contacts(public_key TEXT PRIMARY KEY, payload TEXT NOT NULL);
 		CREATE TABLE IF NOT EXISTS dial_state(public_key TEXT PRIMARY KEY, payload TEXT NOT NULL);
 		CREATE TABLE IF NOT EXISTS local_record(singleton INTEGER PRIMARY KEY CHECK(singleton=1), payload TEXT NOT NULL);
-		CREATE TABLE IF NOT EXISTS seed_lists(list_key TEXT PRIMARY KEY, payload TEXT NOT NULL);`)
+		CREATE TABLE IF NOT EXISTS seed_lists(list_key TEXT PRIMARY KEY, payload TEXT NOT NULL);
+		CREATE TABLE IF NOT EXISTS wan_budget(singleton INTEGER PRIMARY KEY CHECK(singleton=1),payload TEXT NOT NULL);
+		CREATE TABLE IF NOT EXISTS internet_retry(endpoint_id TEXT PRIMARY KEY,payload TEXT NOT NULL);`)
 	if err != nil {
 		return storeError(err)
 	}
@@ -262,7 +264,7 @@ func (b *Book) initialize(ctx context.Context) error {
 	err = tx.QueryRowContext(ctx, "SELECT proof FROM owner WHERE singleton=1").Scan(&proof)
 	if errors.Is(err, sql.ErrNoRows) {
 		var count int
-		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM records)+(SELECT count(*) FROM contacts)+(SELECT count(*) FROM dial_state)+(SELECT count(*) FROM local_record)+(SELECT count(*) FROM seed_lists)").Scan(&count); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM records)+(SELECT count(*) FROM contacts)+(SELECT count(*) FROM dial_state)+(SELECT count(*) FROM local_record)+(SELECT count(*) FROM seed_lists)+(SELECT count(*) FROM wan_budget)+(SELECT count(*) FROM internet_retry)").Scan(&count); err != nil {
 			return storeError(err)
 		}
 		if count != 0 {
@@ -292,6 +294,9 @@ func (b *Book) initialize(ctx context.Context) error {
 		return err
 	}
 	if err := b.validateDialStates(ctx, tx); err != nil {
+		return err
+	}
+	if err := b.validateInternetBudget(ctx, tx); err != nil {
 		return err
 	}
 	if _, _, _, err := b.loadLocalPublication(ctx, tx); err != nil {

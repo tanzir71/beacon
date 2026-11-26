@@ -343,3 +343,12 @@ must cancel leases. The actual seeds browser includes endpoint-only review and
 mixed lists with inert address text; it does not prove an Internet backend. Use
 `BEACON_SEEDS_BROWSER_TEST_BINARY` and `BEACON_SEEDS_COMMAND_BINARY` for the owned
 fixture. See [ADR-057](docs/adr/057-signed-internet-endpoint-introductions.md).
+
+WAN admission stages remain separate from actual I/O. Preserve origin-based
+durable retry, exact full-URL/IP permits, source revalidation/revocation, rolling
+20/60/200 destination windows, non-resetting clock/history and conservative
+admission counts. A future resolver/dialer must prove hostname/IP binding, policy
+and address admission at actual I/O. Use the runtime's shared 32-total/four-
+Internet connection budget and hold releases through backend retirement. The
+resource-manager bridge keeps every original LAN/per-peer/stream limit. See
+[ADR-058](docs/adr/058-durable-wan-admission-and-shared-connections.md).

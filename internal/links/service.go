@@ -29,6 +29,7 @@ import (
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
 	"github.com/tanzir71/beacon/internal/links/addressbook"
+	"github.com/tanzir71/beacon/internal/links/policy"
 )
 
 const deliveryProtocol protocol.ID = "/beacon/lan-events/1.0.0"
@@ -62,6 +63,9 @@ type Options struct {
 	// AllowOutbound is a fast, side-effect-free read of current delivery policy.
 	// nil retains the LAN-only standalone default. It is checked at actual I/O.
 	AllowOutbound func() bool
+	// Connections shares the ordinary cap with other connection families and
+	// survives Run restarts. nil creates a standalone budget without I/O.
+	Connections *policy.ConnectionBudget
 }
 
 // Peer is fresh evidence of an authenticated LAN stream, not human verification.
@@ -154,7 +158,12 @@ func (r *serviceScope) beginIntroduction(ctx context.Context, id peer.ID, explic
 }
 
 // NewService does not open sockets, start workers, or mutate the identity.
-func NewService(opts Options) *Service { return &Service{opts: opts} }
+func NewService(opts Options) *Service {
+	if opts.Connections == nil {
+		opts.Connections = policy.NewConnectionBudget()
+	}
+	return &Service{opts: opts}
+}
 
 // Ready reports that Run has started its host, mDNS and discovery worker.
 func (s *Service) Ready() bool {
@@ -320,6 +329,7 @@ func (s *Service) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	rm = shareConnectionBudget(rm, s.opts.Connections)
 	ps, err := pstoremem.NewPeerstore(pstoremem.WithMaxAddresses(maxPeers*maxAddresses),
 		pstoremem.WithMaxAddressesPerPeer(maxAddresses), pstoremem.WithMaxSignedPeerRecords(maxPeers),
 		pstoremem.WithMaxProtocols(32))

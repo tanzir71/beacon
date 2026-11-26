@@ -228,6 +228,12 @@ approval. Saved addresses remain inert introductions; the Internet client and
 its policy/budget/completion checks are still required. See
 [ADR-057](docs/adr/057-signed-internet-endpoint-introductions.md).
 
+The local WAN admission ledger now preserves retry delays and rolling
+destination limits across restart and list changes. LAN resource scopes also
+share the ordinary connection cap reserved for future Internet connections.
+The resolver/WSS client is still required; these guards alone open no WAN path.
+See [ADR-058](docs/adr/058-durable-wan-admission-and-shared-connections.md).
+
 The intended message encryption has no forward secrecy in this milestone
 ladder. Internet relays see recipient keys, source addresses and ciphertext;
 network providers can see that Beacon runs and the addresses it contacts.

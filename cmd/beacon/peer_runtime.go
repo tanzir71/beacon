@@ -11,17 +11,19 @@ import (
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
 	peerlinks "github.com/tanzir71/beacon/internal/links"
+	"github.com/tanzir71/beacon/internal/links/policy"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
 
 type peerRuntime struct {
-	identity *identity.Identity
-	links    *peerlinks.Service
-	contacts *peerlinks.ContactsService
-	events   *events.Service
-	config   func() config.Config
-	allowLAN bool
+	identity    *identity.Identity
+	links       *peerlinks.Service
+	contacts    *peerlinks.ContactsService
+	events      *events.Service
+	config      func() config.Config
+	allowLAN    bool
+	connections *policy.ConnectionBudget
 }
 
 func newPeerRuntime(directory string, allowLAN bool, configuration func() config.Config) (*peerRuntime, func(), error) {
@@ -39,7 +41,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		cleanup()
 		return nil, func() {}, i18n.Errorf("cli.openInstallationIdentity", err)
 	}
-	runtime := &peerRuntime{identity: key, config: configuration, allowLAN: allowLAN}
+	runtime := &peerRuntime{identity: key, config: configuration, allowLAN: allowLAN, connections: policy.NewConnectionBudget()}
 	runtime.contacts = peerlinks.NewContactsService(key, filepath.Join(directory, "contacts.db"))
 	runtime.events = events.NewService(events.Options{
 		Identity: key, DatabasePath: filepath.Join(directory, "messages.db"),
@@ -50,6 +52,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		Identity: key, DisplayName: configuration().People.DisplayName,
 		Receive: runtime.events.Receive, Records: runtime.contacts,
 		AllowOutbound: runtime.peerPathsAllowed,
+		Connections:   runtime.connections,
 	})
 	return runtime, cleanup, nil
 }
