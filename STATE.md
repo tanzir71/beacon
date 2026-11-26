@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 49
+**Iterations completed:** 50
 
 ## Milestone Progress
 
@@ -2411,6 +2411,65 @@
   exchange/quotas, seed bundles, USB merge, phone guests and wider paths remain
   open. The whole CLI and B4/I6/B5/B9 acceptance are not established by this flow.
 
+### 50: Signed Introductions in One GSM7 SMS
+
+- Read STATE on clean local main at a511a7e and completed a fresh full isolated
+  Linux baseline before implementation. B4's SMS software criterion is the
+  next independent invite increment; no milestone box or feature ID changed.
+- SMS carries a losslessly compact form of the existing signed Nostr record,
+  including its full 64-byte SDK signature and compressed-key parity. Restore
+  the same event/ID/signature locally, with existing identity, semantic and
+  clock verification. No lookup, new cryptography, key/storage migration,
+  dependency, service, listener or outbound path was introduced.
+- The producer selects one current direct IPv4/IPv6 TCP/QUIC endpoint before
+  signing, empty roles/bucket and exactly 24 hours. Packing already signed
+  unsupported fields refuses them rather than dropping data. Frames are
+  109/121 bytes and retain an unsigned 32-bit issue time. QR keeps its existing
+  complete listener set and remains the default.
+- BS1 text uses 100 single-septet GSM7 symbols, strict prefix/framing and CRC32C
+  over digit indexes; the greatest possible frame fits 160 septets. A changed
+  digit is a one-byte checksum error. CRC never replaces SDK authentication;
+  valid-CRC corrupted signatures fail. Decode bounds bytes/runes and frame
+  lengths, rejects noncanonical encoding and enforces the exact expiry boundary.
+  ETSI default-alphabet source and full wire choices are in ADR-049.
+- Real operator-only API GET/HEAD format dispatch, CLI --format qr|sms and lazy
+  People SMS controls use the existing contact lifecycle and accept/verify
+  endpoints. No-store, loopback/operator, Origin/CSRF, encrypted petnames and
+  independent full safety-number comparison retain their meanings. Seven new
+  scoped keys bring both catalogs to 1372; generated demo assets are current.
+- Targeted native race tests passed across invite/addressbook/Links/dashboard
+  and the two-app command boundary (command 2.283s). Full native component races
+  passed: invite 3.080s, addressbook 5.195s, Links 67.029s, dashboard 2.390s.
+  Native lint reported zero issues. No unqualified native retry was used to
+  erase the existing package-parallel/lifecycle blocker.
+- A 60-second two-worker SMS fuzz run passed 365510 inputs, terminal 61.239s,
+  with a valid signed seed and canonical/signature assertions. Tests cover all
+  four endpoint combinations, exact event restoration, both key parities,
+  unsupported signed fields, every tested GSM single-character replacement,
+  insertion/deletion/adjacent swap, expiry and valid-CRC signature corruption.
+- The actual two-serve/built-CLI SMS browser passed UI/CLI generation, QR/SMS
+  switching, independent GSM7/count checks, corrupt-code refusal, reciprocal
+  acceptance with both transports stopped, separate UI/CLI human confirmation,
+  private guest refusal, no outside requests/operator leakage, literal names,
+  320px and axe AA in both languages/themes. Screenshots were inspected.
+  Original-image QR, real Network and complete shell browser regressions passed.
+- Final whole isolated Linux gate passed at staged source tree
+  d808a7d30b18ed47919ccb0c9de09acc446d6e58: lint zero issues; all race packages
+  (command 18.279s, app 5.381s, Events 22.500s, Links 64.125s, addressbook
+  2.746s, server 12.540s, UI 1.744s, dashboard 1.949s); version injection;
+  Windows/Linux/macOS zero-CGO builds; optional tray; shipped scan. Normal cache
+  use for unchanged packages is retained. Only STATE/ADR evidence changed after
+  that snapshot; no assertion, timeout, concurrency or bound was weakened.
+- All current validation handles reached terminal results. Inspected baseline
+  and final owned containers stopped at exit 0/no OOM, then removed both and
+  their internal network. Shared cache, logs, archives and browser tools remain.
+  No unchanged retry was used to obtain green.
+- This is software encoding/exchange proof, not a carrier transmission or
+  physical-phone claim. Spoken formats, republication, record provenance and
+  backoff, peer exchange, signed seed bundles, WAN/field and release work remain
+  open. No PR, Actions, push, tag, release, publication or remote/installed-OS
+  change; this iteration is one local main commit after terminal checks.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -2478,6 +2537,9 @@
 - QR acceptance is a private local contact choice; comparison is a separate human
   step, and UI nonces belong to an invocation rather than a render (ADR-048).
 
+- SMS compacts the same complete signature into one GSM7 message; checksum and
+  offline acceptance confer neither human trust nor a working route (ADR-049).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -2503,7 +2565,10 @@ reducer; wider observation owners, signed lists and B5 route-loss/NAT/field proo
 remain unavailable. QR invite/accept, private saved contacts, explicit safety
 comparison and saved-contact queued messaging now run through the real Links
 lifecycle, API, CLI and UI with original-image/browser/race/fuzz evidence.
-Continue the remaining invite/record-routing work: SMS/spoken formats, scheduled
+SMS now carries the existing signed record in one GSM7 message through real
+API/CLI/UI acceptance with transport off, unchanged explicit human comparison
+and software error/expiry proof. Carrier/physical-phone delivery remains a field
+check. Continue the remaining invite/record-routing work: spoken formats, scheduled
 republication, provenance/budgets/backoff, authenticated peer exchange and signed
 seed bundles. Network lighthouse/drill and bundle flows still need real services
 and end-to-end proof before the whole CLI criterion can be ticked. Internet
@@ -2544,7 +2609,7 @@ later Windows/macOS/load acceptance remains separate. Home uses
 fresh real LAN evidence within the core UI budget. The labelled demo and honest
 status ledger are ready locally; main /docs deployment and the live-demo URL
 must be verified after the owner permits publication. Remaining CLI flows need
-network and bundle services; SMS/spoken invites and record routing remain open
+network and bundle services; spoken invites and record routing remain open
 before the whole CLI criterion can be ticked. Keep shipped IDs empty until the required milestone evidence exists.
 Installer shelves and real signing/install/publication proofs remain release
 gaps. Preserve the hold on Actions, pushes, product tags and releases. Then finish

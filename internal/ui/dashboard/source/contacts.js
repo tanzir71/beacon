@@ -25,6 +25,9 @@
   const create = add('button', 'create');
   create.id = 'contact-invite-create';
   create.className = 'mini-button';
+  const createSMS = add('button', 'createSMS');
+  createSMS.id = 'contact-sms-create';
+  createSMS.className = 'mini-button';
   const invitation = add('section', 'invitation');
   invitation.hidden = true;
   add('h3', 'inviteTitle', invitation).id = 'contact-invite-title';
@@ -39,6 +42,7 @@
   const copy = add('button', 'copy', invitation);
   copy.className = 'mini-button';
   add('p', 'expiry', invitation);
+  add('p', 'smsLength', invitation).id = 'contact-sms-length';
   const form = add('form', 'form');
   form.id = 'contact-accept-form';
   const inviteLabel = add('label', 'inviteLabel', form);
@@ -123,13 +127,17 @@
     if (!words) return;
     section.hidden = false;
     discoveredTitle.textContent = cText('discoveredTitle');
-    for (const key of ['title', 'explanation', 'create', 'inviteTitle', 'copy', 'inviteLabel', 'nameLabel', 'nameHelp', 'accept']) elements[key].textContent = cText(key);
+    for (const key of ['title', 'explanation', 'create', 'createSMS', 'inviteLabel', 'nameLabel', 'nameHelp', 'accept']) elements[key].textContent = cText(key);
+    elements.inviteTitle.textContent = cText(generated?.format === 'sms' ? 'smsTitle' : 'inviteTitle');
+    copy.textContent = cText(generated?.format === 'sms' ? 'copySMS' : 'copy');
     qr.alt = cText('qrAlt');
     const canChange = operator() && !busy;
-    create.disabled = accept.disabled = input.disabled = name.disabled = !canChange;
+    create.disabled = createSMS.disabled = accept.disabled = input.disabled = name.disabled = !canChange;
     copy.disabled = !generated || busy;
     state.textContent = !operator() ? cText('operatorOnly') : busy ? cText('working') : resultError && resultLanguage === language ? resultError : result ? cText(result) : failed ? cText('unavailable') : cText(contacts.length ? 'loaded' : 'empty');
     elements.expiry.textContent = generated ? cText('expires', timestamp(generated.expires_at)) : '';
+    elements.smsLength.hidden = generated?.format !== 'sms';
+    elements.smsLength.textContent = generated?.format === 'sms' ? cText('smsLength', generated.characters) : '';
     const present = new Set();
     for (const contact of contacts) {
       present.add(contact.public_key);
@@ -177,11 +185,18 @@
     catch (error) { resultError = error.message; resultLanguage = language; }
     finally { busy = false; render(); refresh(); }
   }
-  create.addEventListener('click', () => act(async () => {
-    const data = await (await checked(await apiFetch('/_beacon/api/contacts/invite', {cache:'no-store'}))).json();
-    if (typeof data.text !== 'string' || !data.text.startsWith('beacon:invite:v1:') || typeof data.qr_png !== 'string' || !Number.isSafeInteger(data.expires_at)) throw new Error(cText('unavailable'));
-    generated = data; inviteText.value = data.text; qr.src = 'data:image/png;base64,' + data.qr_png; invitation.hidden = false; result = 'inviteReady';
-  }));
+  function generate(format) {
+    return act(async () => {
+      const data = await (await checked(await apiFetch('/_beacon/api/contacts/invite?format=' + format, {cache:'no-store'}))).json();
+      const valid = format === 'sms' ? data.format === 'sms' && data.text?.startsWith('BS1:') && Number.isSafeInteger(data.characters) && data.characters === data.text.length && data.characters <= 160 : data.text?.startsWith('beacon:invite:v1:') && typeof data.qr_png === 'string';
+      if (!valid || !Number.isSafeInteger(data.expires_at)) throw new Error(cText('unavailable'));
+      generated = { ...data, format }; inviteText.value = data.text; qr.hidden = format === 'sms';
+      if (format === 'qr') qr.src = 'data:image/png;base64,' + data.qr_png; else qr.removeAttribute('src');
+      invitation.hidden = false; result = format === 'sms' ? 'smsReady' : 'inviteReady';
+    });
+  }
+  create.addEventListener('click', () => generate('qr'));
+  createSMS.addEventListener('click', () => generate('sms'));
   copy.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(inviteText.value); result = 'copied'; resultError = ''; }
     catch { result = 'copyFailed'; }

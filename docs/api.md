@@ -17,7 +17,8 @@ The dashboard uses this API, and local tools may use it as an integration surfac
 | `GET`, `HEAD` | `/_beacon/api/network/paths` | Active message policy, optional valid saved mode, and separate supported/allowed/running/count facts for LAN and internet paths. No-store; no reach claim. |
 | `GET`, `HEAD` | `/_beacon/api/people` | Public installation identity and fresh authenticated LAN peer facts. An available empty list differs from an unavailable service. Names derived from transport keys are not human verification. |
 | `GET`, `HEAD` | `/_beacon/api/contacts` | Operator-only saved contacts, local petnames, human-comparison state, safety numbers, record expiry and separate current LAN reachability. No-store. |
-| `GET`, `HEAD` | `/_beacon/api/contacts/invite` | Operator-only JSON with a complete signed QR introduction, Unix expiry and base64 PNG. Captures current Beacon listener addresses; performs no dial. No-store. |
+| `GET`, `HEAD` | `/_beacon/api/contacts/invite?format=qr` | Operator-only JSON with `format:"qr"`, signed introduction text, Unix expiry and base64 `qr_png`. QR is the default when format is absent. Captures current Beacon listener addresses; performs no dial. No-store. |
+| `GET`, `HEAD` | `/_beacon/api/contacts/invite?format=sms` | Operator-only JSON with `format:"sms"`, signed introduction `text`, Unix `expires_at` and `characters` (at most 160 single-septet GSM7 characters), without a PNG. Contains one current direct IP listener endpoint; no lookup service or dial. Unknown formats return 400. No-store. |
 | `GET`, `HEAD` | `/_beacon/api/messages?peer=<public-key>` | Bounded stored conversation, including canonical event ID, body, timestamp, status and evidenced path. Requires operator authorization below. |
 | `GET` | `/_beacon/api/apps` | Visible app index. Add `?include_hidden=1` to include hidden cards. |
 | `GET` | `/_beacon/api/apps/{slug}` | One app with detection details and warnings. |
@@ -74,7 +75,7 @@ request language without translating filenames or ordinary file content.
 |---|---|---|
 | `POST` | `/_beacon/api/sites` | `{"path":"<absolute existing folder>"}`. Operator-only reference registration; does not upload, create or modify site files. Returns 204 after configuration/reconciliation. |
 | `POST` | `/_beacon/api/messages` | `{"recipient":"<64-character public key>","body":"text"}`. Operator-only encrypted queue insertion; returns 202 and the stored queued message. The events service accepts up to 4096 UTF-8 bytes. |
-| `POST` | `/_beacon/api/contacts/accept` | `{"invite":"beacon:invite:v1:…","petname":"optional local name"}`. Operator-only atomic acceptance as an unverified contact; returns 204. |
+| `POST` | `/_beacon/api/contacts/accept` | `{"invite":"beacon:invite:v1:…","petname":"optional local name"}` or the complete `BS1:…` SMS code in the same field. Operator-only atomic acceptance as an unverified contact; verifies the signature and 24-hour expiry locally, then returns 204. |
 | `POST` | `/_beacon/api/contacts/verify` | `{"public_key":"<64-character public key>","safety_number":"<full grouped number>","confirmed":true}`. Operator-only explicit comparison; returns 204 after persistence. |
 | `POST` | `/_beacon/api/apps/{slug}/restart` | `{}` |
 | `POST` | `/_beacon/api/apps/{slug}/settings` | `{"pinned":true}` and/or `{"hidden":true}` |

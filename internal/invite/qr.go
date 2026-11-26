@@ -28,11 +28,13 @@ var (
 	ErrOwn = i18n.Errorf("contacts.errorOwnInvite")
 )
 
-// Invitation carries an expiring signed introduction and its actual QR image.
+// Invitation carries a signed introduction with representation-specific metadata.
 type Invitation struct {
-	Text      string `json:"text"`
-	ExpiresAt int64  `json:"expires_at"`
-	PNG       []byte `json:"qr_png"`
+	Format     string `json:"format,omitempty"`
+	Text       string `json:"text"`
+	ExpiresAt  int64  `json:"expires_at"`
+	PNG        []byte `json:"qr_png,omitempty"`
+	Characters int    `json:"characters,omitempty"`
 }
 
 // EncodeQR carries the complete signed record, without a URL lookup or token server.

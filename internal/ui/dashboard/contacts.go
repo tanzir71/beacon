@@ -25,10 +25,11 @@ type Contact struct {
 
 // ContactActions binds the local private API to the Links contact-store owner.
 type ContactActions struct {
-	List    func(context.Context) ([]Contact, error)
-	Invite  func(context.Context) (invite.Invitation, error)
-	Accept  func(context.Context, string, string) error
-	Confirm func(context.Context, string, string) error
+	List      func(context.Context) ([]Contact, error)
+	Invite    func(context.Context) (invite.Invitation, error)
+	SMSInvite func(context.Context) (invite.Invitation, error)
+	Accept    func(context.Context, string, string) error
+	Confirm   func(context.Context, string, string) error
 }
 
 func (dashboard *handler) serveContacts(response http.ResponseWriter, request *http.Request) {
@@ -56,8 +57,23 @@ func (dashboard *handler) serveContacts(response http.ResponseWriter, request *h
 			}{contacts})
 			return
 		}
-		if path == "/_beacon/api/contacts/invite" && actions.Invite != nil {
-			invitation, err := actions.Invite(request.Context())
+		if path == "/_beacon/api/contacts/invite" {
+			format := request.URL.Query().Get("format")
+			var create func(context.Context) (invite.Invitation, error)
+			switch format {
+			case "", "qr":
+				create = actions.Invite
+			case "sms":
+				create = actions.SMSInvite
+			default:
+				http.Error(response, localizedMessage(request, "contacts.chooseFormat"), http.StatusBadRequest)
+				return
+			}
+			if create == nil {
+				http.Error(response, localizedMessage(request, "contacts.errorUnavailable"), http.StatusServiceUnavailable)
+				return
+			}
+			invitation, err := create(request.Context())
 			if err != nil {
 				http.Error(response, localizedDiagnostic(request, err), http.StatusServiceUnavailable)
 				return

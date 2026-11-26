@@ -28,3 +28,7 @@ func (runtime *peerRuntime) contactSnapshot(ctx context.Context) ([]dashboard.Co
 func (runtime *peerRuntime) createInvite(ctx context.Context) (invite.Invitation, error) {
 	return runtime.contacts.CreateInvite(ctx, runtime.links.Addresses())
 }
+
+func (runtime *peerRuntime) createSMSInvite(ctx context.Context) (invite.Invitation, error) {
+	return runtime.contacts.CreateSMSInvite(ctx, runtime.links.Addresses())
+}

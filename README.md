@@ -61,28 +61,37 @@ Implemented area commands include
 `beacon messages list|send` and `beacon network status|paths|reach`; use each area's `--help`
 for its arguments. Global status, doctor and version commands remain available.
 
-People supports signed QR invites and private saved contacts. In the installed
+People supports signed QR/SMS invites and private saved contacts. In the installed
 app, open People from the computer's Beacon launcher, create an invite, and
 exchange its QR or text with the other person. A standard QR reader can copy the
-complete text. Accepting stores an unverified contact. Compare the full safety
+complete text. The SMS button creates a code of at most 160 single-septet GSM7
+characters; copy the whole code unchanged. Both formats carry the signed
+introduction and can be accepted without a lookup service or network connection.
+Accepting stores an unverified contact. Compare the full safety
 number in person on both computers, then confirm separately on each. Names are
 local choices. Verification does not establish a working delivery path.
 The same flow is available through the running app's local CLI:
 
 ```sh
 beacon people invite
+beacon people invite --format sms
 beacon people accept --invite 'beacon:invite:v1:…' --name 'My friend'
+beacon people accept --invite 'BS1:…' --name 'My friend'
 beacon people list
 beacon people verify --peer HEX --safety-number 'FULL GROUPED NUMBER'
 ```
 
-`invite` returns JSON with text, expiry and a base64 PNG. `list` includes public
+`invite` defaults to QR and returns JSON with text, expiry and a base64 PNG.
+`--format sms` returns format, text, expiry and a character count, without a PNG.
+Both expire after 24 hours; a changed character or expired code is refused.
+Creating either format requires a current listener address. `list` includes public
 LAN observations and private saved contacts as separate fields. Accepted names
 and comparison state persist in the encrypted-payload contact store, including
 while network delivery is off. Its public-key indexes remain readable locally.
 Saved contacts can open a conversation and queue messages without a current
-route. SMS/spoken invites, automatic record dialing, peer exchange and seed
-bundles remain unfinished; QR acceptance does not enable WAN connections.
+route. Spoken invites, automatic record dialing, peer exchange and seed
+bundles remain unfinished. Accepting either format does not enable WAN
+connections; phone/carrier delivery remains a field check.
 `beacon doctor` is read-only and supports both languages. It reports identity-file
 presence, four service lifecycles, optional sites and platform diagnostics. Having
 no site folder is valid; a configured missing folder still fails. Service state

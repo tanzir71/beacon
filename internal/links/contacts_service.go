@@ -2,9 +2,14 @@ package links
 
 import (
 	"context"
+	"net/netip"
+	"slices"
+	"sort"
 	"sync"
 	"time"
+	"unicode/utf8"
 
+	ma "github.com/multiformats/go-multiaddr"
 	"github.com/skip2/go-qrcode"
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
@@ -157,7 +162,79 @@ func (s *ContactsService) CreateInvite(ctx context.Context, addresses []string) 
 	if err != nil {
 		return invite.Invitation{}, err
 	}
-	return invite.Invitation{Text: text, ExpiresAt: r.ExpiresAt, PNG: png}, nil
+	return invite.Invitation{Format: "qr", Text: text, ExpiresAt: r.ExpiresAt, PNG: png}, nil
+}
+
+// CreateSMSInvite signs one current direct listener endpoint and carries its
+// complete existing event signature in one GSM7 message, without a lookup.
+func (s *ContactsService) CreateSMSInvite(ctx context.Context, addresses []string) (invite.Invitation, error) {
+	_, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return invite.Invitation{}, err
+	}
+	defer release()
+	if len(addresses) == 0 {
+		return invite.Invitation{}, i18n.Errorf("contacts.errorNoAddresses")
+	}
+	if len(addresses) > addressbook.MaxAddresses {
+		return invite.Invitation{}, addressbook.ErrRecord
+	}
+	addresses = slices.Clone(addresses)
+	sort.SliceStable(addresses, func(i, j int) bool { return smsAddressRank(addresses[i]) < smsAddressRank(addresses[j]) })
+	now := time.Now()
+	for _, addr := range addresses {
+		if smsAddressRank(addr) >= 100 {
+			continue
+		}
+		r := addressbook.Record{PublicKey: s.id.NostrPublicKey().Hex(), PeerID: s.id.PeerID().String(), Addresses: []string{addr}, Roles: []string{}, IssuedAt: now.Unix(), ExpiresAt: now.Add(addressbook.MaxLifetime).Unix()}
+		wire, err := addressbook.Sign(ctx, s.id, r, now)
+		if err != nil {
+			return invite.Invitation{}, err
+		}
+		text, err := invite.EncodeSMS(wire, now)
+		if err != nil {
+			return invite.Invitation{}, err
+		}
+		return invite.Invitation{Format: "sms", Text: text, ExpiresAt: r.ExpiresAt, Characters: utf8.RuneCountInString(text)}, nil
+	}
+	return invite.Invitation{}, addressbook.ErrCompact
+}
+
+func smsAddressRank(text string) int {
+	if len(text) > 512 {
+		return 100
+	}
+	addr, err := ma.NewMultiaddr(text)
+	if err != nil {
+		return 100
+	}
+	var parts []ma.Component
+	ma.ForEach(addr, func(c ma.Component) bool { parts = append(parts, c); return true })
+	if len(parts) != 3 && len(parts) != 4 {
+		return 100
+	}
+	if parts[0].Protocol().Code != ma.P_IP4 && parts[0].Protocol().Code != ma.P_IP6 {
+		return 100
+	}
+	ip, err := netip.ParseAddr(parts[0].Value())
+	if err != nil {
+		return 100
+	}
+	rank := 6
+	switch {
+	case ip.IsLoopback():
+		rank = 8
+	case ip.IsGlobalUnicast() && !ip.IsPrivate() && ip.Is6():
+		rank = 0
+	case ip.IsGlobalUnicast() && !ip.IsPrivate() && ip.Is4():
+		rank = 2
+	case ip.Is4():
+		rank = 4
+	}
+	if parts[1].Protocol().Code == ma.P_TCP {
+		rank++
+	}
+	return rank
 }
 
 // Accept imports a valid invite as an unverified contact. It performs no dial.
@@ -168,7 +245,7 @@ func (s *ContactsService) Accept(ctx context.Context, text, petname string) erro
 	}
 	defer release()
 	now := time.Now()
-	wire, err := invite.DecodeQR(text, now)
+	wire, err := invite.Decode(text, now)
 	if err != nil {
 		return err
 	}

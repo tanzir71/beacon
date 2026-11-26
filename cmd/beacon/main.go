@@ -639,7 +639,7 @@ func serveCommandContextWithReady(
 			}
 			return dashboard.Options{
 				People: peers.people, Messages: peers.messages, SendMessage: peers.send,
-				Contacts:      dashboard.ContactActions{List: peers.contactSnapshot, Invite: peers.createInvite, Accept: peers.contacts.Accept, Confirm: peers.contacts.Confirm},
+				Contacts:      dashboard.ContactActions{List: peers.contactSnapshot, Invite: peers.createInvite, SMSInvite: peers.createSMSInvite, Accept: peers.contacts.Accept, Confirm: peers.contacts.Confirm},
 				DeliveryPaths: peers.savedDeliveryPaths(*configPath), ChangeDeliveryMode: saveDeliveryMode, NetworkReach: peers.networkReach,
 				Title: live.Dashboard.Title, Theme: live.Dashboard.Theme, Language: live.People.Language, Warnings: warnings,
 				Discovery:            discoveryManager.Snapshot,

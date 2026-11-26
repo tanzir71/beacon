@@ -248,7 +248,15 @@ These are verification tools and are not dependencies of the shipped binary.
 
 ```sh
 BEACON_CONTACTS_COMMAND_BINARY=/tmp/beacon-network BEACON_CONTACTS_BROWSER_TEST_BINARY=/tmp/beacon-network.test BEACON_QR_READER_PATH=/tmp/beacon-qr-reader node internal/ui/dashboard/contacts.live.browser.cjs
+BEACON_CONTACTS_COMMAND_BINARY=/tmp/beacon-network BEACON_CONTACTS_BROWSER_TEST_BINARY=/tmp/beacon-network.test node internal/ui/dashboard/sms.live.browser.cjs
 ```
+
+The SMS proof needs no QR reader. It exchanges actual API/CLI/UI codes with both
+transports stopped, refuses a changed character, checks independent human trust,
+private API boundaries and both languages/themes at 320px with axe. It does not
+send carrier messages. The parser must retain one single-septet GSM7 message,
+strict error/expiry checks and the complete existing SDK signature; see
+[ADR-049](docs/adr/049-signed-sms-introductions.md).
 
 Both serve instances, operator credentials, SQLite stores and CLI calls are real.
 The script decodes each original PNG, imports its decoded text, checks independent

@@ -64,7 +64,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		}
 		key, value, inline := strings.Cut(argument, "=")
 		switch key {
-		case "--state", "--config", "--peer", "--to", "--body", "--mode", "--invite", "--name", "--safety-number":
+		case "--state", "--config", "--peer", "--to", "--body", "--mode", "--invite", "--name", "--safety-number", "--format":
 		default:
 			return fail(2, i18n.Errorf("cli.unknownOptionUseHelp", key))
 		}
@@ -106,7 +106,9 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		allowed["--invite"], allowed["--name"] = true, true
 	case "people verify":
 		allowed["--peer"], allowed["--safety-number"] = true, true
-	case "sites list", "sites rescan", "people list", "people identity", "people invite", "network status", "network reach":
+	case "people invite":
+		allowed["--format"] = true
+	case "sites list", "sites rescan", "people list", "people identity", "network status", "network reach":
 	default:
 		return fail(2, i18n.Errorf("cli.unknownCommandUseHelp", command))
 	}
@@ -141,6 +143,9 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 	if command == "people verify" && (options["--safety-number"] == "" || len(options["--safety-number"]) > 90) {
 		return fail(2, i18n.Errorf("contacts.verifyUsage"))
 	}
+	if format, chosen := options["--format"]; chosen && format != "qr" && format != "sms" {
+		return fail(2, i18n.Errorf("contacts.chooseFormat"))
+	}
 	if command == "messages send" && (strings.TrimSpace(options["--body"]) == "" || len(options["--body"]) > 32<<10) {
 		return fail(2, i18n.Errorf("cli.bodyRequiresNonblankTextOfAtMost32KiB"))
 	}
@@ -163,7 +168,11 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 			switch command {
 			case "people invite":
 				var raw json.RawMessage
-				err = api.get(ctx, "/_beacon/api/contacts/invite", &raw)
+				path := "/_beacon/api/contacts/invite"
+				if format := options["--format"]; format != "" {
+					path += "?format=" + url.QueryEscape(format)
+				}
+				err = api.get(ctx, path, &raw)
 				result = raw
 			case "people accept":
 				err = api.post(ctx, "/_beacon/api/contacts/accept", map[string]string{"invite": options["--invite"], "petname": options["--name"]})

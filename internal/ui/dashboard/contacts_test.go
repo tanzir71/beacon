@@ -83,3 +83,33 @@ func TestContactStoreFailuresAreUnavailableRatherThanInvalidInput(t *testing.T) 
 		}
 	}
 }
+
+func TestInviteFormatDispatchIsExplicitAndReadOnly(t *testing.T) {
+	qrCalls, smsCalls := 0, 0
+	h, err := NewWithOptions(nil, Options{Contacts: ContactActions{
+		Invite: func(context.Context) (invite.Invitation, error) {
+			qrCalls++
+			return invite.Invitation{Format: "qr", Text: "qr"}, nil
+		},
+		SMSInvite: func(context.Context) (invite.Invitation, error) {
+			smsCalls++
+			return invite.Invitation{Format: "sms", Text: "sms", Characters: 3}, nil
+		},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		format string
+		status int
+	}{{"", 200}, {"qr", 200}, {"sms", 200}, {"SMS", 400}, {"unknown", 400}} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://beacon.test/_beacon/api/contacts/invite?format="+tc.format, nil))
+		if w.Code != tc.status || w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal("format dispatch", tc.format, w.Code)
+		}
+	}
+	if qrCalls != 2 || smsCalls != 1 {
+		t.Fatal("invalid format reached owner", qrCalls, smsCalls)
+	}
+}
