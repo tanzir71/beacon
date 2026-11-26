@@ -62,6 +62,16 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.locator('details').filter({has:page.locator('#dial-state')}).locator('summary').click();
     await page.waitForFunction(()=>document.querySelector('#dial-state').textContent.startsWith('This transport run:'));
     assert.ok((await page.locator('#dial-state').innerText()).includes('from signed records'));
+    const publicationLimit=Date.now()+10000;
+    let recordFacts;
+    while(!(recordFacts=cli('network','paths').dialing.records)?.available){assert.ok(Date.now()<publicationLimit,'current signed record missing');await delay(50);}
+    assert.equal(recordFacts.limits.requests_per_peer,4);
+    assert.equal(recordFacts.limits.requests_global,16);
+    assert.equal(recordFacts.limits.frame_bytes,65536);
+    assert.equal(recordFacts.limits.records_per_frame,8);
+    assert.equal(recordFacts.limits.publish_seconds,21600);
+    await page.locator('details').filter({has:page.locator('#record-state')}).locator('summary').click();
+    await page.waitForFunction(()=>document.querySelector('#record-state').textContent.startsWith('This computer'));
     await page.waitForFunction(() => !document.querySelector('#delivery-mode').disabled);
     let messageSent = false;
     for (const theme of ['dark', 'light']) {

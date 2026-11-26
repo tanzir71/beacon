@@ -241,7 +241,8 @@ func (b *Book) initialize(ctx context.Context) error {
 		CREATE TABLE IF NOT EXISTS owner(singleton INTEGER PRIMARY KEY CHECK(singleton=1), proof TEXT NOT NULL);
 		CREATE TABLE IF NOT EXISTS records(public_key TEXT PRIMARY KEY, payload TEXT NOT NULL);
 		CREATE TABLE IF NOT EXISTS contacts(public_key TEXT PRIMARY KEY, payload TEXT NOT NULL);
-		CREATE TABLE IF NOT EXISTS dial_state(public_key TEXT PRIMARY KEY, payload TEXT NOT NULL);`)
+		CREATE TABLE IF NOT EXISTS dial_state(public_key TEXT PRIMARY KEY, payload TEXT NOT NULL);
+		CREATE TABLE IF NOT EXISTS local_record(singleton INTEGER PRIMARY KEY CHECK(singleton=1), payload TEXT NOT NULL);`)
 	if err != nil {
 		return storeError(err)
 	}
@@ -254,7 +255,7 @@ func (b *Book) initialize(ctx context.Context) error {
 	err = tx.QueryRowContext(ctx, "SELECT proof FROM owner WHERE singleton=1").Scan(&proof)
 	if errors.Is(err, sql.ErrNoRows) {
 		var count int
-		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM records)+(SELECT count(*) FROM contacts)+(SELECT count(*) FROM dial_state)").Scan(&count); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM records)+(SELECT count(*) FROM contacts)+(SELECT count(*) FROM dial_state)+(SELECT count(*) FROM local_record)").Scan(&count); err != nil {
 			return storeError(err)
 		}
 		if count != 0 {
@@ -284,6 +285,9 @@ func (b *Book) initialize(ctx context.Context) error {
 		return err
 	}
 	if err := b.validateDialStates(ctx, tx); err != nil {
+		return err
+	}
+	if _, _, _, err := b.loadLocalPublication(ctx, tx); err != nil {
 		return err
 	}
 	return storeError(tx.Commit())

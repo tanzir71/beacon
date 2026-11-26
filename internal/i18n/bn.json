@@ -1378,5 +1378,14 @@
   "paths.dialRetries": "Save kora address-e {0}, {1}, {2}, tarpor {3} second pore abar cheshta hoy; shomoy {4} percent porjonto kom-beshi hote pare. Restart-er poreo ei shomoy thake.",
   "paths.dialCounts": "Ei transport chalu howar por: signed record theke {0}, LAN-e khoja theke {1}, nijer dewa porichoy theke {2} bar cheshta; utsho na thakay {3} bar thamano hoyeche.",
   "paths.dialUnavailable": "Connection-er cheshtar bortoman hisheb pawa jacche na.",
-  "transport.errorDialPolicyDenied": "Ekhonkar pouchhanor setting-e ei connection kora jabe na."
+  "transport.errorDialPolicyDenied": "Ekhonkar pouchhanor setting-e ei connection kora jabe na.",
+  "transport.errorRecordExchangeInvalid": "Signed record adan-prodan thik nei ba nirdharito shima chariyeche.",
+  "transport.errorRecordExchangeQuota": "Ei peer record adan-prodaner boraddo shima byabohar kore feleche.",
+  "transport.errorRecordExchangeWorkerPanicked": "Signed record adan-prodaner worker panic koreche: %v",
+  "paths.recordsTitle": "Signed address record",
+  "paths.recordPublished": "Ei computer-er address record: {0}-e sign kora; meyad {1}.",
+  "paths.recordUnavailable": "Meyad thaka signed address record ekhon pawa jacche na.",
+  "paths.recordExchangeCounts": "Ei transport chalu howar por {0} bar adan-prodan hoyeche, {1} notun ba bodlano signed record rakha hoyeche, ar {2} bar adan-prodan thamano hoyeche. Ete manusher porichoy verify hoy na.",
+  "paths.recordExchangeLimits": "Proti {0} second-e: peer-proti shorboccho {1} request, shob miliye {2}. Dui diker protitite record frame-er shima: peer-proti {3} KiB ar {4} record; shob miliye {5} KiB ar {6} record.",
+  "paths.recordExchangeFrame": "Ek frame-e {1} KiB-er moddhe shorboccho {0} record thake. Listener bodlale ar proti {2} ghontay record abar sign hoy. WAN-e adan-prodan ekhon nei."
 }

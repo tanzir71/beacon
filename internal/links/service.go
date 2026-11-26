@@ -87,6 +87,7 @@ type Service struct {
 	datagramsForTest     *datagramSettings
 	resourceTraceForTest rcmgr.TraceReporter
 	lastBroadcast        time.Time
+	exchangeBudget       exchangeBudget
 }
 
 type serviceScope struct {
@@ -103,6 +104,8 @@ type serviceScope struct {
 	datagrams     *datagramScope
 	failures      chan error
 	introductions map[peer.ID]*pendingIntroduction
+	exchange      *recordExchangeScope
+	routingWake   chan struct{}
 }
 
 type pendingIntroduction struct {
@@ -353,7 +356,7 @@ func (s *Service) Run(ctx context.Context) error {
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	r := &serviceScope{ctx: runCtx, localID: h.ID(), h: h, gater: gater,
-		requests: make(chan struct{}, maxRequests), found: make(chan peer.AddrInfo, discoveryQueue), peers: make(map[string]Peer), failures: make(chan error, 3)}
+		requests: make(chan struct{}, maxRequests), found: make(chan peer.AddrInfo, discoveryQueue), peers: make(map[string]Peer), failures: make(chan error, 3), routingWake: make(chan struct{}, 1)}
 	var discovery mdns.Service
 	defer func() {
 		s.mu.Lock()
@@ -363,6 +366,9 @@ func (s *Service) Run(ctx context.Context) error {
 		r.mu.Unlock()
 		s.mu.Unlock()
 		cancel()
+		if r.exchange != nil {
+			r.exchange.close()
+		}
 		if r.datagrams != nil {
 			_ = r.datagrams.modern.Close()
 			_ = r.datagrams.legacy.Close()
@@ -371,6 +377,7 @@ func (s *Service) Run(ctx context.Context) error {
 			_ = discovery.Close()
 		}
 		h.RemoveStreamHandler(deliveryProtocol)
+		h.RemoveStreamHandler(recordExchangeProtocol)
 		_ = h.Close()
 		r.wg.Wait()
 		_ = rm.Close()
@@ -383,6 +390,9 @@ func (s *Service) Run(ctx context.Context) error {
 		defer r.release()
 		s.receive(r, stream)
 	})
+	if err := s.prepareRecordExchange(r); err != nil {
+		return err
+	}
 	if !s.disableMDNSForTest {
 		serviceName := "_beacon._udp"
 		if s.mdnsServiceForTest != "" {
@@ -429,6 +439,7 @@ func (s *Service) Run(ctx context.Context) error {
 	s.scope = r
 	s.mu.Unlock()
 	s.startRecordRouting(r)
+	s.startRecordExchange(r)
 	select {
 	case <-runCtx.Done():
 		return nil
@@ -728,8 +739,12 @@ func (r *serviceScope) remember(conn network.Conn) (string, error) {
 			return "", ErrBusy
 		}
 	}
+	_, known := r.peers[key]
 	r.peers[key] = Peer{PeerID: id.String(), NostrPublicKey: key, DisplayName: id.String(),
 		Addresses: []string{conn.RemoteMultiaddr().String()}, LastSeen: time.Now().UTC(), Evidence: "authenticated-lan-stream"}
+	if !known && r.exchange != nil {
+		r.exchange.signal()
+	}
 	return key, nil
 }
 

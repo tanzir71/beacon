@@ -169,6 +169,10 @@ func (s *Service) DialSnapshot() policy.Snapshot {
 	}
 	snapshot.Available = true
 	snapshot.ConnectedPeers = len(s.peersLocked(time.Now()))
+	if s.scope.exchange != nil {
+		records := s.scope.exchange.snapshot()
+		snapshot.Records = &records
+	}
 	s.scope.gater.mu.Lock()
 	defer s.scope.gater.mu.Unlock()
 	snapshot.Counts = s.scope.gater.sourceCounts

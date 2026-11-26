@@ -57,8 +57,9 @@ type Counts struct {
 
 // Snapshot exposes no addresses, keys, record contents or human trust.
 type Snapshot struct {
-	Available      bool   `json:"available"`
-	ConnectedPeers int    `json:"connected_peers"`
-	Limits         Limits `json:"limits"`
-	Counts         Counts `json:"counts"`
+	Available      bool            `json:"available"`
+	ConnectedPeers int             `json:"connected_peers"`
+	Limits         Limits          `json:"limits"`
+	Counts         Counts          `json:"counts"`
+	Records        *RecordSnapshot `json:"records,omitempty"`
 }

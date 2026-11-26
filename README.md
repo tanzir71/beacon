@@ -93,7 +93,11 @@ route. Current signed records can reconnect on this LAN without rediscovery;
 failed attempts back off for 30 seconds, 2 minutes, 10 minutes, then 1 hour,
 with up to 20 percent variation. That schedule survives restarts and address
 updates. Network shows the enforced LAN limits and attempt sources.
-Spoken invites, peer exchange and seed bundles remain unfinished.
+Authenticated Beacon peers exchange bounded pages of signed public records.
+These warm addresses can reconnect; they do not import names or human trust.
+The node renews its own record on listener changes and every six hours, preserving
+issue-time ordering across restarts. Network shows publication times and quotas.
+Spoken invites, signed seed bundles and wider-network exchange remain unfinished.
 Accepting either format does not enable WAN
 connections; phone/carrier delivery remains a field check.
 `beacon doctor` is read-only and supports both languages. It reports identity-file

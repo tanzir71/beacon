@@ -9,6 +9,10 @@
   const pText = (key, ...args) => (words?.[key] || key).replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
   function node(tag, name, parent, className) {
     const item = document.createElement(tag);
+    if (tag === 'summary') {
+      item.style.minHeight = '44px';
+      item.style.paddingBlock = '10px';
+    }
     if (className) item.className = className;
     nodes[name] = item;
     parent.append(item);
@@ -108,6 +112,19 @@
   node('p', 'dialLimits', dialing);
   node('p', 'dialRetries', dialing);
   node('p', 'dialCounts', dialing).id = 'dial-state';
+  const records = node('details', 'records', body);
+  node('summary', 'recordsTitle', records);
+  node('p', 'recordState', records).id = 'record-state';
+  node('p', 'recordExchangeCounts', records);
+  node('p', 'recordExchangeLimits', records);
+  node('p', 'recordExchangeFrame', records);
+
+  function validRecords(data) {
+    return data && typeof data.available === 'boolean' && data.limits &&
+      ['issued_at', 'expires_at', 'completed', 'imported', 'refused'].every(key => Number.isSafeInteger(data[key]) && data[key] >= 0) &&
+      ['requests_per_peer', 'requests_global', 'bytes_per_peer', 'bytes_global', 'records_per_peer', 'records_global', 'records_per_frame', 'frame_bytes', 'window_seconds', 'publish_seconds', 'address_check_seconds'].every(key => Number.isSafeInteger(data.limits[key]) && data.limits[key] > 0) &&
+      (!data.available || data.issued_at > 0 && data.expires_at > data.issued_at);
+  }
 
   function validDialing(data) {
     return data && typeof data.available === 'boolean' && data.limits && data.counts &&
@@ -156,6 +173,13 @@
     nodes.dialLimits.textContent = present ? pText('dialLimits', dial.limits.lan_attempts_per_second, dial.limits.connections, dial.limits.streams, dial.limits.requests, dial.limits.peers, dial.limits.addresses) : '';
     nodes.dialRetries.textContent = present ? pText('dialRetries', ...dial.limits.retry_seconds, dial.limits.retry_jitter_percent) : '';
     nodes.dialCounts.textContent = present && dial.available ? pText('dialCounts', dial.counts.signed_record, dial.counts.lan_discovery, dial.counts.explicit, dial.counts.unintroduced_refused) : pText('dialUnavailable');
+    nodes.recordsTitle.textContent = pText('recordsTitle');
+    const record = dial?.records;
+    const current = validRecords(record);
+    nodes.recordState.textContent = current && record.available ? pText('recordPublished', timestamp(record.issued_at), timestamp(record.expires_at)) : pText('recordUnavailable');
+    nodes.recordExchangeCounts.textContent = current ? pText('recordExchangeCounts', record.completed, record.imported, record.refused) : '';
+    nodes.recordExchangeLimits.textContent = current ? pText('recordExchangeLimits', record.limits.window_seconds, record.limits.requests_per_peer, record.limits.requests_global, record.limits.bytes_per_peer / 1024, record.limits.records_per_peer, record.limits.bytes_global / 1024, record.limits.records_global) : '';
+    nodes.recordExchangeFrame.textContent = current ? pText('recordExchangeFrame', record.limits.records_per_frame, record.limits.frame_bytes / 1024, record.limits.publish_seconds / 3600) : '';
   }
   select.addEventListener('change', () => { dirty = true; render(); });
   form.addEventListener('submit', async event => {

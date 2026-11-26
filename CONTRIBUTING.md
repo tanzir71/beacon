@@ -275,3 +275,15 @@ discovery and wakes encrypted queued delivery by accepting a contact. Direct
 transport fixtures state their explicit introduction without relaxing their
 resource, cancellation, reach or timing assertions. See
 [ADR-050](docs/adr/050-record-routing-and-dial-provenance.md).
+
+Public-record exchange requires a fresh authenticated Beacon peer, rechecks
+current policy, and opens only no-dial streams. Preserve strict frame/object/
+record bounds, per-peer and global quotas across reconnect/scope restart, batch
+signature validation before imports, and page reads before decryption. The
+local encrypted self-record stores publication time and issue high-water;
+listener updates and six-hour renewal cannot lose ordering on reopen. Imported
+records never import petnames or human verification. Real TCP/QUIC tests cover
+third-party learning/routing, unauthenticated zero-data refusal and malformed
+signed replies; fuzz the new record-exchange objects for 60 seconds. Network's
+lazy publication/quota details must remain available in both languages at 320px.
+See [ADR-051](docs/adr/051-publication-and-authenticated-peer-exchange.md).

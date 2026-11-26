@@ -1378,5 +1378,14 @@
   "paths.dialRetries": "Saved addresses retry after {0}, {1}, {2}, then {3} seconds, with up to {4} percent variation. The schedule survives restarts.",
   "paths.dialCounts": "This transport run: {0} attempts from signed records, {1} from LAN discovery, {2} from explicit introductions; {3} refused without a source.",
   "paths.dialUnavailable": "Current connection attempt counters are unavailable.",
-  "transport.errorDialPolicyDenied": "The current delivery setting does not allow this connection."
+  "transport.errorDialPolicyDenied": "The current delivery setting does not allow this connection.",
+  "transport.errorRecordExchangeInvalid": "The signed-record exchange is invalid or exceeds its bounds.",
+  "transport.errorRecordExchangeQuota": "This peer has used its record-exchange allowance.",
+  "transport.errorRecordExchangeWorkerPanicked": "The signed-record exchange worker panicked: %v",
+  "paths.recordsTitle": "Signed address records",
+  "paths.recordPublished": "This computer's address record: signed {0}; expires {1}.",
+  "paths.recordUnavailable": "A current signed address record is unavailable.",
+  "paths.recordExchangeCounts": "This transport run handled {0} exchanges, stored {1} new or updated signed records, and refused {2} exchange attempts. These do not verify a person.",
+  "paths.recordExchangeLimits": "Per {0} seconds: at most {1} requests per peer and {2} overall. Record frames in each direction: {3} KiB and {4} records per peer; {5} KiB and {6} records overall.",
+  "paths.recordExchangeFrame": "A frame holds up to {0} records within {1} KiB. Records renew when listeners change and every {2} hours. WAN exchange is unavailable."
 }

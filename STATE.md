@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 51
+**Iterations completed:** 52
 
 ## Milestone Progress
 
@@ -2548,6 +2548,89 @@
   remain open. This does not establish full B4/I6/I7 or native whole-suite
   acceptance. Local main commit only; no PR, Actions, push, tag or publication.
 
+### 52: Durable Self Publication and Authenticated Peer Exchange
+
+- Read STATE on clean local main at 78b65fc and passed a fresh whole isolated
+  Linux baseline. First publication/quota/codec/live tests failed on missing
+  methods/protocol owners. No milestone, feature ID or release claim changed.
+- The existing Links scope now owns publication and record-exchange workers,
+  a one-buffer SDK listener-address subscription and a bounded coalescing hint.
+  Listener events plus a five-second fallback capture current addresses; the
+  signed self record renews at six hours. No fifth service, listener, outbound
+  dial path, dependency, role opt-in or installed-OS action was added.
+- An additive encrypted local_record singleton stores canonical publication time
+  and the complete SDK-signed self event. It occupies no remote/contact slot.
+  Actual publication time controls renewal; persisted issue high-water prevents
+  same-second listener changes and reopen from losing record ordering. Existing
+  five-minute skew/24-hour life stay intact. Startup rejects corrupt/cross-owner
+  data, missing listeners cannot serve stale data, and scope stop clears live
+  availability. Existing crypto/key/storage formats remain SDK-backed.
+- Protocol /beacon/peer-records/1.0.0 uses one length-prefixed JSON request/reply,
+  at most 64 KiB per complete frame and eight events per response. Parse bounds
+  bytes/counts/cursors and refuses invalid UTF-8, unknown/missing/duplicate keys,
+  bad types/trailing data. Stream memory is reserved before body allocation;
+  original request/resource caps and ten-second deadlines are unchanged.
+- A secure transport alone gets no record data: fresh exact-key/peer Beacon
+  handshake evidence is required before body read, quota state, lookup or output.
+  The offered self record and first response record must match the authenticated
+  endpoint. All response subjects/signatures/expiry verify before any import;
+  a bad last signature buys no partial import. Client streams are no-dial and
+  both directions recheck current policy. Quota/private data do not create reach,
+  message-delivery or human-comparison facts.
+- Warm imports use the encrypted canonical book and wake the existing policy
+  router. Query at most one bounded ordered page before decryption; preserve
+  cursor positions through expired/filtered entries and frame truncation. Only
+  signed public events travel: no names, verification flags, retry state or
+  encrypted singleton envelope. Existing comparison/high-water/backoff survives.
+- Shared policy defaults per 60 seconds: four combined requests per peer and
+  sixteen overall; each direction gets 128 KiB/32 records per peer and
+  512 KiB/128 records globally. Application-frame bytes and records are charged
+  before allocation/output/import. The bounded ledger belongs to Service, so
+  reconnect/scope restart cannot reset a window; rollback/negative charges and
+  authenticated identity churn cannot replenish it. No unauthenticated ledger
+  allocation. These are LAN frame limits, not complete WAN/I7 acceptance.
+- Network API/CLI and lazy details now show current publication issue/expiry,
+  handled/import/refusal counts and quota values without private record data.
+  Nine scoped keys bring both catalogs to 1389; generated demo assets and ADR-051
+  are current. Missing/stopped facts remain unavailable, and publication is not
+  a reach or recipient-persistence claim.
+- Native real-host TCP/QUIC tests passed three-node third-party learning,
+  persistence and actual routing while the sender's private verified contact
+  remains absent from the receiver's contact list. Other live tests prove
+  transport-only/exhausted peers receive no record bytes, bad last-signature
+  replies import nothing, real listener additions republish and shutdown joins.
+  Store/quota tests cover six hours, same-second/reopen ordering, missing
+  addresses, encrypted corruption, pagination, both directions and identity churn.
+- Native targeted races passed Links 5.611s/addressbook 2.541s. Full affected
+  component races passed Links 95.811s, addressbook 14.886s, dashboard 2.821s and
+  i18n 2.876s; policy has no duplicate implementation-mirroring tests. Final
+  native lint reported zero issues. The new object parser passed 68355 inputs
+  over 60 seconds/two workers, terminal PASS at 61.183s. No native full-suite
+  retry was used to erase the existing timing blocker.
+- Actual race-built serve/CLI Network, SMS and original-PNG QR browser proofs
+  passed. Full shell first caught adjacent 22px disclosure targets under its
+  unchanged WCAG 2.2 check. Lazy Network summaries now have 44px targets/padding;
+  regenerated assets restore shell acceptance without spending initial Home
+  budget or relaxing axe. Rebuilt Network passed publication/quota UI/API facts,
+  both languages/themes, 320px, policy stop/restart/cautious/outage and prior
+  assertions. Screenshots were inspected. All completed native/browser/fuzz
+  handles reached terminal results.
+- Final whole isolated Linux gate passed at staged source tree
+  350cecc0b8e798e73b298ad10a89a334aaff0c75: format; lint zero issues; all race
+  packages (command 19.769s, app 5.997s, Events 40.493s, i18n 2.842s, Links
+  84.798s, addressbook 7.135s, server 16.769s, dashboard 3.871s); version
+  injection; Windows/Linux/macOS zero-CGO targets; optional tray; shipped scan.
+  Normal unchanged-package cache use is retained. Only STATE/ADR evidence changed
+  after this snapshot; no assertion, timeout, concurrency or bound was weakened.
+- All validation handles reached terminal results. Inspected baseline/final
+  containers stopped at exit 0/no OOM, then removed both and their internal
+  network. Shared cache, logs, archives and browser artifacts remain. No unchanged
+  retry obtained green.
+- Signed seeds, spoken invites, WAN exchange/provenance/destination budgets,
+  lighthouses, NAT/field and release work remain open. B4/I6/I7 and native whole
+  acceptance are not complete. Local main commit only; no PR, Actions, push,
+  product tag, release, publication or remote configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -2621,6 +2704,9 @@
 - Signed record routes consume exact-source leases and durable per-peer retry
   receipts; current LAN policy and human verification remain separate (ADR-050).
 
+- Self publication retains a durable issue high-water; bounded authenticated
+  exchange shares signed events without importing local human trust (ADR-051).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -2651,10 +2737,12 @@ API/CLI/UI acceptance with transport off, unchanged explicit human comparison
 and software error/expiry proof. Carrier/physical-phone delivery remains a field
 check. Signed records now drive real LAN reconnects and queued encrypted delivery
 with backend provenance, one-use reservations and persistent jittered backoff;
-Network shows the live limits and sources. Continue the remaining work: spoken
-formats, scheduled republication, WAN provenance/destination budgets/backoff,
-authenticated peer exchange and signed
-seed bundles. Network lighthouse/drill and bundle flows still need real services
+Network shows the live limits and sources. Durable self publication now renews
+on listener changes/six hours, and authenticated quota-limited LAN exchange
+learns current third-party records without importing local names or comparison
+flags. Continue the remaining work: signed seed bundles, spoken formats, WAN
+exchange/provenance/destination budgets/backoff. Network lighthouse/drill and
+bundle flows still need real services
 and end-to-end proof before the whole CLI criterion can be ticked. Internet
 multipath is not implemented. Preserve UI-invocation CSRF ownership, fresh client
 status reads and lazy People assets under the original initial-load bounds.
