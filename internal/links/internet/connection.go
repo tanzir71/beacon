@@ -2,7 +2,9 @@ package internet
 
 import (
 	"context"
+	"errors"
 	"net"
+	"os"
 	"sync"
 
 	"github.com/tanzir71/beacon/internal/links/policy"
@@ -10,12 +12,15 @@ import (
 
 type guardedConn struct {
 	net.Conn
-	client  *Client
-	ctx     context.Context
-	cancel  context.CancelFunc
-	release func()
-	once    sync.Once
-	err     error
+	client        *Client
+	ctx           context.Context
+	cancel        context.CancelFunc
+	release       func()
+	once          sync.Once
+	err           error
+	readDeadline  streamingDeadline
+	writeDeadline streamingDeadline
+	deadlineMu    sync.Mutex
 }
 
 func (c *guardedConn) Close() error {
@@ -30,7 +35,7 @@ func (c *guardedConn) Close() error {
 	return c.err
 }
 
-func (c *guardedConn) transfer(data []byte, operation func([]byte) (int, error)) (int, error) {
+func (c *guardedConn) transfer(data []byte, operation func([]byte) (int, error), deadline *streamingDeadline) (int, error) {
 	if err := c.client.check(c.ctx); err != nil {
 		_ = c.Close()
 		return 0, err
@@ -39,10 +44,12 @@ func (c *guardedConn) transfer(data []byte, operation func([]byte) (int, error))
 		return 0, nil
 	}
 	data = data[:min(len(data), policy.Internet().SocketChunkBytes)]
-	refund, ok := c.client.owner.traffic.Reserve(len(data))
-	if !ok {
-		_ = c.Close()
-		return 0, ErrAdmission
+	refund, err := c.socketAllowance(len(data), deadline)
+	if err != nil {
+		if !errors.Is(err, os.ErrDeadlineExceeded) {
+			_ = c.Close()
+		}
+		return 0, err
 	}
 	n, err := operation(data)
 	refund(len(data) - n)
@@ -53,12 +60,14 @@ func (c *guardedConn) transfer(data []byte, operation func([]byte) (int, error))
 	return n, err
 }
 
-func (c *guardedConn) Read(data []byte) (int, error) { return c.transfer(data, c.Conn.Read) }
+func (c *guardedConn) Read(data []byte) (int, error) {
+	return c.transfer(data, c.Conn.Read, &c.readDeadline)
+}
 func (c *guardedConn) Write(data []byte) (int, error) {
 	// net.Conn.Write promises an error for a short write; chunk internally.
 	total := 0
 	for len(data) > 0 {
-		n, err := c.transfer(data, c.Conn.Write)
+		n, err := c.transfer(data, c.Conn.Write, &c.writeDeadline)
 		total += n
 		data = data[n:]
 		if err != nil {

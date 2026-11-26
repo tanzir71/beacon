@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 63
+**Iterations completed:** 64
 
 ## Milestone Progress
 
@@ -3367,6 +3367,63 @@
   false; native whole-suite timing acceptance remains open. Local main only;
   no PR, Actions, push, product tag, release, publication or remote configuration.
 
+### 64: Verified Stream Traffic Waiting and Bounded Message Bodies
+
+- Fresh complete isolated baseline passed at a763260 before edits. Historical
+  reconciliation investigation found that immediate byte-exhaustion disconnects
+  prevent retained history from draining across allowance windows. Missing-API
+  and disconnect regressions failed first; the required socket prerequisite is
+  implemented without claiming history enumeration or enabling Internet runtime.
+- ReserveOrWait attempts the same shared reservation and exposes one shared
+  completion/refund signal plus the earliest conservative completed-byte expiry.
+  Waiting grants no bytes and creates no budget-owned worker, timer, payload or
+  per-waiter queue. Pending I/O never expires; completion/refund/high-water and
+  once-only charging semantics stay unchanged. Ordinary Reserve still fails fast.
+- Only the existing verified-WebSocket handshake-success hook enables waiting on
+  that existing socket. DNS/TLS/HTTP-upgrade exhaustion still closes immediately;
+  an HTTP 101 alone cannot enable pacing. Keep 59,000 payload bytes/61 seconds,
+  2,048-byte chunks, 32-total/four-Internet socket accounting and all old limits.
+- Each existing socket call owns its deadline/cancellation wait and at most one
+  timer. Read/write deadline changes wake the correct waiter; combined updates
+  are serialized with native deadline installation. Cleared deadlines allow reuse.
+  Waiting retains its actual backend slot; source cancellation closes the backend
+  and releases it once. No redial, endpoint, extra service or admission bypass.
+- The first full candidate fcf1c529cf785ab97db7908bdcec2a3dc09906ad failed the
+  existing oversized-frame assertion because pacing hid its size error past the
+  unchanged deadline. Fixed the reader using the pinned library's Reader API:
+  idle header waiting keeps source lifetime, while a started message body uses
+  the existing two-second operation bound. Its timer is stopped or joined; the
+  64 KiB ceiling/framing/control handling remain owned by the library. Added valid
+  oversized JSON and unfinished-frame cases without weakening the old assertion.
+- Native races prove no read before byte admission, live-slot retention, refund
+  wake-up, independent/changed/cleared deadlines, pending-accounting preservation,
+  cancellation/backend cleanup and unchanged pre-upgrade immediate close. A real
+  stream spends the full original allowance and resumes only after its actual
+  conservative window (61.470s). Guarded TLS/WSS revocation joins a publication
+  waiting on the same budget without sending it (latest focused checks 1.922s).
+  Native hostile-input checks passed in 11.353s; scoped lint reported zero issues.
+- Corrected final complete isolated Linux gate passed at source tree
+  e6a4e7c45a645fcf79de0fae512d976c10342be5: format, zero lint issues, default
+  race packages (command 16.006s, Events 34.782s, i18n 2.463s, Links 80.553s,
+  transport 105.231s, server 10.378s, dashboard 1.920s; unchanged packages cached),
+  version injection, Windows/Linux/macOS zero-CGO builds, tray and shipped scan.
+  Only STATE/ADR-063 evidence changed after that snapshot. No unchanged suite
+  retry, gate scheduling/resource change or weaker product assertion obtained green.
+- Whole-gate/cleanup handles reached terminal results. Baseline and corrected
+  final exited 0, the first candidate exited 1, all without OOM; all three exact
+  owned fixtures and their internal network were removed. Cache/log/source artifacts
+  remain under beacon-history64-*. ADR-063 records this prerequisite and the
+  failure/repair. Modules, SDK sources, catalogs and UI remain unchanged; still
+  19 direct module-graph entries including main. Local main only; no PR, Actions,
+  push, product tag, release, publication or remote configuration change.
+- Exact durable history reconciliation, saturated-second handling, incoming
+  history backpressure, periodic recovery and deduplicating-relay loss/restart
+  proof remain required. A body can still time out under allowance pressure;
+  history request pacing/progress must respect that bound. Runtime four-source
+  ownership, OS idle/battery integration, S7 approval/retention, macOS native proof,
+  wire measurement, full B2/I6/I7 and native whole-suite timing acceptance stay
+  open. Application Internet supported/running remains false.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3487,6 +3544,10 @@
   authenticated sender consumption retires ordinary returns. Terminal replay
   ownership does not replace historical reconciliation or retention (ADR-062).
 
+- Verified WSS streams may wait on the unchanged shared byte budget while their
+  actual sockets retain capacity. Changed deadlines/cancellation interrupt waits;
+  started message bodies have bounded completion time (ADR-063).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -3515,12 +3576,18 @@ Two real encrypted Events stores exchange ciphertext and authenticated recipient
 receipts and terminal consumption proofs over it with deduplication; ordinary
 public OK still cannot retire the receiver's return. It is not installed as an
 application Internet backend.
-Next: build bounded four-source scheduling owned by Events, using the SAME runtime
-connection/payload budgets as LAN and policy invocations cancelled on mode changes
-and stop. Add actual OS idle/battery ownership for the keepalive predicate. The
-current initial 200-event query is not complete history: implement bounded NIP-59
-historical reconciliation/pagination and receipt/terminal replay, including
-deduplicating relays that do not rebroadcast repeated packets.
+Next: complete bounded history beyond the current 200-event initial query, with
+durable progress, incoming backpressure and request pacing under the unchanged
+byte/body limits.
+Inclusive time bounds and saturated same-second results cannot be silently skipped;
+randomized gift-wrap times prohibit a latest-seen-time-only resume cursor. Prove
+receipt/terminal recovery after missed notifications and deduplicating relay
+publication, across restart. Verified stream byte waits are now available, but
+started bodies retain their two-second bound and history scheduling must respect
+that limit. Then build bounded four-source scheduling owned by Events, using the
+SAME runtime connection/payload budgets as LAN and policy invocations cancelled
+on mode changes and stop. Add actual OS idle/battery ownership for the keepalive
+predicate.
 Do not claim S7 retention/default approval or enable supported/running until the
 complete production contract has real blocked/open proof. Windows supplies offline
 native verification/configured DNS; Linux retains bounded numeric local resolver

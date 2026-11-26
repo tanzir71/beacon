@@ -51,3 +51,37 @@ func TestPendingReadCannotExpireBeforeItsBytesArrive(t *testing.T) {
 		t.Fatal("completed read never expired")
 	}
 }
+
+func TestTrafficWaitReportsRefundsAndConservativeWindowWithoutGrantingBytes(t *testing.T) {
+	budget := NewTrafficBudget()
+	finish, ok := budget.Reserve(Internet().SocketBytesMinute)
+	if !ok {
+		t.Fatal("initial reservation")
+	}
+	grant, changed, retryAt := budget.ReserveOrWait(1)
+	if grant != nil || changed == nil || !retryAt.IsZero() {
+		t.Fatal("pending I/O expired or waiting granted bytes")
+	}
+	finish(1)
+	select {
+	case <-changed:
+	default:
+		t.Fatal("unused reservation did not wake a bounded waiter")
+	}
+	grant, changed, retryAt = budget.ReserveOrWait(1)
+	if grant == nil || changed != nil || !retryAt.IsZero() {
+		t.Fatal("refunded byte was unavailable")
+	}
+	grant(0)
+	grant, changed, retryAt = budget.ReserveOrWait(1)
+	if grant != nil || changed == nil || retryAt.IsZero() || time.Until(retryAt) < 59*time.Second || time.Until(retryAt) > 62*time.Second {
+		t.Fatal("completed bytes did not retain the full conservative window", retryAt)
+	}
+	if _, ok := budget.Reserve(1); ok {
+		t.Fatal("wait observation refilled the allowance")
+	}
+	grant, changed, retryAt = budget.ReserveOrWait(Internet().SocketBytesMinute + 1)
+	if grant != nil || changed != nil || !retryAt.IsZero() {
+		t.Fatal("invalid request became waiting work")
+	}
+}

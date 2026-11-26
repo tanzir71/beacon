@@ -122,6 +122,8 @@ func (c *Client) Context() context.Context { return c.ctx }
 // HandshakeSucceeded is called only AFTER the WSS library validates the complete
 // upgrade, not merely an HTTP 101. It resets the current retry's progression,
 // never its durable due time, and provides no evidence of message delivery.
+// Subsequent I/O on the verified stream may wait for the same byte allowance;
+// source cancellation and native socket deadlines still interrupt that wait.
 func (c *Client) HandshakeSucceeded(ctx context.Context) error {
 	if !c.upgraded.Load() || !c.beginOperation() {
 		return ErrAdmission

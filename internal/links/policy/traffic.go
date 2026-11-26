@@ -18,6 +18,7 @@ type TrafficBudget struct {
 	seconds [trafficWindowSeconds]trafficSecond
 	latest  int64
 	pending int
+	changed chan struct{}
 }
 
 // NewTrafficBudget performs no I/O or clock read.
@@ -32,15 +33,45 @@ func (b *TrafficBudget) Reserve(size int) (refund func(int), ok bool) {
 }
 
 func (b *TrafficBudget) reserveAt(size int, now time.Time) (func(int), bool) {
+	finish, _, _ := b.reserve(size, now, false)
+	return finish, finish != nil
+}
+
+// ReserveOrWait never starts I/O or grants bytes to waiting work. A nil finish
+// with a non-nil changed channel means retry after a refund/completion signal or
+// retryAt, whichever comes first. Pending I/O has no expiry. Invalid requests
+// have no wake channel. The caller owns its wait, deadline and cancellation;
+// this budget allocates no goroutine, timer or per-waiter queue.
+func (b *TrafficBudget) ReserveOrWait(size int) (finish func(int), changed <-chan struct{}, retryAt time.Time) {
+	return b.reserve(size, time.Now(), true)
+}
+
+func (b *TrafficBudget) reserve(size int, now time.Time, observe bool) (func(int), <-chan struct{}, time.Time) {
 	limits := Internet()
 	if b == nil || size <= 0 || size > limits.SocketBytesMinute || now.Unix() <= 0 {
-		return nil, false
+		return nil, nil, time.Time{}
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	total := b.advance(now.Unix())
 	if total+b.pending+size > limits.SocketBytesMinute {
-		return nil, false
+		if !observe {
+			return nil, nil, time.Time{}
+		}
+		if b.changed == nil {
+			b.changed = make(chan struct{})
+		}
+		var first int64
+		for _, entry := range b.seconds {
+			if entry.bytes > 0 && (first == 0 || entry.second < first) {
+				first = entry.second
+			}
+		}
+		var retryAt time.Time
+		if first != 0 {
+			retryAt = time.Unix(first+limits.TrafficWindowSeconds, 0)
+		}
+		return nil, b.changed, retryAt
 	}
 	b.pending += size
 	var once sync.Once
@@ -56,8 +87,12 @@ func (b *TrafficBudget) reserveAt(size int, now time.Time) (func(int), bool) {
 			index := b.latest % int64(len(b.seconds))
 			b.seconds[index].second = b.latest
 			b.seconds[index].bytes += size - unused
+			if b.changed != nil {
+				close(b.changed)
+				b.changed = nil
+			}
 		})
-	}, true
+	}, nil, time.Time{}
 }
 
 func (b *TrafficBudget) advance(second int64) int {

@@ -3,6 +3,7 @@ package events
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -230,13 +231,9 @@ func (c *InternetClient) readInternet(a *internetSession) {
 		}
 	}()
 	for {
-		kind, wire, err := a.conn.Read(a.ctx)
+		wire, err := a.readMessage()
 		if err != nil {
 			a.cancel(err)
-			return
-		}
-		if kind != websocket.MessageText {
-			a.cancel(ErrDeliveryPaths)
 			return
 		}
 		if !utf8.Valid(wire) || !json.Valid(wire) {
@@ -307,6 +304,33 @@ func (c *InternetClient) readInternet(a *internetSession) {
 			return
 		}
 	}
+}
+
+// Idle reads may wait for the next header under the source lifetime. Once a
+// data message starts, its entire body must finish within the existing operation
+// bound. A large/unfinished frame cannot hide in a traffic-allowance wait. The
+// WebSocket library still owns framing, control handling and the 64 KiB ceiling.
+func (a *internetSession) readMessage() ([]byte, error) {
+	ctx, cancel := context.WithCancel(a.ctx)
+	defer cancel()
+	kind, reader, err := a.conn.Reader(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if kind != websocket.MessageText {
+		return nil, ErrDeliveryPaths
+	}
+	finished := make(chan struct{})
+	timer := time.AfterFunc(time.Duration(policy.Internet().OperationMillis)*time.Millisecond, func() {
+		cancel()
+		close(finished)
+	})
+	defer func() {
+		if !timer.Stop() {
+			<-finished
+		}
+	}()
+	return io.ReadAll(reader)
 }
 
 func (a *internetSession) offer(ctx context.Context, id nostr.ID, envelope nostr.Envelope) (bool, error) {

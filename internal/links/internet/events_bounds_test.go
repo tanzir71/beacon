@@ -19,7 +19,7 @@ import (
 )
 
 func TestEventsWSSClosesMalformedBinaryOversizedAndOverflowingInput(t *testing.T) {
-	for _, mode := range []string{"malformed", "binary", "oversized", "overflow", "repeated-auth", "auth-missing"} {
+	for _, mode := range []string{"malformed", "binary", "oversized", "oversized-json", "unfinished-frame", "overflow", "repeated-auth", "auth-missing"} {
 		t.Run(mode, func(t *testing.T) {
 			id, sender := fixtureIdentity(t), fixtureIdentity(t)
 			_, event, err := nip17.PrepareMessage(t.Context(), "private", nil, sender.Signer(), id.NostrPublicKey(), nil)
@@ -51,6 +51,16 @@ func TestEventsWSSClosesMalformedBinaryOversizedAndOverflowingInput(t *testing.T
 					_ = conn.Write(ctx, websocket.MessageBinary, []byte("[]"))
 				case "oversized":
 					_ = conn.Write(ctx, websocket.MessageText, bytes.Repeat([]byte{'x'}, int(policy.Internet().WSMessageBytes)+1))
+				case "oversized-json":
+					wire, _ := (nostr.NoticeEnvelope(strings.Repeat("x", int(policy.Internet().WSMessageBytes)+1))).MarshalJSON()
+					_ = conn.Write(ctx, websocket.MessageText, wire)
+				case "unfinished-frame":
+					writer, err := conn.Writer(ctx, websocket.MessageText)
+					if err != nil {
+						return
+					}
+					_, _ = writer.Write(bytes.Repeat([]byte{'x'}, 16384))
+					<-ctx.Done() // Never finish the started message body.
 				case "overflow":
 					wire, _ := (nostr.EventEnvelope{SubscriptionID: &subscription, Event: event}).MarshalJSON()
 					for range policy.Internet().WSIncoming + 3 {
