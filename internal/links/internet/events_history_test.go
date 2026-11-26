@@ -33,6 +33,8 @@ type historyFixture struct {
 	publications int
 	mode         string
 	opened       chan struct{}
+	live         *nostr.Event
+	closed       chan struct{}
 }
 
 // This bounded local fixture intentionally drops ALL live notifications and
@@ -40,6 +42,7 @@ type historyFixture struct {
 func (h *historyFixture) serve(t *testing.T, w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	mode := h.mode
+	live := h.live
 	h.mu.Unlock()
 	fetchedHere := 0
 	conn, err := websocket.Accept(w, r, nil)
@@ -134,6 +137,12 @@ func (h *historyFixture) serve(t *testing.T, w http.ResponseWriter, r *http.Requ
 				protocol.Abort()
 				protocol = nil
 			}
+			if h.closed != nil {
+				select {
+				case h.closed <- struct{}{}:
+				default:
+				}
+			}
 		case *nostr.ReqEnvelope:
 			if len(message.Filters) != 1 {
 				t.Error("unbounded filter set")
@@ -144,6 +153,12 @@ func (h *historyFixture) serve(t *testing.T, w http.ResponseWriter, r *http.Requ
 				if !filter.LimitZero || filter.Limit != 0 {
 					t.Error("history mode redownloaded an initial page")
 					return
+				}
+				if live != nil {
+					id := message.SubscriptionID
+					if err := write(&nostr.EventEnvelope{SubscriptionID: &id, Event: *live}); err != nil {
+						return
+					}
 				}
 			} else {
 				fetchedHere++

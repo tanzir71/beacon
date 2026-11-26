@@ -56,7 +56,6 @@ func start(t *testing.T, s *Service) func() {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- s.Run(ctx) }()
-	eventually(t, s.Ready)
 	var once sync.Once
 	stop := func() {
 		once.Do(func() {
@@ -75,6 +74,7 @@ func start(t *testing.T, s *Service) func() {
 		})
 	}
 	t.Cleanup(stop)
+	eventually(t, s.Ready)
 	return stop
 }
 

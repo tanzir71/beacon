@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 65
+**Iterations completed:** 66
 
 ## Milestone Progress
 
@@ -3492,6 +3492,66 @@
   remains open. Local main only; no PR, Actions, push, product tag, release,
   publication or remote configuration change.
 
+### 66: Recovery Through Full Receipt Queues and Bounded Startup Verification
+
+- Fresh complete isolated baseline passed at c44c370 before edits. New missing-
+  discovery APIs failed first. A real full-queue WSS regression then reproduced
+  Busy ending the stream before recovery; a populated-store restart exceeded
+  its unchanged five-second readiness assertion. Both required product fixes.
+- Verified packets postponed by explicit business admission now retain encrypted
+  metadata-only discovery AFTER the business transaction rolls back. Invalid
+  controls, unknown originals, rejected signatures and pre-verification Busy do
+  not enter that path. Discovery adds no chat, delivery evidence, reply promise
+  or retained packet body; total records/source/database limits stay unchanged.
+- Optional discovery/retry/class fields preserve old consumed records. Discovery
+  is unconsumed; retry work for a previously consumed packet keeps that fact.
+  Public inventory remains consumed-only; private SDK catalog recovery includes
+  authenticated discoveries. Reject incompatible flags/classes and orphan controls;
+  only unconsumed normal messages may lack a committed message row.
+- Recovery drains/closes a postponed exact fetch, continues unknown catalog work,
+  then retries terminal, receipt, message classes in stable ID order. Current
+  admission skips full classes without re-downloading blocked bodies and refreshes
+  after success. Reconciled stays false until pending work is admitted. A typed
+  Busy-compatible result keeps History streams alive; legacy callbacks/ReceiveVia
+  keep their prior behavior. Coalesced live wakes and a deferral generation protect
+  newer work from an older snapshot. Source cancellation still joins every owner.
+- The 256-slot restart test exposed sequential persisted signature validation.
+  Startup now uses four workers/four queued events while retaining every signature,
+  canonical ID/recipient, ciphertext, row, count and binding check. Commit/readiness
+  waits for all results; bad signatures roll back tentative index backfill. Normal
+  receive verification stays synchronous. Cancellation/panics fail closed and
+  workers join. A cancellation regression caught a select race; an explicit
+  canceled-context check fixes it. Test cleanup registers before readiness waiting.
+  The five-second assertion and all original gate/operation deadlines are unchanged.
+- Native full-queue WSS proof passed in 35.234s: a new live body is discovered
+  without consumption; unchanged pressure does not refetch it or claim completion;
+  a later signed terminal is fetched first, frees one slot and allows its commit.
+  Native populated-store recovery also passes the unchanged readiness assertion.
+  Final focused startup/inventory/retry checks passed in 4.573s; scoped lint reports
+  zero issues. The final-source gate includes the added unknown-control refusal,
+  discovery restart/privacy, consumed-fact preservation and signature rollback tests.
+- Final complete isolated Linux gate passed at source tree
+  e81fd20138bff454dca1dc2808cbb6a4a19ea5ca: format, zero lint issues, default
+  race packages (command 25.934s, Events 119.050s, i18n 3.636s, Links 95.159s,
+  transport 165.725s, server 25.982s, dashboard 3.257s; unchanged packages cached),
+  version injection, Windows/Linux/macOS zero-CGO builds, tray and shipped scan.
+  Only STATE/ADR-065 evidence changed afterward. No unchanged failing-suite retry,
+  weaker assertion/deadline, package scheduling or fixture CPU/memory change
+  obtained green. Both exact owned fixtures exited 0 without OOM and were removed
+  with their internal network. All native/gate/cleanup handles reached terminal
+  results; retained cache/log/source artifacts use beacon-pressure66-*.
+- ADR-065 records the decision. Keep 256-offer queues, 10,000 total catalog rows,
+  256 source records, shared eight-item incoming allowance, original SDK round/
+  packet/frame bounds, 32-total/four-Internet sockets, 59,000 bytes/61 seconds
+  and 128 MiB pages. No module, SDK source, crypto construction, catalog/UI,
+  endpoint/default or service count changed; 19 direct graph entries include main.
+- Application Internet supported/running remains false. Runtime four-source/retry
+  ownership, admission-change wake/pacing across sustained backlog, idle/battery
+  monitoring, S7 retention/default approval, macOS native/wire proof and full B2/
+  I6/I7 remain open. Native whole-suite timing acceptance and all milestone flags
+  remain open. Local main only; no PR, Actions, push, product tag, release,
+  publication or remote configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3620,6 +3680,10 @@
   checkpoints commit with message/control state and survive interrupted recovery.
   Declared-set completion is distinct from retention/runtime qualification (ADR-064).
 
+- Verified discovery is distinct from consumption and repeat reply work; control-
+  first admission can recover through full ordinary receipt queues. Startup joins
+  bounded signature workers before commit/readiness, retaining all checks (ADR-065).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -3650,12 +3714,12 @@ public OK still cannot retire the receiver's return. It is not installed as an
 application Internet backend.
 Source-bound SDK retained-set recovery now handles identical timestamps, missed
 live notifications, deduplicating publication and durable restart progress beyond
-the initial 200-result page. Exact fetched controls still use authenticated
-receipt/terminal boundaries. Next qualify sustained backlog and queue/traffic
-pressure, including terminal-recovery fairness when new message admission is
-full, bounded snapshot/request pacing and source retry ownership. Verified byte
-waits do not remove two-second started-body/operation bounds. Then build bounded
-four-source scheduling owned by Events, using the
+the initial 200-result page. Deferred discovery now allows later terminal proofs
+to free full ordinary return queues without claiming unconsumed messages.
+Next build bounded four-source scheduling/retry ownership within Events, including
+actual admission-change wakes and snapshot/request pacing for sustained queue/
+traffic pressure. Verified byte waits do not remove two-second started-body/
+operation bounds. Use the
 SAME runtime connection/payload budgets as LAN and policy invocations cancelled
 on mode changes and stop. Add actual OS idle/battery ownership for the keepalive
 predicate.

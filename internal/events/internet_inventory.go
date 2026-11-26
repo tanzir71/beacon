@@ -20,8 +20,11 @@ const internetSeenMarker = "beacon/events/internet-seen/v1"
 
 // InternetInventoryItem is a private committed-set snapshot, not a UI message.
 type InternetInventoryItem struct {
-	ID        nostr.ID
-	CreatedAt nostr.Timestamp
+	ID         nostr.ID
+	CreatedAt  nostr.Timestamp
+	deferred   bool
+	unconsumed bool
+	class      uint8
 }
 
 type internetSourceRecord struct {
@@ -36,6 +39,9 @@ type internetSeenRecord struct {
 	ID        string          `json:"id"`
 	MessageID string          `json:"message_id"`
 	CreatedAt nostr.Timestamp `json:"created_at"`
+	Deferred  bool            `json:"deferred,omitempty"`
+	Retry     bool            `json:"retry,omitempty"`
+	Class     uint8           `json:"class,omitempty"`
 }
 
 func validInventoryEndpoint(endpoint string) bool {
@@ -86,14 +92,14 @@ func (s *Service) inventorySources(ctx context.Context, tx *sql.Tx) (map[string]
 
 func (s *Service) readInternetSeen(ctx context.Context, id, source, encrypted string) (InternetInventoryItem, error) {
 	var record internetSeenRecord
-	if s.inventoryDecrypt(ctx, encrypted, &record) != nil || record.Marker != internetSeenMarker || record.Source != source || record.ID != id || !canonicalEventID(id) || !canonicalEventID(record.MessageID) || record.CreatedAt < 0 || record.CreatedAt == math.MaxInt64 {
+	if s.inventoryDecrypt(ctx, encrypted, &record) != nil || record.Marker != internetSeenMarker || record.Source != source || record.ID != id || !canonicalEventID(id) || !canonicalEventID(record.MessageID) || record.CreatedAt < 0 || record.CreatedAt == math.MaxInt64 || record.Class > internetClassMessage || (record.Deferred || record.Retry) && record.Class == 0 || record.Deferred && record.Retry {
 		return InternetInventoryItem{}, ErrStore
 	}
 	parsed, err := nostr.IDFromHex(id)
 	if err != nil {
 		return InternetInventoryItem{}, ErrStore
 	}
-	return InternetInventoryItem{ID: parsed, CreatedAt: record.CreatedAt}, nil
+	return InternetInventoryItem{ID: parsed, CreatedAt: record.CreatedAt, deferred: record.Deferred || record.Retry, unconsumed: record.Deferred, class: record.Class}, nil
 }
 
 func (s *Service) validateInternetInventory(ctx context.Context, tx *sql.Tx) error {
@@ -121,8 +127,10 @@ func (s *Service) validateInternetInventory(ctx context.Context, tx *sql.Tx) err
 			return ErrStore
 		}
 		var exists int
-		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM messages WHERE id=?", value.MessageID).Scan(&exists); err != nil || exists != 1 {
-			return ErrStore
+		if !value.Deferred || value.Class != internetClassMessage {
+			if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM messages WHERE id=?", value.MessageID).Scan(&exists); err != nil || exists != 1 {
+				return ErrStore
+			}
 		}
 	}
 	return rows.Err()
@@ -132,6 +140,10 @@ func (s *Service) validateInternetInventory(ctx context.Context, tx *sql.Tx) err
 // different source must replay its controls even if another source supplied them.
 // The protocol snapshot is bounded by MaxMessages, independently of UI queries.
 func (s *Service) InternetInventory(ctx context.Context, endpoint string) ([]InternetInventoryItem, error) {
+	return s.internetRecoveryInventory(ctx, endpoint, false)
+}
+
+func (s *Service) internetRecoveryInventory(ctx context.Context, endpoint string, discoveries bool) ([]InternetInventoryItem, error) {
 	if !validInventoryEndpoint(endpoint) {
 		return nil, ErrStore
 	}
@@ -164,23 +176,29 @@ func (s *Service) InternetInventory(ctx context.Context, endpoint string) ([]Int
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
+	count := 0
 	for rows.Next() {
 		var id, record string
 		if err := rows.Scan(&id, &record); err != nil {
 			return nil, err
 		}
 		item, err := s.readInternetSeen(ctx, id, source, record)
-		if err != nil || len(items) >= MaxMessages {
+		count++
+		if err != nil || count > MaxMessages {
 			return nil, ErrStore
 		}
-		items = append(items, item)
+		if discoveries || !item.unconsumed {
+			items = append(items, item)
+		}
 	}
 	return items, rows.Err()
 }
 
 // ReceiveInternet commits an authenticated message/control and its source-set
-// checkpoint atomically. An invalid packet or full checkpoint store advances
-// neither delivery state nor reconciliation. This method performs no network I/O.
+// checkpoint atomically. A valid packet postponed by a business queue retains
+// encrypted discovery metadata and returns a Busy-compatible error; it stays
+// absent from InternetInventory until consumed. Invalid packets and a full
+// checkpoint store create no discovery. This method performs no network I/O.
 func (s *Service) ReceiveInternet(ctx context.Context, endpoint string, packet []byte) error {
 	if !validInventoryEndpoint(endpoint) {
 		return ErrStore
@@ -190,10 +208,15 @@ func (s *Service) ReceiveInternet(ctx context.Context, endpoint string, packet [
 }
 
 func (s *Service) internetCheckpoint(ctx context.Context, endpoint string, event, rumor nostr.Event) func(*sql.Tx) error {
+	return s.internetCheckpointState(ctx, endpoint, event, rumor, false)
+}
+
+func (s *Service) internetCheckpointState(ctx context.Context, endpoint string, event, rumor nostr.Event, deferred bool) func(*sql.Tx) error {
 	if endpoint == "" {
 		return nil
 	}
 	messageID := rumor.ID.Hex()
+	class := internetPacketClass(rumor)
 	if isReceipt(rumor) {
 		var body struct {
 			MessageID string `json:"message_id"`
@@ -238,7 +261,15 @@ func (s *Service) internetCheckpoint(ctx context.Context, endpoint string, event
 			if err != nil || item.CreatedAt != event.CreatedAt {
 				return ErrStore
 			}
-			return nil
+			if item.deferred == deferred {
+				return nil
+			}
+			record, err := s.inventoryEncrypt(ctx, internetSeenRecord{Marker: internetSeenMarker, Source: source, ID: event.ID.Hex(), MessageID: messageID, CreatedAt: event.CreatedAt, Deferred: deferred && item.unconsumed, Retry: deferred && !item.unconsumed, Class: class})
+			if err != nil {
+				return err
+			}
+			_, err = tx.ExecContext(ctx, "UPDATE internet_seen SET record=? WHERE id=? AND source=?", record, event.ID.Hex(), source)
+			return err
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
@@ -250,7 +281,7 @@ func (s *Service) internetCheckpoint(ctx context.Context, endpoint string, event
 		if count >= MaxMessages {
 			return ErrBusy
 		}
-		record, err := s.inventoryEncrypt(ctx, internetSeenRecord{Marker: internetSeenMarker, Source: source, ID: event.ID.Hex(), MessageID: messageID, CreatedAt: event.CreatedAt})
+		record, err := s.inventoryEncrypt(ctx, internetSeenRecord{Marker: internetSeenMarker, Source: source, ID: event.ID.Hex(), MessageID: messageID, CreatedAt: event.CreatedAt, Deferred: deferred, Class: class})
 		if err != nil {
 			return err
 		}

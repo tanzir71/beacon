@@ -278,6 +278,8 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	if err != nil || plain != storeMarker+s.options.Identity.NostrPublicKey().Hex() {
 		return ErrStore
 	}
+	verifier := newStartupVerifier(ctx)
+	defer verifier.close()
 	rows, err := tx.QueryContext(ctx, "SELECT id,record,wrapped FROM messages LIMIT ?", MaxMessages+1)
 	if err != nil {
 		return err
@@ -316,7 +318,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		}
 		// Backfill the envelope index for stores created before the relay was
 		// enabled. Canonical UI messages remain separate from outer event IDs.
-		if _, err := s.insertWrap(ctx, tx, m.ID, m.To, wrapped); err != nil {
+		if _, err := s.insertWrapWith(ctx, tx, m.ID, m.To, wrapped, verifier.verify); err != nil {
 			_ = rows.Close()
 			return err
 		}
@@ -332,13 +334,16 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	if count > MaxMessages {
 		return ErrStore
 	}
-	if err := s.validateReceiptOutbox(ctx, tx); err != nil {
+	if err := s.validateControlOutboxWith(ctx, tx, false, verifier.verify); err != nil {
 		return err
 	}
-	if err := s.validateControlOutbox(ctx, tx, true); err != nil {
+	if err := s.validateControlOutboxWith(ctx, tx, true, verifier.verify); err != nil {
 		return err
 	}
 	if err := s.validateInternetInventory(ctx, tx); err != nil {
+		return err
+	}
+	if err := verifier.finish(); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -479,7 +484,8 @@ func (s *Service) receiveEventFromSource(ctx context.Context, sender *nostr.PubK
 		return false, nil, i18n.Errorf("message.errorTheMessageAuthorOrRecipientDoesNotMatch")
 	}
 	if isReceiptCompletion(rumor) {
-		return false, nil, s.receiveReceiptCompletion(ctx, a, rumor, s.internetCheckpoint(ctx, endpoint, wrap, rumor))
+		err := s.receiveReceiptCompletion(ctx, a, rumor, s.internetCheckpoint(ctx, endpoint, wrap, rumor))
+		return false, nil, s.deferInternet(ctx, a, endpoint, wrap, rumor, err)
 	}
 	if isReceipt(rumor) {
 		reply, err := s.receiveReceipt(ctx, a, rumor, wrap.ID.Hex(), arrival, s.internetCheckpoint(ctx, endpoint, wrap, rumor))
@@ -489,7 +495,7 @@ func (s *Service) receiveEventFromSource(ctx context.Context, sender *nostr.PubK
 			default:
 			}
 		}
-		return false, reply, err
+		return false, reply, s.deferInternet(ctx, a, endpoint, wrap, rumor, err)
 	}
 	path := ""
 	if sender != nil {
@@ -528,7 +534,7 @@ func (s *Service) receiveEventFromSource(ctx context.Context, sender *nostr.PubK
 		}
 	}
 	if err != nil {
-		return false, nil, err
+		return false, nil, s.deferInternet(ctx, a, endpoint, wrap, rumor, err)
 	}
 	return inserted, receipt, nil
 }
@@ -602,9 +608,13 @@ func (s *Service) insertAtomic(ctx context.Context, db *sql.DB, m Message, peer 
 }
 
 func (s *Service) insertWrap(ctx context.Context, tx *sql.Tx, rumor, recipient string, payload []byte) (bool, error) {
+	return s.insertWrapWith(ctx, tx, rumor, recipient, payload, func(event nostr.Event) bool { return event.VerifySignature() })
+}
+
+func (s *Service) insertWrapWith(ctx context.Context, tx *sql.Tx, rumor, recipient string, payload []byte, signature func(nostr.Event) bool) (bool, error) {
 	var event nostr.Event
 	pub, err := nostr.PubKeyFromHex(recipient)
-	if err != nil || len(payload) > MaxPayloadBytes || json.Unmarshal(payload, &event) != nil || !s.validOuter(event, false) || !hasRecipient(event.Tags, pub) {
+	if err != nil || len(payload) > MaxPayloadBytes || json.Unmarshal(payload, &event) != nil || !s.validOuterWith(event, false, signature) || !hasRecipient(event.Tags, pub) {
 		return false, ErrStore
 	}
 	var existing string

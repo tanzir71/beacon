@@ -63,6 +63,10 @@ func (value receiptOutbox) index() (pending int, next int64) {
 }
 
 func (s *Service) decryptControlOutbox(ctx context.Context, id, encrypted string, pending int, next int64, completion bool) (receiptOutbox, error) {
+	return s.decryptControlOutboxWith(ctx, id, encrypted, pending, next, completion, func(event nostr.Event) bool { return event.VerifySignature() })
+}
+
+func (s *Service) decryptControlOutboxWith(ctx context.Context, id, encrypted string, pending int, next int64, completion bool, signature func(nostr.Event) bool) (receiptOutbox, error) {
 	var value receiptOutbox
 	marker := receiptOutboxMarker
 	if completion {
@@ -85,7 +89,7 @@ func (s *Service) decryptControlOutbox(ctx context.Context, id, encrypted string
 		}
 		family, _ := item.Kind.policy()
 		var wrap nostr.Event
-		if family == "" || index > 0 && item.Kind <= value.Returns[index-1].Kind || item.Generation <= 0 || item.Pending && item.Next <= 0 || !item.Pending && item.Next != 0 || len(item.Packet) == 0 || len(item.Packet) > maxReceiptPacketBytes || json.Unmarshal(item.Packet, &wrap) != nil || !s.validOuter(wrap, false) || !hasRecipient(wrap.Tags, pub) {
+		if family == "" || index > 0 && item.Kind <= value.Returns[index-1].Kind || item.Generation <= 0 || item.Pending && item.Next <= 0 || !item.Pending && item.Next != 0 || len(item.Packet) == 0 || len(item.Packet) > maxReceiptPacketBytes || json.Unmarshal(item.Packet, &wrap) != nil || !s.validOuterWith(wrap, false, signature) || !hasRecipient(wrap.Tags, pub) {
 			return receiptOutbox{}, ErrStore
 		}
 	}
@@ -194,11 +198,7 @@ func (s *Service) queueReceipt(ctx context.Context, tx *sql.Tx, m Message, rumor
 	return packet, nil
 }
 
-func (s *Service) validateReceiptOutbox(ctx context.Context, tx *sql.Tx) error {
-	return s.validateControlOutbox(ctx, tx, false)
-}
-
-func (s *Service) validateControlOutbox(ctx context.Context, tx *sql.Tx, completion bool) error {
+func (s *Service) validateControlOutboxWith(ctx context.Context, tx *sql.Tx, completion bool, signature func(nostr.Event) bool) error {
 	query := "SELECT id,record,pending,next FROM receipt_outbox LIMIT ?"
 	if completion {
 		query = "SELECT id,record,pending,next FROM receipt_completions LIMIT ?"
@@ -216,7 +216,7 @@ func (s *Service) validateControlOutbox(ctx context.Context, tx *sql.Tx, complet
 		if err := rows.Scan(&id, &encrypted, &pending, &next); err != nil {
 			return err
 		}
-		value, err := s.decryptControlOutbox(ctx, id, encrypted, pending, next, completion)
+		value, err := s.decryptControlOutboxWith(ctx, id, encrypted, pending, next, completion, signature)
 		if err != nil {
 			return err
 		}

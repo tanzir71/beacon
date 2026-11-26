@@ -1,11 +1,13 @@
 package events
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"math"
+	"slices"
 	"strconv"
 
 	"fiatjaf.com/nostr"
@@ -151,6 +153,9 @@ func (c *InternetClient) Reconcile(ctx context.Context) (runErr error) {
 	}
 	a.requests.Add(1)
 	c.mu.Unlock()
+	a.mu.Lock()
+	epoch := a.deferredEpoch
+	a.mu.Unlock()
 	ctx, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(a.ctx, cancel)
 	defer func() {
@@ -171,22 +176,32 @@ func (c *InternetClient) Reconcile(ctx context.Context) (runErr error) {
 		if failure := recover(); failure != nil {
 			runErr = ErrUnavailable
 		}
-		if runErr != nil {
+		if runErr != nil && !errors.Is(runErr, errInternetDeferred) {
 			a.cancel(runErr)
+		}
+		if errors.Is(runErr, errInternetDeferred) {
+			a.hasDeferred.Store(true)
 		}
 		<-a.historyGate
 		a.requests.Done()
 	}()
 	a.reconciled.Store(false)
 	op, stopOp := internetOperation(ctx)
-	items, err := c.options.History.InternetInventory(op, a.endpoint)
+	items, err := c.options.History.internetRecoveryInventory(op, a.endpoint, true)
 	stopOp()
 	if err != nil {
 		return err
 	}
 	data := vector.New()
+	deferred := make(map[nostr.ID]uint8)
 	for _, item := range items {
 		data.Insert(item.CreatedAt, item.ID)
+		if item.deferred {
+			deferred[item.ID] = item.class
+		}
+	}
+	if len(deferred) > 0 {
+		a.hasDeferred.Store(true)
 	}
 	data.Seal()
 	protocol := negentropy.New(data, internetReconcileBytes, false, true)
@@ -230,7 +245,11 @@ func (c *InternetClient) Reconcile(ctx context.Context) (runErr error) {
 			// Checkpoint each bounded batch before asking for another SDK round.
 			// Budget loss/disconnect can then resume from durable set progress.
 			if err := c.fetchInternetHistory(ctx, a, eventID, filter); err != nil {
-				return err
+				var postponed *internetDeferredError
+				if !errors.As(err, &postponed) {
+					return err
+				}
+				deferred[eventID] = postponed.class
 			}
 		}
 		if next == "" {
@@ -247,7 +266,17 @@ func (c *InternetClient) Reconcile(ctx context.Context) (runErr error) {
 	if err := a.historyWrite(ctx, &nip77.CloseEnvelope{SubscriptionID: id}); err != nil {
 		return err
 	}
+	if err := c.retryInternetDeferred(ctx, a, deferred, filter); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	if a.deferredEpoch != epoch {
+		a.mu.Unlock()
+		return errInternetDeferred
+	}
 	a.reconciled.Store(true)
+	a.hasDeferred.Store(false)
+	a.mu.Unlock()
 	return nil
 }
 
@@ -264,6 +293,7 @@ func (c *InternetClient) fetchInternetHistory(ctx context.Context, a *internetSe
 		return err
 	}
 	received := false
+	var postponed error
 	for {
 		item, err := a.historyNext(ctx, id)
 		if err != nil {
@@ -274,7 +304,10 @@ func (c *InternetClient) fetchInternetHistory(ctx context.Context, a *internetSe
 				return ErrNoPath
 			}
 			closeRequest := nostr.CloseEnvelope(id)
-			return a.historyWrite(ctx, &closeRequest)
+			if err := a.historyWrite(ctx, &closeRequest); err != nil {
+				return err
+			}
+			return postponed
 		}
 		if len(item.packet) == 0 || received {
 			return ErrDeliveryPaths
@@ -282,11 +315,55 @@ func (c *InternetClient) fetchInternetHistory(ctx context.Context, a *internetSe
 		op, cancel := internetOperation(ctx)
 		err = c.options.History.ReceiveInternet(op, a.endpoint, item.packet)
 		cancel()
-		if err != nil {
+		if err != nil && !errors.Is(err, errInternetDeferred) {
 			return err
 		}
+		postponed = err
 		received = true
 	}
+}
+
+func (c *InternetClient) retryInternetDeferred(ctx context.Context, a *internetSession, pending map[nostr.ID]uint8, filter nostr.Filter) error {
+	ids := make([]nostr.ID, 0, len(pending))
+	for id := range pending {
+		ids = append(ids, id)
+	}
+	slices.SortFunc(ids, func(a, b nostr.ID) int {
+		if pending[a] != pending[b] {
+			return int(pending[a]) - int(pending[b])
+		}
+		return bytes.Compare(a[:], b[:])
+	})
+	var receipts, terminals int
+	loaded := false
+	for _, id := range ids {
+		if !loaded {
+			op, cancel := internetOperation(ctx)
+			var err error
+			receipts, terminals, err = c.options.History.internetRecoveryAdmission(op)
+			cancel()
+			if err != nil {
+				return err
+			}
+			loaded = true
+		}
+		class := pending[id]
+		if class == internetClassMessage && receipts >= MaxQueued || class == internetClassReceipt && terminals >= MaxQueued {
+			continue
+		}
+		if err := c.fetchInternetHistory(ctx, a, id, filter); err != nil {
+			if errors.Is(err, errInternetDeferred) {
+				continue
+			}
+			return err
+		}
+		delete(pending, id)
+		loaded = false
+	}
+	if len(pending) > 0 {
+		return errInternetDeferred
+	}
+	return nil
 }
 
 func (c *InternetClient) historyLoop(a *internetSession) {

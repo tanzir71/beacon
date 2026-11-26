@@ -223,7 +223,11 @@ func (s *Service) newRelay(a *invocation) *relayRuntime {
 }
 
 func (s *Service) validOuter(event nostr.Event, toUs bool) bool {
-	return event.Kind == nostr.KindGiftWrap && event.ID == event.GetID() && event.VerifySignature() && (!toUs || hasRecipient(event.Tags, s.options.Identity.NostrPublicKey()))
+	return s.validOuterWith(event, toUs, func(event nostr.Event) bool { return event.VerifySignature() })
+}
+
+func (s *Service) validOuterWith(event nostr.Event, toUs bool, signature func(nostr.Event) bool) bool {
+	return event.Kind == nostr.KindGiftWrap && event.ID == event.GetID() && signature(event) && (!toUs || hasRecipient(event.Tags, s.options.Identity.NostrPublicKey()))
 }
 
 func (s *Service) validateRelayFilter(f nostr.Filter) error {

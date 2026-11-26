@@ -3,6 +3,7 @@ package events
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"strings"
 	"sync"
@@ -81,6 +82,8 @@ type internetSession struct {
 	historyID        string
 	fetchID          string
 	fetchEvent       nostr.ID
+	hasDeferred      atomic.Bool
+	deferredEpoch    uint64 // protected by mu; live deferral invalidates an older snapshot.
 }
 
 // NewInternetClient allocates configuration only; Run owns all native resources.
@@ -260,8 +263,21 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 					err = c.options.Receive(op, item.packet)
 				}
 				cancel()
-				if err != nil {
+				if err != nil && (c.options.History == nil || !errors.Is(err, errInternetDeferred)) {
 					return err
+				}
+				if errors.Is(err, errInternetDeferred) {
+					a.mu.Lock()
+					a.deferredEpoch++
+					a.hasDeferred.Store(true)
+					a.reconciled.Store(false)
+					a.mu.Unlock()
+				}
+				if a.hasDeferred.Load() && a.historyAvailable.Load() {
+					select {
+					case a.historyTrigger <- struct{}{}:
+					default:
+					}
 				}
 			} else if item.eose && c.options.History != nil && a.historyAvailable.CompareAndSwap(false, true) {
 				a.historyTrigger <- struct{}{}
