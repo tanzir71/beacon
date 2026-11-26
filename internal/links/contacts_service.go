@@ -102,6 +102,14 @@ func (s *ContactsService) Run(ctx context.Context) (result error) {
 }
 
 func (s *ContactsService) acquire(ctx context.Context) (*addressbook.Book, context.Context, func(), error) {
+	a, ctx, release, err := s.acquireScope(ctx)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return a.book, ctx, release, nil
+}
+
+func (s *ContactsService) acquireScope(ctx context.Context) (*contactsScope, context.Context, func(), error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a := s.active
@@ -116,7 +124,7 @@ func (s *ContactsService) acquire(ctx context.Context) (*addressbook.Book, conte
 	a.requests.Add(1)
 	ctx, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(a.ctx, cancel)
-	return a.book, ctx, func() { stop(); cancel(); <-a.slots; a.requests.Done() }, nil
+	return a, ctx, func() { stop(); cancel(); <-a.slots; a.requests.Done() }, nil
 }
 
 // List returns accepted contacts, with expired addresses kept separate from trust.

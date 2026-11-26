@@ -1462,5 +1462,6 @@
   "seeds.internetAddresses": "Internet addresses",
   "seeds.introductions": "Listed computers ({0}) · Internet addresses ({1})",
   "seeds.errorInternetBudget": "Internet connection budget exhausted. Please wait before retrying.",
-  "seeds.errorInternetClock": "The clock moved backwards. Internet connection limits remain in effect."
+  "seeds.errorInternetClock": "The clock moved backwards. Internet connection limits remain in effect.",
+  "seeds.errorInternetTransport": "This internet connection is not allowed or has reached a connection limit."
 }

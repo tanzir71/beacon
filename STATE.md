@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 59
+**Iterations completed:** 60
 
 ## Milestone Progress
 
@@ -3127,6 +3127,72 @@
   Native whole-suite timing acceptance and the publication/Actions/push/tag/
   release hold remain; local main commits only, no PR.
 
+### 60: Guarded DNS/TLS Sockets and Independent Source Lifetimes
+
+- The fresh complete isolated baseline passed at ec7df33 before edits. Added
+  failing transport/admission regressions first. Internet supported/running
+  remains false: this is an internal transport boundary, not the Nostr owner.
+- The route-bound HTTP client permits one exact signed WSS upgrade, retaining
+  meaningful path slashes, with durable origin retry committed before DNS.
+  Refuse changed URLs, credentials/cookies, proxies, ordinary HTTP and redirects.
+  Recheck source/attempt, current policy and shared capacity at actual numeric
+  sockets. Pin one classified answer IP; private/rebound/local-interface endpoints
+  cannot gain access merely by appearing in a signed list or DNS reply.
+- Every DNS UDP/TCP socket uses the same source/retry/connection/payload guard.
+  Bound configured Linux resolvers to three numeric /etc/resolv.conf entries,
+  64 KiB config, eight sockets per attempt, one-second socket deadlines, eight
+  addresses, 512-byte UDP and 8 KiB TCP replies. Bind response ID and exact
+  absolute question/type/class/opcode; bound aliases and refuse loops. No search
+  suffix, implicit DNS destination, alias-name query or route-probe bypass exists.
+- An initial source gate passed at b5ee30442643a5040234b185d2d5c28454f8810a.
+  Subsequent Go source review found net.Resolver's RFC 6724 address sorter opens
+  unaccounted UDP route-probe sockets (without sending packets). Replaced that
+  IP lookup with the already-pinned x/net DNS codec and explicit owned sockets;
+  new parser/config regressions failed first. No new dependency/version/crypto.
+- TLS uses standard verified TLS 1.3, ordinary HTTP/1.1 ALPN and bounded handshake
+  ownership. Linux uses the offline file-backed system pool. Default Windows/
+  macOS verification and configured-DNS consumers deliberately fail closed until
+  their offline native implementations are proven: native chain verification
+  may fetch outside the policy dialer. Explicit test roots/private fixtures are
+  unexported, with no product config/environment escape or OS trust changes.
+- Contacts separates the short database operation from the long connection
+  context, with both tied to the same Run. Releasing a store slot does not cancel
+  a socket; Run stop revokes leases before waiting for other operations. Source
+  disable/expiry/replacement/close still revokes them. Joined requests/dials/DNS
+  cleanup fixes the auxiliary-slot race caught by the first real DNS tests.
+- The runtime-supplied connection pool caps actual owned scopes at 32 total/four
+  Internet. A supplied shared payload pool admits 59,000 bytes per conservative
+  61-second window in bounded chunks, including DNS and encrypted TLS records.
+  Pending reads cannot expire before completion; unused-byte refunds are once-only.
+  This does not establish idle wire bandwidth/TCP overhead or full I7 acceptance.
+- Real local DNS, UDP truncation/TCP fallback, TLS/WSS echo, source/policy changes
+  during lookup, close during pending DNS, fifth actual socket refusal, certificate
+  rejection, redirects and payload exhaustion pass. Native races passed the
+  transport (final resolver 4.558s), policy, book, Links (92.833s), commands and
+  i18n. Two ten-second/two-worker fuzz runs passed: 30,409 reply inputs and 22,650
+  resolver-config inputs. Scoped lint reports zero issues. Both catalogs retain
+  1465 matching keys; only one scoped diagnostic/demo catalog changed. Home/core,
+  fonts, initial assets and frontend behavior did not change.
+- The replacement snapshot 3621e89df42995e47930c30f2b1a9a3ccd5f9b54 stopped at
+  format on one policy-field alignment. Applied gofmt only and checked all owned
+  Go files before the new whole run. No test, resource limit, deadline, scheduling
+  or acceptance assertion was weakened; no unchanged suite retry obtained green.
+- Final complete isolated Linux gate exited 0 at source tree
+  35904004ad81f1c30893992e439f277774f1c80d: format, zero lint issues, default race
+  packages (command 22.344s, app 3.668s, i18n 2.489s, Links 83.766s, book 7.930s,
+  Internet transport 3.457s, policy 1.019s, server 15.911s, dashboard 3.579s;
+  unchanged Events cached), version injection, Windows/Linux/macOS zero-CGO
+  builds, tray and shipped scan. Only STATE/ADR-059 evidence changed afterward.
+- All live native/fuzz/gate/cleanup handles reached terminal results. Inspected
+  four exact owned fixtures: baseline/first/final exit 0; format-stop fixture
+  exit 1 as recorded, all without OOM. Removed those stopped containers and their
+  internal network; retained cache/log/archive artifacts under beacon-io60-*.
+- ADR-059 records these bounds and platform gaps. Nostr runtime wiring, bounded
+  SDK readers/keepalive/battery/lifecycle, qualified receipt completion/replay,
+  retention/default approval, actual usage presentation and full B2/I6/I7 remain
+  open. Native whole-suite timing acceptance remains open. Local main only;
+  no PR, Actions, push, product tag, release, publication or remote config change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3231,6 +3297,10 @@
   resource scopes share 32-total/four-Internet accounting. No WAN transport is
   enabled until the real resolver/client consumes these guards (ADR-058).
 
+- DNS/TLS sockets consume exact source/retry authority and shared capacity at
+  actual I/O, with independent operation/connection lifetimes. Native paths that
+  cannot guarantee offline verification/configuration fail closed (ADR-059).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -3240,33 +3310,36 @@
 ## Dependencies
 
 - 18 direct modules in the integrated graph; versions, floors and licenses are
-  recorded in ADR-019 to ADR-021 and ADR-028. The latter promotes the existing
-  x/net package for development-only DOM checks, adding no version or runtime
-  linkage. The root Go floor remains 1.26.0; local checks
+  recorded in ADR-019 to ADR-021 and ADR-028. ADR-028 originally promoted the
+  existing x/net module for development DOM checks; ADR-059 now uses its pinned
+  DNS message codec at the owned transport boundary, without a module/version
+  change. The root Go floor remains 1.26.0; local checks
   use Go 1.27.4. ADR-021 and ADR-023 document two maintained upstream source
   replacements, including source hashes and unchanged cryptography.
 
 ## Next Target
 
 Continue U1/B1 application acceptance with the remaining CLI/service integration.
-WAN admission now has encrypted durable retry/origin history, rolling destination
-limits, revocable one-use socket permits and runtime connection accounting shared
-with actual LAN scopes. The next consumer must bind selected IPs to authorized
-resolution, enforce policy/address admission before DNS and again after waits,
-and consume permits immediately at actual I/O. Contacts operation cancellation
-and the long-lived source/connection context need separate ownership so a short
-store-call release cannot cancel an active connection, while service shutdown
-still revokes it promptly. DNS retries/destinations and existing ordinary capacity
-must be accounted as well. This local ledger alone is not a resolver/dialer.
-Signed WSS introductions now round-trip through existing SDK proofs, private
-encrypted approvals, API/CLI and lazy review UI, with source-only revocation
-contexts. The next B2 transport work must consume those exact scopes through a
-policy-enforcing resolver/TLS dialer with durable WAN destination/retry budgets,
-shared connection admission and at most four owned WSS connections. Bound SDK
-readers, keepalive and cancellation/lifecycle; retain zero discovery/crawling,
-empty defaults and no host literals. Saving endpoints cannot enable unsupported
-capability. S7 retention/default approval and qualified receipt completion/replay
-remain required; ordinary forwarding acceptance cannot clear pending returns.
+The guarded DNS/TLS consumer now exercises exact sources, durable retry and
+WAN admissions, classified/pinned IPs, real shared connection/payload capacity,
+revocation and joined cleanup. It is not installed as an application Internet
+backend. Next: implement/prove offline native certificate verification and owned
+configured-DNS access on Windows/macOS; do not bypass their fail-closed default.
+Linux uses bounded numeric local resolver configuration and the existing x/net
+DNS codec; preserve the absence of net.Resolver's hidden UDP address-sort probes.
+Then wire the actual Events-owned Nostr client through this transport using the
+SAME runtime connection/payload counters and a policy invocation cancelled on
+mode changes/stop. Expose the exact current retry's success only after the SDK
+has validated the WSS handshake; forwarding acceptance still cannot retire a
+recipient receipt. Preserve full signed URL/path semantics despite SDK URL
+normalization. Bound/join SDK frames, readers, keepalive jitter/battery behavior
+and lifecycle. Keep empty defaults, zero discovery/crawling and unsupported/
+running false until the complete client/receipt contract has real blocked/open
+proof. Signed WSS introductions already round-trip through complete SDK proofs,
+private encrypted approval and API/CLI/lazy review. S7/default-list retention and
+human approval, qualified completion/replay, actual usage presentation and full
+I6/I7/B2 acceptance remain required. A supplied payload ceiling alone is not an
+idle wire-traffic measurement or retention proof.
 The B2 recipient receipt boundary now authenticates forwarded arrivals and
 preserves confirmation across late callbacks, replay and restart. Keep controls
 out of chat, bounded references private and receipt return/retry owned by the

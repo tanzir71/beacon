@@ -1462,5 +1462,6 @@
   "seeds.internetAddresses": "Internet-er thikana",
   "seeds.introductions": "Talikar computer ({0}) · Internet-er thikana ({1})",
   "seeds.errorInternetBudget": "Internet jogajoger shima shesh. Abar cheshtar age opekkha korun.",
-  "seeds.errorInternetClock": "Ghori pichhiye geche. Internet jogajoger shima ekhono projojjo."
+  "seeds.errorInternetClock": "Ghori pichhiye geche. Internet jogajoger shima ekhono projojjo.",
+  "seeds.errorInternetTransport": "Ei internet jogajoger onumoti nei, ba jogajoger shima shesh."
 }

@@ -103,15 +103,7 @@ func (s *ContactsService) InternetSeedRoutes(ctx context.Context, now time.Time)
 // AuthorizeInternetSeedRoute is source validation only; no connection is opened.
 // Link the returned lease to the caller, not this short operation's context.
 func (s *ContactsService) AuthorizeInternetSeedRoute(ctx context.Context, route addressbook.InternetSeedRoute, now time.Time) (context.Context, context.CancelFunc, error) {
-	book, opCtx, release, err := s.acquire(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer release()
-	if err := opCtx.Err(); err != nil {
-		return nil, nil, err
-	}
-	return book.AuthorizeInternetSeedRoute(ctx, route, now)
+	return s.AuthorizeInternetSeedRouteFor(ctx, ctx, route, now)
 }
 
 // ReserveSeedDial commits its shared retry step before any transport wait.

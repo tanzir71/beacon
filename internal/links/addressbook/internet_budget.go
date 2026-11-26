@@ -64,6 +64,7 @@ type InternetReservation struct {
 	state   internetRetryState
 	granted bool
 	used    *atomic.Bool
+	dnsUsed *atomic.Int32
 }
 
 // Granted identifies a newly persisted retry plan, never a socket permission.
@@ -338,7 +339,7 @@ func (b *Book) ReserveInternetDial(ctx context.Context, route InternetSeedRoute,
 	if err := tx.Commit(); err != nil {
 		return nil, storeError(err)
 	}
-	return &InternetReservation{book: b, route: route, state: state, granted: true, used: &atomic.Bool{}}, nil
+	return &InternetReservation{book: b, route: route, state: state, granted: true, used: &atomic.Bool{}, dnsUsed: &atomic.Int32{}}, nil
 }
 
 func (b *Book) checkInternetReservation(ctx context.Context, tx *sql.Tx, reservation *InternetReservation, at int64) error {
@@ -407,6 +408,15 @@ func (b *Book) GrantInternetDestination(ctx context.Context, reservation *Intern
 // policy, address admission and shared
 // connection capacity; the returned source context must own the connection.
 func (b *Book) ConsumeInternetPermit(ctx context.Context, permit *InternetPermit, endpoint string, address netip.Addr, now time.Time) (context.Context, context.CancelFunc, error) {
+	return b.ConsumeInternetPermitFor(ctx, ctx, permit, endpoint, address, now)
+}
+
+// ConsumeInternetPermitFor separates the short database operation from the
+// connection lifetime. The source epoch still revokes the returned lease.
+func (b *Book) ConsumeInternetPermitFor(ctx, lifetime context.Context, permit *InternetPermit, endpoint string, address netip.Addr, now time.Time) (context.Context, context.CancelFunc, error) {
+	if err := lifetime.Err(); err != nil {
+		return nil, nil, err
+	}
 	canonical, valid := canonicalWANAddress(address)
 	if !valid || permit == nil || permit.used == nil || permit.reservation == nil || permit.reservation.book != b || endpoint != permit.reservation.route.URL || canonical != permit.address {
 		return nil, nil, ErrSeedApproval
@@ -439,7 +449,7 @@ func (b *Book) ConsumeInternetPermit(ctx context.Context, permit *InternetPermit
 		return nil, nil, storeError(err)
 	}
 	route := permit.reservation.route
-	lease, cancel := context.WithTimeout(ctx, time.Unix(route.ExpiresAt, 0).Sub(time.UnixMilli(at)))
+	lease, cancel := context.WithTimeout(lifetime, time.Unix(route.ExpiresAt, 0).Sub(time.UnixMilli(at)))
 	stop := context.AfterFunc(route.epoch.ctx, cancel)
 	return lease, func() { stop(); cancel() }, nil
 }

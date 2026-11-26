@@ -141,6 +141,15 @@ func (b *Book) InternetSeedRoutes(ctx context.Context, now time.Time) ([]Interne
 // policy, DNS, connection, destination-budget or retry admission. A transport must
 // recheck it at actual I/O, including after waits, and honor the returned context.
 func (b *Book) AuthorizeInternetSeedRoute(ctx context.Context, route InternetSeedRoute, now time.Time) (context.Context, context.CancelFunc, error) {
+	return b.AuthorizeInternetSeedRouteFor(ctx, ctx, route, now)
+}
+
+// AuthorizeInternetSeedRouteFor keeps operation cancellation separate from the
+// source lifetime. Both are owned contexts, never supplied by signed data.
+func (b *Book) AuthorizeInternetSeedRouteFor(ctx, lifetime context.Context, route InternetSeedRoute, now time.Time) (context.Context, context.CancelFunc, error) {
+	if err := lifetime.Err(); err != nil {
+		return nil, nil, err
+	}
 	if route.epoch == nil || route.epoch.ctx.Err() != nil || route.URL != route.url {
 		return nil, nil, ErrSeedApproval
 	}
@@ -171,7 +180,7 @@ func (b *Book) AuthorizeInternetSeedRoute(ctx context.Context, route InternetSee
 	if err := tx.Commit(); err != nil {
 		return nil, nil, storeError(err)
 	}
-	lease, cancel := context.WithTimeout(ctx, time.Unix(review.ExpiresAt, 0).Sub(now))
+	lease, cancel := context.WithTimeout(lifetime, time.Unix(review.ExpiresAt, 0).Sub(now))
 	stop := context.AfterFunc(route.epoch.ctx, cancel)
 	return lease, func() { stop(); cancel() }, nil
 }
