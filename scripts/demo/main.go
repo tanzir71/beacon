@@ -59,6 +59,7 @@ func generate(root string, check bool) error {
 		outputs["_beacon/i18n/paths/"+locale+".json"] = i18n.JSONFor(locale, "paths")
 		outputs["_beacon/i18n/contacts/"+locale+".json"] = i18n.JSONFor(locale, "contacts")
 		outputs["_beacon/i18n/seeds/"+locale+".json"] = i18n.JSONFor(locale, "seeds")
+		outputs["_beacon/i18n/delivery/"+locale+".json"] = i18n.JSONFor(locale, "delivery")
 	}
 	for _, name := range []string{"demo.js", "demo.css", "fixtures.json", "site.html"} {
 		data, err := read("web/demo/" + name)

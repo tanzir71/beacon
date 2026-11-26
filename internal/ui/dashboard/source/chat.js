@@ -1,27 +1,71 @@
+const deliveryCatalogs = new Map(), deliveryLoads = new Map(), deliveryRows = new Map();
+let deliveryWords, deliveryWordLanguage = '';
+const deliveryText = (key, ...args) => (deliveryWords?.[key] || text('unavailable')).replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
+const deliveryTimestamp = value => Number.isSafeInteger(value) && Number.isFinite(new Date(value * 1000).getTime()) ? timestamp(value) : text('unknown');
+const deliveryMark = status => status === 'delivered' ? '✓' : ['failed', 'interrupted'].includes(status) ? '!' : '○';
+function loadDeliveryWords() {
+  if (activeArea !== 'messages') return;
+  const locale = language;
+  if (deliveryCatalogs.has(locale)) { deliveryWords = deliveryCatalogs.get(locale); deliveryWordLanguage = locale; return; }
+  if (deliveryLoads.has(locale)) return;
+  deliveryLoads.set(locale, fetch(new URL(`i18n/delivery/${locale}.json`, assetBase), { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000) }).then(async response => {
+    if (!response.ok) throw new Error('unavailable'); const table = await response.json();
+    if (!table || !Object.values(table).every(value => typeof value === 'string' && value)) throw new Error('unavailable');
+    deliveryCatalogs.set(locale, table);
+    if (locale === language) { deliveryWords = table; deliveryWordLanguage = locale; renderChatMessages(); }
+  }).catch(() => {}).finally(() => deliveryLoads.delete(locale)));
+}
+function deliveryRow() {
+  const row = { article: document.createElement('article'), body: document.createElement('p'), meta: document.createElement('p'), paths: document.createElement('details'), summary: document.createElement('summary'), list: document.createElement('ul') };
+  row.article.className = 'message-row'; row.body.className = 'message-body'; row.paths.className = 'message-path-details';
+  row.summary.style.minHeight = '44px'; row.summary.style.paddingBlock = '10px';
+  row.paths.append(row.summary, row.list); row.article.append(row.body, row.meta, row.paths); return row;
+}
+function renderDeliveryEvidence(row, message) {
+  const kinds = ['beacon', 'internet', 'beacon-mailbox', 'internet-mailbox'];
+  const states = ['attempting', 'interrupted', 'accepted', 'delivered', 'failed', 'unavailable'];
+  const valid = deliveryWordLanguage === language && Array.isArray(message.paths) && message.paths.length > 0 && message.paths.length <= 4 && message.paths.every(path =>
+    kinds.includes(path.kind) && states.includes(path.status) && Number.isSafeInteger(path.offers) && path.offers > 0 && path.outcomes &&
+    ['delivered', 'accepted', 'failed', 'unavailable', 'interrupted'].every(key => Number.isSafeInteger(path.outcomes[key]) && path.outcomes[key] >= 0) &&
+    Array.isArray(path.recent) && path.recent.length <= 16 && path.recent.every(attempt => states.includes(attempt.status) && Number.isSafeInteger(attempt.offer) && attempt.offer > 0 && Number.isSafeInteger(attempt.started_at) && attempt.started_at > 0));
+  row.paths.hidden = !valid; if (!valid) return;
+  row.summary.textContent = deliveryText('summary');
+  const signature = JSON.stringify([language, message.first_path, message.paths]); if (row.evidence === signature) return; row.evidence = signature;
+  row.list.replaceChildren(...message.paths.map(path => {
+    const item = document.createElement('li'), title = document.createElement('p'), totals = document.createElement('p'), recent = document.createElement('ol');
+    title.textContent = `${deliveryText(path.kind)} · ${path.kind === message.first_path ? deliveryText('first') + ' · ' : ''}${deliveryMark(path.status)} ${deliveryText(path.status)}`;
+    totals.textContent = deliveryText('offers', path.offers) + ' ' + deliveryText('totals', ...['delivered', 'accepted', 'failed', 'unavailable', 'interrupted'].map(key => path.outcomes[key]));
+    const heading = document.createElement('p'); heading.textContent = deliveryText('recent');
+    recent.replaceChildren(...path.recent.map(attempt => {
+      const entry = document.createElement('li'); entry.textContent = deliveryText('attempt', attempt.offer, deliveryMark(attempt.status) + ' ' + deliveryText(attempt.status), deliveryTimestamp(Math.floor(attempt.started_at / 1000))); return entry;
+    }));
+    item.append(title, totals, heading, recent); return item;
+  }));
+}
 function renderChatMessages() {
+  loadDeliveryWords();
   peerInput.disabled = false;
   document.querySelector('#conversation-form button').disabled = false;
   const messages = conversations.get(selectedPeer);
   document.querySelector('#conversation-state').textContent = text(!selectedPeer ? 'chooseConversation' : conversationFailed || (!messages ? 'loading' : messages.length ? 'messages' : 'noMessages'));
   document.querySelector('#message-compose').hidden = !messages;
   document.querySelector('#message-send').disabled = sendingMessage;
-  const signature = JSON.stringify([ language, selectedPeer, messages ]);
+  const signature = JSON.stringify([ language, selectedPeer, messages, deliveryWordLanguage === language ]);
   if (messageList.dataset.snapshot === signature) return;
   messageList.dataset.snapshot = signature;
   const atBottom = messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight < 80;
-  messageList.replaceChildren(...(messages || []).map(message => {
-    const article = document.createElement('article');
-    article.className = 'message-row';
-    const body = document.createElement('p');
-    body.className = 'message-body';
-    body.textContent = message.body;
-    const details = document.createElement('p');
+  const visible = new Set((messages || []).map(message => message.id));
+  for (const [id, row] of deliveryRows) if (!visible.has(id)) { row.article.remove(); deliveryRows.delete(id); }
+  (messages || []).forEach((message, index) => {
+    let row = deliveryRows.get(message.id); if (!row) { row = deliveryRow(); deliveryRows.set(message.id, row); }
+    if (messageList.children[index] !== row.article) messageList.insertBefore(row.article, messageList.children[index] || null);
+    row.body.textContent = message.body;
     const status = message.status || 'unknown';
     const mark = status === 'delivered' ? '✓' : status === 'failed' ? '!' : '○';
-    details.textContent = [ `${text('from')}: ${message.from}`, `${text('at')}: ${timestamp(message.created_at)}`, `${mark} ${[ 'queued', 'delivered', 'failed' ].includes(status) ? text(status) : status}`, message.path ].filter(Boolean).join(' · ');
-    article.append(body, details);
-    return article;
-  }));
+    const family = deliveryWordLanguage === language && ['beacon', 'internet'].includes(message.path) ? deliveryText(message.path) : message.path;
+    row.meta.textContent = [ `${text('from')}: ${message.from}`, `${text('at')}: ${deliveryTimestamp(message.created_at)}`, `${mark} ${[ 'queued', 'delivered', 'failed' ].includes(status) ? text(status) : status}`, family ].filter(Boolean).join(' · ');
+    renderDeliveryEvidence(row, message);
+  });
   if (atBottom) messageList.scrollTop = messageList.scrollHeight;
 }
 

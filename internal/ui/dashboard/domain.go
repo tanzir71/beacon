@@ -43,13 +43,35 @@ type PeopleSnapshot struct {
 
 // Message is a stored event and its stored delivery evidence. Times are Unix seconds.
 type Message struct {
-	ID        string `json:"id"`
-	From      string `json:"from"`
-	To        string `json:"to"`
-	Body      string `json:"body"`
-	CreatedAt int64  `json:"created_at"`
-	Status    string `json:"status"`
-	Path      string `json:"path"`
+	ID        string        `json:"id"`
+	From      string        `json:"from"`
+	To        string        `json:"to"`
+	Body      string        `json:"body"`
+	CreatedAt int64         `json:"created_at"`
+	Status    string        `json:"status"`
+	Path      string        `json:"path"`
+	FirstPath string        `json:"first_path,omitempty"`
+	Paths     []MessagePath `json:"paths,omitempty"`
+}
+
+// MessagePath is private sender evidence for one bounded logical delivery lane.
+// Its counts describe offers, not actual transport calls or remote retention.
+type MessagePath struct {
+	Kind       string            `json:"kind"`
+	Status     string            `json:"status"`
+	Offers     uint64            `json:"offers"`
+	StartedAt  int64             `json:"started_at"`
+	FinishedAt int64             `json:"finished_at,omitempty"`
+	Outcomes   map[string]uint64 `json:"outcomes"`
+	Recent     []MessageAttempt  `json:"recent"`
+}
+
+// MessageAttempt is one retained recent offer; times are Unix milliseconds.
+type MessageAttempt struct {
+	Offer      uint64 `json:"offer"`
+	Status     string `json:"status"`
+	StartedAt  int64  `json:"started_at"`
+	FinishedAt int64  `json:"finished_at,omitempty"`
 }
 
 // decodeMutation retains the shared CSRF/origin boundary and accepts exactly one

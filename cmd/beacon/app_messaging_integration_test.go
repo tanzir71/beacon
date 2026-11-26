@@ -82,6 +82,10 @@ func TestTwoApplicationsDeliverEncryptedMessagesAndRecoverOffline(t *testing.T) 
 	connect()
 	first := postAppMessage(ctx, t, aliceHTTP, bobKey, "A real private message between two app instances")
 	waitMessaging(ctx, t, func() bool { return messageStatus(ctx, t, aliceHTTP, bobKey, first.ID) == "delivered" })
+	sent := getAppMessages(ctx, t, aliceHTTP, bobKey)
+	if len(sent) != 1 || sent[0].FirstPath != "beacon" || len(sent[0].Paths) != 1 || sent[0].Paths[0].Status != "delivered" || sent[0].Paths[0].Outcomes["delivered"] != 1 || len(sent[0].Paths[0].Recent) == 0 {
+		t.Fatal("real application API lost path acknowledgement evidence", sent)
+	}
 	stored := getAppMessages(ctx, t, bobHTTP, aliceKey)
 	if len(stored) != 1 || stored[0].Body != first.Body || stored[0].ID != first.ID {
 		t.Fatalf("recipient did not store the signed message exactly once: %#v", stored)

@@ -43,16 +43,8 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 	runtime.contacts = peerlinks.NewContactsService(key, filepath.Join(directory, "contacts.db"))
 	runtime.events = events.NewService(events.Options{
 		Identity: key, DatabasePath: filepath.Join(directory, "messages.db"),
-		Deliver: func(ctx context.Context, recipient string, payload []byte) error {
-			if !runtime.peerPathsAllowed() {
-				return events.ErrNoPath
-			}
-			err := runtime.links.Send(ctx, recipient, payload)
-			if errors.Is(err, peerlinks.ErrPeerUnavailable) || errors.Is(err, peerlinks.ErrNotRunning) || errors.Is(err, peerlinks.ErrBusy) {
-				return events.ErrNoPath
-			}
-			return err
-		},
+		Paths:  runtime.messagePaths,
+		Policy: runtime.deliveryPolicy,
 	})
 	runtime.links = peerlinks.NewService(peerlinks.Options{
 		Identity: key, DisplayName: configuration().People.DisplayName,
@@ -118,10 +110,20 @@ func (runtime *peerRuntime) send(ctx context.Context, recipient, body string) (d
 }
 
 func dashboardMessage(message events.Message) dashboard.Message {
-	return dashboard.Message{
+	result := dashboard.Message{
 		ID: message.ID, From: message.From, To: message.To, Body: message.Body,
 		CreatedAt: message.CreatedAt, Status: message.Status, Path: message.Path,
+		FirstPath: string(message.FirstPath),
 	}
+	for _, path := range message.Paths {
+		value := dashboard.MessagePath{Kind: string(path.Kind), Status: path.Status, Offers: path.Offers, StartedAt: path.StartedAt, FinishedAt: path.FinishedAt,
+			Outcomes: map[string]uint64{"delivered": path.Outcomes.Delivered, "accepted": path.Outcomes.Accepted, "failed": path.Outcomes.Failed, "unavailable": path.Outcomes.Unavailable, "interrupted": path.Outcomes.Interrupted}}
+		for _, attempt := range path.Recent {
+			value.Recent = append(value.Recent, dashboard.MessageAttempt{Offer: attempt.Offer, Status: attempt.Status, StartedAt: attempt.StartedAt, FinishedAt: attempt.FinishedAt})
+		}
+		result.Paths = append(result.Paths, value)
+	}
+	return result
 }
 
 // runNetworkWorkers owns both network workers; either failure cancels and joins

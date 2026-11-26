@@ -19,6 +19,7 @@ import (
 	"fiatjaf.com/nostr"
 	"fiatjaf.com/nostr/nip17"
 	"fiatjaf.com/nostr/nip59"
+	"github.com/tanzir71/beacon/internal/app/delivery"
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
 	_ "modernc.org/sqlite" // Register the service-owned pure-Go SQLite driver.
@@ -49,13 +50,15 @@ var (
 
 // Message is a canonical private rumor and its locally evidenced delivery state.
 type Message struct {
-	ID        string `json:"id"`
-	From      string `json:"from"`
-	To        string `json:"to"`
-	Body      string `json:"body"`
-	CreatedAt int64  `json:"created_at"`
-	Status    string `json:"status"`
-	Path      string `json:"path"`
+	ID        string        `json:"id"`
+	From      string        `json:"from"`
+	To        string        `json:"to"`
+	Body      string        `json:"body"`
+	CreatedAt int64         `json:"created_at"`
+	Status    string        `json:"status"`
+	Path      string        `json:"path"`
+	FirstPath PathKind      `json:"first_path,omitempty"`
+	Paths     []PathOutcome `json:"paths,omitempty"`
 }
 
 // Options selects an installation, local store and optional acknowledged route.
@@ -65,6 +68,10 @@ type Options struct {
 	// Deliver must honor ctx and return nil ONLY after recipient Receive commits.
 	// A socket write or relay acceptance is not a device acknowledgement.
 	Deliver func(context.Context, string, []byte) error
+	// Paths snapshots a bounded set of logical delivery lanes, without I/O.
+	// Each callback must honor ctx; only Acknowledged proves recipient persistence.
+	Paths  func(context.Context, string) ([]DeliveryPath, error)
+	Policy func() delivery.Policy
 }
 
 // Service owns the encrypted message store and its context-bound workers.
@@ -108,6 +115,9 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 	}
 	if s.options.Identity == nil || s.options.Identity.Signer() == nil || s.options.DatabasePath == "" || strings.HasPrefix(s.options.DatabasePath, "file:") || s.options.DatabasePath == ":memory:" {
 		return i18n.Errorf("message.errorMessagesNeedAnIdentityAndALocalDatabaseFilePath")
+	}
+	if s.options.Deliver != nil && s.options.Paths != nil {
+		return ErrDeliveryPaths
 	}
 	if err := os.MkdirAll(filepath.Dir(s.options.DatabasePath), 0700); err != nil {
 		return i18n.Errorf("message.errorCreateMessageDirectory", err)
@@ -188,7 +198,7 @@ func (s *Service) decrypt(ctx context.Context, id, encrypted string) (Message, e
 		return m, ErrStore
 	}
 	plain, err := s.options.Identity.Signer().Decrypt(ctx, encrypted, s.options.Identity.NostrPublicKey())
-	if err != nil || json.Unmarshal([]byte(plain), &m) != nil || m.ID != id || !validBody(m.Body) || (m.Status != "queued" && m.Status != "delivered" && m.Status != "failed") {
+	if err != nil || json.Unmarshal([]byte(plain), &m) != nil || m.ID != id || !validBody(m.Body) || (m.Status != "queued" && m.Status != "delivered" && m.Status != "failed") || !validPathEvidence(m) {
 		return Message{}, ErrStore
 	}
 	return m, nil
@@ -260,6 +270,24 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		if err != nil || count > MaxMessages {
 			_ = rows.Close()
 			return ErrStore
+		}
+		interrupted := false
+		for index := range m.Paths {
+			if m.Paths[index].Status == "attempting" {
+				m.Paths[index].complete("interrupted", 0)
+				interrupted = true
+			}
+		}
+		if interrupted {
+			encoded, err := s.encrypt(ctx, m)
+			if err != nil {
+				_ = rows.Close()
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, "UPDATE messages SET record=? WHERE id=?", encoded, m.ID); err != nil {
+				_ = rows.Close()
+				return err
+			}
 		}
 		// Backfill the envelope index for stores created before the relay was
 		// enabled. Canonical UI messages remain separate from outer event IDs.
@@ -538,7 +566,7 @@ func (s *Service) Messages(ctx context.Context, peerNostrHex string) ([]Message,
 }
 
 func (s *Service) retry(ctx context.Context, a *invocation) error {
-	if s.options.Deliver == nil {
+	if s.options.Deliver == nil && s.options.Paths == nil {
 		return nil
 	}
 	// One bounded, serial worker. No transaction/connection is held over Deliver.
@@ -559,26 +587,5 @@ func (s *Service) retry(ctx context.Context, a *invocation) error {
 	if len(payload) > MaxPayloadBytes || m.Status != "queued" || peer != m.To {
 		return ErrStore
 	}
-	attemptCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	deliveryErr := s.options.Deliver(attemptCtx, peer, payload)
-	cancel()
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	delay := 4 * time.Second
-	if !errors.Is(deliveryErr, ErrNoPath) {
-		attempts++
-		if deliveryErr == nil {
-			m.Status, m.Path = "delivered", "beacon"
-		} else if attempts >= 16 {
-			m.Status = "failed"
-		}
-		delay = 250 * time.Millisecond << min(attempts-1, 4)
-	}
-	record, err = s.encrypt(ctx, m)
-	if err != nil {
-		return err
-	}
-	_, err = a.db.ExecContext(ctx, "UPDATE messages SET status=?,record=?,attempts=?,next=? WHERE id=?", m.Status, record, attempts, time.Now().Add(delay).UnixMilli(), id)
-	return err
+	return s.offerPaths(ctx, a, m, peer, payload, attempts)
 }

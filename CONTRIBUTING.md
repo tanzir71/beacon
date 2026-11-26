@@ -302,3 +302,16 @@ the initial core payload and its original budget stay unchanged. API signing
 uses only the existing SDK identity and cannot approve/import its own result.
 See [ADR-052](docs/adr/052-signed-seed-approvals-and-lan-routing.md) and
 [ADR-053](docs/adr/053-private-seed-operator-workflows.md).
+
+`internal/ui/dashboard/delivery.live.browser.cjs` uses
+`BEACON_DELIVERY_TEST_BINARY` (race-built cmd/beacon test binary),
+`BEACON_DELIVERY_COMMAND_BINARY` (actual CLI), local Playwright/axe and optional
+`BEACON_SCREENSHOTS`. It owns two real applications and checks recipient commit,
+private per-path API/CLI/UI evidence, deduplication, focus/disclosure/draft
+retention, both languages/themes, 320px and WCAG 2.2 AA. Keep the original
+recipient-ACK meaning, two-second offer deadline, request/transport limits and
+first-load budgets. Core dispatcher tests use controlled adapters to prove
+concurrent logical lanes; those tests do not prove a production Internet client.
+Keep ciphertext copies independent, claims persisted before callbacks, bounded
+history plus cumulative counts, and cancellation joined before releasing the
+service. See [ADR-054](docs/adr/054-multipath-message-evidence.md).

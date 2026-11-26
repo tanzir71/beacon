@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 54
+**Iterations completed:** 55
 
 ## Milestone Progress
 
@@ -2785,6 +2785,88 @@
   signed lighthouse approvals do not complete those features. Local main commit
   only: no PR, Actions, push, tag, release, publication or remote config change.
 
+### 55: Owned Multipath Dispatch and Private Message Evidence
+
+- Began at b57410c with a fresh whole isolated Linux baseline, terminal exit 0.
+  Events had one callback and hardcoded every successful send as Beacon. Failing
+  tests first required concurrent offers, first/all evidence, acceptance without
+  a fabricated arrival, policy filtering, restart interruption and invalid-source
+  zero-I/O refusal. Implemented the dispatcher and wired the real application
+  through it, retaining only its implemented Beacon lane.
+- Up to four stable logical kinds distinguish Beacon/Internet and their mailbox
+  variants. Validate the entire source set, unique kinds, callbacks and policy
+  before I/O. Automatic offers every allowed lane together; cautious admits only
+  Beacon mailboxes. Transport callbacks independently retain current policy,
+  source and budget admission. A logical kind does not install a backend. Current
+  Internet supported/running facts remain false, and no endpoint was added.
+- Preserve the original serial message worker and shared two-second attempt
+  deadline. It owns/joins at most four lane callbacks and supplies independent
+  ciphertext copies of the same SDK-prepared event. Persist every selected claim
+  before releasing callbacks; hold no SQLite transaction over network waits.
+  First recipient-persistence confirmation becomes visible while slower offers
+  continue. Later outcomes remain recorded. Callback panics become failed lane
+  results; parent cancellation joins work and cannot fabricate an ACK.
+- Acknowledged means recipient validation/commit. Accepted alone stays Queued
+  and proves neither device arrival nor named mailbox retention. Unavailable/
+  acceptance rounds do not exhaust the failure budget; only all-hard-failure
+  rounds use the existing sixteen-round limit and existing retry schedule.
+  Runtime's direct adapter preserves its previous policy/busy/unavailable checks.
+  The legacy callback remains an ACK-only Beacon adapter; ambiguous dual
+  configuration is refused. No crypto, key, service, listener or dependency added.
+- Private SDK-self-encrypted records now retain first logical path, all lane
+  latest outcomes, cumulative counts and the most recent sixteen attempts/lane.
+  Strict decryption checks kinds/order, consecutive offer ordinals, timestamps,
+  counts and first-confirmation consistency. Old records remain valid. Reopen
+  marks interrupted pending offers without inventing completion/arrival or
+  erasing reserved due times. One hundred offers retain all counts and only
+  sixteen recent entries. Worst-case body/history/counters fit the original
+  encrypted-record bound; all body/payload/queue/store limits remain unchanged.
+- Private message API/CLI JSON includes the same evidence, with Unix-millisecond
+  attempt times and the unchanged Unix-second message creation time. It is not
+  exposed through public people/network snapshots. Counts describe callback
+  offers, not physical socket calls. Logical endpoint fan-out and its four-live-
+  Internet-connection cap remain future transport responsibilities, not a bypass.
+- Lazy message details show first confirmation, each lane, totals and recent
+  attempts with words/shapes and human family names. Keyed rows preserve focus,
+  disclosures and compose drafts through polling, new messages and language
+  changes. Display-range checks prevent extreme timestamps crashing rendering.
+  Both catalogs have 1459 matching keys; the new delivery namespace leaves the
+  original 324-key core, fonts and strict first-load budgets unchanged. Generated
+  fixture/demo assets are current. No landing/status ID or milestone promoted.
+- Native dispatcher races passed 5.902s, including 100-offer history bounds,
+  independent stored ciphertext, maximal encrypted-record size, two controlled
+  SDK-backed lanes, first arrival, one recipient event, all policy modes and
+  interrupted restart. Full affected native races passed Events 37.158s, command
+  20.080s, dashboard 3.633s and i18n 3.897s. The real two-application SDK/LAN/API
+  delivery/offline-recovery test retains its assertions and passed 5.961s with
+  added acknowledgement evidence. Native lint reports zero issues after three
+  style corrections; no native whole-suite retry erased the timing blocker.
+- The first browser test failed at the absent details control. Current rebuilt
+  real delivery proof passed private API/CLI/UI acknowledgement evidence, one
+  recipient event, lazy catalog, keyed focus/disclosures/drafts, both languages/
+  themes, 320px and axe including WCAG 2.2 AA. Existing original-PNG QR/contact
+  and Network regressions passed. Full shell first caught dropped legacy path
+  text (LAN/TCP); restoring raw unknown descriptors preserves that unchanged
+  assertion. Final shell and rebuilt delivery passed. Screenshots were inspected.
+- Final whole isolated Linux gate passed at staged source tree
+  7b1ea7670831ad4b0ec89cd479bb05f22fe270e6: format; zero lint issues; every race
+  package (command 17.475s, app 4.495s, Events 26.248s, i18n 2.213s, Links
+  79.834s, server 11.249s, dashboard 2.285s); version injection; Windows/Linux/
+  macOS zero-CGO targets; optional tray; shipped scan. Normal unchanged-package
+  cache use remains. Only STATE/ADR evidence changed afterward; no assertion,
+  timeout, package scheduling or bound was weakened.
+- All native/build/browser/gate handles reached terminal results. Inspected exact
+  baseline/final containers stopped at exit 0/no OOM, then removed them and their
+  owned internal network. Shared cache, logs, archives, binaries and screenshots
+  remain. No unchanged whole-suite retry obtained green. Windows native whole-
+  suite acceptance remains open.
+- ADR-054/API/README/CONTRIBUTING record the contract. Controlled Internet lanes
+  in core tests prove dispatcher semantics, not real Internet transport. S7
+  signed Internet lists/default infrastructure, a real client with authenticated
+  device receipts, named mailbox quota/14-day retention, production reconciliation,
+  WAN budgets and later milestones remain unfinished. Local main commit only;
+  no PR, Actions, push, tag, release, publication or remote config change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -2867,6 +2949,9 @@
 - Private seed workflows preserve raw signed input, exact reviewed consent and
   SDK signing, with one owned lazy UI poll and independent human trust (ADR-053).
 
+- Message lanes commit claims before concurrent offers, distinguish forwarding
+  acceptance from device arrival, and retain bounded private evidence (ADR-054).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -2888,7 +2973,7 @@ Continue U1/B1 application acceptance with the remaining CLI/service integration
 Network paths now exposes and changes the real message policy, with distinct
 saved/active/capability evidence, lazy UI and actual command/browser proof.
 Network reach now has a live LAN evidence API/CLI/card and the full six-state
-reducer; wider observation owners, seed operator flows and B5 route-loss/NAT/field proof
+reducer; wider observation owners and B5 route-loss/NAT/field proof
 remain unavailable. QR invite/accept, private saved contacts, explicit safety
 comparison and saved-contact queued messaging now run through the real Links
 lifecycle, API, CLI and UI with original-image/browser/race/fuzz evidence.
@@ -2906,7 +2991,12 @@ browser and full isolated Linux proof. Preserve complete signer evidence, raw
 signed JSON, strict unsigned parsing, exact reviewed approval, fresh CSRF and
 loopback capability checks, keyed drafts/focus and the original initial Home
 budget. Metadata stays private even on GET/HEAD; current list claims do not
-establish live lighthouse services or human trust. Continue remaining message/
+establish live lighthouse services or human trust. Multipath dispatch now owns
+concurrent policy-selected lanes and encrypted first/all outcome evidence, with
+real Beacon API/CLI/UI integration and bounded recent history. Preserve current
+recipient-commit ACK semantics and raw legacy descriptors. The application still
+has no Internet client or retention-qualified mailbox protocol; controlled test
+adapters are not those backends. Continue remaining message/
 network integration: S7's signed internet-list and production delivery contract,
 explicit-session lighthouse/mapping controls, spoken formats, WAN
 exchange/provenance/destination budgets/backoff. Network lighthouse/drill and

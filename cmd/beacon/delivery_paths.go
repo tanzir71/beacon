@@ -2,14 +2,35 @@ package main
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"sync/atomic"
 
 	"github.com/tanzir71/beacon/internal/app/delivery"
+	"github.com/tanzir71/beacon/internal/events"
 	"github.com/tanzir71/beacon/internal/i18n"
+	peerlinks "github.com/tanzir71/beacon/internal/links"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
+
+// messagePaths exposes only implemented lanes. Internet support stays absent
+// until a real signed-list client exists; policy alone cannot manufacture it.
+func (runtime *peerRuntime) messagePaths(ctx context.Context, _ string) ([]events.DeliveryPath, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return []events.DeliveryPath{{Kind: events.PathBeacon, Deliver: func(ctx context.Context, recipient string, payload []byte) (events.DeliveryResult, error) {
+		if !runtime.peerPathsAllowed() {
+			return events.DeliveryResult{}, events.ErrNoPath
+		}
+		err := runtime.links.Send(ctx, recipient, payload)
+		if errors.Is(err, peerlinks.ErrPeerUnavailable) || errors.Is(err, peerlinks.ErrNotRunning) || errors.Is(err, peerlinks.ErrBusy) {
+			return events.DeliveryResult{}, events.ErrNoPath
+		}
+		return events.DeliveryResult{Acknowledged: err == nil}, err
+	}}}, nil
+}
 
 func (runtime *peerRuntime) deliveryPolicy() delivery.Policy {
 	configuration := runtime.config()

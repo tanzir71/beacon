@@ -359,6 +359,15 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		response.Header().Set("Content-Type", "application/json; charset=utf-8")
 		response.Header().Set("Content-Language", i18n.Language(locale))
 		response.Header().Set("Cache-Control", "public, max-age=300")
+	case "/_beacon/i18n/delivery/en.json", "/_beacon/i18n/delivery/bn.json":
+		locale := "en"
+		if request.URL.Path == "/_beacon/i18n/delivery/bn.json" {
+			locale = "bn"
+		}
+		content = i18n.JSONFor(locale, "delivery")
+		response.Header().Set("Content-Type", "application/json; charset=utf-8")
+		response.Header().Set("Content-Language", i18n.Language(locale))
+		response.Header().Set("Cache-Control", "public, max-age=300")
 	case "/_beacon/i18n/seeds/en.json", "/_beacon/i18n/seeds/bn.json":
 		locale := "en"
 		if request.URL.Path == "/_beacon/i18n/seeds/bn.json" {

@@ -1440,5 +1440,22 @@
   "seeds.saved": "List setting saved.",
   "seeds.exported": "Signed list exported.",
   "paths.seedDialCounts": "Attempts from approved lighthouse lists in this transport run: {0}.",
-  "seeds.dateUnavailable": "date outside the display range"
+  "seeds.dateUnavailable": "date outside the display range",
+  "message.errorDeliveryPaths": "The available message paths are invalid or inconsistent.",
+  "delivery.summary": "Delivery paths",
+  "delivery.beacon": "Beacon network",
+  "delivery.internet": "Internet",
+  "delivery.beacon-mailbox": "Beacon mailbox",
+  "delivery.internet-mailbox": "Internet mailbox",
+  "delivery.first": "Confirmed first",
+  "delivery.attempting": "Attempt in progress",
+  "delivery.interrupted": "Attempt interrupted; arrival unconfirmed",
+  "delivery.accepted": "Accepted for forwarding; recipient unconfirmed",
+  "delivery.delivered": "Saved on the recipient's device",
+  "delivery.failed": "Attempt failed",
+  "delivery.unavailable": "No path available",
+  "delivery.offers": "Delivery attempts on this path: {0}.",
+  "delivery.totals": "Confirmed {0}; accepted {1}; failed {2}; unavailable {3}; interrupted {4}.",
+  "delivery.recent": "Recent attempts",
+  "delivery.attempt": "Attempt {0} · {1} · {2}"
 }

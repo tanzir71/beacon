@@ -187,6 +187,31 @@ render. Restarting the UI invocation creates a new nonce and rejects the old
 one. Clients should still read current status before mutations; no mutation is
 retried automatically. Exact-origin and operator checks apply independently.
 
+## Private message path evidence
+
+Message responses may additionally contain `first_path` and `paths`. `path`
+remains the first confirmed family (`beacon` or `internet`); old messages may
+lack the additional fields. These fields remain under the existing private
+messages operator/loopback boundary, not the public people/network snapshots.
+
+Each path has `kind`, latest `status`, cumulative `offers`, `started_at`, optional
+`finished_at`, `outcomes` and `recent`. Times in this evidence are Unix
+milliseconds; the message's `created_at` remains Unix seconds. Logical kinds are
+`beacon`, `internet`, `beacon-mailbox` and `internet-mailbox`; at most four exist.
+Outcomes count `delivered`, `accepted`, `failed`, `unavailable` and `interrupted`.
+`recent` retains at most sixteen `{offer,status,started_at,finished_at}` records
+per path, while the counters preserve totals. In-progress attempts use
+`attempting` and have no invented completion time. Reopening marks an interrupted
+pending offer as `interrupted`, without fabricating acknowledgement or erasing
+its reserved due time. Counts represent callback offers, not physical sockets.
+
+Only a recipient-persistence acknowledgement sets Delivered. `accepted` means
+forwarding acceptance, without recipient or mailbox-retention proof. First
+confirmation can become visible while another offered path is still attempting;
+later outcomes update the details. All available allowed logical lanes are
+offered together under the same policy. Current production wiring supplies only
+the Beacon lane; Internet support remains unavailable. See ADR-054.
+
 ## Private lighthouse lists
 
 Every method below, including GET/HEAD and unknown subpaths, requires the local

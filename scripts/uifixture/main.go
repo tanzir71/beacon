@@ -29,7 +29,8 @@ func main() {
 		Paths    map[string]map[string]string `json:"paths"`
 		Contacts map[string]map[string]string `json:"contacts"`
 		Seeds    map[string]map[string]string `json:"seeds"`
-	}{pages, catalogs(""), catalogs("paths"), catalogs("contacts"), catalogs("seeds")}); err != nil {
+		Delivery map[string]map[string]string `json:"delivery"`
+	}{pages, catalogs(""), catalogs("paths"), catalogs("contacts"), catalogs("seeds"), catalogs("delivery")}); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

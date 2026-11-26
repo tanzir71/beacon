@@ -33,7 +33,7 @@
     const request = new Request(input, options);
     if (request.signal.aborted) throw new DOMException('Aborted', 'AbortError');
     const url = new URL(request.url);
-    if (request.method === 'GET' && url.origin === root.origin && ['_beacon/i18n/en.json', '_beacon/i18n/bn.json', '_beacon/i18n/paths/en.json', '_beacon/i18n/paths/bn.json', '_beacon/i18n/contacts/en.json', '_beacon/i18n/contacts/bn.json', '_beacon/i18n/seeds/en.json', '_beacon/i18n/seeds/bn.json'].some(name => url.href === new URL(name, root).href)) return nativeFetch(request);
+    if (request.method === 'GET' && url.origin === root.origin && ['_beacon/i18n/en.json', '_beacon/i18n/bn.json', '_beacon/i18n/paths/en.json', '_beacon/i18n/paths/bn.json', '_beacon/i18n/contacts/en.json', '_beacon/i18n/contacts/bn.json', '_beacon/i18n/seeds/en.json', '_beacon/i18n/seeds/bn.json', '_beacon/i18n/delivery/en.json', '_beacon/i18n/delivery/bn.json'].some(name => url.href === new URL(name, root).href)) return nativeFetch(request);
     // Unknown and outside requests never reach a real server, even on the same
     // origin. Only sample data and the bundled language tables use native fetch.
     if (url.origin !== root.origin || !url.pathname.startsWith('/_beacon/api/')) return refuse();

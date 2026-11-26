@@ -1440,5 +1440,22 @@
   "seeds.saved": "Talikar setting save hoyeche.",
   "seeds.exported": "Soi kora talika export hoyeche.",
   "paths.seedDialCounts": "Ei transport chalu howar por onumodito lighthouse talika theke {0} bar jogajoger cheshta hoyeche.",
-  "seeds.dateUnavailable": "somoyti dekhano simar baire"
+  "seeds.dateUnavailable": "somoyti dekhano simar baire",
+  "message.errorDeliveryPaths": "Message pathanor poth-gulo sothik noy ba ek rokom noy.",
+  "delivery.summary": "Pouchhanor poth",
+  "delivery.beacon": "Beacon network",
+  "delivery.internet": "Internet",
+  "delivery.beacon-mailbox": "Beacon mailbox",
+  "delivery.internet-mailbox": "Internet mailbox",
+  "delivery.first": "Age pouchhanor proman pawa geche",
+  "delivery.attempting": "Cheshta cholche",
+  "delivery.interrupted": "Cheshta theme geche; pouchhanor proman nei",
+  "delivery.accepted": "Pore pathanor jonno neya hoyeche; recipient-er kache pouchhanor proman nei",
+  "delivery.delivered": "Recipient-er device-e save howar proman pawa geche",
+  "delivery.failed": "Cheshta shofol hoyni",
+  "delivery.unavailable": "Ekhon kono poth nei",
+  "delivery.offers": "Ei pothe {0} bar pathanor cheshta hoyeche.",
+  "delivery.totals": "Pouchhanor proman {0}; neya hoyeche {1}; shofol hoyni {2}; poth chhilo na {3}; theme geche {4}.",
+  "delivery.recent": "Shesh koyekti cheshta",
+  "delivery.attempt": "Cheshta {0} · {1} · {2}"
 }

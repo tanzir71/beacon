@@ -15,6 +15,8 @@ async function fixtureAsset(name, request) {
   if (contactLocale) return Buffer.from(JSON.stringify(data.contacts[contactLocale[1]]));
   const seedLocale = /^i18n\/seeds\/(en|bn)\.json$/.exec(name);
   if (seedLocale) return Buffer.from(JSON.stringify(data.seeds[seedLocale[1]]));
+  const deliveryLocale = /^i18n\/delivery\/(en|bn)\.json$/.exec(name);
+  if (deliveryLocale) return Buffer.from(JSON.stringify(data.delivery[deliveryLocale[1]]));
   if (['chat.js', 'sites.js', 'network.js', 'contacts.js', 'contacts.css', 'seeds.js', 'seeds.css'].includes(name)) return fs.readFile(path.join(__dirname, 'modules', name));
   if (name === 'beam.svg') return fs.readFile(path.join(__dirname, '../resources', name));
   if (['anek-latin.woff2', 'jetbrains-mono.woff2', 'OFL-Anek-Latin.txt', 'OFL-JetBrains-Mono.txt'].includes(name)) return fs.readFile(path.join(__dirname, '../resources/fonts', name));

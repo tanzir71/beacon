@@ -205,6 +205,14 @@ and curator choices remain human work; see
 
 ## Safety And Honest Limits
 
+Message details show the first confirmed delivery path and private per-path
+attempt history. They retain cumulative outcomes and the latest sixteen attempts
+per logical path. Acceptance for forwarding keeps a message Queued; Delivered
+requires acknowledgement after the recipient stores it. The current app wires
+the Beacon path. The multipath dispatcher does not itself install Internet
+delivery, prove mailbox storage or enable wider network access. See
+[ADR-054](docs/adr/054-multipath-message-evidence.md).
+
 The intended message encryption has no forward secrecy in this milestone
 ladder. Internet relays see recipient keys, source addresses and ciphertext;
 network providers can see that Beacon runs and the addresses it contacts.
