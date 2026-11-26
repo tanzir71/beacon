@@ -212,3 +212,22 @@ BEACON_NETWORK_COMMAND_BINARY=/tmp/beacon-network BEACON_NETWORK_BROWSER_TEST_BI
 It verifies mode persistence/application, transport stop/restart, queued-message
 behavior, cautious rejection, actual outage, lazy loading, language/theme, focus,
 320px and axe. It changes no installed OS settings or user installation.
+
+
+Reach reduction is owned by `internal/links/reach` and performs no I/O. Feed only
+validated owner observations; never infer scope from an address or name. Current
+Links capture uses one lifecycle lock and authenticated, connected Beacon answers.
+The API and `network reach` are read-only. See
+[ADR-046](docs/adr/046-evidence-based-reach.md).
+
+The real two-node reach browser proof uses the same built command/race-test binary
+and existing Playwright/axe settings:
+
+```sh
+BEACON_REACH_COMMAND_BINARY=/tmp/beacon-network BEACON_REACH_BROWSER_TEST_BINARY=/tmp/beacon-network.test node internal/ui/dashboard/reach.live.browser.cjs
+```
+
+Both nodes run the serve command. The script observes actual discovery/answers,
+departure and policy-stopped monitoring, both languages/themes, 320px and axe;
+no product API data is replaced. Classifier fixtures separately cover all six
+specified states and failed-attempt/expiry rules without making public probes.

@@ -99,7 +99,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		allowed["--peer"] = true
 	case "messages send":
 		allowed["--to"], allowed["--body"] = true, true
-	case "sites list", "sites rescan", "people list", "people identity", "network status":
+	case "sites list", "sites rescan", "people list", "people identity", "network status", "network reach":
 	default:
 		return fail(2, i18n.Errorf("cli.unknownCommandUseHelp", command))
 	}
@@ -206,7 +206,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 			default:
 				path := map[string]string{
 					"sites list": "/_beacon/api/apps", "people list": "/_beacon/api/people",
-					"people identity": "/_beacon/api/people", "network status": "/_beacon/api/services",
+					"people identity": "/_beacon/api/people", "network status": "/_beacon/api/services", "network reach": "/_beacon/api/network/reach",
 					"messages list": "/_beacon/api/messages?peer=" + url.QueryEscape(options["--peer"]),
 				}[command]
 				var raw json.RawMessage

@@ -242,6 +242,10 @@ func (s *Service) ConnectLAN(ctx context.Context, peerID string, addresses []str
 func (s *Service) Peers() []Peer {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.peersLocked(time.Now())
+}
+
+func (s *Service) peersLocked(now time.Time) []Peer {
 	result := []Peer{}
 	if s.scope == nil || s.scope.ctx.Err() != nil {
 		return result
@@ -250,7 +254,7 @@ func (s *Service) Peers() []Peer {
 	defer s.scope.mu.Unlock()
 	for _, p := range s.scope.peers {
 		id, err := peer.Decode(p.PeerID)
-		if err != nil || time.Since(p.LastSeen) > peerFreshness || s.scope.h.Network().Connectedness(id) != network.Connected {
+		if err != nil || now.Sub(p.LastSeen) > peerFreshness || s.scope.h.Network().Connectedness(id) != network.Connected {
 			continue
 		}
 		p.Addresses = append([]string(nil), p.Addresses...)

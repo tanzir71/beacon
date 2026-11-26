@@ -14,6 +14,70 @@
     parent.append(item);
     return item;
   }
+  const reachArea = document.createElement('section');
+  reachArea.id = 'network-reach';
+  reachArea.className = 'surface';
+  reachArea.setAttribute('aria-labelledby', 'reach-title');
+  reachArea.hidden = true;
+  area.before(reachArea);
+  node('h2', 'reachTitle', reachArea).id = 'reach-title';
+  const reachStatus = node('p', 'reachStatus', reachArea, 'reach-signal');
+  reachStatus.id = 'reach-state';
+  reachStatus.setAttribute('aria-live', 'polite');
+  node('span', 'reachMarker', reachStatus, 'reach-marker');
+  node('span', 'reachLabel', reachStatus);
+  node('p', 'reachExplanation', reachArea);
+  node('p', 'reachCoverage', reachArea);
+  node('p', 'reachAnswers', reachArea);
+  const evidence = node('details', 'reachDetails', reachArea);
+  node('summary', 'reachSummary', evidence);
+  node('ul', 'reachList', evidence).id = 'reach-evidence';
+  let reachData = null, reachFailed = false, reachReceivedAt = 0, reachExpiry = 0;
+  function renderReach() {
+    clearTimeout(reachExpiry);
+    reachArea.hidden = !words;
+    if (!words) return;
+    const remaining = reachData ? (reachData.valid_until - reachData.observed_at) * 1000 - (performance.now() - reachReceivedAt) : 0;
+    const current = reachData && remaining > 0 && !reachFailed;
+    const state = current ? reachData.state : 'unknown';
+    nodes.reachTitle.textContent = pText('reachTitle');
+    nodes.reachMarker.textContent = state === 'filtered' ? '◐ ' : ['unknown', 'off_grid'].includes(state) ? '○ ' : '● ';
+    nodes.reachMarker.classList.toggle('confirmed', !['unknown', 'off_grid'].includes(state));
+    nodes.reachLabel.textContent = pText('reach_' + state);
+    nodes.reachExplanation.textContent = reachFailed ? pText('reachUnavailable') : pText('reachExplanation');
+    const coverage = current ? reachData.coverage : null;
+    nodes.reachCoverage.textContent = reachFailed ? '' : reachData && !current ? pText('reachExpired') : coverage?.lan && !coverage.contacts && !coverage.lighthouses && !coverage.internet ? pText('reachLANOnly') : coverage && !Object.values(coverage).some(Boolean) ? pText('reachStopped') : state === 'unknown' && current ? pText('reachUnclassified') : '';
+    nodes.reachAnswers.textContent = current ? pText('reachAnswers', reachData.evidence.filter(item => item.answered).length) : '';
+    nodes.reachSummary.textContent = pText('reachEvidence');
+    evidence.hidden = !current || !reachData.evidence.length;
+    nodes.reachList.replaceChildren(...(current ? reachData.evidence : []).map(item => {
+      const row = document.createElement('li');
+      const label = document.createElement('span');
+      label.textContent = `${pText('reach_' + item.source)} · ${pText('reach_' + item.transport)} · ${pText(item.answered ? 'reachAnswer' : 'reachFailed')}: `;
+      const target = document.createElement('code');
+      target.textContent = item.target;
+      row.append(label, target);
+      return row;
+    }));
+    if (current && activeArea === 'network' && !document.hidden) reachExpiry = setTimeout(renderReach, Math.max(1, remaining));
+  }
+  async function loadReach(current, owned) {
+    const requestedAt = performance.now();
+    try {
+      const response = await apiFetch('/_beacon/api/network/reach', { signal: owned.signal, cache: 'no-store' });
+      if (!response.ok) throw new Error('unavailable');
+      const data = await response.json();
+      if (!['unknown', 'internet', 'country', 'isp', 'lan', 'off_grid', 'filtered'].includes(data.state) || !Number.isSafeInteger(data.observed_at) || !Number.isSafeInteger(data.valid_until) || data.valid_until < data.observed_at || !data.coverage || !['lan', 'contacts', 'lighthouses', 'internet'].every(key => typeof data.coverage[key] === 'boolean') || !Array.isArray(data.evidence) || !data.evidence.every(item => item && typeof item.target === 'string' && ['contact', 'lighthouse', 'internet_relay'].includes(item.source) && ['lan_stream', 'tcp_443', 'tcp', 'quic'].includes(item.transport) && typeof item.answered === 'boolean' && Number.isSafeInteger(item.at))) throw new Error('unavailable');
+      if (current !== version) return;
+      reachData = data;
+      reachReceivedAt = requestedAt;
+      reachFailed = false;
+    } catch {
+      if (current !== version) return;
+      reachData = null;
+      reachFailed = true;
+    }
+  }
   node('p', 'intro', body);
   const form = node('form', 'form', body);
   const label = node('label', 'label', form);
@@ -51,6 +115,7 @@
   }
   body.hidden = true;
   function render() {
+    renderReach();
     body.hidden = !words;
     if (!words) return;
     if (words) document.querySelector('#paths-title').textContent = pText('title');
@@ -108,11 +173,13 @@
     clearTimeout(timer);
     controller?.abort();
     const current = ++version;
+    renderReach();
     if (document.hidden || activeArea !== 'network') return;
     controller = new AbortController();
     const owned = controller;
     const locale = language;
     const timeout = setTimeout(() => owned.abort(), 8000);
+    let reachPromise;
     area.setAttribute('aria-busy', 'true');
     try {
       if (!translations.has(locale)) {
@@ -124,6 +191,7 @@
       }
       if (current !== version) return;
       words = translations.get(locale);
+      reachPromise = loadReach(current, owned);
       const response = await apiFetch('/_beacon/api/network/paths', { signal: owned.signal, cache: 'no-store' });
       if (!response.ok) throw new Error('unavailable');
       const data = await response.json();
@@ -141,6 +209,7 @@
       state.dataset.failed = 'true';
       state.textContent = words ? pText('unavailable') : text('unavailable');
     } finally {
+      if (reachPromise) await reachPromise;
       clearTimeout(timeout);
       if (current === version) {
         render();

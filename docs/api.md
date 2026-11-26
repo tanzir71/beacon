@@ -13,6 +13,7 @@ The dashboard uses this API, and local tools may use it as an integration surfac
 | Method | Path | Result |
 |---|---|---|
 | `GET` | `/_beacon/api/services` | The four service lifecycle snapshots. Running is not evidence of remote reachability. |
+| `GET`, `HEAD` | `/_beacon/api/network/reach` | No-store reach state, active observation coverage, server observation/expiry times and fresh target/transport outcomes. GET performs no probe; POST is refused. |
 | `GET`, `HEAD` | `/_beacon/api/network/paths` | Active message policy, optional valid saved mode, and separate supported/allowed/running/count facts for LAN and internet paths. No-store; no reach claim. |
 | `GET`, `HEAD` | `/_beacon/api/people` | Public installation identity and fresh authenticated LAN peer facts. An available empty list differs from an unavailable service. Names derived from transport keys are not human verification. |
 | `GET`, `HEAD` | `/_beacon/api/messages?peer=<public-key>` | Bounded stored conversation, including canonical event ID, body, timestamp, status and evidenced path. Requires operator authorization below. |
@@ -132,3 +133,27 @@ stops. It is not a public internet relay, mailbox, guest API or internet path.
 See ADR-021 and ADR-023 for the maintained upstream concurrency fixes.
 
 Responses are intentionally local-machine APIs, not a versioned public cloud contract. Clients should ignore fields they do not recognize.
+
+
+## Reach evidence
+
+State is one of `unknown`, `internet`, `country`, `isp`, `lan`, `off_grid`, or
+`filtered`. Unknown is a lack of supported classification/monitoring, not an
+outage claim. The six measured states follow handover section 6.8; a filtered
+country result requires fresh failed QUIC and non-443 TCP attempts for every
+answering domestic TCP-443-only lighthouse. Missing protocol data is insufficient.
+
+Coverage reports active LAN/contact/lighthouse/internet observation owners.
+Evidence is the latest authorized target/transport outcome within 60 seconds;
+new failures replace old answers immediately. Future timestamps beyond five
+seconds are ignored. Data is sorted/copied, does not establish person trust,
+and contains no private key. The current live producer covers authenticated LAN
+Beacon answers only, requiring a currently connected peer. It excludes bare
+connections, addresses and unsigned legacy announcements. Other source types
+are classifier inputs for future authorized owners, not implemented probes.
+
+Observed/valid-until times let clients retire cached signals. The UI uses
+monotonic elapsed request time and drops confirmation on expiry or an API outage.
+No API read opens a socket to a target, guesses geography from IP, or contacts a
+well-known public host. See ADR-046 for classification, negative evidence and
+scope limits. Internet/lighthouse measurements and the B5 lab remain unfinished.

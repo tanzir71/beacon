@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 46
+**Iterations completed:** 47
 
 ## Milestone Progress
 
@@ -2209,6 +2209,62 @@
   No PR, Actions, push, tag, release, publication, remote configuration or installed
   OS change. All unticked milestone, human/field and release requirements remain.
 
+### 47: Evidence-Based Reach API, CLI and Network Signal
+
+- Read STATE on clean main at 785e21c and completed a fresh isolated full baseline
+  gate before changes. The new missing reach-owner regression failed first with
+  404 instead of explicit 503. No existing assertion, deadline or limit weakened.
+- Added beacon network reach and GET/HEAD /_beacon/api/network/reach. Snapshots
+  are no-store, HEAD empty, POST refused, missing owners unavailable. Machine
+  state, active observation coverage, target/transport outcomes and observation/
+  validity times are separate from selected policy, addresses or service state.
+  CLI reads the running owner once and performs no target probe or discovery.
+- Pure internal/links/reach inference covers all six handover labels. Internet
+  needs an internet-service/abroad-lighthouse answer; narrower metadata produces
+  country/provider/LAN labels. Unknown scope cannot establish a confined label.
+  Filtered country requires fresh failed QUIC and non-443 TCP attempts for every
+  answering domestic TCP-443-only lighthouse; absent attempts are insufficient.
+- Latest target/transport outcomes replace earlier answers, tied failures win,
+  conflicting tied scopes lose classification, and stale/far-future results are
+  excluded. Evidence is copied/sorted and expires within the 60-second window.
+  The reducer does no I/O; wider metadata belongs to future authorized owners,
+  never IP guesses, unsigned announcements, names or configured addresses.
+- Live production capture is LAN only under one Links lifecycle lock. It requires
+  a connected, authenticated Beacon answer, not merely a transport. The real TCP
+  test proves bare connection -> no evidence, reciprocal introduction -> LAN,
+  expired answer -> no reach while retaining the existing peer lifetime, and
+  stopped scope -> Unknown. No source running does not become an Off-grid claim.
+- The lazy Network card has one word/shape signal, explicit LAN-only coverage,
+  evidence details and no general-internet-access claim. It retires cached
+  confirmation using server expiry and monotonic elapsed request time including
+  request latency, and hides prior evidence on outage. No new initial JS/catalog
+  load; original 100 KB asset/complete-first-load bounds pass unchanged.
+- Real two-serve/built-CLI browser proof passed actual discovery/confirmed LAN,
+  target departure, policy-stopped monitoring, same-origin capability scoping,
+  both languages/themes, 320px, axe AA and actual server shutdown. An initial
+  fixture selected a hidden matching key elsewhere; the scoped evidence selector
+  fixes that test without changing its deadline. Inspected reach47 artifacts
+  remain under the owned temporary browser directory. Existing actual Network
+  mode/reload/queue/cautious/outage and complete shell browser regressions pass.
+- Added 25 matching paths keys, totaling 1315 per locale, outside the initial
+  catalog. Updated CLI help, demo scoped catalogs, README/API/contribution docs
+  and ADR-046. No dependency, cryptography, dial, retry or resource change.
+- Affected native races passed: command 12.496s, links 65.751s, reducer 1.069s,
+  app 4.710s, UI 2.409s, dashboard 2.670s, i18n 2.851s, scripts 2.499s and demo
+  1.429s. Lint first identified exported-type documentation and equivalent boolean
+  style issues; after correction full native lint reports zero issues. The older
+  native whole-suite timing blocker remains open.
+- Final complete isolated Linux gate exited 0: lint zero issues; all races
+  (command 16.730s, app 5.097s, events 34.426s, links 65.671s, reducer 1.032s,
+  server 21.812s, dashboard 4.146s), version injection, three zero-CGO builds,
+  optional tray and shipped scan. Validated source tree:
+  e6eb08269513a39b19d2cdc839c316eee23b4dc1. Only evidence text changed afterward.
+- All handles were terminal before the two exit-0/no-OOM containers and their
+  internal network were removed. Shared cache/log/archive/browser artifacts stay.
+  Wider reach owners/monitor interval/route-loss, signed lists, network commands,
+  field/lab and all unticked milestone proofs remain open. No PR, Actions, push,
+  tag, release, publication, remote configuration or installed OS setting change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -2266,6 +2322,10 @@
   active policy, transport capability and arrival evidence stay distinct, and
   policy reload is independent of Sites reconfiguration (ADR-045).
 
+- Reach consumes fresh authorized owner answers and latest attempt outcomes;
+  current capture is authenticated LAN only, unavailable monitoring is Unknown,
+  and cached UI confirmation expires without public-host probes (ADR-046).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -2286,9 +2346,11 @@
 Continue U1/B1 application acceptance with the remaining CLI/service integration.
 Network paths now exposes and changes the real message policy, with distinct
 saved/active/capability evidence, lazy UI and actual command/browser proof.
-Network reach/lighthouse/drill, bundle and address-book/invite flows still need
-real services and end-to-end proof before the full CLI criterion can be ticked.
-Internet multipath and inferred reach are not established by the new path card.
+Network reach now has a live LAN evidence API/CLI/card and the full six-state
+reducer; wider observation owners, signed records/lists and B5 route-loss/NAT/field
+proof remain unavailable. Network lighthouse/drill, bundle and address-book/invite
+flows still need real services and end-to-end proof before the full CLI criterion
+can be ticked. Internet multipath is not implemented.
 Preserve shared TCP/QUIC cleanup ownership and all original resource/traffic limits.
 Access/PIN, startup/launch/update, watcher/port and PHP/stream presentation now have
 scoped native/browser and whole isolated Linux evidence. Preserve upstream SDK/OS

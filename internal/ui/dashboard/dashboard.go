@@ -65,6 +65,7 @@ type handler struct {
 	registerSite         func(context.Context, string) error
 	deliveryPaths        pathSnapshot
 	changeDeliveryMode   func(context.Context, string) error
+	networkReach         reachSnapshot
 }
 
 // LocalHTTPSStatus is the live opt-in local TLS and trust state.
@@ -137,6 +138,7 @@ type Options struct {
 	RegisterSite       func(context.Context, string) error
 	DeliveryPaths      func(context.Context) (DeliveryPaths, error)
 	ChangeDeliveryMode func(context.Context, string) error
+	NetworkReach       reachSnapshot
 }
 
 // New returns the embedded dashboard handler.
@@ -207,6 +209,7 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		registerSite:         options.RegisterSite,
 		deliveryPaths:        options.DeliveryPaths,
 		changeDeliveryMode:   options.ChangeDeliveryMode,
+		networkReach:         options.NetworkReach,
 	}, nil
 }
 
@@ -219,6 +222,11 @@ func cloneAppWarnings(source map[string][]i18n.Notice) map[string][]i18n.Notice 
 }
 
 func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
+	if request.URL.Path == "/_beacon/api/network/reach" {
+		dashboard.serveReach(response, request)
+		return
+	}
+
 	if request.URL.Path == "/_beacon/api/network/paths" {
 		dashboard.serveDeliveryPaths(response, request)
 		return
