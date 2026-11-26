@@ -1,0 +1,204 @@
+// Private curator approvals load only with Network; all store calls use apiFetch.
+(() => {
+  const style = document.createElement('link');
+  style.rel = 'stylesheet'; style.href = new URL('seeds.css', assetBase); document.head.append(style);
+  const area = document.createElement('section');
+  area.id = 'network-seeds'; area.className = 'surface seeds-card'; area.hidden = true;
+  area.setAttribute('aria-labelledby', 'seeds-title'); document.querySelector('#network-paths').after(area);
+  const nodes = {}, cards = new Map(), translations = new Map();
+  let words, lists = [], review = null, reviewedText = '', reviewVersion = 0, renderedReview = '';
+  let controller, timer, version = 0, busy = false, stateKey = 'loading', detail = '';
+  const root = '/_beacon/api/network/seeds';
+  const say = (key, ...args) => (words?.[key] || key).replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
+  const set = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+  function add(tag, key, parent = area) { const node = document.createElement(tag); if (key) nodes[key] = node; parent.append(node); return node; }
+  function operator() { try { return /^[a-f0-9]{64}$/i.test(sessionStorage.getItem('beacon.operator') || ''); } catch { return false; } }
+  add('h2', 'title').id = 'seeds-title'; add('p', 'explanation');
+  const state = add('p', 'state'); state.id = 'seeds-state'; state.setAttribute('role', 'status');
+  const fileLabel = add('label', 'fileLabel'); fileLabel.htmlFor = 'seed-file';
+  const file = add('input', 'file'); file.id = 'seed-file'; file.type = 'file'; file.accept = '.json,application/json';
+  const inputLabel = add('label', 'inputLabel'); inputLabel.htmlFor = 'seed-input';
+  const input = add('textarea', 'input'); input.id = 'seed-input'; input.rows = 5; input.maxLength = 32768; input.spellcheck = false; input.autocomplete = 'off';
+  const reviewButton = add('button', 'reviewButton'); reviewButton.id = 'seed-review-button'; reviewButton.className = 'mini-button';
+  const evidence = add('section', 'evidence'); evidence.id = 'seed-review'; evidence.hidden = true; evidence.setAttribute('aria-labelledby', 'seed-review-name');
+  add('h3', 'reviewName', evidence).id = 'seed-review-name'; add('p', 'reviewStatus', evidence); add('p', 'reviewDates', evidence);
+  add('h4', 'reviewSigners', evidence); add('ul', 'signers', evidence).id = 'seed-signers'; add('p', 'rolesHelp', evidence); add('ul', 'entries', evidence);
+  const consent = add('label', 'consent'); consent.className = 'seed-consent';
+  const confirm = add('input', 'confirm', consent); confirm.id = 'seed-confirm'; confirm.type = 'checkbox';
+  add('span', 'confirmLabel', consent);
+  const importButton = add('button', 'importButton'); importButton.id = 'seed-import'; importButton.className = 'mini-button';
+  add('h3', 'approvedTitle'); const list = add('div', 'list'); list.id = 'seed-lists'; add('p', 'empty');
+  function validReview(value) {
+    return value && /^[a-f0-9]{64}$/.test(value.key) && /^[a-f0-9]{64}$/.test(value.digest) && typeof value.name === 'string' &&
+      ['valid', 'expired', 'future'].every(key => typeof value[key] === 'boolean') &&
+      ['issued_at', 'expires_at'].every(key => Number.isInteger(value[key]) && value[key] > 0) &&
+      Array.isArray(value.signers) && value.signers.length > 0 && value.signers.length <= 8 && value.signers.every(s => /^[a-f0-9]{64}$/.test(s.public_key) && typeof s.verified === 'boolean') &&
+      Array.isArray(value.entries) && value.entries.length > 0 && value.entries.length <= 32 && value.entries.every(e => /^[a-f0-9]{64}$/.test(e.public_key) && typeof e.peer_id === 'string' && typeof e.network_bucket === 'string' && Array.isArray(e.addresses) && e.addresses.length <= 8 && e.addresses.every(a => typeof a === 'string') && Array.isArray(e.roles) && e.roles.every(role => ['mailbox', 'observation', 'relay', 'rendezvous'].includes(role)));
+  }
+  function signers(parent, values) {
+    parent.replaceChildren(...values.map(value => {
+      const row = document.createElement('li'), status = document.createElement('span'), key = document.createElement('code');
+      status.textContent = `${value.verified ? '✓' : '×'} ${say(value.verified ? 'signatureValid' : 'signatureInvalid')}: `;
+      key.textContent = value.public_key; row.append(status, key); return row;
+    }));
+  }
+  function entries(parent, values) {
+    parent.replaceChildren(...values.map(value => {
+      const row = document.createElement('li');
+      for (const [label, content] of [['computerKey', value.public_key], ['computerID', value.peer_id], ['addresses', value.addresses.join('\n')]]) {
+        const line = document.createElement('p'), heading = document.createElement('span'), code = document.createElement('code');
+        heading.textContent = say(label) + ': '; code.textContent = content; line.append(heading, code); row.append(line);
+      }
+      const roles = document.createElement('p'); roles.textContent = say('roles', value.roles.map(role => say('role_' + role)).join(' · ')); row.append(roles);
+      if (value.network_bucket) { const bucket = document.createElement('p'); bucket.textContent = say('networkGroup', value.network_bucket); row.append(bucket); }
+      return row;
+    }));
+  }
+  const date = value => Number.isSafeInteger(value) && Number.isFinite(new Date(value * 1000).getTime()) ? timestamp(value) : say('dateUnavailable');
+  const dates = value => say('dates', date(value.issued_at), date(value.expires_at));
+  function renderReview() {
+    const current = review?.valid && review.expires_at > Date.now() / 1000 && reviewedText === input.value;
+    evidence.hidden = !review || !operator();
+    const key = `${review?.digest}:${language}:${!!current}`;
+    if (review && renderedReview !== key) {
+      renderedReview = key;
+      set(nodes.reviewName, review.name); set(nodes.reviewDates, dates(review));
+      set(nodes.reviewStatus, `${current ? '✓' : '×'} ${say(current ? 'valid' : review.expired || review.expires_at <= Date.now() / 1000 ? 'expired' : review.future ? 'future' : 'invalid')}`);
+      set(nodes.reviewSigners, say('signers')); set(nodes.rolesHelp, say('rolesHelp'));
+      signers(nodes.signers, review.signers); entries(nodes.entries, review.entries);
+    }
+    confirm.disabled = !current || busy || !operator();
+    importButton.disabled = confirm.disabled || !confirm.checked;
+  }
+  function makeCard(key) {
+    const card = { root: document.createElement('article') };
+    card.root.dataset.key = key;
+    for (const [name, tag] of [['title', 'h4'], ['enabled', 'p'], ['dates', 'p'], ['signerTitle', 'p'], ['signers', 'ul'], ['help', 'p'], ['details', 'details']]) { card[name] = document.createElement(tag); card.root.append(card[name]); }
+    card.enabled.className = 'seed-enabled';
+    card.summary = document.createElement('summary'); card.entryList = document.createElement('ul'); card.details.append(card.summary, card.entryList);
+    const actions = document.createElement('div'); actions.className = 'seed-actions'; card.root.append(actions);
+    for (const name of ['toggle', 'export']) { card[name] = document.createElement('button'); card[name].className = 'mini-button'; card[name].dataset.seedAction = name; actions.append(card[name]); }
+    card.toggle.addEventListener('click', () => perform('saving', async () => {
+      const saved = await post('/enabled', { key, enabled: !card.value.enabled });
+      if (!validReview(saved)) throw new Error(say('unavailable'));
+      lists = lists.map(value => value.key === key ? saved : value);
+    }, 'saved'));
+    card.export.addEventListener('click', () => perform('loading', async () => {
+      const response = await apiFetch(`${root}/export?key=${encodeURIComponent(key)}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error(await response.text());
+      const wire = await response.text(); if (new TextEncoder().encode(wire).length > 32768 || !JSON.parse(wire).manifest) throw new Error(say('errorBundle'));
+      const url = URL.createObjectURL(new Blob([wire], { type: 'application/json' }));
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'beacon-seeds.json'; document.body.append(anchor); anchor.click(); anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }, 'exported'));
+    return card;
+  }
+  function render() {
+    area.hidden = !words; if (!words) return;
+    const authorized = operator();
+    for (const key of ['title', 'explanation', 'fileLabel', 'inputLabel', 'reviewButton', 'confirmLabel', 'importButton', 'approvedTitle']) set(nodes[key], say(key));
+    set(state, !authorized ? say('operatorOnly') : detail || (stateKey ? say(stateKey) : ''));
+    file.disabled = busy || !authorized; input.readOnly = busy || !authorized;
+    reviewButton.disabled = busy || !authorized || !input.value.trim();
+    set(nodes.empty, say('none')); nodes.empty.hidden = !authorized || lists.length > 0;
+    nodes.approvedTitle.hidden = !authorized; list.hidden = !authorized;
+    const keys = new Set(authorized ? lists.map(value => value.key) : []);
+    for (const [key, card] of cards) if (!keys.has(key)) { card.root.remove(); cards.delete(key); }
+    if (authorized) lists.forEach((value, index) => {
+      let card = cards.get(value.key); if (!card) { card = makeCard(value.key); cards.set(value.key, card); }
+      card.value = value;
+      if (list.children[index] !== card.root) list.insertBefore(card.root, list.children[index] || null);
+      set(card.title, value.name); set(card.enabled, `${value.enabled ? '●' : '○'} ${say(value.enabled ? 'enabled' : 'disabled')}`); set(card.dates, dates(value));
+      set(card.toggle, say(value.enabled ? 'disable' : 'enable')); set(card.export, say('export'));
+      card.toggle.disabled = busy || !value.enabled && !value.valid; card.export.disabled = busy;
+      if (card.evidence !== `${value.digest}:${language}:${value.valid}`) {
+        card.evidence = `${value.digest}:${language}:${value.valid}`;
+        set(card.signerTitle, say('signers')); signers(card.signers, value.signers); set(card.help, say(value.expired ? 'expired' : value.future ? 'future' : 'rolesHelp'));
+        set(card.summary, say('computers', value.entries.length)); entries(card.entryList, value.entries);
+      }
+    });
+    renderReview();
+  }
+  function invalidate() { reviewVersion++; review = null; reviewedText = ''; renderedReview = ''; confirm.checked = false; stateKey = ''; detail = ''; render(); }
+  input.addEventListener('input', invalidate);
+  confirm.addEventListener('change', render);
+  file.addEventListener('change', async () => {
+    invalidate(); const current = reviewVersion, selected = file.files[0]; if (!selected) return;
+    try {
+      if (selected.size > 32769) throw new Error(say('errorBundle'));
+      const wire = (await selected.text()).trim(); if (current !== reviewVersion) return;
+      if (new TextEncoder().encode(wire).length > 32768) throw new Error(say('errorBundle'));
+      input.value = wire; invalidate();
+    } catch (error) { if (current === reviewVersion) { detail = error.message; render(); } }
+  });
+  async function post(path, payload, rawBundle) {
+    const statusResponse = await apiFetch('/_beacon/api/status', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    if (!statusResponse.ok) throw new Error(say('unavailable'));
+    const status = await statusResponse.json(); if (typeof status.csrf_token !== 'string' || !status.csrf_token) throw new Error(say('unavailable'));
+    // Keep signed input as a raw JSON value. Parsing and re-encoding it would
+    // discard duplicate keys before the authoritative strict verifier saw them.
+    let body = JSON.stringify(payload);
+    if (rawBundle !== undefined) {
+      JSON.parse(rawBundle);
+      const extra = Object.entries(payload).map(([key, value]) => `${JSON.stringify(key)}:${JSON.stringify(value)}`).join(',');
+      body = `{"bundle":${rawBundle}${extra ? ',' + extra : ''}}`;
+    }
+    const response = await apiFetch(root + path, { method: 'POST', signal: AbortSignal.timeout(8000), headers: { 'Content-Type': 'application/json', 'X-Beacon-CSRF': status.csrf_token }, body });
+    if (!response.ok) throw new Error(await response.text()); return response.json();
+  }
+  async function perform(working, action, completed) {
+    if (busy || !operator()) return;
+    busy = true; stateKey = working; detail = ''; const locale = language; render();
+    try { await action(); stateKey = completed; }
+    catch (error) { stateKey = 'unavailable'; detail = locale === language ? error.message : ''; }
+    finally { busy = false; render(); refresh(); }
+  }
+  reviewButton.addEventListener('click', () => perform('reviewing', async () => {
+    const wire = input.value, current = reviewVersion;
+    review = null; confirm.checked = false;
+    if (new TextEncoder().encode(wire).length > 32768) throw new Error(say('errorBundle'));
+    try { JSON.parse(wire); } catch { throw new Error(say('errorBundle')); }
+    const value = await post('/review', {}, wire);
+    if (current !== reviewVersion || wire !== input.value) return;
+    if (!validReview(value)) throw new Error(say('unavailable'));
+    review = value; reviewedText = wire; renderedReview = '';
+  }, ''));
+  importButton.addEventListener('click', () => {
+    if (importButton.disabled || !review || reviewedText !== input.value) return;
+    perform('importing', async () => {
+      await post('/import', { digest: review.digest, confirmed: confirm.checked }, reviewedText);
+      review = null; confirm.checked = false; reviewedText = ''; renderedReview = '';
+    }, 'imported');
+  });
+  async function refresh() {
+    clearTimeout(timer); controller?.abort(); const current = ++version;
+    if (document.hidden || activeArea !== 'network') return;
+    const owned = new AbortController(); controller = owned; const timeout = setTimeout(() => owned.abort(), 8000); const locale = language;
+    try {
+      if (!translations.has(locale)) {
+        const response = await fetch(new URL(`i18n/seeds/${locale}.json`, assetBase), { signal: owned.signal, credentials: 'omit', redirect: 'error' });
+        if (!response.ok) throw new Error('unavailable'); const table = await response.json();
+        if (!table || !Object.values(table).every(value => typeof value === 'string' && value)) throw new Error('unavailable'); translations.set(locale, table);
+      }
+      if (current !== version) return; words = translations.get(locale);
+      if (operator()) {
+        if (!busy) {
+          const response = await apiFetch(root, { cache: 'no-store', signal: owned.signal }); if (!response.ok) throw new Error('unavailable');
+          const data = await response.json(); if (!Array.isArray(data.lists) || data.lists.length > 8 || !data.lists.every(value => validReview(value) && typeof value.enabled === 'boolean')) throw new Error('unavailable');
+          if (current !== version) return; lists = data.lists;
+        }
+      } else { lists = []; review = null; confirm.checked = false; }
+      if (!busy && (stateKey === 'loading' || stateKey === 'unavailable' && !detail)) { stateKey = ''; detail = ''; }
+    } catch { if (current === version) { lists = []; if (!busy) stateKey = 'unavailable'; } }
+    finally {
+      clearTimeout(timeout);
+      if (current === version) { render(); if (!document.hidden && activeArea === 'network') timer = setTimeout(refresh, 2000); }
+    }
+  }
+  // External notifications only synchronize visibility/language. One owned
+  // timer polls data; Network's independent timer cannot duplicate that work.
+  let view = '';
+  window.beaconSeeds = { refresh() {
+    const next = `${activeArea}:${language}:${document.hidden}`;
+    if (next !== view) { view = next; refresh(); }
+  } };
+})();

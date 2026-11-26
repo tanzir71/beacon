@@ -1,0 +1,15 @@
+.seeds-card { margin-block: 24px; overflow-wrap: anywhere; }
+.seeds-card label { display: block; margin-block: 12px 8px; }
+.seeds-card input[type=file], .seeds-card textarea { box-sizing: border-box; min-width: 0; width: 100%; color: var(--text-primary); background: var(--bg-sunken); font: inherit; border: 1px solid var(--text-secondary); border-radius: var(--radius-control); padding: 10px; }
+.seeds-card input[type=file]::file-selector-button { min-height: 44px; font: inherit; }
+.seeds-card textarea { resize: vertical; overflow-wrap: anywhere; }
+.seeds-card textarea:focus-visible { outline: 2px solid var(--signal-info); outline-offset: 3px; }
+.seeds-card button, .seeds-card summary { min-height: 44px; max-width: 100%; white-space: normal; }
+.seeds-card button { margin-block: 12px; }
+.seeds-card summary { cursor: pointer; padding-block: 10px; }
+.seeds-card .seed-consent { display: flex; gap: 12px; align-items: start; min-height: 44px; padding-block: 10px; cursor: pointer; }
+.seeds-card .seed-consent input { width: 20px; height: 20px; flex-shrink: 0; margin: 3px 0; }
+.seeds-card code { font-family: 'JetBrains Mono', monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
+.seeds-card article { border-top: 1px solid var(--text-secondary); margin-top: 20px; padding-top: 16px; }
+.seeds-card li { margin-bottom: 12px; }
+.seed-actions { display: flex; flex-wrap: wrap; gap: 12px; }

@@ -1,5 +1,20 @@
 // Lazy message-path controls. Transport facts come only from the live owner.
 (() => {
+	let seedsLoading;
+	function refreshSeeds() {
+		if (activeArea !== 'network' && !window.beaconSeeds) return;
+		if (!seedsLoading) seedsLoading = new Promise((resolve, reject) => {
+			const script = document.createElement('script'); script.src = new URL('seeds.js', assetBase);
+			script.onload = () => { document.querySelector('#seeds-load-error')?.remove(); window.beaconSeeds ? resolve() : reject(new Error('unavailable')); };
+			script.onerror = () => { script.remove(); seedsLoading = null; reject(new Error('unavailable')); };
+			document.head.append(script);
+		});
+		seedsLoading.then(() => window.beaconSeeds.refresh()).catch(() => {
+			let state = document.querySelector('#seeds-load-error');
+			if (!state) { state = document.createElement('p'); state.id = 'seeds-load-error'; state.setAttribute('role', 'status'); document.querySelector('#network-paths').append(state); }
+			state.textContent = text('unavailable');
+		});
+	}
   const area = document.querySelector('#network-paths');
   const state = document.querySelector('#paths-state');
   const body = document.querySelector('#paths-body');
@@ -112,6 +127,7 @@
   node('p', 'dialLimits', dialing);
   node('p', 'dialRetries', dialing);
   node('p', 'dialCounts', dialing).id = 'dial-state';
+  node('p', 'seedDialCounts', dialing);
   const records = node('details', 'records', body);
   node('summary', 'recordsTitle', records);
   node('p', 'recordState', records).id = 'record-state';
@@ -173,6 +189,7 @@
     nodes.dialLimits.textContent = present ? pText('dialLimits', dial.limits.lan_attempts_per_second, dial.limits.connections, dial.limits.streams, dial.limits.requests, dial.limits.peers, dial.limits.addresses) : '';
     nodes.dialRetries.textContent = present ? pText('dialRetries', ...dial.limits.retry_seconds, dial.limits.retry_jitter_percent) : '';
     nodes.dialCounts.textContent = present && dial.available ? pText('dialCounts', dial.counts.signed_record, dial.counts.lan_discovery, dial.counts.explicit, dial.counts.unintroduced_refused) : pText('dialUnavailable');
+    nodes.seedDialCounts.textContent = present && dial.available && Number.isSafeInteger(dial.counts.approved_seed) ? pText('seedDialCounts', dial.counts.approved_seed) : '';
     nodes.recordsTitle.textContent = pText('recordsTitle');
     const record = dial?.records;
     const current = validRecords(record);
@@ -212,6 +229,7 @@
     return path && ['supported', 'allowed', 'running'].every(key => typeof path[key] === 'boolean') && Number.isSafeInteger(path.connections) && path.connections >= 0;
   }
   async function refresh() {
+	refreshSeeds();
     clearTimeout(timer);
     controller?.abort();
     const current = ++version;

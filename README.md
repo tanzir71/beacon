@@ -171,6 +171,38 @@ all handover states, but domestic/abroad/ISP observations require future trusted
 contact/lighthouse/internet owners. See
 [ADR-046](docs/adr/046-evidence-based-reach.md).
 
+### Lighthouse lists
+
+Network can review a signed lighthouse-list file, show every signer and claimed
+service, and import it after you explicitly trust those signers. Editing the
+text clears that approval. Approved lists can be enabled, disabled and exported;
+expiry and signature validity remain separate. These introductions do not
+verify a person or prove that a listed service is running. Current connections
+still use the implemented LAN policy; this does not enable wider delivery.
+
+The local operator CLI uses the same store, including while transport is stopped:
+
+```text
+beacon network seeds review list.json
+beacon network seeds import list.json --confirm DIGEST
+beacon network seeds list
+beacon network seeds disable KEY
+beacon network seeds enable KEY
+beacon network seeds export KEY
+beacon network seeds sign manifest.json
+beacon network seeds cosign list.json
+```
+
+Read every signer in the review before using its exact digest with `--confirm`.
+Signing uses this installation's existing identity and does not approve the
+result. An unsigned manifest supplies version, list ID/name, issue/expiry times
+and entries with the actual bound computer key/ID, addresses, network group and
+claimed services; see [ADR-052](docs/adr/052-signed-seed-approvals-and-lan-routing.md)
+for the format and bounds. Commands return JSON and accept `--state PATH`.
+No curator or endpoint is trusted by default. First real lighthouse deployment
+and curator choices remain human work; see
+[ADR-053](docs/adr/053-private-seed-operator-workflows.md).
+
 ## Safety And Honest Limits
 
 The intended message encryption has no forward secrecy in this milestone

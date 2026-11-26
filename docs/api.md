@@ -186,3 +186,42 @@ snapshots preserves that nonce so a legitimate read/POST pair cannot race a
 render. Restarting the UI invocation creates a new nonce and rejects the old
 one. Clients should still read current status before mutations; no mutation is
 retried automatically. Exact-origin and operator checks apply independently.
+
+## Private lighthouse lists
+
+Every method below, including GET/HEAD and unknown subpaths, requires the local
+operator capability on loopback. Forwarding headers cannot turn a remote request
+into a local operator. Responses use no-store and disclose no list metadata to
+guest readers. POST additionally requires the exact Origin and current UI CSRF
+nonce, with the unchanged 40 KiB request bound. Duplicate/unknown/case-alias
+envelope fields, trailing JSON and non-object envelopes are refused.
+
+| Method | Path below `/_beacon/api/network/seeds` | Body/result |
+|---|---|---|
+| GET, HEAD | empty | `{lists:[SeedSummary...]}`; includes disabled/expired approvals |
+| POST | `/review` | `{bundle:object}` -> independent signer evidence, digest, entries and time validity; no persistence |
+| POST | `/import` | `{bundle:object,digest:string,confirmed:true}` -> enabled SeedSummary after exact reviewed approval |
+| POST | `/enabled` | `{key:string,enabled:boolean}` -> updated SeedSummary; false must be explicit |
+| GET, HEAD | `/export?key=KEY` | Complete signed public bundle, without local approval/retry/contact metadata |
+| POST | `/sign` | `{manifest:object}` -> bundle signed by this installation's existing SDK identity |
+| POST | `/cosign` | `{bundle:object}` -> same current fully valid bundle with this installation's proof added |
+
+The nested signed JSON stays a raw object, bounded to 32 KiB; clients must not
+normalize duplicate keys or round its numbers before sending it. Review reports
+each full public key and verified flag, even when another proof or the validity
+period fails. Import requires all proofs/current dates and the exact canonical
+whole-bundle digest. A valid signature identifies its signer; the operator must
+separately choose whether to trust that signer for these introductions.
+
+Signing rejects ambiguous unsigned manifests before SDK use and never imports
+its result. Co-signing cannot bless an invalid existing proof. List storage,
+signing and review remain available with transport disabled. Enabling authorizes
+only the existing current policy; roles and addresses are claims, not running
+service or reach evidence. Disabling cancels pending list-based attempts without
+erasing independent authentic records, connections or human trust.
+
+Malformed content/approval returns 400, list capacity and rollback return 409,
+an oversized request returns 413, and an unavailable store returns 503. A
+structurally valid but invalid-signature/expired review returns 200 with `valid`
+false and complete signer evidence. Format and persistent authority bounds are
+in ADR-052; API/CLI/lazy-interface ownership is in ADR-053.

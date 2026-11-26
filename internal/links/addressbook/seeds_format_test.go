@@ -151,3 +151,27 @@ func FuzzSeedBundleReview(f *testing.F) {
 		}
 	})
 }
+
+func TestUnsignedSeedManifestSigningRefusesAmbiguousOrExtraContent(t *testing.T) {
+	m, id, _ := seedFixture(t)
+	wire, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range [][]byte{
+		bytes.Replace(wire, []byte(`"version":1`), []byte(`"version":1,"version":1`), 1),
+		bytes.Replace(wire, []byte(`"version":1`), []byte(`"Version":1`), 1),
+		bytes.Replace(wire, []byte(`"version":1`), []byte(`"version":1,"extra":true`), 1),
+		append(bytes.Clone(wire), []byte(` {}`)...),
+		[]byte(`null`),
+	} {
+		if signed, err := SignSeedManifest(t.Context(), id, bad, recordTime); err == nil || signed != nil {
+			t.Fatal("ambiguous unsigned data acquired a signature", err)
+		}
+	}
+	if signed, err := SignSeedManifest(t.Context(), id, wire, recordTime); err != nil {
+		t.Fatal(err)
+	} else if review, err := ReviewSeedBundle(signed, recordTime); err != nil || !review.Valid || len(review.Signers) != 1 {
+		t.Fatal("valid unsigned manifest did not use the SDK", err)
+	}
+}

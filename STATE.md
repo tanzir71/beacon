@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 53
+**Iterations completed:** 54
 
 ## Milestone Progress
 
@@ -2710,6 +2710,81 @@
   unfinished. No full criterion or landing feature is ticked. Local main commit
   only: no PR, Actions, push, tag, release, publication or remote config change.
 
+### 54: Private Seed Review, Import, Signing and Operator Controls
+
+- Began at 1b13de0 with a fresh whole isolated Linux baseline, terminal exit 0.
+  Failing real-application tests first required guest denial on seed reads and
+  actual network seeds commands; the first browser test failed on the missing
+  import control. Implemented the concrete API/CLI/lazy Network flow over the
+  existing Links store and SDK identity, with no new service or dependency.
+- All seed methods, including GET/HEAD and unknown subpaths, require the OS-local
+  operator capability and loopback boundary. Responses are no-store. POST keeps
+  exact Origin/current invocation CSRF and the unchanged 40 KiB request bound.
+  Outer duplicate/unknown/case-alias fields and ambiguous enable values are
+  refused; nested signed JSON keeps ADR-052's strict 32 KiB parser. Review is
+  pure and preserves every signer's full key/verified flag separately from time.
+- Import requires explicit confirmed true and the exact reviewed digest; partial
+  proof validity, stale approval and editing a reviewed draft cannot grant trust.
+  API/CLI/browser preserve signed JSON as a raw value instead of normalizing away
+  duplicates or rounding its numbers. Extreme unsupported display dates keep
+  signer evidence visible, while import remains refused. Only canonical current
+  fully signed bytes can reach the encrypted approval store.
+- CLI commands now list/review/import/enable/disable/export/sign/cosign, using
+  validated persisted loopback state with no proxy/redirect and one fresh nonce
+  read per mutation. Options retain the existing area parser. Compact JSON files
+  are bounded to 32 KiB plus one terminal export newline; local input must be a
+  regular file. SDK signing strictly parses unsigned manifests, never exports a
+  key and never imports its result; co-signing cannot bless a bad existing proof.
+- The local owner works while transport is disabled. Real API tests prove two
+  installation signatures, mixed-proof review, exact consent, missing CSRF and
+  guest GET/HEAD/POST refusal, envelope/size refusal, private export, absent
+  automatic contact trust and disabled approval surviving an actual policy/service
+  restart. Fixtures synchronize on real store readiness after reload under the
+  original deadline, without retrying a mutation.
+- Network loads a separate seed script/CSS/catalog after navigation. It shows
+  full signer/date/computer/address/claimed-service evidence, a separate trust
+  checkbox, saved list enable/disable and signed export. Keyed cards, one owned
+  visible-screen timer and notification coalescing preserve drafts, focus and
+  disclosures without duplicate polling. Names/claims use textContent. Guest
+  controls expose no metadata. Service claims do not prove a running lighthouse,
+  person verification, reach or delivery. Neutral controls preserve the existing
+  single amber Network action; wrapping and 44px targets retain accessibility.
+- Both catalogs now have 1442 matching keys. The original 324-key initial core,
+  bundled fonts and strict sub-100,000-byte budget tests remain unchanged and
+  pass. Network adds the actual approved-seed source counter and computer wording.
+  Embedded/static fixture/demo assets are current; the demo refuses live private
+  operations. No landing feature/status ID or milestone was promoted.
+- Native scoped races passed command 3.266s, addressbook 3.823s, i18n 1.135s and
+  dashboard 1.149s; the final real restart/approval test passed 2.538s. Scoped
+  native lint reports zero issues after three style corrections. Existing SDK
+  format/future/backoff bounds and all transport limits remain unchanged.
+- Final actual two-app race-built seed browser proof passed SDK co-signatures,
+  file/paste review, exact consent, stale/duplicate/mixed-proof/future refusal,
+  disable/export, private API/CLI state, stopped transport, keyed focus/drafts,
+  both languages/themes, 320px and axe including WCAG 2.2 AA. Product CSP rejected
+  initial inline axe injection; test initialization fixes the harness without
+  relaxing CSP. Final existing Network and complete shell/domain/registration
+  regressions passed. Fresh English Night and Banglish Day screenshots were
+  inspected; keyboard focus and full keys wrap without overflow.
+- Final whole isolated Linux gate passed at staged source tree
+  2357a67a0636107a7daf5b015fd0e1677495948e: format; lint zero issues; every race
+  package (command 18.981s, app 4.588s, Events 31.895s, i18n 2.381s, Links
+  84.434s, addressbook 8.446s, discovery 1.194s, server 17.260s, dashboard 2.540s);
+  version injection; Windows/Linux/macOS zero-CGO targets; optional tray; shipped
+  scan. Normal unchanged-package cache use remains. Only STATE/ADR evidence
+  changed afterward; no assertion, deadline, scheduling option or bound weakened.
+- All native/build/browser/gate handles reached terminal results. Inspected the
+  exact baseline/final containers stopped at exit 0/no OOM, then removed them and
+  their owned internal network. Shared cache, logs, archives, binaries and browser
+  artifacts remain. No unchanged whole-suite retry obtained green. The Windows
+  native whole-suite timing blocker remains open.
+- ADR-053, API docs, README and CONTRIBUTING record the concrete contract. Actual
+  curators/lighthouse deployment and field checks remain section 13 work. S7's
+  internet-list/production delivery contract, wider links/budgets, session-owned
+  lighthouse/mapping controls, spoken formats and later milestones remain open;
+  signed lighthouse approvals do not complete those features. Local main commit
+  only: no PR, Actions, push, tag, release, publication or remote config change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -2789,6 +2864,9 @@
 - Curator seed approvals remain distinct from subject records and human trust;
   exact revocable leases share durable retry history and the LAN policy (ADR-052).
 
+- Private seed workflows preserve raw signed input, exact reviewed consent and
+  SDK signing, with one owned lazy UI poll and independent human trust (ADR-053).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -2822,14 +2900,15 @@ with backend provenance, one-use reservations and persistent jittered backoff;
 Network shows the live limits and sources. Durable self publication now renews
 on listener changes/six hours, and authenticated quota-limited LAN exchange
 learns current third-party records without importing local names or comparison
-flags. Signed seed format, encrypted approvals and exact revocable LAN routing
-now have native race/fuzz and full isolated Linux proof. Next implement private
-operator seed review/import/enable/export/signing via real API/CLI and lazy UI,
-with every signer shown, explicit exact-digest approval, strict bounded raw JSON,
-CSRF/loopback capability enforcement and browser/CLI/accessibility evidence.
-Keep signing/co-signing on the existing SDK identity and require strict bounded
-unsigned-manifest parsing. Preserve drafts/focus and the original initial Home
-budget; seed metadata stays private even on GET/HEAD. Continue spoken formats, WAN
+flags. Signed seed format, encrypted approvals, exact revocable LAN routing and
+private operator review/import/enable/export/signing/co-signing now have native,
+browser and full isolated Linux proof. Preserve complete signer evidence, raw
+signed JSON, strict unsigned parsing, exact reviewed approval, fresh CSRF and
+loopback capability checks, keyed drafts/focus and the original initial Home
+budget. Metadata stays private even on GET/HEAD; current list claims do not
+establish live lighthouse services or human trust. Continue remaining message/
+network integration: S7's signed internet-list and production delivery contract,
+explicit-session lighthouse/mapping controls, spoken formats, WAN
 exchange/provenance/destination budgets/backoff. Network lighthouse/drill and
 bundle flows still need real services
 and end-to-end proof before the whole CLI criterion can be ticked. Internet

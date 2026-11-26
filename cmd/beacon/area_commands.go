@@ -48,7 +48,11 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		argument := arguments[0]
 		arguments = arguments[1:]
 		if !literal && (argument == "--help" || argument == "-h") {
-			_, err := io.WriteString(stdout, commandText(stdout, "cli.areaHelp"))
+			help := "cli.areaHelp"
+			if area == "network" && len(positional) > 0 && positional[0] == "seeds" {
+				help = "seeds.cliHelp"
+			}
+			_, err := io.WriteString(stdout, commandText(stdout, help))
 			if err != nil {
 				return fail(1, err)
 			}
@@ -64,7 +68,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		}
 		key, value, inline := strings.Cut(argument, "=")
 		switch key {
-		case "--state", "--config", "--peer", "--to", "--body", "--mode", "--invite", "--name", "--safety-number", "--format":
+		case "--state", "--config", "--peer", "--to", "--body", "--mode", "--invite", "--name", "--safety-number", "--format", "--confirm":
 		default:
 			return fail(2, i18n.Errorf("cli.unknownOptionUseHelp", key))
 		}
@@ -92,6 +96,8 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 	allowed := map[string]bool{"--state": true, "--config": true}
 	wantArgs := 1
 	switch command {
+	case "network seeds":
+		return seedCommand(positional[1:], options, stdout, stderr)
 	case "sites add", "sites remove":
 		wantArgs = 2
 	case "sites logs", "sites restart", "sites open":

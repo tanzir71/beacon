@@ -127,8 +127,17 @@ func seedEvent(m SeedManifest, pub nostr.PubKey) (nostr.Event, error) {
 	return nostr.Event{PubKey: pub, Kind: 30078, CreatedAt: nostr.Timestamp(m.IssuedAt), Tags: nostr.Tags{{"d", seedDomain}}, Content: string(content)}, nil
 }
 
-// CreateSeedBundle signs curator introductions with the installation's existing
-// SDK identity. Sorting never changes caller-owned entry/address slices.
+// SignSeedManifest decodes bounded, unambiguous unsigned JSON before signing.
+func SignSeedManifest(ctx context.Context, id *identity.Identity, wire []byte, now time.Time) ([]byte, error) {
+	var manifest SeedManifest
+	if err := strictSeedJSON(wire, &manifest); err != nil {
+		return nil, err
+	}
+	return CreateSeedBundle(ctx, id, manifest, now)
+}
+
+// CreateSeedBundle signs curator introductions with the existing SDK identity.
+// Sorting never changes caller-owned entry/address slices.
 func CreateSeedBundle(ctx context.Context, id *identity.Identity, m SeedManifest, now time.Time) ([]byte, error) {
 	if id == nil {
 		return nil, ErrSeedBundle

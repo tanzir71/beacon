@@ -65,6 +65,7 @@ type handler struct {
 	changeDeliveryMode   func(context.Context, string) error
 	networkReach         reachSnapshot
 	contacts             ContactActions
+	seeds                SeedActions
 }
 
 // LocalHTTPSStatus is the live opt-in local TLS and trust state.
@@ -139,6 +140,7 @@ type Options struct {
 	ChangeDeliveryMode func(context.Context, string) error
 	NetworkReach       reachSnapshot
 	Contacts           ContactActions
+	Seeds              SeedActions
 	// CSRFToken is supplied by the owning UI invocation, never by HTTP/config.
 	// Nil/zero creates an independent random token for this standalone handler.
 	CSRFToken *CSRFToken
@@ -218,6 +220,7 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		changeDeliveryMode:   options.ChangeDeliveryMode,
 		networkReach:         options.NetworkReach,
 		contacts:             options.Contacts,
+		seeds:                options.Seeds,
 	}, nil
 }
 
@@ -230,6 +233,10 @@ func cloneAppWarnings(source map[string][]i18n.Notice) map[string][]i18n.Notice 
 }
 
 func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
+	if request.URL.Path == "/_beacon/api/network/seeds" || strings.HasPrefix(request.URL.Path, "/_beacon/api/network/seeds/") {
+		dashboard.serveSeeds(response, request)
+		return
+	}
 	if request.URL.Path == "/_beacon/api/network/reach" {
 		dashboard.serveReach(response, request)
 		return
@@ -318,7 +325,7 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=300")
 		content = dashboard.script
-	case "/_beacon/chat.js", "/_beacon/sites.js", "/_beacon/network.js", "/_beacon/contacts.js":
+	case "/_beacon/chat.js", "/_beacon/sites.js", "/_beacon/network.js", "/_beacon/contacts.js", "/_beacon/seeds.js":
 		name := "modules/chat.js"
 		if request.URL.Path == "/_beacon/sites.js" {
 			name = "modules/sites.js"
@@ -329,11 +336,18 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		if request.URL.Path == "/_beacon/contacts.js" {
 			name = "modules/contacts.js"
 		}
+		if request.URL.Path == "/_beacon/seeds.js" {
+			name = "modules/seeds.js"
+		}
 		content, _ = modules.ReadFile(name)
 		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=300")
-	case "/_beacon/contacts.css":
-		content, _ = modules.ReadFile("modules/contacts.css")
+	case "/_beacon/contacts.css", "/_beacon/seeds.css":
+		name := "modules/contacts.css"
+		if request.URL.Path == "/_beacon/seeds.css" {
+			name = "modules/seeds.css"
+		}
+		content, _ = modules.ReadFile(name)
 		response.Header().Set("Content-Type", "text/css; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=300")
 	case "/_beacon/i18n/contacts/en.json", "/_beacon/i18n/contacts/bn.json":
@@ -342,6 +356,15 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 			locale = "bn"
 		}
 		content = i18n.JSONFor(locale, "contacts")
+		response.Header().Set("Content-Type", "application/json; charset=utf-8")
+		response.Header().Set("Content-Language", i18n.Language(locale))
+		response.Header().Set("Cache-Control", "public, max-age=300")
+	case "/_beacon/i18n/seeds/en.json", "/_beacon/i18n/seeds/bn.json":
+		locale := "en"
+		if request.URL.Path == "/_beacon/i18n/seeds/bn.json" {
+			locale = "bn"
+		}
+		content = i18n.JSONFor(locale, "seeds")
 		response.Header().Set("Content-Type", "application/json; charset=utf-8")
 		response.Header().Set("Content-Language", i18n.Language(locale))
 		response.Header().Set("Cache-Control", "public, max-age=300")

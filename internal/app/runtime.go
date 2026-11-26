@@ -131,8 +131,12 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 			return
 		}
 		request.Body = http.MaxBytesReader(response, request.Body, maximumBody)
+		seedAPI := request.URL.Path == "/_beacon/api/network/seeds" || strings.HasPrefix(request.URL.Path, "/_beacon/api/network/seeds/")
+		if seedAPI {
+			response.Header().Set("Cache-Control", "no-store")
+		}
 		switch {
-		case (request.URL.Path == "/_beacon/api/contacts" || strings.HasPrefix(request.URL.Path, "/_beacon/api/contacts/")) && !runtime.operatorAuthorized(request):
+		case (seedAPI || request.URL.Path == "/_beacon/api/contacts" || strings.HasPrefix(request.URL.Path, "/_beacon/api/contacts/")) && !runtime.operatorAuthorized(request):
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)
 		case request.URL.Path == "/_beacon/relay":
 			if runtime.relay == nil {

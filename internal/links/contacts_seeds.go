@@ -7,6 +7,20 @@ import (
 	"github.com/tanzir71/beacon/internal/links/addressbook"
 )
 
+// SignSeedBundle uses this installation's SDK identity without exporting a key.
+// It does not approve or import the resulting public bundle.
+func (s *ContactsService) SignSeedBundle(ctx context.Context, wire []byte, cosign bool, now time.Time) ([]byte, error) {
+	_, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	if cosign {
+		return addressbook.CosignSeedBundle(ctx, s.id, wire, now)
+	}
+	return addressbook.SignSeedManifest(ctx, s.id, wire, now)
+}
+
 // SeedUpdates is a separate bounded hint so record routing cannot consume it.
 func (s *ContactsService) SeedUpdates() <-chan struct{} { return s.seedChanges }
 

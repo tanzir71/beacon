@@ -20,12 +20,16 @@ func main() {
 		}
 		pages[locale] = string(page)
 	}
+	catalogs := func(scope string) map[string]map[string]string {
+		return map[string]map[string]string{"en": i18n.TableFor("en", scope), "bn": i18n.TableFor("bn", scope)}
+	}
 	if err := json.NewEncoder(os.Stdout).Encode(struct {
 		Pages    map[string]string            `json:"pages"`
 		Catalogs map[string]map[string]string `json:"catalogs"`
 		Paths    map[string]map[string]string `json:"paths"`
 		Contacts map[string]map[string]string `json:"contacts"`
-	}{pages, map[string]map[string]string{"en": i18n.TableFor("en", ""), "bn": i18n.TableFor("bn", "")}, map[string]map[string]string{"en": i18n.TableFor("en", "paths"), "bn": i18n.TableFor("bn", "paths")}, map[string]map[string]string{"en": i18n.TableFor("en", "contacts"), "bn": i18n.TableFor("bn", "contacts")}}); err != nil {
+		Seeds    map[string]map[string]string `json:"seeds"`
+	}{pages, catalogs(""), catalogs("paths"), catalogs("contacts"), catalogs("seeds")}); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

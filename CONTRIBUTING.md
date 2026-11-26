@@ -287,3 +287,18 @@ third-party learning/routing, unauthenticated zero-data refusal and malformed
 signed replies; fuzz the new record-exchange objects for 60 seconds. Network's
 lazy publication/quota details must remain available in both languages at 320px.
 See [ADR-051](docs/adr/051-publication-and-authenticated-peer-exchange.md).
+
+Seed operator regression uses `internal/ui/dashboard/seeds.live.browser.cjs`
+with `BEACON_SEEDS_BROWSER_TEST_BINARY` (race-built cmd/beacon test binary),
+`BEACON_SEEDS_COMMAND_BINARY` (actual CLI), the same local Playwright/axe paths
+and optional `BEACON_SCREENSHOTS` directory. It owns the existing two-application
+contact fixture, joins it on completion and keeps all requests on the local
+origins. Axe is installed with test initialization; product CSP stays enforced.
+Preserve both languages/themes, 320px, WCAG 2.2 AA, guest refusal, exact digest
+consent, full signer evidence, raw duplicate-key refusal, stopped-transport
+storage, export privacy and focus/draft assertions. List polling has one owned
+timer and must not replace focused controls. New assets/catalogs remain lazy;
+the initial core payload and its original budget stay unchanged. API signing
+uses only the existing SDK identity and cannot approve/import its own result.
+See [ADR-052](docs/adr/052-signed-seed-approvals-and-lan-routing.md) and
+[ADR-053](docs/adr/053-private-seed-operator-workflows.md).
