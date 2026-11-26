@@ -24,14 +24,16 @@ function deliveryRow() {
 function renderDeliveryEvidence(row, message) {
   const kinds = ['beacon', 'internet', 'beacon-mailbox', 'internet-mailbox'];
   const states = ['attempting', 'interrupted', 'accepted', 'delivered', 'failed', 'unavailable'];
-  const valid = deliveryWordLanguage === language && Array.isArray(message.paths) && message.paths.length > 0 && message.paths.length <= 4 && message.paths.every(path =>
+  const paths = message.paths || [], receipts = message.receipts || [];
+  const valid = deliveryWordLanguage === language && Array.isArray(paths) && paths.length <= 4 && Array.isArray(receipts) && receipts.length <= 4 && (paths.length > 0 || receipts.length > 0) && receipts.every(receipt =>
+    kinds.includes(receipt.kind) && /^[0-9a-f]{64}$/.test(receipt.id) && Number.isSafeInteger(receipt.received_at) && receipt.received_at > 0) && paths.every(path =>
     kinds.includes(path.kind) && states.includes(path.status) && Number.isSafeInteger(path.offers) && path.offers > 0 && path.outcomes &&
     ['delivered', 'accepted', 'failed', 'unavailable', 'interrupted'].every(key => Number.isSafeInteger(path.outcomes[key]) && path.outcomes[key] >= 0) &&
     Array.isArray(path.recent) && path.recent.length <= 16 && path.recent.every(attempt => states.includes(attempt.status) && Number.isSafeInteger(attempt.offer) && attempt.offer > 0 && Number.isSafeInteger(attempt.started_at) && attempt.started_at > 0));
   row.paths.hidden = !valid; if (!valid) return;
   row.summary.textContent = deliveryText('summary');
-  const signature = JSON.stringify([language, message.first_path, message.paths]); if (row.evidence === signature) return; row.evidence = signature;
-  row.list.replaceChildren(...message.paths.map(path => {
+  const signature = JSON.stringify([language, message.first_path, paths, receipts]); if (row.evidence === signature) return; row.evidence = signature;
+  row.list.replaceChildren(...paths.map(path => {
     const item = document.createElement('li'), title = document.createElement('p'), totals = document.createElement('p'), recent = document.createElement('ol');
     title.textContent = `${deliveryText(path.kind)} · ${path.kind === message.first_path ? deliveryText('first') + ' · ' : ''}${deliveryMark(path.status)} ${deliveryText(path.status)}`;
     totals.textContent = deliveryText('offers', path.offers) + ' ' + deliveryText('totals', ...['delivered', 'accepted', 'failed', 'unavailable', 'interrupted'].map(key => path.outcomes[key]));
@@ -40,6 +42,10 @@ function renderDeliveryEvidence(row, message) {
       const entry = document.createElement('li'); entry.textContent = deliveryText('attempt', attempt.offer, deliveryMark(attempt.status) + ' ' + deliveryText(attempt.status), deliveryTimestamp(Math.floor(attempt.started_at / 1000))); return entry;
     }));
     item.append(title, totals, heading, recent); return item;
+  }), ...receipts.map(receipt => {
+    const item = document.createElement('li'); item.className = 'message-device-receipt';
+    item.textContent = `✓ ${deliveryText('receipt', deliveryText(receipt.kind), deliveryTimestamp(Math.floor(receipt.received_at / 1000)))}${receipt.kind === message.first_path ? ' · ' + deliveryText('first') : ''}`;
+    return item;
   }));
 }
 function renderChatMessages() {

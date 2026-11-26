@@ -1,5 +1,5 @@
 // Package events owns encrypted local messages and acknowledged delivery retries.
-// It opens no listeners and performs no network I/O except the injected Deliver.
+// It opens no listeners; its injected delivery callbacks own transport I/O.
 package events
 
 import (
@@ -50,15 +50,17 @@ var (
 
 // Message is a canonical private rumor and its locally evidenced delivery state.
 type Message struct {
-	ID        string        `json:"id"`
-	From      string        `json:"from"`
-	To        string        `json:"to"`
-	Body      string        `json:"body"`
-	CreatedAt int64         `json:"created_at"`
-	Status    string        `json:"status"`
-	Path      string        `json:"path"`
-	FirstPath PathKind      `json:"first_path,omitempty"`
-	Paths     []PathOutcome `json:"paths,omitempty"`
+	ID          string          `json:"id"`
+	From        string          `json:"from"`
+	To          string          `json:"to"`
+	Body        string          `json:"body"`
+	CreatedAt   int64           `json:"created_at"`
+	Status      string          `json:"status"`
+	Path        string          `json:"path"`
+	FirstPath   PathKind        `json:"first_path,omitempty"`
+	Paths       []PathOutcome   `json:"paths,omitempty"`
+	ConfirmedAt int64           `json:"confirmed_at,omitempty"`
+	Receipts    []DeviceReceipt `json:"receipts,omitempty"`
 }
 
 // Options selects an installation, local store and optional acknowledged route.
@@ -89,6 +91,7 @@ type invocation struct {
 	slots    chan struct{}
 	wake     chan struct{}
 	relay    *relayRuntime
+	evidence sync.Mutex // Serialize short read/merge/write sections, never network I/O.
 }
 
 // NewService does no I/O. Configuration errors are returned by Run.
@@ -416,28 +419,44 @@ func (s *Service) ReceiveWrapped(ctx context.Context, payload []byte) error {
 }
 
 func (s *Service) receiveWrapped(ctx context.Context, sender *nostr.PubKey, payload []byte, expected *invocation) (bool, error) {
+	inserted, _, err := s.receiveEvent(ctx, sender, payload, expected, "")
+	return inserted, err
+}
+
+func (s *Service) receiveEvent(ctx context.Context, sender *nostr.PubKey, payload []byte, expected *invocation, arrival PathKind) (bool, []byte, error) {
 	if len(payload) == 0 || len(payload) > MaxPayloadBytes {
-		return false, i18n.Errorf("message.errorTheEncryptedMessageIsTooLargeOrEmpty")
+		return false, nil, i18n.Errorf("message.errorTheEncryptedMessageIsTooLargeOrEmpty")
 	}
 	a, ctx, release, err := s.acquireFor(ctx, expected)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	defer release()
 	var wrap nostr.Event
 	if err := json.Unmarshal(payload, &wrap); err != nil {
-		return false, i18n.Errorf("message.errorTheEncryptedMessageIsNotAValidEvent")
+		return false, nil, i18n.Errorf("message.errorTheEncryptedMessageIsNotAValidEvent")
 	}
 	rumor, err := s.unwrap(ctx, wrap)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	if (sender != nil && rumor.PubKey != *sender) || !hasRecipient(rumor.Tags, s.options.Identity.NostrPublicKey()) {
-		return false, i18n.Errorf("message.errorTheMessageAuthorOrRecipientDoesNotMatch")
+		return false, nil, i18n.Errorf("message.errorTheMessageAuthorOrRecipientDoesNotMatch")
+	}
+	if isReceipt(rumor) {
+		return false, nil, s.receiveReceipt(ctx, a, rumor)
 	}
 	path := ""
 	if sender != nil {
 		path = "beacon"
+	}
+	var receipt []byte
+	if arrival != "" {
+		path, _ = arrival.policy()
+		receipt, err = s.prepareReceipt(ctx, rumor, arrival)
+		if err != nil {
+			return false, nil, err
+		}
 	}
 	m := Message{ID: rumor.ID.Hex(), From: rumor.PubKey.Hex(), To: s.options.Identity.NostrPublicKey().Hex(), Body: rumor.Content, CreatedAt: int64(rumor.CreatedAt), Status: "delivered", Path: path}
 	inserted, err := s.insert(ctx, a.db, m, rumor.PubKey.Hex(), payload, false)
@@ -450,7 +469,10 @@ func (s *Service) receiveWrapped(ctx context.Context, sender *nostr.PubKey, payl
 			a.relay.relay.DisconnectAll()
 		}
 	}
-	return inserted, err
+	if err != nil {
+		return false, nil, err
+	}
+	return inserted, receipt, nil
 }
 
 func (s *Service) insert(ctx context.Context, db *sql.DB, m Message, peer string, payload []byte, outgoing bool) (bool, error) {

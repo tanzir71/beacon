@@ -421,6 +421,47 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
     storedMessages.at(-1).status = 'delivered';
     storedMessages.at(-1).path = 'LAN · QUIC';
     await page.waitForFunction(() => document.querySelector('.message-row:last-child').textContent.includes('LAN · QUIC'));
+    // Controlled rendering fixture: a signed receipt is separate from the
+    // earlier forwarding acceptance and can exist without local offer history.
+    const receiptMessage = storedMessages.at(-1);
+    receiptMessage.path = 'internet'; receiptMessage.first_path = 'internet-mailbox';
+    receiptMessage.receipts = [{ kind: 'internet-mailbox', id: 'e'.repeat(64), received_at: 1700000020000 }];
+    await page.setViewportSize({ width: 320, height: 960 });
+    await sent.locator('.message-path-details summary').click();
+    await sent.locator('.message-device-receipt').waitFor();
+    assert.match(await sent.locator('.message-device-receipt').textContent(), /✓ Recipient confirmed arrival.*Internet mailbox.*Confirmed first/);
+    await sent.locator('.message-path-details summary').focus();
+    const selectDeliveryTheme = async theme => {
+      await page.emulateMedia({ colorScheme: theme });
+      for (let attempt = 0; attempt < 3 && await page.locator('html').getAttribute('data-beacon-theme') !== theme; attempt++) await page.locator('#theme-toggle').click();
+      assert.equal(await page.locator('html').getAttribute('data-beacon-theme'), theme);
+      assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), theme);
+    };
+    for (const theme of ['dark', 'light']) {
+      await selectDeliveryTheme(theme);
+      for (const language of ['en', 'bn']) {
+        if (await page.locator('html').getAttribute('lang') !== (language === 'en' ? 'en' : 'bn-Latn')) await page.locator('#language-toggle').click();
+        await page.waitForFunction(language => document.querySelector('.message-device-receipt')?.textContent.includes(language === 'en' ? 'Recipient confirmed arrival' : 'Recipient pouchhanor proman diyeche'), language);
+        assert.equal(await sent.locator('details').evaluate(node => node.open), true);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        if (process.env.BEACON_AXE) {
+          const result = await page.evaluate(() => axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] }));
+          assert.deepEqual(result.violations, []);
+        }
+        if (process.env.BEACON_SCREENSHOTS) {
+          await page.locator('#message-body').focus();
+          await page.evaluate(() => { document.querySelector('#message-list').scrollTop = document.querySelector('#message-list').scrollHeight; window.scrollTo(0, 0); });
+          await page.screenshot({ path: path.join(process.env.BEACON_SCREENSHOTS, `receipt-${language}-${theme}.png`), fullPage: true });
+        }
+      }
+    }
+    await page.locator('#language-toggle').click();
+    await page.waitForFunction(() => document.querySelector('.message-device-receipt')?.textContent.includes('Recipient confirmed arrival'));
+    receiptMessage.paths = [{ kind: 'internet-mailbox', status: 'accepted', offers: 1, started_at: 1700000010000, finished_at: 1700000011000,
+      outcomes: { delivered: 0, accepted: 1, failed: 0, unavailable: 0, interrupted: 0 },
+      recent: [{ offer: 1, status: 'accepted', started_at: 1700000010000, finished_at: 1700000011000 }] }];
+    await page.waitForFunction(() => document.querySelector('.message-row:last-child .message-path-details')?.textContent.includes('Accepted for forwarding'));
+    assert.equal(await sent.locator('.message-device-receipt').count(), 1);
     await page.locator('#message-body').fill('Keep this unsent draft');
     failMessages = true;
     await page.waitForFunction(() => document.querySelector('#conversation-state').textContent.includes('last loaded snapshot'));
@@ -448,7 +489,7 @@ const { chromium } = require(process.env.BEACON_PLAYWRIGHT || 'playwright');
     await page.locator('#conversation-form button').click();
     assert.equal(await page.locator('#message-body').inputValue(), 'New draft typed during send', 'accepted send must not erase a newer draft after conversation switching');
     for (const scheme of ['dark', 'light']) {
-      await page.emulateMedia({ colorScheme: scheme });
+      await selectDeliveryTheme(scheme);
       for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 960 });
       for (const name of ['people', 'messages']) {

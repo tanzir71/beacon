@@ -212,6 +212,18 @@ later outcomes update the details. All available allowed logical lanes are
 offered together under the same policy. Current production wiring supplies only
 the Beacon lane; Internet support remains unavailable. See ADR-054.
 
+`confirmed_at` optionally records the first local confirmation time in Unix
+milliseconds. `receipts` contains at most four sorted `{kind,id,received_at}`
+references to authenticated recipient-signed control rumors. Receipt IDs are
+private audit references; raw signed packets are not exported by this API.
+These confirmations are separate from callback counters/history. A message can
+have receipt evidence without a locally recorded offer, and an earlier forwarding
+attempt may remain `accepted` after a later recipient receipt establishes
+Delivered. Replays preserve the first receipt per lane and the first confirmed
+delivery. Existing messages can lack observation times and receipt fields. The
+recipient boundary can generate/consume receipts; a production forwarding client
+that returns them is still required. See ADR-055.
+
 ## Private lighthouse lists
 
 Every method below, including GET/HEAD and unknown subpaths, requires the local

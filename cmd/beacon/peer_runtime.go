@@ -113,7 +113,10 @@ func dashboardMessage(message events.Message) dashboard.Message {
 	result := dashboard.Message{
 		ID: message.ID, From: message.From, To: message.To, Body: message.Body,
 		CreatedAt: message.CreatedAt, Status: message.Status, Path: message.Path,
-		FirstPath: string(message.FirstPath),
+		FirstPath: string(message.FirstPath), ConfirmedAt: message.ConfirmedAt,
+	}
+	for _, receipt := range message.Receipts {
+		result.Receipts = append(result.Receipts, dashboard.MessageReceipt{Kind: string(receipt.Kind), ID: receipt.ID, ReceivedAt: receipt.ReceivedAt})
 	}
 	for _, path := range message.Paths {
 		value := dashboard.MessagePath{Kind: string(path.Kind), Status: path.Status, Offers: path.Offers, StartedAt: path.StartedAt, FinishedAt: path.FinishedAt,

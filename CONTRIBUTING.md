@@ -315,3 +315,12 @@ concurrent logical lanes; those tests do not prove a production Internet client.
 Keep ciphertext copies independent, claims persisted before callbacks, bounded
 history plus cumulative counts, and cancellation joined before releasing the
 service. See [ADR-054](docs/adr/054-multipath-message-evidence.md).
+
+Recipient receipt tests use the existing SDK and controlled forwarding adapters.
+Keep the original author/recipient binding, exact versioned control format,
+commit-before-return boundary, no receipt loops, and bounded encrypted evidence.
+Callback results must merge concurrently committed recipient confirmations.
+The shell browser fixture covers receipt-only and acceptance-plus-receipt
+rendering; it does not establish actual Internet delivery. Production forwarding
+adapters must own policy-admitted receipt return and retry. See
+[ADR-055](docs/adr/055-authenticated-recipient-receipts.md).

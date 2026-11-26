@@ -116,10 +116,16 @@ func (value *PathOutcome) complete(status string, at int64) {
 var ErrDeliveryPaths = i18n.Errorf("message.errorDeliveryPaths")
 
 func validPathEvidence(m Message) bool {
-	if len(m.Paths) > MaxDeliveryPaths {
+	if len(m.Paths) > MaxDeliveryPaths || !validReceipts(m) {
 		return false
 	}
 	foundFirst := false
+	for _, receipt := range m.Receipts {
+		if receipt.Kind == m.FirstPath {
+			family, _ := receipt.Kind.policy()
+			foundFirst = m.Path == family
+		}
+	}
 	for index, value := range m.Paths {
 		family, _ := value.Kind.policy()
 		if family == "" || index > 0 && value.Kind <= m.Paths[index-1].Kind || value.Offers == 0 || value.StartedAt <= 0 {
@@ -188,7 +194,7 @@ func validPathEvidence(m Message) bool {
 			return false
 		}
 		if value.Kind == m.FirstPath {
-			foundFirst = value.Status == "delivered" && m.Path == family
+			foundFirst = foundFirst || value.Status == "delivered" && m.Path == family
 		}
 	}
 	if len(m.Paths) > 0 && m.Status == "delivered" && m.FirstPath == "" {
@@ -252,6 +258,23 @@ func (s *Service) deliveryPaths(ctx context.Context, peer string) ([]DeliveryPat
 }
 
 func (s *Service) savePathEvidence(ctx context.Context, a *invocation, m Message, attempts int, next time.Time) error {
+	a.evidence.Lock()
+	defer a.evidence.Unlock()
+	// A recipient control event can commit while callbacks are still in flight.
+	// Merge authenticated facts into every later callback snapshot under the same
+	// short lock as receiveReceipt; never hold this lock across transport I/O.
+	var stored string
+	if err := a.db.QueryRowContext(ctx, "SELECT record FROM messages WHERE id=?", m.ID).Scan(&stored); err != nil {
+		return err
+	}
+	current, err := s.decrypt(ctx, m.ID, stored)
+	if err != nil {
+		return err
+	}
+	m.Receipts = current.Receipts
+	if current.Status == "delivered" && (m.Status != "delivered" || current.ConfirmedAt == 0 || m.ConfirmedAt == 0 || current.ConfirmedAt <= m.ConfirmedAt) {
+		m.Status, m.Path, m.FirstPath, m.ConfirmedAt = current.Status, current.Path, current.FirstPath, current.ConfirmedAt
+	}
 	encoded, err := s.encrypt(ctx, m)
 	if err != nil {
 		return err
@@ -353,6 +376,7 @@ func (s *Service) offerPaths(ctx context.Context, a *invocation, m Message, peer
 				m.Status = "delivered"
 				m.FirstPath = value.kind
 				m.Path, _ = value.kind.policy()
+				m.ConfirmedAt = max(value.at.UnixMilli(), int64(1))
 			}
 		case value.result.Accepted:
 			status = "accepted"

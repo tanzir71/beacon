@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 55
+**Iterations completed:** 56
 
 ## Milestone Progress
 
@@ -2867,6 +2867,66 @@
   WAN budgets and later milestones remain unfinished. Local main commit only;
   no PR, Actions, push, tag, release, publication or remote config change.
 
+### 56: Authenticated Recipient Receipt Boundary and Private Evidence
+
+- Fresh complete isolated baseline at 6a8b1d1 passed before edits. New receipt
+  regressions failed first on the missing protocol boundary and durable fields.
+- ReceiveVia authenticates the SDK message and prepares a recipient-signed,
+  SDK-encrypted receipt, returning it only after the original message commits.
+  Duplicates regenerate lost replies without duplicate conversation events.
+  A failed transaction returns no receipt. Existing direct RPC acknowledgement
+  and unknown-provenance imports retain their prior behavior.
+- Reserved versioned control tags bind canonical version/message-ID/arrival
+  content. Require the original outgoing message, its actual recipient as the
+  verified seal author, this sender as recipient, exact tags, lowercase ID and
+  one of four lanes. Refuse ambiguous/unknown data. Controls create neither chat
+  rows nor receipt-of-receipt loops. The production receipt-return client remains
+  unfinished; no outbox, transport, key, crypto primitive or dependency is added.
+- Store optional local confirmed_at and at most four sorted first receipt
+  references in the existing self-encrypted record. Replay preserves first
+  arrival. Keep callback counters/history separate, including receipt-only
+  arrivals with no fabricated offers. A short invocation-owned evidence lock
+  merges durable confirmations into late callback saves without holding a
+  transaction over network I/O. Late acceptance cannot revert Delivered.
+- Private message API/CLI mapping and lazy bilingual details show recipient
+  confirmation separately. The initial core catalog/Home assets remain unchanged.
+  Both catalogs now have 1460 matching keys. Existing payload/store/history/
+  request/transport/time limits and the native timing blocker remain intact.
+- Expanded affected native races passed: Events 51.060s, command 26.791s,
+  dashboard 4.943s, i18n 5.501s. Coverage includes concurrent receipt/late callback,
+  restart, replay bounds, malformed/unrelated controls, failed commit and original
+  maximum encrypted-record size. The real two-app private API regression retains
+  LAN/offline recovery and preserves its earlier LAN confirmation when a later
+  signed test receipt arrives. Native full lint has zero issues; race test and
+  actual CLI binaries were built for browser verification.
+- Full shell and rebuilt actual-app delivery browsers passed. The new shell
+  test first caught a selector pointing at an older hidden row; corrected its
+  scope without changing assertions/deadlines. Screenshot review caught saved
+  Night overriding emulated system Day, so the receipt/functional matrix now
+  selects and asserts the actual product theme and computed color scheme.
+  Strengthened shell passed receipt-only and acceptance-plus-receipt rendering,
+  English/Banglish, Day/Night, 320px, open details and WCAG 2.2 AA. Current Night
+  English and Day Banglish screenshots were inspected. All prior shell assertions
+  remain, including raw legacy path text. Controlled fixtures do not prove a
+  production Internet/mailbox backend.
+- Complete isolated Linux gate exited 0 at staged source tree
+  935012b0420fe736f05be40fb2c638baea545011: format, zero lint issues, all races
+  (command 28.840s, app 7.342s, Events 51.657s, i18n 3.454s, Links 89.884s,
+  Sites/server 26.512s, dashboard 4.275s), version injection, Windows/Linux/macOS
+  zero-CGO targets, optional tray and shipped scan. Only STATE/ADR evidence text
+  changed afterward. No unchanged whole-suite retry, scheduling change, deadline
+  increase or weakened assertion obtained green; normal test cache use remains.
+- Every native/build/browser/gate handle reached a terminal result. Inspected
+  exact owned baseline/final containers at stopped exit 0/no OOM, then removed
+  both containers and their owned internal network. Shared cache/log/archive/
+  binary/screenshot artifacts remain. Native full-suite timing acceptance stays
+  open; this isolated green gate does not close that separate blocker.
+- ADR-055/API/README/CONTRIBUTING record the internal receipt contract and its
+  limits. S7, signed Internet endpoint lists/client, admitted receipt returns,
+  durable named mailbox quota/expiry, reconciliation, WAN budgets and later
+  milestones remain open. Local main commit only; no PR, Actions, push, tag,
+  release, publication or remote configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -2952,6 +3012,10 @@
 - Message lanes commit claims before concurrent offers, distinguish forwarding
   acceptance from device arrival, and retain bounded private evidence (ADR-054).
 
+- Recipient receipts use the existing SDK and identity, require exact original
+  bindings and commit before return, and merge private confirmations separately
+  from callback history; the return transport remains future work (ADR-055).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -2970,6 +3034,16 @@
 ## Next Target
 
 Continue U1/B1 application acceptance with the remaining CLI/service integration.
+The B2 recipient receipt boundary now authenticates forwarded arrivals and
+preserves confirmation across late callbacks, replay and restart. Keep controls
+out of chat, bounded references private and receipt return/retry owned by the
+future policy-admitted client. This boundary adds no Internet capability or
+mailbox retention proof. Upstream duplicate-publication suppression means that
+client must retain/retry receipts across restart, using a bounded durable outbox
+or deliberate stored-event replay; original publication retries alone are not a
+receipt-return guarantee. The composer/API/CLI still advertise a 32 KiB body while
+Events accepts 4096 UTF-8 bytes; align that existing boundary in a separate step
+without increasing the event/payload/store limits.
 Network paths now exposes and changes the real message policy, with distinct
 saved/active/capability evidence, lazy UI and actual command/browser proof.
 Network reach now has a live LAN evidence API/CLI/card and the full six-state

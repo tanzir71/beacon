@@ -1457,5 +1457,6 @@
   "delivery.offers": "Ei pothe {0} bar pathanor cheshta hoyeche.",
   "delivery.totals": "Pouchhanor proman {0}; neya hoyeche {1}; shofol hoyni {2}; poth chhilo na {3}; theme geche {4}.",
   "delivery.recent": "Shesh koyekti cheshta",
-  "delivery.attempt": "Cheshta {0} · {1} · {2}"
+  "delivery.attempt": "Cheshta {0} · {1} · {2}",
+  "delivery.receipt": "Recipient pouchhanor proman diyeche · {0} · {1}"
 }

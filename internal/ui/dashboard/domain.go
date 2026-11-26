@@ -41,17 +41,27 @@ type PeopleSnapshot struct {
 	ObservedAt         int64        `json:"observed_at"`
 }
 
-// Message is a stored event and its stored delivery evidence. Times are Unix seconds.
+// Message is a stored event and its private delivery evidence. CreatedAt is Unix
+// seconds; confirmation/attempt observation times are Unix milliseconds.
 type Message struct {
-	ID        string        `json:"id"`
-	From      string        `json:"from"`
-	To        string        `json:"to"`
-	Body      string        `json:"body"`
-	CreatedAt int64         `json:"created_at"`
-	Status    string        `json:"status"`
-	Path      string        `json:"path"`
-	FirstPath string        `json:"first_path,omitempty"`
-	Paths     []MessagePath `json:"paths,omitempty"`
+	ID          string           `json:"id"`
+	From        string           `json:"from"`
+	To          string           `json:"to"`
+	Body        string           `json:"body"`
+	CreatedAt   int64            `json:"created_at"`
+	Status      string           `json:"status"`
+	Path        string           `json:"path"`
+	FirstPath   string           `json:"first_path,omitempty"`
+	Paths       []MessagePath    `json:"paths,omitempty"`
+	ConfirmedAt int64            `json:"confirmed_at,omitempty"` // Local observation, Unix milliseconds.
+	Receipts    []MessageReceipt `json:"receipts,omitempty"`
+}
+
+// MessageReceipt is private authenticated device evidence, separate from offers.
+type MessageReceipt struct {
+	Kind       string `json:"kind"`
+	ID         string `json:"id"`
+	ReceivedAt int64  `json:"received_at"`
 }
 
 // MessagePath is private sender evidence for one bounded logical delivery lane.

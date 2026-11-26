@@ -1457,5 +1457,6 @@
   "delivery.offers": "Delivery attempts on this path: {0}.",
   "delivery.totals": "Confirmed {0}; accepted {1}; failed {2}; unavailable {3}; interrupted {4}.",
   "delivery.recent": "Recent attempts",
-  "delivery.attempt": "Attempt {0} · {1} · {2}"
+  "delivery.attempt": "Attempt {0} · {1} · {2}",
+  "delivery.receipt": "Recipient confirmed arrival · {0} · {1}"
 }

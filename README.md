@@ -213,6 +213,12 @@ the Beacon path. The multipath dispatcher does not itself install Internet
 delivery, prove mailbox storage or enable wider network access. See
 [ADR-054](docs/adr/054-multipath-message-evidence.md).
 
+Recipient-signed receipts can now confirm forwarded arrivals through the internal
+Events boundary. Private message details preserve that confirmation separately
+from earlier forwarding attempts. The production client that returns those
+receipts remains unfinished; see
+[ADR-055](docs/adr/055-authenticated-recipient-receipts.md).
+
 The intended message encryption has no forward secrecy in this milestone
 ladder. Internet relays see recipient keys, source addresses and ciphertext;
 network providers can see that Beacon runs and the addresses it contacts.
