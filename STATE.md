@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 47
+**Iterations completed:** 48
 
 ## Milestone Progress
 
@@ -2265,6 +2265,65 @@
   field/lab and all unticked milestone proofs remain open. No PR, Actions, push,
   tag, release, publication, remote configuration or installed OS setting change.
 
+### 48: Signed Peer Records and Durable Address-Book Component
+
+- Read STATE on clean main at 92cefcd and completed the fresh full isolated
+  Linux baseline before changes. New tests first failed because the signed-record
+  and book APIs did not exist. All milestone boxes remain unchanged.
+- Added internal/links/addressbook as the local component needed by real invite
+  integration. SDK-signed Nostr kind-30078 records carry the event public key,
+  bound libp2p identity, addresses, opaque network bucket, roles and issuance/
+  expiry. Existing SDK key extraction/x-only serialization validates both key
+  identities without guessing compressed-key parity or implementing cryptography.
+- Verify requires the canonical event ID/signature/domain, exact signed content,
+  identity-bound direct/relay addresses, bounded sets, valid times and expiry.
+  A new hostile-envelope regression failed on accepted unsigned outer fields;
+  checking exactly seven nonduplicate event fields before SDK decoding fixes it.
+  Unknown/duplicate content, wrong IDs/keys/domains/times/transports and malformed
+  addresses are rejected. Parsing signed DNS addresses performs no resolution.
+- Bounds are 16 KiB per wire record, eight 512-byte addresses, four roles,
+  64 ASCII bucket characters, 24-hour lifetime and five-minute issuance skew.
+  These are validation choices, not a replacement for the handover's six-hour
+  republication owner or policy dialer. Signed claims do not establish reach or
+  human verification, and no new outbound connection path was added.
+- The SQLite book validates its SDK NIP-44 owner proof and stored signatures,
+  encrypts signed row payloads and joins operations with Close. Admission and
+  replacement are transactional under the 500-identity cap. Existing identities
+  can refresh at capacity; later issuance wins and tied issuance uses the smaller
+  event ID. Exact replay is unchanged. Expired latest rows retain their slot/
+  high-water mark, so older still-unexpired addresses cannot be resurrected.
+- Records returns independent, ordered, currently valid signed bytes. Tests
+  cover concurrent admission, deterministic arrival-order convergence, refresh
+  at capacity, rollback/replay, expiry, close/reopen recovery, wrong identity,
+  missing proof, corruption, cancellation and copied result ownership. Known
+  addresses/bucket/wire markers are absent from live database/WAL/SHM and after
+  close. Public-key indexes, counts and file metadata remain visible locally;
+  this is payload encryption, as documented in ADR-047.
+- Added seven matching scoped keys, totaling 1322 per locale outside the initial
+  UI catalog. A final localization regression caught an English-only storage
+  wrapper in Banglish; the corrected prefix preserves the underlying error cause.
+  Native focused races passed (addressbook 2.210s, i18n 1.807s); full native lint
+  reported zero issues. Native whole-suite timing acceptance remains open.
+- The new peer-record parser passed a 60-second native fuzz run: 476878 inputs,
+  terminal PASS in 61.079s, including a real signed seed, with no crash. This
+  covers one parser; other B9 fuzz/security/soak proofs remain open.
+- The initial full source gate passed. After the localized prefix/regression
+  change, the final fresh isolated full gate also exited 0: lint zero issues;
+  all races (command 12.100s, app 4.023s, events 34.758s, links 64.955s,
+  addressbook 2.678s, i18n 2.314s, server 18.807s, dashboard 3.175s); version
+  injection; three zero-CGO builds; optional tray; shipped-file scan. Validated
+  source tree: 29396357882599599405fb8431262ab4c1565f63. Only STATE/ADR evidence
+  text changed afterward. No assertion, timeout, concurrency or bound weakened.
+- All handles reached terminal results. Inspected all three owned containers
+  stopped with exit 0/no OOM before removing them and their internal network;
+  shared cache, logs and archives remain. No unchanged retry obtained green.
+- The component is not yet wired into Links startup, People API/UI or CLI.
+  Actual QR/SMS invite/accept, safety-number confirmation, republication, peer
+  exchange authorization/quotas, seed bundles, provenance scheduling/backoff and
+  USB merge remain open. No milestone, feature ID, release metadata, dependency,
+  installed OS setting or remote configuration changed. Local main commit only;
+  no PR, Actions, push, tag, release or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -2326,6 +2385,9 @@
   current capture is authenticated LAN only, unavailable monitoring is Unknown,
   and cached UI confirmation expires without public-host probes (ADR-046).
 
+- Signed peer records bind both existing key identities; encrypted transactional
+  rows retain expiry high-water marks without granting dial/human trust (ADR-047).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -2347,10 +2409,14 @@ Continue U1/B1 application acceptance with the remaining CLI/service integration
 Network paths now exposes and changes the real message policy, with distinct
 saved/active/capability evidence, lazy UI and actual command/browser proof.
 Network reach now has a live LAN evidence API/CLI/card and the full six-state
-reducer; wider observation owners, signed records/lists and B5 route-loss/NAT/field
-proof remain unavailable. Network lighthouse/drill, bundle and address-book/invite
-flows still need real services and end-to-end proof before the full CLI criterion
-can be ticked. Internet multipath is not implemented.
+reducer; wider observation owners, signed lists and B5 route-loss/NAT/field proof
+remain unavailable. Signed peer-record validation and the durable encrypted-payload
+address-book component now have race/reconciliation/fuzz proof. Next wire its
+lifecycle into Links and build actual invite/accept plus safety-number confirmation
+through People API/CLI/UI; stored records alone grant no dial or human trust.
+Network lighthouse/drill, bundle and invite flows still need real services and
+end-to-end proof before the full CLI criterion can be ticked. Internet multipath
+is not implemented.
 Preserve shared TCP/QUIC cleanup ownership and all original resource/traffic limits.
 Access/PIN, startup/launch/update, watcher/port and PHP/stream presentation now have
 scoped native/browser and whole isolated Linux evidence. Preserve upstream SDK/OS

@@ -1313,5 +1313,12 @@
   "paths.reach_tcp": "TCP",
   "paths.reach_quic": "QUIC",
   "paths.reachExpired": "Shesh porjobekkhon-er meyad shesh. Notun proman-er opekkha.",
-  "paths.reachUnclassified": "Uttor pawa geche, kintu kon network-er moddhe ta jana nei."
+  "paths.reachUnclassified": "Uttor pawa geche, kintu kon network-er moddhe ta jana nei.",
+  "contacts.errorInvalidRecord": "Peer record verify kora jayni.",
+  "contacts.errorExpiredRecord": "Peer record-er meyad shesh.",
+  "contacts.errorUnverifiedStore": "Ei identity diye address book verify kora jayni.",
+  "contacts.errorBookFull": "Address book bhore geche.",
+  "contacts.errorBookClosed": "Address book bondho.",
+  "contacts.errorLocalStoreRequired": "Address book-er jonno identity o local database file path lagbe.",
+  "contacts.errorStoreOperation": "Address book-er storage-e shomossha: %w"
 }

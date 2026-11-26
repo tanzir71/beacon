@@ -1313,5 +1313,12 @@
   "paths.reach_tcp": "TCP",
   "paths.reach_quic": "QUIC",
   "paths.reachExpired": "The last observation expired. Waiting for fresh evidence.",
-  "paths.reachUnclassified": "Answers were seen, but their network scope is unknown."
+  "paths.reachUnclassified": "Answers were seen, but their network scope is unknown.",
+  "contacts.errorInvalidRecord": "The peer record could not be verified.",
+  "contacts.errorExpiredRecord": "The peer record has expired.",
+  "contacts.errorUnverifiedStore": "The address book could not be verified with this identity.",
+  "contacts.errorBookFull": "The address book is full.",
+  "contacts.errorBookClosed": "The address book is closed.",
+  "contacts.errorLocalStoreRequired": "The address book needs an identity and a local database file path.",
+  "contacts.errorStoreOperation": "Address book storage: %w"
 }
