@@ -1370,5 +1370,13 @@
   "contacts.smsTitle": "Apnar SMS code",
   "contacts.copySMS": "SMS code copy korun",
   "contacts.smsLength": "Ekti SMS: {0}/160 character. Puro code bodlano chara copy korun.",
-  "contacts.smsReady": "Ei code ekti SMS-e copy korun. Onno bekti People-e accept kore safety number milaben."
+  "contacts.smsReady": "Ei code ekti SMS-e copy korun. Onno bekti People-e accept kore safety number milaben.",
+  "transport.errorDialNeedsIntroduction": "Connection-er jonno meyad thaka signed porichoy ba nirdishto utsho dorkar.",
+  "transport.errorRecordRouterPanicked": "Signed record routing-er worker panic koreche: %v",
+  "paths.dialTitle": "Connection-er cheshta",
+  "paths.dialLimits": "LAN-er shima: second-e {0} bar cheshta, {1} connection, {2} stream, {3} request, {4} peer mone rakha ar proti peer-er {5} address. WAN-e connection kora jay na.",
+  "paths.dialRetries": "Save kora address-e {0}, {1}, {2}, tarpor {3} second pore abar cheshta hoy; shomoy {4} percent porjonto kom-beshi hote pare. Restart-er poreo ei shomoy thake.",
+  "paths.dialCounts": "Ei transport chalu howar por: signed record theke {0}, LAN-e khoja theke {1}, nijer dewa porichoy theke {2} bar cheshta; utsho na thakay {3} bar thamano hoyeche.",
+  "paths.dialUnavailable": "Connection-er cheshtar bortoman hisheb pawa jacche na.",
+  "transport.errorDialPolicyDenied": "Ekhonkar pouchhanor setting-e ei connection kora jabe na."
 }

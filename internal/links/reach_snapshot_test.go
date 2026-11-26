@@ -19,9 +19,15 @@ func TestReachRequiresFreshBeaconAnswersNotTransportOrAddresses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.scope.h.Connect(t.Context(), *info); err != nil {
+	revoke, err := a.scope.gater.authorize(t.Context(), *info, dialExplicit, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
+	if err := a.scope.h.Connect(t.Context(), *info); err != nil {
+		revoke()
+		t.Fatal(err)
+	}
+	revoke()
 	if got := a.ReachSnapshot(); got.State != reach.OffGrid || len(got.Evidence) != 0 {
 		t.Fatal("transport alone became reach evidence", got)
 	}

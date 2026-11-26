@@ -53,7 +53,15 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
         await delay(50);
       }
     };
-    await waitMode('automatic', true);
+    const initialDialing=(await waitMode('automatic', true)).dialing;
+    assert.equal(initialDialing.available,true);
+    assert.equal(initialDialing.limits.connections,32);
+    assert.equal(initialDialing.limits.lan_attempts_per_second,8);
+    assert.deepEqual(initialDialing.limits.retry_seconds,[30,120,600,3600]);
+    assert.equal(initialDialing.limits.retry_jitter_percent,20);
+    await page.locator('details').filter({has:page.locator('#dial-state')}).locator('summary').click();
+    await page.waitForFunction(()=>document.querySelector('#dial-state').textContent.startsWith('This transport run:'));
+    assert.ok((await page.locator('#dial-state').innerText()).includes('from signed records'));
     await page.waitForFunction(() => !document.querySelector('#delivery-mode').disabled);
     let messageSent = false;
     for (const theme of ['dark', 'light']) {
@@ -72,6 +80,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
         const blocked = await waitMode('internet', false);
         assert.equal(blocked.lan.allowed, false);
         assert.equal(blocked.internet.supported, false);
+        assert.equal(blocked.dialing.available,false);
         const command = cli('network', 'paths');
         assert.equal(command.policy.mode, 'internet');
         assert.equal(command.lan.running, false);

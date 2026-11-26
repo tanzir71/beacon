@@ -1,5 +1,5 @@
 // Package addressbook validates signed, expiring peer records and stores them
-// locally. It owns no network, resolver, scheduler or human-verification state.
+// locally. It opens no network or resolver and never grants trust on import.
 package addressbook
 
 import (

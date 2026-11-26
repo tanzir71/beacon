@@ -56,7 +56,8 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 	})
 	runtime.links = peerlinks.NewService(peerlinks.Options{
 		Identity: key, DisplayName: configuration().People.DisplayName,
-		Receive: runtime.events.Receive,
+		Receive: runtime.events.Receive, Records: runtime.contacts,
+		AllowOutbound: runtime.peerPathsAllowed,
 	})
 	return runtime, cleanup, nil
 }

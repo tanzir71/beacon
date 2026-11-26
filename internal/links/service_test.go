@@ -530,14 +530,20 @@ func TestLANGaterOnlyActualPrefixesAndLoopback(t *testing.T) {
 	}
 	backend := &countingDialTransport{}
 	limited := &dialLimitedTransport{Transport: backend, gater: g}
+	id := testIdentity(t).PeerID()
+	revoke, err := g.authorize(t.Context(), peer.AddrInfo{ID: id, Addrs: []ma.Multiaddr{ma.StringCast("/ip4/127.0.0.1/tcp/1")}}, dialExplicit, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer revoke()
 	for i := 0; i < 8; i++ {
-		if _, err := limited.Dial(context.Background(), ma.StringCast("/ip4/127.0.0.1/tcp/1"), ""); !errors.Is(err, ErrRejected) {
+		if _, err := limited.Dial(context.Background(), ma.StringCast("/ip4/127.0.0.1/tcp/1"), id); !errors.Is(err, ErrRejected) {
 			t.Fatal("unexpected transport result", err)
 		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
-	if _, err := limited.Dial(ctx, ma.StringCast("/ip4/127.0.0.1/tcp/1"), ""); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := limited.Dial(ctx, ma.StringCast("/ip4/127.0.0.1/tcp/1"), id); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatal("ninth dial did not wait within caller budget", err)
 	}
 	if backend.calls.Load() != 8 || g.allowedDials != 8 {

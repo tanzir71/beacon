@@ -37,12 +37,14 @@ func (runtime *peerRuntime) deliveryPaths(ctx context.Context) (dashboard.Delive
 		return dashboard.DeliveryPaths{}, err
 	}
 	policy := runtime.deliveryPolicy()
+	dialing := runtime.links.DialSnapshot()
 	return dashboard.DeliveryPaths{
 		Policy: policy,
 		LAN: dashboard.PathState{Supported: true, Allowed: runtime.allowLAN && policy.Allows("beacon", false),
-			Running: runtime.links.Ready(), Connections: len(runtime.links.Peers())},
+			Running: dialing.Available, Connections: dialing.ConnectedPeers},
 		// No internet backend is installed yet. Policy alone cannot make it live.
 		Internet: dashboard.PathState{Allowed: policy.Allows("internet", true)},
+		Dialing:  &dialing,
 	}, nil
 }
 

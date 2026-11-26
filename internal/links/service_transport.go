@@ -32,14 +32,58 @@ func (t *dialLimitedTransport) Dial(ctx context.Context, addr ma.Multiaddr, id p
 }
 
 func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Multiaddr, id peer.ID, updates chan<- transport.DialUpdate) (transport.CapableConn, error) {
+	if addr == nil {
+		return nil, ErrNoIntroduction
+	}
+	lease, err := t.gater.authorization(id, addr)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(lease.ctx, cancel)
+	defer func() { stop(); cancel() }()
+	if !lease.expires.IsZero() {
+		var expire context.CancelFunc
+		ctx, expire = context.WithDeadline(ctx, lease.expires)
+		defer expire()
+	}
 	finish, err := t.gater.beginDial(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	defer finish()
+	if current, err := t.gater.authorization(id, addr); err != nil {
+		return nil, err
+	} else if current != lease {
+		return nil, ErrNoIntroduction
+	}
 	if err := t.gater.reserveDial(ctx, addr); err != nil {
 		return nil, err
 	}
+	current, err := t.gater.authorization(id, addr)
+	if err != nil {
+		return nil, err
+	}
+	if current != lease {
+		return nil, ErrNoIntroduction
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	t.gater.mu.Lock()
+	if lease.proof.Source == dialSignedRecord {
+		delete(lease.addresses, addr.String())
+	}
+	switch lease.proof.Source {
+	case dialSignedRecord:
+		t.gater.sourceCounts.SignedRecord++
+	case dialExplicit:
+		t.gater.sourceCounts.Explicit++
+	case dialLANDiscovery:
+		t.gater.sourceCounts.LANDiscovery++
+	}
+	t.gater.mu.Unlock()
+	ctx = context.WithValue(ctx, provenanceKey{}, lease.proof)
 	if updater, ok := t.Transport.(transport.DialUpdater); ok {
 		return updater.DialWithUpdates(ctx, addr, id, updates)
 	}

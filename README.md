@@ -89,8 +89,12 @@ LAN observations and private saved contacts as separate fields. Accepted names
 and comparison state persist in the encrypted-payload contact store, including
 while network delivery is off. Its public-key indexes remain readable locally.
 Saved contacts can open a conversation and queue messages without a current
-route. Spoken invites, automatic record dialing, peer exchange and seed
-bundles remain unfinished. Accepting either format does not enable WAN
+route. Current signed records can reconnect on this LAN without rediscovery;
+failed attempts back off for 30 seconds, 2 minutes, 10 minutes, then 1 hour,
+with up to 20 percent variation. That schedule survives restarts and address
+updates. Network shows the enforced LAN limits and attempt sources.
+Spoken invites, peer exchange and seed bundles remain unfinished.
+Accepting either format does not enable WAN
 connections; phone/carrier delivery remains a field check.
 `beacon doctor` is read-only and supports both languages. It reports identity-file
 presence, four service lifecycles, optional sites and platform diagnostics. Having

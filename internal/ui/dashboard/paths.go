@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/tanzir71/beacon/internal/app/delivery"
+	"github.com/tanzir71/beacon/internal/links/policy"
 )
 
 // PathState separates implemented capability, policy and live transport facts.
@@ -17,10 +18,11 @@ type PathState struct {
 
 // DeliveryPaths is live message-path evidence; it is not a reach measurement.
 type DeliveryPaths struct {
-	Policy    delivery.Policy `json:"policy"`
-	SavedMode string          `json:"saved_mode,omitempty"`
-	LAN       PathState       `json:"lan"`
-	Internet  PathState       `json:"internet"`
+	Policy    delivery.Policy  `json:"policy"`
+	SavedMode string           `json:"saved_mode,omitempty"`
+	LAN       PathState        `json:"lan"`
+	Internet  PathState        `json:"internet"`
+	Dialing   *policy.Snapshot `json:"dialing,omitempty"`
 }
 
 func (dashboard *handler) serveDeliveryPaths(response http.ResponseWriter, request *http.Request) {

@@ -103,6 +103,18 @@
   node('p', 'internetWarning', body);
   node('p', 'queue', body);
   node('p', 'limits', body);
+  const dialing = node('details', 'dialing', body);
+  node('summary', 'dialTitle', dialing);
+  node('p', 'dialLimits', dialing);
+  node('p', 'dialRetries', dialing);
+  node('p', 'dialCounts', dialing).id = 'dial-state';
+
+  function validDialing(data) {
+    return data && typeof data.available === 'boolean' && data.limits && data.counts &&
+      ['connections', 'streams', 'requests', 'peers', 'addresses', 'lan_attempts_per_second', 'retry_jitter_percent'].every(key => Number.isSafeInteger(data.limits[key]) && data.limits[key] > 0) &&
+      Array.isArray(data.limits.retry_seconds) && data.limits.retry_seconds.length === 4 && data.limits.retry_seconds.every(value => Number.isSafeInteger(value) && value > 0) &&
+      ['signed_record', 'lan_discovery', 'explicit', 'unintroduced_refused'].every(key => Number.isSafeInteger(data.counts[key]) && data.counts[key] >= 0);
+  }
 
   function operator() {
     try { return /^[a-f0-9]{64}$/i.test(sessionStorage.getItem('beacon.operator') || ''); }
@@ -138,6 +150,12 @@
     nodes.internetWarning.textContent = snapshot && !snapshot.internet.supported ? pText('internetUnavailable') : '';
     nodes.queue.textContent = pText('queue');
     nodes.limits.textContent = pText('limits');
+    nodes.dialTitle.textContent = pText('dialTitle');
+    const dial = snapshot?.dialing;
+    const present = validDialing(dial);
+    nodes.dialLimits.textContent = present ? pText('dialLimits', dial.limits.lan_attempts_per_second, dial.limits.connections, dial.limits.streams, dial.limits.requests, dial.limits.peers, dial.limits.addresses) : '';
+    nodes.dialRetries.textContent = present ? pText('dialRetries', ...dial.limits.retry_seconds, dial.limits.retry_jitter_percent) : '';
+    nodes.dialCounts.textContent = present && dial.available ? pText('dialCounts', dial.counts.signed_record, dial.counts.lan_discovery, dial.counts.explicit, dial.counts.unintroduced_refused) : pText('dialUnavailable');
   }
   select.addEventListener('change', () => { dirty = true; render(); });
   form.addEventListener('submit', async event => {

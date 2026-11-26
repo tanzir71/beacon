@@ -52,6 +52,14 @@ func TestLANCanceledDialRetiresBeforeSamePeerReplacement(t *testing.T) {
 	tcpDialer := &dialLimitedTransport{Transport: backend, gater: gater}
 	quicDialer := &dialLimitedTransport{Transport: backend, gater: gater}
 	address := ma.StringCast("/ip4/127.0.0.1/tcp/1")
+	samePeer, otherPeer := testIdentity(t).PeerID(), testIdentity(t).PeerID()
+	for _, id := range []peer.ID{samePeer, otherPeer} {
+		revoke, err := gater.authorize(t.Context(), peer.AddrInfo{ID: id, Addrs: []ma.Multiaddr{address}}, dialExplicit, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer revoke()
+	}
 	var workers sync.WaitGroup
 	var retireOnce sync.Once
 	join := func() { retireOnce.Do(func() { close(retire) }); workers.Wait() }
@@ -63,18 +71,18 @@ func TestLANCanceledDialRetiresBeforeSamePeerReplacement(t *testing.T) {
 	}
 	oldContext, cancelOld := context.WithCancel(t.Context())
 	defer cancelOld()
-	launch(oldContext, tcpDialer, "same-peer")
-	if id := <-backend.entered; id != "same-peer" {
+	launch(oldContext, tcpDialer, samePeer)
+	if id := <-backend.entered; id != samePeer {
 		t.Fatal("initial dial was not admitted")
 	}
 	cancelOld()
 	freshContext, cancelFresh := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancelFresh()
-	fresh := launch(freshContext, quicDialer, "same-peer")
-	launch(t.Context(), tcpDialer, "other-peer")
+	fresh := launch(freshContext, quicDialer, samePeer)
+	launch(t.Context(), tcpDialer, otherPeer)
 	select {
 	case id := <-backend.entered:
-		if id != "other-peer" {
+		if id != otherPeer {
 			t.Fatal("same-peer replacement reserved a second slot before cancelled transport cleanup")
 		}
 	case <-freshContext.Done():
@@ -95,7 +103,7 @@ func TestLANCanceledDialRetiresBeforeSamePeerReplacement(t *testing.T) {
 		t.Fatal("waiting replacement consumed a transport dial credit")
 	}
 	join()
-	if _, err := quicDialer.Dial(t.Context(), address, "same-peer"); !errors.Is(err, ErrRejected) {
+	if _, err := quicDialer.Dial(t.Context(), address, samePeer); !errors.Is(err, ErrRejected) {
 		t.Fatal("retired ownership blocked a subsequent dial", err)
 	}
 	gater.mu.Lock()

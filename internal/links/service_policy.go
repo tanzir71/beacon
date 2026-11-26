@@ -13,17 +13,18 @@ import (
 	"github.com/libp2p/go-libp2p/core/peer"
 	ma "github.com/multiformats/go-multiaddr"
 	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/links/policy"
 )
 
 // Fixed B1 limits. These are LAN-only, not the later WAN traffic policy.
 const (
 	MaxPayload               = 256 << 10
-	MaxConnections           = 32
-	maxStreams               = 64
-	maxRequests              = 16
-	maxPeers                 = 256
-	maxAddresses             = 8
-	maxPublicAddresses       = 4
+	MaxConnections           = policy.MaxConnections
+	maxStreams               = policy.MaxStreams
+	maxRequests              = policy.MaxRequests
+	maxPeers                 = policy.MaxPeers
+	maxAddresses             = policy.MaxAddresses
+	maxPublicAddresses       = policy.MaxPublicAddresses
 	maxAddressLength         = 512
 	maxPeerIDLength          = 128
 	discoveryQueue           = 64
@@ -45,6 +46,7 @@ const (
 var errLANOnly = i18n.Errorf("transport.errorLinksOnlyDirectOnLinkIPAddressesArePermitted")
 
 type lanGater struct {
+	allowOutbound     func() bool
 	prefixes          []netip.Prefix
 	broadcastPrefixes []netip.Prefix
 	mu                sync.Mutex
@@ -54,7 +56,9 @@ type lanGater struct {
 	deniedDials       uint64
 	// Ownership extends through transport cleanup, beyond a cancelled swarm
 	// request. TCP and QUIC share this per-peer reservation boundary.
-	pendingDials map[peer.ID]chan struct{}
+	pendingDials   map[peer.ID]chan struct{}
+	authorizations map[peer.ID]*dialAuthorization
+	sourceCounts   policy.Counts
 }
 
 func (g *lanGater) beginDial(ctx context.Context, id peer.ID) (func(), error) {
@@ -192,6 +196,9 @@ func (g *lanGater) reserveDial(ctx context.Context, addr ma.Multiaddr) error {
 		return errLANOnly
 	}
 	for {
+		if g.allowOutbound != nil && !g.allowOutbound() {
+			return ErrDialPolicy
+		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -200,7 +207,7 @@ func (g *lanGater) reserveDial(ctx context.Context, addr ma.Multiaddr) error {
 		if now.Sub(g.window) >= time.Second {
 			g.window, g.dials = now, 0
 		}
-		if g.dials < 8 {
+		if g.dials < policy.LANAttemptsPerSecond {
 			g.dials++
 			g.allowedDials++
 			g.mu.Unlock()

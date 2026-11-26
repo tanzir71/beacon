@@ -28,6 +28,7 @@ import (
 	ma "github.com/multiformats/go-multiaddr"
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
+	"github.com/tanzir71/beacon/internal/links/addressbook"
 )
 
 const deliveryProtocol protocol.ID = "/beacon/lan-events/1.0.0"
@@ -56,6 +57,11 @@ type Options struct {
 	// sender is derived from the authenticated transport key, not necessarily
 	// the author of an enclosed gift-wrapped event.
 	Receive func(ctx context.Context, sender string, payload []byte) error
+	// Records is the owned local address book; no network query is made to load it.
+	Records RecordSource
+	// AllowOutbound is a fast, side-effect-free read of current delivery policy.
+	// nil retains the LAN-only standalone default. It is checked at actual I/O.
+	AllowOutbound func() bool
 }
 
 // Peer is fresh evidence of an authenticated LAN stream, not human verification.
@@ -297,6 +303,7 @@ func (s *Service) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	gater.allowOutbound = s.opts.AllowOutbound
 	if s.listenForTest != nil {
 		listen = s.listenForTest
 		gater.prefixes = nil
@@ -421,6 +428,7 @@ func (s *Service) Run(ctx context.Context) error {
 	s.mu.Lock()
 	s.scope = r
 	s.mu.Unlock()
+	s.startRecordRouting(r)
 	select {
 	case <-runCtx.Done():
 		return nil
@@ -479,6 +487,10 @@ func (r *serviceScope) localIntroduction(info peer.AddrInfo) peer.AddrInfo {
 
 // introduce authenticates filtered mDNS and explicit user introductions alike.
 func (s *Service) introduce(ctx context.Context, r *serviceScope, info peer.AddrInfo, explicit bool) error {
+	return s.introduceWithRecord(ctx, r, info, explicit, nil, nil)
+}
+
+func (s *Service) introduceWithRecord(ctx context.Context, r *serviceScope, info peer.AddrInfo, explicit bool, wire []byte, receipt *addressbook.DialReservation) error {
 	if !r.admit() {
 		return ErrBusy
 	}
@@ -501,6 +513,22 @@ func (s *Service) introduce(ctx context.Context, r *serviceScope, info peer.Addr
 		return err
 	}
 	defer finishIntroduction()
+	source := dialLANDiscovery
+	if explicit {
+		source = dialExplicit
+	}
+	if wire != nil {
+		source = dialSignedRecord
+	}
+	var receipts []*addressbook.DialReservation
+	if receipt != nil {
+		receipts = append(receipts, receipt)
+	}
+	revoke, err := r.gater.authorize(ctx, filtered, source, wire, receipts...)
+	if err != nil {
+		return err
+	}
+	defer revoke()
 	if explicit {
 		// The installation peer ID survives restarts but listener ports do not.
 		// Retire connections to superseded endpoints before Connect can reuse
@@ -588,9 +616,9 @@ func (s *Service) Send(ctx context.Context, recipientNostrHex string, payload []
 	defer cancel()
 	stopRun := context.AfterFunc(r.ctx, cancel)
 	defer stopRun()
-	stream, err := r.h.NewStream(ctx, id, deliveryProtocol)
+	stream, err := r.h.NewStream(network.WithNoDial(ctx, "message requires a current introduced connection"), id, deliveryProtocol)
 	if err != nil {
-		return err
+		return i18n.Join(ErrPeerUnavailable, ctx.Err(), err)
 	}
 	defer func() { _ = stream.Close() }()
 	stop := watchStream(ctx, stream)

@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 50
+**Iterations completed:** 51
 
 ## Milestone Progress
 
@@ -2470,6 +2470,84 @@
   open. No PR, Actions, push, tag, release, publication or remote/installed-OS
   change; this iteration is one local main commit after terminal checks.
 
+### 51: Signed Record Routing, Dial Provenance and Durable Backoff
+
+- Read STATE on clean local main at 961e727; a fresh whole isolated Linux
+  baseline passed before implementation. New boundary/persistence/router tests
+  first failed on missing APIs; no milestone box or shipped feature ID changed.
+- Links now consumes current owned address-book records, authenticates an
+  existing signed peer/address binding and reconnects within the current LAN
+  policy. A real contact acceptance can wake an already queued encrypted message
+  without mDNS/broadcast rediscovery. No human verification is inferred.
+- Actual TCP/QUIC I/O requires a bounded exact-peer/exact-address source lease:
+  signed record, existing explicit introduction or filtered LAN discovery. A
+  signed source also requires an opaque, committed receipt for the exact event.
+  Receipts are single-use across value copies, and each record address is
+  consumed once per lease. Backend contexts carry full source/event/key evidence.
+  Cancellation, revocation, expiry, wrong scope, untagged work and receipt/address
+  replay are refused. Current delivery policy is rechecked at the boundary,
+  including while an older scope is being stopped after a setting change.
+- The prior per-peer TCP/QUIC backend cleanup reservation and eight actual LAN
+  attempts/second limit retain their meaning. Original connection/stream/request/
+  peer/address limits now share fixed policy values with the live snapshot.
+  Direct transport/reach fixtures state their explicit action using real peer
+  IDs; their original resource, timing, cancellation and evidence assertions stay.
+  Message streams use no-dial contexts and retain upstream failure causes, so a
+  missing connection cannot silently redial an untagged peerstore address.
+- An additive dial_state table uses existing SDK NIP-44 self-encryption with
+  canonical peer/event/last/next/step bindings. Reserve commits before network
+  I/O. Failed peer groups progress through 30 s, 2 min, 10 min, 1 h, each with
+  bounded 20 percent jitter. Address refresh/reacceptance and database reopen
+  cannot erase the schedule; stale completions cannot reset a newer attempt.
+  Success resets progression without advancing the already reserved due time.
+  Startup refuses corrupt, oversized, cross-bound and orphan retry rows.
+- The 10000-tick race proof first passed at 263.472s but exposed unchanged-book
+  signature/SQL work on every tick. A new idle-rescan test failed at 100 reads
+  instead of one. The owned worker now sleeps until a persisted due time, a
+  bounded book-change hint or a one-minute freshness scan, and fairly paces
+  follow-up peer groups at one second. The same 10000 ticks, provenance checks,
+  ten database reopens, backoff boundaries and expiry assertions remain.
+- Native real-host tests pass TCP and QUIC with discovery disabled. The encrypted
+  Events/contact/transport proof queues with no route, accepts a signed contact,
+  wakes delivery and checks recipient persistence before Delivered, ciphertext
+  on the transport and unchanged unverified human trust. Hostile/oversized/source
+  overflow, unrecorded/off-link/DNS candidates, signature/expiry, consumed receipts
+  and changed delivery settings cannot obtain unowned I/O.
+- Network API/CLI and lazy details expose coherent current-scope availability/
+  peer count, enforced LAN limits and aggregate source/refusal counts without
+  private contact data. Missing/stopped counters are unavailable. Eight scoped
+  keys bring both catalogs to 1380; demo assets are current. ADR-050 records the
+  decisions and public non-secret jitter's specific gosec G404 justification.
+- Native component races passed Links 84.374s, addressbook 6.655s and dashboard
+  3.228s. The catalog contract caught literal percent text as different printf
+  verbs; copy now spells percent without weakening that test. Fresh full i18n
+  passed 5.152s. Final targeted source/receipt/10000-tick/encrypted/policy races
+  passed Links 14.900s, command 2.557s and i18n 1.108s; addressbook passed 2.512s.
+  Final native lint reported zero issues. The unrelated native whole-suite
+  timing blocker remains open; no unchanged failing native run was retried.
+- Actual serve/built-CLI/race-test-binary Network, SMS, original-image QR and
+  complete shell browser regressions passed. Rebuilt Network proof passed again
+  after adding the current-policy guard, retaining all prior assertions plus
+  real API limits, source-counter UI, stopped availability, both languages/themes,
+  320px and axe AA. Screenshots were inspected. The final generic unavailable
+  wording also covers missing data without assuming a stopped transport.
+- Final whole isolated Linux gate passed at staged source tree
+  ba1335f13d21d61b111dfdcffb72223b4efd368c: format; lint zero issues; all race
+  packages (command 22.407s, app 5.624s, Events 48.203s, i18n 2.237s, Links
+  93.065s, addressbook 6.813s, server 24.558s, dashboard 5.393s); version
+  injection; Windows/Linux/macOS zero-CGO targets; optional tray; shipped scan.
+  Normal cache use for unchanged packages is retained. Only STATE/ADR evidence
+  changed afterward; no assertion, timeout, concurrency or bound was weakened.
+- All current validation handles reached terminal results. Inspected both owned
+  baseline/final containers stopped at exit 0/no OOM, then removed them and their
+  internal network. Shared cache, logs, archives and browser artifacts remain.
+  No unchanged retry obtained green.
+- No WAN/DNS/relay path, new cryptography/dependency, service or installed-OS
+  change. WAN provenance/destination budgets/backoff, scheduled publication,
+  authenticated peer exchange, signed seeds, lighthouses and field/release work
+  remain open. This does not establish full B4/I6/I7 or native whole-suite
+  acceptance. Local main commit only; no PR, Actions, push, tag or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -2540,6 +2618,9 @@
 - SMS compacts the same complete signature into one GSM7 message; checksum and
   offline acceptance confer neither human trust nor a working route (ADR-049).
 
+- Signed record routes consume exact-source leases and durable per-peer retry
+  receipts; current LAN policy and human verification remain separate (ADR-050).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -2568,8 +2649,11 @@ lifecycle, API, CLI and UI with original-image/browser/race/fuzz evidence.
 SMS now carries the existing signed record in one GSM7 message through real
 API/CLI/UI acceptance with transport off, unchanged explicit human comparison
 and software error/expiry proof. Carrier/physical-phone delivery remains a field
-check. Continue the remaining invite/record-routing work: spoken formats, scheduled
-republication, provenance/budgets/backoff, authenticated peer exchange and signed
+check. Signed records now drive real LAN reconnects and queued encrypted delivery
+with backend provenance, one-use reservations and persistent jittered backoff;
+Network shows the live limits and sources. Continue the remaining work: spoken
+formats, scheduled republication, WAN provenance/destination budgets/backoff,
+authenticated peer exchange and signed
 seed bundles. Network lighthouse/drill and bundle flows still need real services
 and end-to-end proof before the whole CLI criterion can be ticked. Internet
 multipath is not implemented. Preserve UI-invocation CSRF ownership, fresh client

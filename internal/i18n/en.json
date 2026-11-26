@@ -1370,5 +1370,13 @@
   "contacts.smsTitle": "Your SMS code",
   "contacts.copySMS": "Copy SMS code",
   "contacts.smsLength": "One SMS: {0}/160 characters. Copy the whole code unchanged.",
-  "contacts.smsReady": "Copy this code into one SMS. The other person accepts it in People and compares safety numbers."
+  "contacts.smsReady": "Copy this code into one SMS. The other person accepts it in People and compares safety numbers.",
+  "transport.errorDialNeedsIntroduction": "A connection needs a current signed introduction or an explicit source.",
+  "transport.errorRecordRouterPanicked": "The signed-record routing worker panicked: %v",
+  "paths.dialTitle": "Connection attempts",
+  "paths.dialLimits": "LAN limits: {0} attempts/second, {1} connections, {2} streams, {3} requests, {4} remembered peers and {5} addresses per peer. WAN dialing is unavailable.",
+  "paths.dialRetries": "Saved addresses retry after {0}, {1}, {2}, then {3} seconds, with up to {4} percent variation. The schedule survives restarts.",
+  "paths.dialCounts": "This transport run: {0} attempts from signed records, {1} from LAN discovery, {2} from explicit introductions; {3} refused without a source.",
+  "paths.dialUnavailable": "Current connection attempt counters are unavailable.",
+  "transport.errorDialPolicyDenied": "The current delivery setting does not allow this connection."
 }

@@ -264,3 +264,14 @@ unverified/verified transitions, wrong comparisons, guest refusal, local names,
 policy-disabled storage, drafts/focus, both languages/themes, 320px and axe. It
 opens no external service and changes no installed OS setting. QR reader/camera
 behavior on physical phones remains a separate field proof.
+
+Signed address-book routes now use the same owned TCP/QUIC admission boundary.
+Preserve exact peer/address source leases, SDK signature/expiry checks, one-use
+persisted reservations, per-address consumption, shared backend cleanup and the
+original eight actual LAN attempts/second limit. Message streams cannot redial
+from an untagged peerstore cache. The 10000-tick test retains provenance and
+persisted backoff checks, including database reopen; the real-host proof disables
+discovery and wakes encrypted queued delivery by accepting a contact. Direct
+transport fixtures state their explicit introduction without relaxing their
+resource, cancellation, reach or timing assertions. See
+[ADR-050](docs/adr/050-record-routing-and-dial-provenance.md).
