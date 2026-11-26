@@ -35,6 +35,7 @@ type Sources interface {
 	AuthorizeInternetDNSFor(context.Context, context.Context, *addressbook.InternetReservation, string, string, netip.AddrPort, time.Time) (context.Context, context.CancelFunc, error)
 	GrantInternetDestination(context.Context, *addressbook.InternetReservation, netip.Addr, time.Time) (*addressbook.InternetPermit, error)
 	ConsumeInternetPermitFor(context.Context, context.Context, *addressbook.InternetPermit, string, netip.Addr, time.Time) (context.Context, context.CancelFunc, error)
+	InternetDialSucceeded(context.Context, *addressbook.InternetReservation, time.Time) error
 }
 
 // Transport retains the same shared counters across clients/service restarts.
@@ -70,6 +71,8 @@ type Client struct {
 	backend     *http.Transport
 	tlsConfig   *tls.Config
 	used        atomic.Bool
+	upgraded    atomic.Bool
+	succeeded   atomic.Bool
 	reservation *addressbook.InternetReservation
 	mu          sync.Mutex
 	conns       map[*guardedConn]struct{}
@@ -112,6 +115,33 @@ func (t *Transport) Client(ctx context.Context, route addressbook.InternetSeedRo
 
 // HTTP exposes the route-bound standard HTTP client for the existing WSS SDK.
 func (c *Client) HTTP() *http.Client { return c.http }
+
+// Context is the long source lease, including expiry/revocation/owner shutdown.
+func (c *Client) Context() context.Context { return c.ctx }
+
+// HandshakeSucceeded is called only AFTER the WSS library validates the complete
+// upgrade, not merely an HTTP 101. It resets the current retry's progression,
+// never its durable due time, and provides no evidence of message delivery.
+func (c *Client) HandshakeSucceeded(ctx context.Context) error {
+	if !c.upgraded.Load() || !c.beginOperation() {
+		return ErrAdmission
+	}
+	defer c.operations.Done()
+	if err := c.check(ctx); err != nil {
+		return err
+	}
+	if c.succeeded.Load() {
+		return nil
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(c.ctx, cancel)
+	defer func() { stop(); cancel() }()
+	if err := c.owner.sources.InternetDialSucceeded(ctx, c.reservation, time.Now()); err != nil {
+		return err
+	}
+	c.succeeded.Store(true)
+	return nil
+}
 
 // Never expose a network-capable native root pool. Windows uses its mandatory
 // cache-only verification callback instead; macOS remains fail-closed. Linux's
@@ -185,6 +215,7 @@ func (c *Client) RoundTrip(req *http.Request) (*http.Response, error) {
 		_ = c.shutdown()
 		return nil, ErrAdmission
 	}
+	c.upgraded.Store(true)
 	return response, nil
 }
 

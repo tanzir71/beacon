@@ -1,5 +1,10 @@
 package policy
 
+import (
+	"math/rand/v2"
+	"time"
+)
+
 const trafficWindowSeconds = 61
 
 // InternetLimits defines admission limits; it does not install a WAN transport.
@@ -29,6 +34,14 @@ type InternetLimits struct {
 	DNSConfigAttempts      int   `json:"dns_config_attempts"`
 	TLSCertificates        int   `json:"tls_certificates"`
 	TLSCertificateBytes    int   `json:"tls_certificate_bytes"`
+	WSMessageBytes         int64 `json:"ws_message_bytes"`
+	WSIncoming             int   `json:"ws_incoming"`
+	WSPending              int   `json:"ws_pending"`
+	WSUserPublications     int   `json:"ws_user_publications"`
+	WSChallengeBytes       int   `json:"ws_challenge_bytes"`
+	OperationMillis        int64 `json:"operation_millis"`
+	KeepaliveMinMillis     int64 `json:"keepalive_min_millis"`
+	KeepaliveMaxMillis     int64 `json:"keepalive_max_millis"`
 }
 
 // Internet returns a copy of the fixed admission policy, not caller-editable state.
@@ -43,7 +56,15 @@ func Internet() InternetLimits {
 		DNSSocketMillis: 1000,
 		DNSAdapters:     128, DNSConfigAttempts: 3,
 		TLSCertificates: 16, TLSCertificateBytes: 65536,
+		WSMessageBytes: 65536, WSIncoming: 8, WSPending: 2, WSUserPublications: 1, WSChallengeBytes: 1024,
+		OperationMillis: 2000, KeepaliveMinMillis: 25000, KeepaliveMaxMillis: 30000,
 		SocketBytesMinute: 59000, SocketChunkBytes: 2048,
 		TrafficWindowSeconds: trafficWindowSeconds, ResponseHeaderBytes: 16384,
 	}
+}
+
+// InternetKeepaliveDelay supplies non-secret scheduling jitter within policy.
+func InternetKeepaliveDelay() time.Duration {
+	limits := Internet()
+	return time.Duration(limits.KeepaliveMinMillis+rand.Int64N(limits.KeepaliveMaxMillis-limits.KeepaliveMinMillis+1)) * time.Millisecond // #nosec G404 -- public, non-secret keepalive scheduling jitter; not keys, tokens or protocol nonces.
 }

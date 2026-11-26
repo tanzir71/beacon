@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 61
+**Iterations completed:** 62
 
 ## Milestone Progress
 
@@ -3252,6 +3252,71 @@
   replay, retention/default approval and full B2/I6/I7 remain open. Local main
   only; no PR, Actions, push, product tag, release, publication or remote change.
 
+### 62: Events-Owned Bounded WSS Protocol Client
+
+- Fresh complete isolated baseline passed at 528afa5 before edits. New client/
+  keepalive regressions failed on missing APIs. NewInternetClient performs no I/O;
+  one Run owns one exact signed WSS source and joins its reader/publications.
+  The application runtime still installs no Internet backend or capability.
+- Reuse the pinned SDK's envelope/event codecs, canonical IDs, signatures,
+  NIP-42 helper and installation signer; encryption and maintained SDK sources
+  are unchanged. Events owns bounded protocol loops rather than the SDK Relay's
+  default 33 MB reads, 64-entry queues, per-event workers and 19-second ping.
+  Existing real SDK Relay/S2 tests remain unchanged and enabled.
+- The concrete policy-enforcing transport supplies the long source context and
+  actual HTTP client. Preserve signed URL/path slashes and never learn endpoints.
+  Only a fully validated WebSocket upgrade calls the current-attempt success
+  hook; no early/partial HTTP upgrade can reset retry. Due time stays durable.
+- One reader, eight queued packets, 64 KiB UTF-8 JSON text frames, existing 32 KiB
+  payload bound, one user publication and two pending replies bound work. Check
+  subscription, kind 1059, exact recipient, canonical ID and SDK signature before
+  queueing. Malformed/binary/oversized input, queue overflow and repeated/oversized
+  auth fail closed. One SDK-signed exact-URL NIP-42 challenge is allowed; missing
+  auth after an initial auth-required close times out. Operations have owned
+  two-second contexts. Stop/revocation closes real sockets and joins publishers.
+- Each keepalive gets fresh 25-30 second non-secret jitter and the supplied
+  idle/battery predicate may suppress it. Timers retire with Run; no actual OS
+  idle/battery monitor or runtime scheduling is claimed. A live timer test observed
+  one ping in the allowed window and none for idle/battery without shortening it.
+- A matching positive publication OK returns Accepted only, never Acknowledged.
+  Wrong IDs, negative replies, cancellation and disconnect cannot claim device
+  delivery or retire returns. The 200-result initial query and EOSE do not prove
+  complete history, retention, reconciliation or a qualified mailbox.
+- Two real encrypted Events stores use their real retry/receive workers through
+  guarded TLS/WSS: ciphertext message delivery and a recipient-signed receipt
+  confirm Internet arrival. Duplicate live packets produce one chat row. The
+  receiver's canonical return remains pending after public OK, preserving the
+  unfinished completion/replay contract. The bounded in-memory protocol fixture
+  is not public-relay retention evidence. No public service was contacted.
+- Other composition tests cover real committed receive/outbox, exact auth URL/
+  identity, wrong/negative OK, blocked policy, source disable, single-flight/overlap
+  admission, pending-publication cleanup, input bounds and missing/repeated auth.
+  Fixture trust/private-address exports exist only in the test package variant,
+  with no product configuration escape. Native races passed Events 44.575s,
+  guarded transport 44.685s, policy 1.056s, book 14.374s and command 21.010s.
+  Native scoped lint reports zero issues; G404 is locally justified for public
+  scheduling jitter only. No frontend, catalog, status or default list changed.
+- Promoted the already-pinned coder/websocket v1.8.13 to direct use (Go 1.19,
+  ISC); module/version graph comparison is identical and go.sum/maintained SDK
+  sources are unchanged. There are 19 direct graph entries including main. Root
+  Go floor remains 1.26.0. ADR-061 records the protocol/ownership decision.
+- Final complete isolated Linux gate passed at source tree
+  2a018ae82ae2b6da2b1419c9b21895684dab7cfd: format, zero lint issues, default race
+  packages (command 23.450s, Events 73.685s, i18n 4.317s, Links 99.759s, book
+  19.393s, transport 47.161s, policy 1.053s, server 23.222s, dashboard 3.830s;
+  unchanged app cached), version injection, Windows/Linux/macOS zero-CGO builds,
+  tray and shipped scan. Only STATE/ADR-061 evidence changed after that snapshot.
+- All native/gate/cleanup handles reached terminal results. Both exact owned
+  baseline/final fixtures were inspected stopped at exit 0/no OOM and removed
+  with their internal network. Cache/log/source/module-graph artifacts remain
+  under beacon-wss62-*. No unchanged suite retry, scheduling/resource/deadline
+  change or weakened product assertion obtained green.
+- Four-source runtime scheduling, policy/OS battery ownership, full historical
+  replay/pagination, qualified return completion, S7 retention/default approval,
+  macOS native proof and full B2/I6/I7 remain open. Native whole-suite timing
+  acceptance remains open. Local main only; no PR, Actions, push, product tag,
+  release, publication or remote configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3364,6 +3429,10 @@
   and signature checks; DNS configuration is read locally and all queries remain
   guarded sockets. Trust stores are unchanged and macOS remains closed (ADR-060).
 
+- Events owns bounded WSS loops around existing SDK protocol/crypto and the
+  concrete source/policy dialer. Public OK is acceptance only; no runtime
+  capability, retention or receipt-return completion is inferred (ADR-061).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -3372,40 +3441,40 @@
 
 ## Dependencies
 
-- 18 direct modules in the integrated graph; versions, floors and licenses are
+- 19 direct module-graph entries including main; versions, floors and licenses are
   recorded in ADR-019 to ADR-021 and ADR-028. ADR-028 originally promoted the
   existing x/net module for development DOM checks; ADR-059 now uses its pinned
   DNS message codec at the owned transport boundary, without a module/version
   change. The root Go floor remains 1.26.0; local checks
   use Go 1.27.4. ADR-021 and ADR-023 document two maintained upstream source
   replacements, including source hashes and unchanged cryptography.
+  ADR-061 promotes the already-pinned coder/websocket v1.8.13 (Go 1.19, ISC)
+  to direct use, without adding or changing a module/version node.
 
 ## Next Target
 
 Continue U1/B1 application acceptance with the remaining CLI/service integration.
-The guarded DNS/TLS consumer now exercises exact sources, durable retry and
-WAN admissions, classified/pinned IPs, real shared connection/payload capacity,
-revocation and joined cleanup. Windows now supplies mandatory cache-only native
-TLS verification and bounded configured-DNS enumeration without trust writes or
-unguarded queries. It is not installed as an application Internet backend.
+The Events-owned WSS client now uses existing SDK protocol/crypto through the
+concrete guarded transport, with bounded readers/queues/publications, exact signed
+URLs, current-attempt handshake success and source-owned cancellation/join.
+Two real encrypted Events stores exchange ciphertext and authenticated recipient
+receipts over it with deduplication; ordinary public OK still cannot retire the
+receiver's return. It is not installed as an application Internet backend.
+Next: build bounded four-source scheduling owned by Events, using the SAME runtime
+connection/payload budgets as LAN and policy invocations cancelled on mode changes
+and stop. Add actual OS idle/battery ownership for the keepalive predicate. The
+current initial 200-event query is not complete history: implement bounded NIP-59
+historical reconciliation/pagination and qualified receipt-return completion/
+replay, including deduplicating relays that do not rebroadcast repeated packets.
+Do not claim S7 retention/default approval or enable supported/running until the
+complete production contract has real blocked/open proof. Windows supplies offline
+native verification/configured DNS; Linux retains bounded numeric local resolver
+configuration and the existing DNS codec without hidden address-sort probes.
 macOS offline native verification/configuration and native-host proof remain
-required; retain that platform's fail-closed default while continuing the actual
-Nostr owner independently on supported transport platforms.
-Linux uses bounded numeric local resolver configuration and the existing x/net
-DNS codec; preserve the absence of net.Resolver's hidden UDP address-sort probes.
-Then wire the actual Events-owned Nostr client through this transport using the
-SAME runtime connection/payload counters and a policy invocation cancelled on
-mode changes/stop. Expose the exact current retry's success only after the SDK
-has validated the WSS handshake; forwarding acceptance still cannot retire a
-recipient receipt. Preserve full signed URL/path semantics despite SDK URL
-normalization. Bound/join SDK frames, readers, keepalive jitter/battery behavior
-and lifecycle. Keep empty defaults, zero discovery/crawling and unsupported/
-running false until the complete client/receipt contract has real blocked/open
-proof. Signed WSS introductions already round-trip through complete SDK proofs,
-private encrypted approval and API/CLI/lazy review. S7/default-list retention and
-human approval, qualified completion/replay, actual usage presentation and full
-I6/I7/B2 acceptance remain required. A supplied payload ceiling alone is not an
-idle wire-traffic measurement or retention proof.
+required; retain its fail-closed default while continuing the other owners.
+Preserve zero discovery/crawling, empty defaults, exact source revocation and
+original payload/store/socket/traffic ceilings. Actual usage/reach presentation,
+S7 human approval, idle wire measurement and full I6/I7/B2 acceptance remain open.
 The B2 recipient receipt boundary now authenticates forwarded arrivals and
 preserves confirmation across late callbacks, replay and restart. Keep controls
 out of chat, bounded references private and receipt return/retry owned by the

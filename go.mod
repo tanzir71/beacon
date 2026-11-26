@@ -17,6 +17,7 @@ require (
 	fiatjaf.com/lib v0.3.7
 	fiatjaf.com/nostr v0.0.0-20261109232600-26892fc52a80
 	github.com/btcsuite/btcd/btcec/v2 v2.3.4
+	github.com/coder/websocket v1.8.13
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1
 	github.com/getlantern/systray v1.2.2
 	github.com/libp2p/go-libp2p v0.52.0
@@ -42,7 +43,6 @@ require (
 	github.com/btcsuite/btcd/btcutil v1.1.5 // indirect
 	github.com/btcsuite/btcd/chaincfg/chainhash v1.1.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/coder/websocket v1.8.13 // indirect
 	github.com/davidlazar/go-crypto v0.0.0-20200604182044-b73af7476f6c // indirect
 	github.com/decred/dcrd/crypto/blake256 v1.1.0 // indirect
 	github.com/dunglas/httpsfv v1.1.2 // indirect

@@ -105,6 +105,9 @@ func TestGuardedTLSOwnsSourceAndSharesActualConnectionCapacity(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = client.Close() }()
+	if err := client.HandshakeSucceeded(t.Context()); err == nil {
+		t.Fatal("retry reset before a WebSocket upgrade")
+	}
 	handshake, cancelHandshake := context.WithTimeout(t.Context(), 2*time.Second)
 	conn, err := dialSocket(handshake, route.URL, client.HTTP())
 	cancelHandshake()
