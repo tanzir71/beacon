@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 60
+**Iterations completed:** 61
 
 ## Milestone Progress
 
@@ -3193,6 +3193,65 @@
   open. Native whole-suite timing acceptance remains open. Local main only;
   no PR, Actions, push, product tag, release, publication or remote config change.
 
+### 61: Offline Windows Certificate Verification and Configured DNS
+
+- Fresh complete isolated baseline passed at 8cd117a before edits. Added failing
+  native verifier/TLS factory/adapter-consumer tests first. The guarded transport
+  can now use Windows primitives; no Events/Nostr backend or Internet capability
+  is enabled, and the default macOS path remains fail-closed.
+- Windows replaces the network-capable default certificate verifier with a
+  mandatory cache-only native callback. Require exact Go SAN/IP hostname checks,
+  server-auth EKU, zero native chain trust errors and zero SSL policy errors;
+  no ignore flag is set. Disable chain URL retrieval, AIA and automatic root
+  updates, with cache-only revocation retrieval. Offline missing information is
+  refused; no fresh online revocation proof or download exception is claimed.
+- Import presented certificates only into temporary memory stores. Bound peer
+  and selected chains to 16 certificates/64 KiB; copy bounded native DER and
+  recheck chain signatures with Go x509, retaining curve/algorithm checks.
+  Native stores/contexts/chains retire on every return path. No OS trust or
+  registry write, root installation or cryptographic construction is introduced.
+- ADR-060 explains the local G402 exception: InsecureSkipVerify disables only
+  Go's network-capable default verifier while the non-optional callback performs
+  full verification. No product option can remove it or ignore its result.
+  Audited G103/G115 annotations cover fixed OS ABI pointers and bounded copies;
+  no global lint suppression, TLS version downgrade or fingerprint change.
+- Windows GetAdaptersAddresses reads local configured numeric DNS servers from
+  up/gateway adapters, preserving OS order and IPv6 link-local scope. Bound its
+  buffer to 64 KiB, calls to three and adapter/DNS lists to 128 nodes, selecting
+  at most three deduplicated servers. Ignore deprecated site-local placeholders,
+  invalid/multicast/unspecified addresses; empty/no-data configuration has no
+  implicit fallback. No OS DNS query or hidden address-sort socket is used.
+- All actual DNS and endpoint sockets retain the same signed-source, durable
+  retry/destination, exact IP, live-policy and shared connection/payload guards.
+  Signed numeric endpoint IPs need no DNS configuration. Linux's file-backed
+  resolver and offline verifier are preserved; constructors still perform no I/O.
+- Native Windows tests use unique roots/exclusive in-memory engines. Valid
+  chains pass; wrong names, expired/future time, wrong usage, unknown roots,
+  missing issuers, modified signatures and unknown critical extensions fail.
+  Real local AIA/OCSP/CRL URLs received zero requests. Native-verified WSS echoes
+  through an actual charged socket, while the production callback rejects an
+  untrusted wire chain before HTTP and releases capacity. Native enumeration
+  returned two configured servers without lookup; synthetic adapter tests cover
+  absence/down/no-gateway/duplicates/mapped/invalid/placeholder/scoped/bounded data.
+- Native races passed Internet transport 6.313s (Windows-specific checks 1.744s),
+  policy, book 12.244s and command 27.835s; native scoped lint reports zero issues.
+  No frontend, catalog, status, module version, default endpoint or SDK changed.
+  Browser behavior and all original product assertions/deadlines remain intact.
+- Final complete isolated Linux gate passed at source tree
+  efd725562e3927f9dbd83aa476828d3f33959623: format, zero lint issues, default race
+  packages (command 19.528s, app 4.906s, i18n 3.291s, Links 94.501s, book 14.637s,
+  transport 5.226s, policy 1.047s, server 23.200s, dashboard 4.418s; unchanged
+  Events cached), version injection, Windows/Linux/macOS zero-CGO builds, tray
+  and shipped scan. Only STATE/ADR-060 evidence changed after that snapshot.
+- All handles reached terminal results. Both exact owned baseline/final fixtures
+  were inspected stopped at exit 0/no OOM and removed with their internal network;
+  cache/log/archive artifacts remain under beacon-win61-*. No unchanged suite
+  retry, scheduling/limit/deadline change or weakened assertion obtained green.
+- Native whole-suite timing acceptance remains open. macOS native proof, actual
+  Nostr wiring/success hook, bounded SDK lifecycle, qualified receipt completion/
+  replay, retention/default approval and full B2/I6/I7 remain open. Local main
+  only; no PR, Actions, push, product tag, release, publication or remote change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3301,6 +3360,10 @@
   actual I/O, with independent operation/connection lifetimes. Native paths that
   cannot guarantee offline verification/configuration fail closed (ADR-059).
 
+- Windows TLS uses mandatory cache-only native chain/SSL policy plus Go hostname
+  and signature checks; DNS configuration is read locally and all queries remain
+  guarded sockets. Trust stores are unchanged and macOS remains closed (ADR-060).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -3322,9 +3385,12 @@
 Continue U1/B1 application acceptance with the remaining CLI/service integration.
 The guarded DNS/TLS consumer now exercises exact sources, durable retry and
 WAN admissions, classified/pinned IPs, real shared connection/payload capacity,
-revocation and joined cleanup. It is not installed as an application Internet
-backend. Next: implement/prove offline native certificate verification and owned
-configured-DNS access on Windows/macOS; do not bypass their fail-closed default.
+revocation and joined cleanup. Windows now supplies mandatory cache-only native
+TLS verification and bounded configured-DNS enumeration without trust writes or
+unguarded queries. It is not installed as an application Internet backend.
+macOS offline native verification/configuration and native-host proof remain
+required; retain that platform's fail-closed default while continuing the actual
+Nostr owner independently on supported transport platforms.
 Linux uses bounded numeric local resolver configuration and the existing x/net
 DNS codec; preserve the absence of net.Resolver's hidden UDP address-sort probes.
 Then wire the actual Events-owned Nostr client through this transport using the

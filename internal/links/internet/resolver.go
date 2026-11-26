@@ -7,8 +7,6 @@ import (
 	"errors"
 	"io"
 	"net/netip"
-	"os"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -21,22 +19,6 @@ import (
 // Do not use net.Resolver's IP lookup here: RFC 6724 sorting internally opens
 // unaccounted UDP route-probe sockets to answer IPs. Use the existing standard
 // DNS message library with every socket passing through the owned guard instead.
-func configuredResolvers() ([]netip.AddrPort, error) {
-	if runtime.GOOS != "linux" {
-		return nil, ErrAdmission
-	}
-	file, err := os.Open("/etc/resolv.conf")
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = file.Close() }()
-	wire, err := io.ReadAll(io.LimitReader(file, policy.Internet().DNSConfigBytes+1))
-	if err != nil {
-		return nil, err
-	}
-	return parseResolvers(wire)
-}
-
 func parseResolvers(wire []byte) ([]netip.AddrPort, error) {
 	limits := policy.Internet()
 	if int64(len(wire)) > limits.DNSConfigBytes {

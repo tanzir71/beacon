@@ -68,7 +68,7 @@ type Client struct {
 	cancel      context.CancelFunc
 	http        *http.Client
 	backend     *http.Transport
-	roots       *x509.CertPool
+	tlsConfig   *tls.Config
 	used        atomic.Bool
 	reservation *addressbook.InternetReservation
 	mu          sync.Mutex
@@ -92,15 +92,12 @@ func (t *Transport) Client(ctx context.Context, route addressbook.InternetSeedRo
 	if err != nil {
 		return nil, err
 	}
-	roots := t.roots
-	if roots == nil {
-		roots, err = offlineSystemRoots()
-		if err != nil {
-			cancel()
-			return nil, err
-		}
+	config, err := verifiedTLSConfig(endpoint.Hostname(), t.roots)
+	if err != nil {
+		cancel()
+		return nil, err
 	}
-	c := &Client{owner: t, route: route, endpoint: endpoint, ctx: lease, cancel: cancel, roots: roots, conns: make(map[*guardedConn]struct{})}
+	c := &Client{owner: t, route: route, endpoint: endpoint, ctx: lease, cancel: cancel, tlsConfig: config, conns: make(map[*guardedConn]struct{})}
 	limits := policy.Internet()
 	c.backend = &http.Transport{
 		Proxy: nil, DialContext: func(context.Context, string, string) (net.Conn, error) { return nil, ErrAdmission },
@@ -116,10 +113,9 @@ func (t *Transport) Client(ctx context.Context, route addressbook.InternetSeedRo
 // HTTP exposes the route-bound standard HTTP client for the existing WSS SDK.
 func (c *Client) HTTP() *http.Client { return c.http }
 
-// Native Windows/macOS verifiers may retrieve issuer certificates outside the
-// policy dialer. Fail closed until their cache-only verifier is implemented;
-// never disable TLS verification or silently use the native network-capable path.
-// Linux's file-backed pool uses Go's offline certificate chain verifier.
+// Never expose a network-capable native root pool. Windows uses its mandatory
+// cache-only verification callback instead; macOS remains fail-closed. Linux's
+// file-backed pool uses Go's offline certificate chain verifier.
 func offlineSystemRoots() (*x509.CertPool, error) {
 	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
 		return nil, ErrAdmission
@@ -303,7 +299,7 @@ func (c *Client) dialTLS(ctx context.Context, network, target string) (net.Conn,
 	if err != nil {
 		return nil, err
 	}
-	secured := tls.Client(conn, &tls.Config{MinVersion: tls.VersionTLS13, ServerName: c.endpoint.Hostname(), RootCAs: c.roots, NextProtos: []string{"http/1.1"}})
+	secured := tls.Client(conn, c.tlsConfig)
 	if err := secured.HandshakeContext(ctx); err != nil {
 		_ = secured.Close()
 		return nil, err

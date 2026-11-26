@@ -25,6 +25,10 @@ type InternetLimits struct {
 	DNSMessageBytes        int   `json:"dns_message_bytes"`
 	DNSUDPPayloadBytes     int   `json:"dns_udp_payload_bytes"`
 	DNSSocketMillis        int64 `json:"dns_socket_millis"`
+	DNSAdapters            int   `json:"dns_adapters"`
+	DNSConfigAttempts      int   `json:"dns_config_attempts"`
+	TLSCertificates        int   `json:"tls_certificates"`
+	TLSCertificateBytes    int   `json:"tls_certificate_bytes"`
 }
 
 // Internet returns a copy of the fixed admission policy, not caller-editable state.
@@ -36,7 +40,9 @@ func Internet() InternetLimits {
 		AttemptMillis: 10000, ClockSlackMillis: 1000, RetryTargets: 256,
 		DNSSockets: 8, DNSAnswers: 8, DNSServers: 3,
 		DNSConfigBytes: 65536, DNSMessageBytes: 8192, DNSUDPPayloadBytes: 512,
-		DNSSocketMillis:   1000,
+		DNSSocketMillis: 1000,
+		DNSAdapters:     128, DNSConfigAttempts: 3,
+		TLSCertificates: 16, TLSCertificateBytes: 65536,
 		SocketBytesMinute: 59000, SocketChunkBytes: 2048,
 		TrafficWindowSeconds: trafficWindowSeconds, ResponseHeaderBytes: 16384,
 	}
