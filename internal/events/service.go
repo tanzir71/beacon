@@ -315,6 +315,11 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	}
 	verifier := newStartupVerifier(ctx)
 	defer verifier.close()
+	wraps, err := newStartupWrapIndex(ctx, tx)
+	if err != nil {
+		return err
+	}
+	defer wraps.close()
 	// This bounded set contains only message rows authenticated in this exact
 	// startup transaction. Catalog associations need no repeated SQL probes.
 	messageIDs := make(map[string]struct{})
@@ -357,7 +362,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		}
 		// Backfill the envelope index for stores created before the relay was
 		// enabled. Canonical UI messages remain separate from outer event IDs.
-		if _, err := s.insertWrapWith(ctx, tx, m.ID, m.To, wrapped, verifier.verify); err != nil {
+		if err := wraps.insert(ctx, s, m.ID, m.To, wrapped, verifier.verify); err != nil {
 			_ = rows.Close()
 			return err
 		}
@@ -660,10 +665,13 @@ func (s *Service) insertWrap(ctx context.Context, tx *sql.Tx, rumor, recipient s
 }
 
 func (s *Service) insertWrapWith(ctx context.Context, tx *sql.Tx, rumor, recipient string, payload []byte, signature func(nostr.Event) bool) (bool, error) {
-	var event nostr.Event
 	pub, err := nostr.PubKeyFromHex(recipient)
-	if err != nil || len(payload) > MaxPayloadBytes || json.Unmarshal(payload, &event) != nil || !s.validOuterWith(event, false, signature) || !hasRecipient(event.Tags, pub) {
+	if err != nil {
 		return false, ErrStore
+	}
+	event, err := s.storedWrap(pub, payload, signature)
+	if err != nil {
+		return false, err
 	}
 	var existing string
 	err = tx.QueryRowContext(ctx, "SELECT rumor FROM giftwraps WHERE id=?", event.ID.Hex()).Scan(&existing)
@@ -685,6 +693,14 @@ func (s *Service) insertWrapWith(ctx context.Context, tx *sql.Tx, rumor, recipie
 	}
 	_, err = tx.ExecContext(ctx, "INSERT INTO giftwraps(id,rumor,recipient,created,author,payload) VALUES(?,?,?,?,?,?)", event.ID.Hex(), rumor, recipient, int64(event.CreatedAt), event.PubKey.Hex(), payload)
 	return err == nil, err
+}
+
+func (s *Service) storedWrap(recipient nostr.PubKey, payload []byte, signature func(nostr.Event) bool) (nostr.Event, error) {
+	var event nostr.Event
+	if len(payload) > MaxPayloadBytes || json.Unmarshal(payload, &event) != nil || !s.validOuterWith(event, false, signature) || !hasRecipient(event.Tags, recipient) {
+		return nostr.Event{}, ErrStore
+	}
+	return event, nil
 }
 
 // Messages returns the newest QueryLimit messages in chronological order.

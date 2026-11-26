@@ -1,9 +1,9 @@
 # Build State
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
-**Last updated:** 2026-11-26
+**Last updated:** 2026-11-27
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 73
+**Iterations completed:** 74
 
 ## Milestone Progress
 
@@ -3931,6 +3931,55 @@
   No crypto, SDK, dependency, schema, service, deadline, limit, PR, Actions,
   push, tag, release, publication or remote configuration change.
 
+### 74: Genuine Maximum-Store Startup and Bounded Envelope Index
+
+- Fresh complete isolated Linux baseline passed at 88b8e4e. The new fixture
+  creates 10,000 distinct genuine SDK rumors/seals/ephemeral envelopes, real
+  encrypted canonical records, 256 sources and 10,000 matching journal entries.
+  Four setup workers/four result slots bound preparation. These are short-body
+  bulk storage fixtures, not 10,000 network deliveries or every body/count mix.
+- Startup now loads the transaction's bounded envelope ID/rumor map once, reuses
+  parsed recipient keys by exact string and prepares backfill insertion once.
+  It retains same-envelope rumor binding, all shared count limits and every
+  message/control signature check through the four-worker/four-queue verifier before
+  commit/readiness. Ordinary receive admission remains synchronous.
+- The initial five-second full-store experiment failed natively before and
+  after optimization and in isolated Linux. Applying the small-store helper
+  to this new 10,000-signature case was an incorrect test-design assumption;
+  the handover sets no such full-store startup bound. Its failed logs/profile
+  remain. All existing five-second tests retain their assertions. The new
+  full-capacity functional test has a one-minute test-owner bound per attempt
+  and five-second stop/join bound, without configuring product/protocol limits.
+  ADR-073 records the correction; five-second full-capacity startup is unproven.
+- Indexed restart and complete index backfill preserve exact 10,000/10,000/
+  10,000/256 counts. A genuine duplicate is accepted and another genuine message
+  refused. The fixture enforces the original page ceiling, fits 128 MiB and
+  exposes no known message/source plaintext. Corrupting the last inserted
+  message's signature prevents readiness and rolls back all tentative backfill.
+  Separate regressions reject bad signatures despite matching existing indexes,
+  wrong rumor bindings and mismatched recipients.
+- Native race functional proof passed in 243.553s, measuring 39.3026757s indexed
+  and 50.6329245s backfill readiness. The final native uninstrumented zero-CGO
+  proof passed in 64.180s, measuring 18.2205203s/18.6747731s. These are observed
+  short-body results, not a universal latency guarantee. Native scoped binding/
+  inventory/verifier regressions passed in 8.088s; final Events lint is clean.
+- Final whole isolated gate passed at source tree
+  a4d30345f5339412f81b87db7d0dcdc4d29f97fb: format, lint, default race suite
+  (command 31.991s, Events 470.921s, i18n 5.447s, Links 104.666s, transport
+  552.433s, server 39.026s, dashboard 4.517s), version injection, all three
+  zero-CGO targets, tray and shipped scan. Whole gates stayed sequential, with
+  default package concurrency, four CPUs/six GiB and the original package timeout.
+- Baseline/final containers exited 0; the diagnostic five-second scope exited 1.
+  All were inspected without OOM and removed with their empty internal network.
+  Every owned handle terminated. Artifacts use beacon-capacity74-*. Final Git
+  metadata was transferred as a TAR; tracked modes/source contents and all gate
+  steps remained. Only STATE/ADR evidence changed after the validated archive.
+- Full-capacity startup latency, hostile/maximum-load fairness, pre-upgrade
+  pressure, native host/wire, S7 approval/retention and full B2/I6/I7 remain open.
+  The native whole-suite blocker and milestone flags remain. No SDK, crypto,
+  dependency, schema, service, default, original resource/protocol limit, PR,
+  Actions, push, tag, release, publication or remote configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -4094,6 +4143,11 @@
   associations against authenticated message IDs from its own transaction;
   every signature still finishes before commit/readiness (ADR-072).
 
+- Startup envelope associations and parsed recipient keys are bounded by the
+  transaction's existing store ceiling. Genuine full-store functional tests
+  retain complete verification; their new owner budget is distinct from
+  existing five-second readiness assertions and product deadlines (ADR-073).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -4140,10 +4194,15 @@ proof. Controlled four-source/four-peer traffic now completes eight original/
 receipt/terminal exchanges within shared windows while keeping every source
 connected and retiring all return work. Maximum journal startup now authenticates
 10,000 encrypted entries and 256 sources within the existing readiness bound,
-using one genuine message anchor. Next qualify genuine maximum-message/envelope
-startup, broader hostile/maximum-load fairness, remaining pre-upgrade pressure
-and native wire measurement. Verified byte waits and catalog pages retain two-second
-started-body/operation bounds.
+using one genuine message anchor. A distinct genuine 10,000-message/envelope/
+journal and 256-source fixture now proves full-store functional restart/backfill,
+capacity/privacy and final-signature rollback. Native zero-CGO readiness was
+observed near 18 seconds; startup latency still needs optimization/qualification.
+Continue the remaining real CLI/service integration, broader hostile/maximum-load
+fairness, pre-upgrade pressure and native wire measurement. Bundle currently has
+a signed storage library but no real CLI/API workflow; explicit network roles
+and drill controls also remain service gaps. Verified byte waits and catalog
+pages retain two-second started-body/operation bounds.
 Keep optional direct support/connection facts distinct from S7 retention/default
 approval and qualified mailbox contracts. Windows supplies offline
 native verification/configured DNS; Linux retains bounded numeric local resolver
