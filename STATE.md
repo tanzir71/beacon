@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 68
+**Iterations completed:** 69
 
 ## Milestone Progress
 
@@ -3688,6 +3688,67 @@
   flags remain. Sustained backlog/fairness and wire qualification, native whole-
   suite acceptance, S7 approval/retention and remaining full B2/I6/I7 stay open.
 
+### 69: Fund Request/Reply Work Before Network Deadlines
+
+- Fresh complete isolated baseline passed at 6e10b57. Traffic-credit tests first
+  failed on the absent API. Actual WSS regressions then reproduced a publication
+  closing a healthy stream while waiting for local byte allowance (2.56s), and
+  recovery exhausting its write deadline before sending a request (2.40s).
+- A validated source now funds one bounded exchange from the SAME shared byte
+  allowance before starting frames. User publication/authentication retain their
+  overall operation contexts; admission failure does not touch socket deadlines.
+  Recovery waits within its owned query lifetime without retaining an Events
+  store request slot, rows or transaction. Actual sends/responses/started bodies
+  retain their original two-second bounds. Pings use nonblocking admission and
+  skip unavailable funding while recovery wakes remain coalesced.
+- NIP-77 rounds fund bounded response envelopes; exact single-event requests fund
+  the existing maximum packet plus bounded EOSE/control overhead. The fixed
+  proportional framing/control padding is admission planning inside the original
+  allowance, not an extra token bucket, custom TLS record size or raised limit.
+  Every native encrypted read/write chunk still checks source/policy and spends
+  the same budget. DNS/TLS/upgrade admission and durable retry are unchanged.
+- TrafficCredit transfers already-reserved bytes into actual native chunks.
+  Partial-read unused bytes remain funded while their exchange is open. Closing
+  returns only unallocated bytes; pending I/O survives closure/time passage and
+  settles at actual completion. Concurrent close/completion, idempotence, shared
+  wakes, partial reuse, exact actual charging and no early pending expiry have
+  native race tests (policy 1.075s). Aggregate pending/completed snapshots expose
+  no addresses and are not wire-bandwidth measurements.
+- The same healthy stream now publishes after a local admission timeout and
+  refund; source revocation still joins a waiting publisher (native 4.105s).
+  Recovery waits beyond the old operation timeout before I/O, leaves local
+  message reads available, then consumes the authenticated retained message after
+  refund. These checks and the automatic runtime exchange passed in 7.508s.
+- A real two-store, separately approved guarded-WSS backlog test crosses an
+  actual traffic-window boundary with eight roughly 1000-byte messages. Original,
+  recipient receipt and terminal work completes in 61.980s (native 63.634s), with
+  exactly one device receipt per outgoing message, one chat copy per original,
+  all ordinary returns retired and zero pending funding/sockets after stop.
+  Sampled completed-plus-pending bytes stay within 59,000 and connections within
+  original caps. No private clock, allowance override or shortened window is used.
+- Only this new sustained fixture gets its explicit multi-window lifetime;
+  existing fixture timeouts/readiness/operation/jitter assertions remain. The
+  relay fixture now drops a failed live recipient independently of retaining/
+  acknowledging a healthy publisher's packet. Public OK remains acceptance only.
+  Scoped native lint reports zero issues. No failed gate was rerun unchanged.
+- Final complete isolated gate passed at source tree
+  fa4a2b857860e92b0d6eb4d36f2e4dadd9a1f462: format, zero lint issues, default race
+  packages (command 26.047s, Events 111.507s, i18n 3.646s, Links 104.719s, book
+  23.443s, transport 311.591s, policy 1.165s, server 20.880s, dashboard 2.327s;
+  unchanged packages cached), version injection, Windows/Linux/macOS zero-CGO
+  builds, tray and shipped scan. Only STATE/ADR evidence changed afterward.
+  Whole gates stayed sequential with default package concurrency and original
+  four-CPU/six-GiB fixtures, limits, assertions and deadlines.
+- Both exact owned baseline/final containers exited 0 without OOM, were inspected
+  and removed with their sole internal network. All native/gate/cleanup handles
+  reached terminal results; retained artifacts/caches use beacon-backlog69-*.
+- ADR-068 records the boundary and proof limits. Maximum 10,000-entry catalog
+  snapshots, competing-peer/four-source sustained fairness, pre-upgrade pressure,
+  native host/wire proof, S7 approval/retention, native whole-suite acceptance and
+  full B2/I6/I7 remain open. All milestone flags remain incomplete. No dependency,
+  SDK/crypto construction, endpoint default, service count, PR, Actions, push,
+  tag, release, publication or remote configuration change is included.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3829,6 +3890,11 @@
   keepalives. Unknown/stale state pauses maintenance; native query work cannot
   grant path/source authority, and stop joins its bounded probes (ADR-067).
 
+- Fund bounded request/reply exchanges before network deadlines start, using
+  transferred bytes from the existing shared allowance. Unused funding returns,
+  pending native I/O never expires early, and byte admission is separate from
+  path availability and authenticated delivery evidence (ADR-068).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -3867,8 +3933,10 @@ budgets and joining retiring clients on source/policy/store changes. The real ap
 now installs a bounded OS idle/battery monitor for the conservative keepalive
 predicate, with actual Windows and controlled lifecycle/WSS proof. Positive Linux
 desktop/macOS and hardware-transition acceptance remains separate; unavailable
-facts stay unknown. Next qualify sustained backlog, snapshot/request pacing and
-fairness. Verified byte
+facts stay unknown. Request/reply funding now preserves healthy streams while
+waiting for local byte allowance, with actual multi-window data/receipt/terminal
+progress. Next qualify maximum 10,000-entry encrypted catalog/snapshot loading,
+competing peers/four-source fairness and pre-upgrade pressure. Verified byte
 waits do not remove two-second started-body/operation bounds.
 Keep optional direct support/connection facts distinct from S7 retention/default
 approval and qualified mailbox contracts. Windows supplies offline

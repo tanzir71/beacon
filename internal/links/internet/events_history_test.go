@@ -37,6 +37,7 @@ type historyFixture struct {
 	closed       chan struct{}
 	forwardLive  bool
 	subscribers  map[*websocket.Conn]string
+	lifetime     time.Duration
 }
 
 // This bounded local fixture intentionally drops ALL live notifications and
@@ -53,7 +54,11 @@ func (h *historyFixture) serve(t *testing.T, w http.ResponseWriter, r *http.Requ
 	}
 	defer func() { _ = conn.CloseNow() }()
 	defer func() { h.mu.Lock(); delete(h.subscribers, conn); h.mu.Unlock() }()
-	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	lifetime := h.lifetime
+	if lifetime == 0 {
+		lifetime = 20 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), lifetime)
 	defer cancel()
 	var protocol *negentropy.Negentropy
 	var protocolID string
@@ -220,8 +225,15 @@ func (h *historyFixture) serve(t *testing.T, w http.ResponseWriter, r *http.Requ
 			for _, socket := range targets {
 				id := "beacon-private"
 				wire, err := (&nostr.EventEnvelope{SubscriptionID: &id, Event: message.Event}).MarshalJSON()
-				if err != nil || socket.Write(ctx, websocket.MessageText, wire) != nil {
+				if err != nil {
+					t.Error(err)
 					return
+				}
+				if socket.Write(ctx, websocket.MessageText, wire) != nil {
+					h.mu.Lock()
+					delete(h.subscribers, socket)
+					h.mu.Unlock()
+					_ = socket.CloseNow()
 				}
 			}
 			if err := write(&nostr.OKEnvelope{EventID: message.ID, OK: true}); err != nil {

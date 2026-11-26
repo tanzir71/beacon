@@ -44,7 +44,14 @@ func (c *guardedConn) transfer(data []byte, operation func([]byte) (int, error),
 		return 0, nil
 	}
 	data = data[:min(len(data), policy.Internet().SocketChunkBytes)]
-	refund, err := c.socketAllowance(len(data), deadline)
+	c.client.mu.Lock()
+	credit := c.client.credit
+	c.client.mu.Unlock()
+	refund, funded := credit.Take(len(data))
+	var err error
+	if !funded {
+		refund, err = c.socketAllowance(len(data), deadline)
+	}
 	if err != nil {
 		if !errors.Is(err, os.ErrDeadlineExceeded) {
 			_ = c.Close()

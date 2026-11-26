@@ -97,13 +97,41 @@ func (a *internetSession) nextHistoryID(prefix string) (string, error) {
 }
 
 func (a *internetSession) historyWrite(ctx context.Context, envelope nostr.Envelope) error {
+	return a.historyExchange(ctx, envelope, 0, nil)
+}
+
+// Funding waits use the owned query lifetime, with no database/operation lease.
+// The original send and response deadlines begin only once I/O can start.
+func (a *internetSession) historyExchange(ctx context.Context, envelope nostr.Envelope, replyBytes int, receive func(context.Context) error) error {
 	wire, err := envelope.MarshalJSON()
 	if err != nil {
 		return err
 	}
+	return a.transport.WithTrafficAllowance(ctx, len(wire)+replyBytes, true, func(ctx context.Context) error {
+		if err := a.historyWriteWire(ctx, wire); err != nil {
+			return err
+		}
+		if receive != nil {
+			return receive(ctx)
+		}
+		return nil
+	})
+}
+
+func (a *internetSession) historyWriteWire(ctx context.Context, wire []byte) error {
 	op, cancel := internetOperation(ctx)
 	defer cancel()
 	return a.conn.Write(op, websocket.MessageText, wire)
+}
+
+func (a *internetSession) historyRound(ctx context.Context, envelope nostr.Envelope, subscription string) (internetIncoming, error) {
+	var item internetIncoming
+	err := a.historyExchange(ctx, envelope, 2*internetReconcileBytes+1024, func(ctx context.Context) error {
+		var err error
+		item, err = a.historyNext(ctx, subscription)
+		return err
+	})
+	return item, err
 }
 
 func (a *internetSession) historyNext(ctx context.Context, subscription string) (internetIncoming, error) {
@@ -234,16 +262,13 @@ func (c *InternetClient) reconcile(ctx context.Context, wait bool) (runErr error
 	if !validReconcileMessage(wire) {
 		return ErrBusy
 	}
-	if err := a.historyWrite(ctx, &nip77.OpenEnvelope{SubscriptionID: id, Filter: filter, Message: wire}); err != nil {
+	item, err := a.historyRound(ctx, &nip77.OpenEnvelope{SubscriptionID: id, Filter: filter, Message: wire}, id)
+	if err != nil {
 		return err
 	}
 	missing := make(map[nostr.ID]struct{})
 	complete := false
 	for range internetReconcileRounds {
-		item, err := a.historyNext(ctx, id)
-		if err != nil {
-			return err
-		}
 		op, stop := internetOperation(ctx)
 		next, ids, err := reconcileInternetRound(op, protocol, item.negMessage)
 		stop()
@@ -272,7 +297,8 @@ func (c *InternetClient) reconcile(ctx context.Context, wait bool) (runErr error
 			complete = true
 			break
 		}
-		if err := a.historyWrite(ctx, &nip77.MessageEnvelope{SubscriptionID: id, Message: next}); err != nil {
+		item, err = a.historyRound(ctx, &nip77.MessageEnvelope{SubscriptionID: id, Message: next}, id)
+		if err != nil {
 			return err
 		}
 	}
@@ -305,38 +331,41 @@ func (c *InternetClient) fetchInternetHistory(ctx context.Context, a *internetSe
 	a.fetchID, a.fetchEvent = id, eventID
 	a.mu.Unlock()
 	filter.IDs, filter.Limit = []nostr.ID{eventID}, 1
-	if err := a.historyWrite(ctx, &nostr.ReqEnvelope{SubscriptionID: id, Filters: []nostr.Filter{filter}}); err != nil {
-		return err
-	}
-	received := false
-	var postponed error
-	for {
-		item, err := a.historyNext(ctx, id)
-		if err != nil {
-			return err
-		}
-		if item.eose {
-			if !received {
-				return ErrNoPath
-			}
-			closeRequest := nostr.CloseEnvelope(id)
-			if err := a.historyWrite(ctx, &closeRequest); err != nil {
+	return a.historyExchange(ctx, &nostr.ReqEnvelope{SubscriptionID: id, Filters: []nostr.Filter{filter}}, MaxPayloadBytes+1024, func(ctx context.Context) error {
+		received := false
+		var postponed error
+		for {
+			item, err := a.historyNext(ctx, id)
+			if err != nil {
 				return err
 			}
-			return postponed
+			if item.eose {
+				if !received {
+					return ErrNoPath
+				}
+				closeRequest := nostr.CloseEnvelope(id)
+				wire, err := closeRequest.MarshalJSON()
+				if err != nil {
+					return err
+				}
+				if err := a.historyWriteWire(ctx, wire); err != nil {
+					return err
+				}
+				return postponed
+			}
+			if len(item.packet) == 0 || received {
+				return ErrDeliveryPaths
+			}
+			op, cancel := internetOperation(ctx)
+			err = c.options.History.receiveInternetFor(op, a.endpoint, item.packet, a.historyStore)
+			cancel()
+			if err != nil && !errors.Is(err, errInternetDeferred) {
+				return err
+			}
+			postponed = err
+			received = true
 		}
-		if len(item.packet) == 0 || received {
-			return ErrDeliveryPaths
-		}
-		op, cancel := internetOperation(ctx)
-		err = c.options.History.receiveInternetFor(op, a.endpoint, item.packet, a.historyStore)
-		cancel()
-		if err != nil && !errors.Is(err, errInternetDeferred) {
-			return err
-		}
-		postponed = err
-		received = true
-	}
+	})
 }
 
 func (c *InternetClient) retryInternetDeferred(ctx context.Context, a *internetSession, pending map[nostr.ID]uint8, filter nostr.Filter) error {

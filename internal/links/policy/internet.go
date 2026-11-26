@@ -9,44 +9,47 @@ const trafficWindowSeconds = 61
 
 // InternetLimits defines admission limits; it does not install a WAN transport.
 type InternetLimits struct {
-	OrdinaryConnections    int   `json:"ordinary_connections"`
-	InternetConnections    int   `json:"internet_connections"`
-	DestinationsHour       int   `json:"destinations_hour"`
-	DestinationsAfterReach int   `json:"destinations_after_reach"`
-	DestinationsDay        int   `json:"destinations_day"`
-	HourSeconds            int64 `json:"hour_seconds"`
-	DaySeconds             int64 `json:"day_seconds"`
-	AttemptMillis          int64 `json:"attempt_millis"`
-	ClockSlackMillis       int64 `json:"clock_slack_millis"`
-	RetryTargets           int   `json:"retry_targets"`
-	DNSSockets             int   `json:"dns_sockets"`
-	DNSAnswers             int   `json:"dns_answers"`
-	SocketBytesMinute      int   `json:"socket_bytes_minute"`
-	SocketChunkBytes       int   `json:"socket_chunk_bytes"`
-	TrafficWindowSeconds   int64 `json:"traffic_window_seconds"`
-	ResponseHeaderBytes    int64 `json:"response_header_bytes"`
-	DNSServers             int   `json:"dns_servers"`
-	DNSConfigBytes         int64 `json:"dns_config_bytes"`
-	DNSMessageBytes        int   `json:"dns_message_bytes"`
-	DNSUDPPayloadBytes     int   `json:"dns_udp_payload_bytes"`
-	DNSSocketMillis        int64 `json:"dns_socket_millis"`
-	DNSAdapters            int   `json:"dns_adapters"`
-	DNSConfigAttempts      int   `json:"dns_config_attempts"`
-	TLSCertificates        int   `json:"tls_certificates"`
-	TLSCertificateBytes    int   `json:"tls_certificate_bytes"`
-	WSMessageBytes         int64 `json:"ws_message_bytes"`
-	WSIncoming             int   `json:"ws_incoming"`
-	WSPending              int   `json:"ws_pending"`
-	WSUserPublications     int   `json:"ws_user_publications"`
-	WSChallengeBytes       int   `json:"ws_challenge_bytes"`
-	OperationMillis        int64 `json:"operation_millis"`
-	KeepaliveMinMillis     int64 `json:"keepalive_min_millis"`
-	KeepaliveMaxMillis     int64 `json:"keepalive_max_millis"`
-	ActivityIdleMillis     int64 `json:"activity_idle_millis"`
-	ActivityPollMillis     int64 `json:"activity_poll_millis"`
-	ActivityFreshMillis    int64 `json:"activity_fresh_millis"`
-	ActivityProbeMillis    int64 `json:"activity_probe_millis"`
-	ActivityOutputBytes    int   `json:"activity_output_bytes"`
+	OrdinaryConnections          int   `json:"ordinary_connections"`
+	InternetConnections          int   `json:"internet_connections"`
+	DestinationsHour             int   `json:"destinations_hour"`
+	DestinationsAfterReach       int   `json:"destinations_after_reach"`
+	DestinationsDay              int   `json:"destinations_day"`
+	HourSeconds                  int64 `json:"hour_seconds"`
+	DaySeconds                   int64 `json:"day_seconds"`
+	AttemptMillis                int64 `json:"attempt_millis"`
+	ClockSlackMillis             int64 `json:"clock_slack_millis"`
+	RetryTargets                 int   `json:"retry_targets"`
+	DNSSockets                   int   `json:"dns_sockets"`
+	DNSAnswers                   int   `json:"dns_answers"`
+	SocketBytesMinute            int   `json:"socket_bytes_minute"`
+	SocketChunkBytes             int   `json:"socket_chunk_bytes"`
+	TrafficWindowSeconds         int64 `json:"traffic_window_seconds"`
+	ResponseHeaderBytes          int64 `json:"response_header_bytes"`
+	DNSServers                   int   `json:"dns_servers"`
+	DNSConfigBytes               int64 `json:"dns_config_bytes"`
+	DNSMessageBytes              int   `json:"dns_message_bytes"`
+	DNSUDPPayloadBytes           int   `json:"dns_udp_payload_bytes"`
+	DNSSocketMillis              int64 `json:"dns_socket_millis"`
+	DNSAdapters                  int   `json:"dns_adapters"`
+	DNSConfigAttempts            int   `json:"dns_config_attempts"`
+	TLSCertificates              int   `json:"tls_certificates"`
+	TLSCertificateBytes          int   `json:"tls_certificate_bytes"`
+	WSMessageBytes               int64 `json:"ws_message_bytes"`
+	WSIncoming                   int   `json:"ws_incoming"`
+	WSPending                    int   `json:"ws_pending"`
+	WSUserPublications           int   `json:"ws_user_publications"`
+	WSChallengeBytes             int   `json:"ws_challenge_bytes"`
+	OperationMillis              int64 `json:"operation_millis"`
+	KeepaliveMinMillis           int64 `json:"keepalive_min_millis"`
+	KeepaliveMaxMillis           int64 `json:"keepalive_max_millis"`
+	ActivityIdleMillis           int64 `json:"activity_idle_millis"`
+	ActivityPollMillis           int64 `json:"activity_poll_millis"`
+	ActivityFreshMillis          int64 `json:"activity_fresh_millis"`
+	ActivityProbeMillis          int64 `json:"activity_probe_millis"`
+	ActivityOutputBytes          int   `json:"activity_output_bytes"`
+	WSExchangePaddingBytes       int   `json:"ws_exchange_padding_bytes"`
+	WSAllowanceUnitBytes         int   `json:"ws_allowance_unit_bytes"`
+	WSAllowanceUnitOverheadBytes int   `json:"ws_allowance_unit_overhead_bytes"`
 }
 
 // Internet returns a copy of the fixed admission policy, not caller-editable state.
@@ -65,6 +68,7 @@ func Internet() InternetLimits {
 		OperationMillis: 2000, KeepaliveMinMillis: 25000, KeepaliveMaxMillis: 30000,
 		ActivityIdleMillis: 300000, ActivityPollMillis: 5000, ActivityFreshMillis: 10000,
 		ActivityProbeMillis: 1000, ActivityOutputBytes: 65536,
+		WSExchangePaddingBytes: 4096, WSAllowanceUnitBytes: 512, WSAllowanceUnitOverheadBytes: 64,
 		SocketBytesMinute: 59000, SocketChunkBytes: 2048,
 		TrafficWindowSeconds: trafficWindowSeconds, ResponseHeaderBytes: 16384,
 	}

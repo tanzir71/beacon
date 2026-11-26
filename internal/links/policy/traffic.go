@@ -24,6 +24,20 @@ type TrafficBudget struct {
 // NewTrafficBudget performs no I/O or clock read.
 func NewTrafficBudget() *TrafficBudget { return &TrafficBudget{} }
 
+// TrafficSnapshot counts actual completed socket payload and still-owned I/O or
+// funded exchanges. It is admission evidence, not a wire-bandwidth measurement.
+type TrafficSnapshot struct{ PayloadBytes, PendingBytes, LimitBytes int }
+
+// Snapshot returns aggregate current-window usage without addresses or names.
+func (b *TrafficBudget) Snapshot() TrafficSnapshot {
+	if b == nil {
+		return TrafficSnapshot{}
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return TrafficSnapshot{PayloadBytes: b.advance(time.Now().Unix()), PendingBytes: b.pending, LimitBytes: Internet().SocketBytesMinute}
+}
+
 // Reserve fails closed rather than queueing unbounded network work. The caller
 // MUST finish each reservation with the count of unused bytes, including zero.
 // Pending I/O never expires; completed bytes enter the window at completion, so
@@ -47,16 +61,24 @@ func (b *TrafficBudget) ReserveOrWait(size int) (finish func(int), changed <-cha
 }
 
 func (b *TrafficBudget) reserve(size int, now time.Time, observe bool) (func(int), <-chan struct{}, time.Time) {
+	ok, changed, due := b.reserveBytes(size, now, observe)
+	if !ok {
+		return nil, changed, due
+	}
+	return b.finishTicket(size), nil, time.Time{}
+}
+
+func (b *TrafficBudget) reserveBytes(size int, now time.Time, observe bool) (bool, <-chan struct{}, time.Time) {
 	limits := Internet()
 	if b == nil || size <= 0 || size > limits.SocketBytesMinute || now.Unix() <= 0 {
-		return nil, nil, time.Time{}
+		return false, nil, time.Time{}
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	total := b.advance(now.Unix())
 	if total+b.pending+size > limits.SocketBytesMinute {
 		if !observe {
-			return nil, nil, time.Time{}
+			return false, nil, time.Time{}
 		}
 		if b.changed == nil {
 			b.changed = make(chan struct{})
@@ -71,9 +93,15 @@ func (b *TrafficBudget) reserve(size int, now time.Time, observe bool) (func(int
 		if first != 0 {
 			retryAt = time.Unix(first+limits.TrafficWindowSeconds, 0)
 		}
-		return nil, b.changed, retryAt
+		return false, b.changed, retryAt
 	}
 	b.pending += size
+	return true, nil, time.Time{}
+}
+
+// finishTicket settles bytes that were ALREADY reserved. A transferred chunk
+// retains pending ownership until its actual socket operation completes.
+func (b *TrafficBudget) finishTicket(size int) func(int) {
 	var once sync.Once
 	return func(unused int) {
 		once.Do(func() {
@@ -92,7 +120,7 @@ func (b *TrafficBudget) reserve(size int, now time.Time, observe bool) (func(int
 				b.changed = nil
 			}
 		})
-	}, nil, time.Time{}
+	}
 }
 
 func (b *TrafficBudget) advance(second int64) int {

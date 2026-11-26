@@ -84,6 +84,8 @@ type Client struct {
 	conns       map[*guardedConn]struct{}
 	closing     bool
 	operations  sync.WaitGroup
+	trafficGate chan struct{}
+	credit      *policy.TrafficCredit // protected by mu; actual chunks retain their own funding.
 }
 
 // Client validates a live source without dialing. An empty/forged source or
@@ -107,6 +109,7 @@ func (t *Transport) Client(ctx context.Context, route addressbook.InternetSeedRo
 		return nil, err
 	}
 	c := &Client{owner: t, route: route, endpoint: endpoint, ctx: lease, cancel: cancel, tlsConfig: config, conns: make(map[*guardedConn]struct{})}
+	c.trafficGate = make(chan struct{}, 1)
 	limits := policy.Internet()
 	c.backend = &http.Transport{
 		Proxy: nil, DialContext: func(context.Context, string, string) (net.Conn, error) { return nil, ErrAdmission },

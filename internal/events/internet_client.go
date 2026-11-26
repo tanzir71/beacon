@@ -85,6 +85,7 @@ type internetSession struct {
 	hasDeferred      atomic.Bool
 	deferredEpoch    uint64 // protected by mu; live deferral invalidates an older snapshot.
 	historyStore     *invocation
+	transport        *internet.Client
 }
 
 // NewInternetClient allocates configuration only; Run owns all native resources.
@@ -160,6 +161,7 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 	}
 	a := &internetSession{ctx: connectionCtx, cancel: cancel, conn: conn, incoming: make(chan internetIncoming, policy.Internet().WSIncoming), done: make(chan struct{}), publish: make(chan struct{}, policy.Internet().WSUserPublications), pending: make(map[*internetPending]struct{})}
 	a.endpoint = route.URL
+	a.transport = client
 	a.historyStore = historyStore
 	a.incomingBudget = make(chan struct{}, policy.Internet().WSIncoming)
 	a.historyIncoming = make(chan internetIncoming, policy.Internet().WSIncoming)
@@ -222,9 +224,9 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 		case <-timer.C:
 			if c.options.KeepaliveAllowed() {
 				op, cancel := internetOperation(a.ctx)
-				err := a.conn.Ping(op)
+				err := a.transport.WithTrafficAllowance(op, 256, false, func(ctx context.Context) error { return a.conn.Ping(ctx) })
 				cancel()
-				if err != nil {
+				if err != nil && !errors.Is(err, internet.ErrAdmission) {
 					return err
 				}
 				if c.options.History != nil && a.historyAvailable.Load() {
@@ -484,20 +486,28 @@ func (a *internetSession) offer(ctx context.Context, id nostr.ID, envelope nostr
 	if err != nil || int64(len(wire)) > policy.Internet().WSMessageBytes {
 		return false, ErrDeliveryPaths
 	}
-	if err := a.conn.Write(ctx, websocket.MessageText, wire); err != nil {
-		return false, err
-	}
-	select {
-	case accepted := <-request.answer:
-		if !accepted {
-			return false, ErrDeliveryPaths
+	accepted := false
+	err = a.transport.WithTrafficAllowance(ctx, len(wire)+512, true, func(ctx context.Context) error {
+		if err := a.conn.Write(ctx, websocket.MessageText, wire); err != nil {
+			return err
 		}
-		return true, nil
-	case <-ctx.Done():
-		return false, ctx.Err()
-	case <-a.ctx.Done():
-		return false, ErrNoPath
+		select {
+		case value := <-request.answer:
+			if !value {
+				return ErrDeliveryPaths
+			}
+			accepted = true
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-a.ctx.Done():
+			return ErrNoPath
+		}
+	})
+	if errors.Is(err, internet.ErrAdmission) {
+		err = ErrNoPath
 	}
+	return accepted, err
 }
 
 // Publish reports only the relay's matching OK. It NEVER asserts device arrival.
