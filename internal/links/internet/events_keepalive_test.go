@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -15,6 +16,21 @@ import (
 	"github.com/tanzir71/beacon/internal/links/internet"
 	"github.com/tanzir71/beacon/internal/links/policy"
 )
+
+type keepaliveActivityFixture struct {
+	allowed bool
+	running atomic.Bool
+	starts  atomic.Int32
+}
+
+func (a *keepaliveActivityFixture) Run(ctx context.Context) error {
+	a.starts.Add(1)
+	a.running.Store(true)
+	defer a.running.Store(false)
+	<-ctx.Done()
+	return nil
+}
+func (a *keepaliveActivityFixture) KeepaliveAllowed() bool { return a.running.Load() && a.allowed }
 
 func TestEventsWSSKeepaliveUsesRealJitterAndPausesForIdleBattery(t *testing.T) {
 	awake, battery := &atomic.Int32{}, &atomic.Int32{}
@@ -50,18 +66,20 @@ func TestEventsWSSKeepaliveUsesRealJitterAndPausesForIdleBattery(t *testing.T) {
 	roots.AddCert(server.Certificate())
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 2)
-	var clients []*events.InternetClient
+	var stores []*events.Service
+	var owners []*keepaliveActivityFixture
 	var capacities []*policy.ConnectionBudget
 	for _, active := range []bool{true, false} {
 		path := "/battery/"
 		if active {
 			path = "/awake/"
 		}
-		book, route := internet.ApprovedFixtureRoute(t, strings.Replace(server.URL, "https:", "wss:", 1)+path)
+		book, _ := internet.ApprovedFixtureRoute(t, strings.Replace(server.URL, "https:", "wss:", 1)+path)
 		capacity := policy.NewConnectionBudget()
-		client := events.NewInternetClient(events.InternetClientOptions{Identity: fixtureIdentity(t), Transport: internet.NewFixtureTransport(book, capacity, policy.NewTrafficBudget(), roots, func() bool { return true }), KeepaliveAllowed: func() bool { return active }, Receive: func(context.Context, []byte) error { return nil }})
-		clients, capacities = append(clients, client), append(capacities, capacity)
-		go func() { done <- client.Run(ctx, route) }()
+		owner := &keepaliveActivityFixture{allowed: active}
+		store := events.NewService(events.Options{Identity: fixtureIdentity(t), DatabasePath: filepath.Join(t.TempDir(), "messages.db"), Internet: &events.InternetOptions{Sources: book, Transport: internet.NewFixtureTransport(book, capacity, policy.NewTrafficBudget(), roots, func() bool { return true }), Activity: owner}})
+		stores, owners, capacities = append(stores, store), append(owners, owner), append(capacities, capacity)
+		go func() { done <- store.Run(ctx) }()
 	}
 	defer func() {
 		cancel()
@@ -75,9 +93,14 @@ func TestEventsWSSKeepaliveUsesRealJitterAndPausesForIdleBattery(t *testing.T) {
 				t.Error("keepalive owner did not join sockets")
 			}
 		}
+		for _, owner := range owners {
+			if owner.running.Load() || owner.starts.Load() != 1 {
+				t.Error("Events did not join its sole activity owner")
+			}
+		}
 	}()
 	deadline := time.Now().Add(2 * time.Second)
-	for !clients[0].Ready() || !clients[1].Ready() {
+	for stores[0].InternetStatus().Ready != 1 || stores[1].InternetStatus().Ready != 1 {
 		if time.Now().After(deadline) {
 			t.Fatal("keepalive clients not ready")
 		}
@@ -94,7 +117,7 @@ func TestEventsWSSKeepaliveUsesRealJitterAndPausesForIdleBattery(t *testing.T) {
 		t.Fatal("no actual scheduled keepalive")
 	}
 	<-timer.C
-	if awake.Load() != 1 || battery.Load() != 0 || !clients[0].Ready() || !clients[1].Ready() {
+	if awake.Load() != 1 || battery.Load() != 0 || stores[0].InternetStatus().Ready != 1 || stores[1].InternetStatus().Ready != 1 {
 		t.Fatal("idle/battery control or bounded ping ownership failed", awake.Load(), battery.Load())
 	}
 }

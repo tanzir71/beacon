@@ -42,6 +42,11 @@ type InternetLimits struct {
 	OperationMillis        int64 `json:"operation_millis"`
 	KeepaliveMinMillis     int64 `json:"keepalive_min_millis"`
 	KeepaliveMaxMillis     int64 `json:"keepalive_max_millis"`
+	ActivityIdleMillis     int64 `json:"activity_idle_millis"`
+	ActivityPollMillis     int64 `json:"activity_poll_millis"`
+	ActivityFreshMillis    int64 `json:"activity_fresh_millis"`
+	ActivityProbeMillis    int64 `json:"activity_probe_millis"`
+	ActivityOutputBytes    int   `json:"activity_output_bytes"`
 }
 
 // Internet returns a copy of the fixed admission policy, not caller-editable state.
@@ -58,6 +63,8 @@ func Internet() InternetLimits {
 		TLSCertificates: 16, TLSCertificateBytes: 65536,
 		WSMessageBytes: 65536, WSIncoming: 8, WSPending: 2, WSUserPublications: 1, WSChallengeBytes: 1024,
 		OperationMillis: 2000, KeepaliveMinMillis: 25000, KeepaliveMaxMillis: 30000,
+		ActivityIdleMillis: 300000, ActivityPollMillis: 5000, ActivityFreshMillis: 10000,
+		ActivityProbeMillis: 1000, ActivityOutputBytes: 65536,
 		SocketBytesMinute: 59000, SocketChunkBytes: 2048,
 		TrafficWindowSeconds: trafficWindowSeconds, ResponseHeaderBytes: 16384,
 	}

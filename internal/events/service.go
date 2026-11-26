@@ -1,5 +1,6 @@
 // Package events owns encrypted local messages and acknowledged delivery retries.
-// It opens no listeners; its injected delivery callbacks own transport I/O.
+// It opens no listeners; delivery callbacks and its guarded Internet runtime own
+// transport I/O.
 package events
 
 import (

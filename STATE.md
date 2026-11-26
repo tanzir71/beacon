@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 67
+**Iterations completed:** 68
 
 ## Milestone Progress
 
@@ -3623,6 +3623,71 @@
   native support, S7 approval/retention and full B2/I6/I7 remain open. Local main
   only; no PR, Actions, push, tag, release, publication or remote configuration.
 
+### 68: OS Activity and Battery Ownership for Keepalives
+
+- Fresh complete isolated baseline passed at 30522fa. Failing tests first named
+  the missing monitor/state/parser APIs and missing Events activity ownership.
+  The real app now supplies one native activity owner to its Events Internet
+  manager. Constructors perform no OS query, clock read, worker/timer launch or
+  helper execution. Supported backends own/join the sampler; unsupported ones
+  start none. The application still has four services.
+- The keepalive predicate reads cached local facts only. Known power/input and
+  a sample no older than ten seconds are required. Idle on battery pauses;
+  activity on battery and idle/active AC permit existing scheduled maintenance.
+  Unknown, failed, stale, future/clock-rollback and canceled observations fail
+  closed. Freshness starts before the query. A five-second poll delay, one-second
+  observation context, 65,536-byte output cap and five-minute Windows/macOS idle
+  threshold are fixed in the existing live Internet policy; original limits stay.
+- Windows reads system power, calling-session last input and tick count through
+  fixed system APIs. ABI/wrap/future tests and actual native calls passed; the host
+  sample reported known AC power and recent input. Review found per-sample lazy
+  DLL construction after a first green gate; final code reuses one bounded set
+  of lazy system bindings. Native Windows checks passed again in 1.075s and
+  scoped native lint reports zero issues. No OS state or input is changed.
+- Linux queries existing UPower/logind through fixed busctl Properties.Get calls
+  on an explicit local Unix bus. Service activation, interactive authorization,
+  shell/PATH lookup and inherited bus redirection are disabled. macOS uses fixed
+  read-only pmset/ioreg queries with strict source/idle parsing; this cannot enable
+  its unimplemented Internet trust/DNS backend. Missing native facts remain
+  unknown. The Linux validation image lacks those desktop services/utilities;
+  positive desktop/macOS and physical transition acceptance remains separate.
+- Unix helper output/deadlines/process groups and pipe joins are bounded. Actual
+  isolated helper tests reject oversized/stalled output, ignore a poisoned bus
+  environment and observe descendant PID retirement (focused package 2.220s).
+  Unexpected monitor Run failure/panic retires Events through its existing
+  supervisor boundary; ordinary query failure simply pauses keepalives. Stop
+  joins probes and connections before store cleanup. No stale run grants work.
+- Controlled managed-WSS proof now uses real Events owners/stores and guarded
+  source connections. The original 25-30 second jitter and 31-second observation
+  show one active-source ping and zero paused-source pings, with both connected
+  and all activity/socket owners joined (native 32.765s). This proves wiring,
+  not physical power changes. Activity policy/lifecycle/native tests passed in
+  1.069s and Events ownership/failure tests in 1.503s. Native parser fuzzing passed
+  545,598 cases in ten seconds/two workers; full B9 fuzz acceptance stays open.
+- The first whole gate stopped at five lint findings. Checked error results,
+  range-checked numeric conversion and a justified test-only private PID-path
+  annotation repaired them. The next complete race run passed (command 18.702s,
+  Events 79.772s, Links 89.748s, book 12.303s, transport 245.639s, activity 2.243s).
+  Final-source verification was repeated after the Windows binding fix, rather
+  than claiming the earlier green tree covered that change.
+- The final complete isolated gate passed at source tree
+  b7f0160aa1b1fecb080887ec922792a28f0c2ad0: format, zero lint issues, default race
+  packages (command 23.375s, i18n 2.765s, server 16.130s, dashboard 2.853s; unchanged
+  successful packages cached), version injection, Windows/Linux/macOS zero-CGO
+  builds, tray and shipped scan. Only STATE/ADR evidence changed afterward.
+  Whole gates stayed sequential with original package concurrency, four-CPU/
+  six-GiB fixtures, readiness/operation/jitter assertions and deadlines.
+- All five exact owned baseline/focused/gate fixtures reached terminal results:
+  four exited 0 and the lint failure exited 1, without OOM. Containers and both
+  generations of their sole internal network were inspected/removed; all handles
+  joined. Logs/archives/toolchains/caches remain as beacon-power68-*.
+- ADR-067 records the implementation, thresholds, source contracts and proof
+  limits. No dependency, SDK, crypto, endpoint default, catalog/UI, service count,
+  PR, Actions, push, tag, release, publication or remote configuration change.
+  Original socket/traffic/store/queue/frame bounds and all milestone completion
+  flags remain. Sustained backlog/fairness and wire qualification, native whole-
+  suite acceptance, S7 approval/retention and remaining full B2/I6/I7 stay open.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3760,6 +3825,10 @@
   separate from default-list approval, mailbox retention and device delivery;
   durable retry and exact invocation/source leases survive restarts (ADR-066).
 
+- One Events-owned OS monitor supplies fresh, read-only power/input facts for
+  keepalives. Unknown/stale state pauses maintenance; native query work cannot
+  grant path/source authority, and stop joins its bounded probes (ADR-067).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -3794,9 +3863,12 @@ the initial 200-result page. Deferred discovery now allows later terminal proofs
 to free full ordinary return queues without claiming unconsumed messages.
 Four-source scheduling, durable retry ownership and post-commit broadcast wakes
 now run within Events, sharing application connection capacity and Internet byte
-budgets and joining retiring clients on source/policy/store changes. Next add
-actual OS idle/battery ownership for the conservative keepalive predicate, then
-qualify sustained backlog, snapshot/request pacing and fairness. Verified byte
+budgets and joining retiring clients on source/policy/store changes. The real app
+now installs a bounded OS idle/battery monitor for the conservative keepalive
+predicate, with actual Windows and controlled lifecycle/WSS proof. Positive Linux
+desktop/macOS and hardware-transition acceptance remains separate; unavailable
+facts stay unknown. Next qualify sustained backlog, snapshot/request pacing and
+fairness. Verified byte
 waits do not remove two-second started-body/operation bounds.
 Keep optional direct support/connection facts distinct from S7 retention/default
 approval and qualified mailbox contracts. Windows supplies offline

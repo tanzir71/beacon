@@ -19,12 +19,20 @@ type InternetSourceSet interface {
 	InternetRetryAt(context.Context, addressbook.InternetSeedRoute, time.Time) (time.Time, error)
 }
 
+// InternetActivity is one invocation-owned source of cached local OS facts.
+// Run must honor cancellation; KeepaliveAllowed must do no I/O.
+type InternetActivity interface {
+	Run(context.Context) error
+	KeepaliveAllowed() bool
+}
+
 // InternetOptions belongs to Events; it adds no service or default endpoints.
 // Unknown idle/battery state suppresses keepalives until its owner supplies it.
 type InternetOptions struct {
 	Sources          InternetSourceSet
 	Transport        *internet.Transport
 	KeepaliveAllowed func() bool
+	Activity         InternetActivity
 }
 
 // InternetStatus is current local capability and connection evidence only.
@@ -104,7 +112,7 @@ func sameInternetRoute(a, b addressbook.InternetSeedRoute) bool {
 	return a.URL == b.URL && a.ListKey == b.ListKey && a.Digest == b.Digest && a.ExpiresAt == b.ExpiresAt
 }
 
-func (m *internetManager) run(ctx context.Context) error {
+func (m *internetManager) run(ctx context.Context) (runErr error) {
 	if m.options.Sources == nil || m.options.Transport == nil {
 		return ErrUnavailable
 	}
@@ -113,6 +121,33 @@ func (m *internetManager) run(ctx context.Context) error {
 		return nil
 	}
 	keepalive := m.options.KeepaliveAllowed
+	if m.options.Activity != nil {
+		if keepalive != nil {
+			return ErrUnavailable
+		}
+		child, cancel := context.WithCancel(ctx)
+		ctx = child
+		finished := make(chan error, 1)
+		go func() {
+			var err error
+			defer func() {
+				if recover() != nil {
+					err = ErrUnavailable
+				}
+				if ctx.Err() == nil || err != nil {
+					err = ErrUnavailable
+				}
+				finished <- err
+				cancel()
+			}()
+			err = m.options.Activity.Run(ctx)
+		}()
+		defer func() {
+			cancel()
+			runErr = errors.Join(runErr, <-finished)
+		}()
+		keepalive = m.options.Activity.KeepaliveAllowed
+	}
 	if keepalive == nil {
 		keepalive = func() bool { return false }
 	}

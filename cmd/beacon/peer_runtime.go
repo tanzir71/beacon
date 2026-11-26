@@ -13,6 +13,7 @@ import (
 	peerlinks "github.com/tanzir71/beacon/internal/links"
 	"github.com/tanzir71/beacon/internal/links/internet"
 	"github.com/tanzir71/beacon/internal/links/policy"
+	"github.com/tanzir71/beacon/internal/platform/activity"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
@@ -49,7 +50,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		Identity: key, DatabasePath: filepath.Join(directory, "messages.db"),
 		Paths:    runtime.messagePaths,
 		Policy:   runtime.deliveryPolicy,
-		Internet: &events.InternetOptions{Sources: runtime.contacts, Transport: internet.New(runtime.contacts, runtime.connections, runtime.traffic, runtime.internetPathsAllowed)},
+		Internet: &events.InternetOptions{Sources: runtime.contacts, Transport: internet.New(runtime.contacts, runtime.connections, runtime.traffic, runtime.internetPathsAllowed), Activity: activity.NewMonitor()},
 	})
 	runtime.links = peerlinks.NewService(peerlinks.Options{
 		Identity: key, DisplayName: configuration().People.DisplayName,
