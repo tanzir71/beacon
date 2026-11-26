@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 62
+**Iterations completed:** 63
 
 ## Milestone Progress
 
@@ -3317,6 +3317,56 @@
   acceptance remains open. Local main only; no PR, Actions, push, product tag,
   release, publication or remote configuration change.
 
+### 63: Authenticated Receipt Consumption and Durable Terminal Replies
+
+- Fresh complete isolated baseline passed at 12a5cb2 before edits. Missing-API
+  regressions failed first. Forwarded receipt consumption now commits Delivered
+  evidence and a canonical terminal reply in the same SQLite transaction; full
+  reply admission rolls back new evidence instead of losing promised work.
+- The existing SDK/identity produces a private terminal control binding the
+  original message, exact receipt gift-wrap ID and original arrival lane. Its
+  reserved receipt namespace makes legacy clients reject it rather than show
+  JSON as chat. Wrong authors, targets, IDs, lanes, tags and versions fail closed.
+  Direct consumed-by-sender RPC and version-one receipt wire remain compatible.
+- Only the original sender's authenticated terminal proof marks the exact return
+  consumed. This survives duplicate originals and late callbacks without rearming
+  automatic work. Repeated terminal controls are idempotent and generate no reply.
+  Public relay acceptance still cannot retire an ordinary receipt return.
+- A separate encrypted terminal queue/cache retains canonical packets across
+  restart and duplicate receipts. It shares existing admitted paths and bounded
+  worker cancellation/join, with 10,000 rows, four lanes, 4 KiB packets, 64 KiB
+  ciphertext and 256 pending offers. Original limits and the 128 MiB database
+  ceiling are unchanged. Queue roles prevent cross-queue completion leases.
+- Terminal acceptance can clear only its own active queue, retaining cached bytes
+  for observed receipt replay. Already-pending duplicates preserve their due time;
+  completed-cache replay uses the same packet. Historical reconciliation remains
+  necessary when relays deduplicate publication or lose live notifications; the
+  existing initial 200-event query does not establish that liveness contract.
+- Real encrypted-store/SDK regressions cover exact proof, no control/chat loop,
+  non-resurrection, restart/canonical replay, private snapshots/metadata, worker
+  recovery without original replay, capacity rollback, authenticated indices and
+  owner refusal. Legacy-store upgrade preserves existing delivery evidence and
+  creates no spurious terminal work. The two-store guarded TLS/WSS test now waits
+  for signed proof to retire the return within its unchanged deadline.
+- Native scoped race checks passed Events 59.477s, transport 48.269s and command
+  26.483s; scoped lint reported zero issues. Final complete isolated Linux gate
+  passed at source tree b30ec346a4e57fbbf9890fce2f563a0815f21531: format, zero
+  lint issues, default race packages (command 25.274s, Events 66.901s, i18n 4.145s,
+  Links 91.072s, transport 46.181s, server 21.519s, dashboard 4.266s; unchanged
+  packages cached), version injection, Windows/Linux/macOS zero-CGO builds, tray
+  and shipped scan. Only STATE/ADR-062 evidence changed after that source snapshot.
+- Whole-gate and cleanup handles reached terminal exit 0. Both exact owned
+  fixtures were inspected stopped at exit 0/no OOM and removed with their internal
+  network; cache/log/source artifacts remain under beacon-return63-*. No unchanged
+  suite retry, scheduling/resource/deadline change or weakened assertion obtained
+  green. ADR-062 records the decision; modules, SDK sources, UI and catalogs stay
+  unchanged. There are still 19 direct module-graph entries including main.
+- Runtime four-source ownership, historical reconciliation/deduplicating-relay
+  loss proof, OS idle/battery integration, S7 retention/default approval, macOS
+  native proof and full B2/I6/I7 remain open. App Internet supported/running stays
+  false; native whole-suite timing acceptance remains open. Local main only;
+  no PR, Actions, push, product tag, release, publication or remote configuration.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3409,7 +3459,7 @@
 - Canonical receipt returns commit atomically with incoming messages, survive
   restart in a bounded encrypted outbox, and use the existing admitted paths;
   generation/invocation leases and actual sender consumption govern completion
-  (ADR-056). Internet completion/replay remains unfinished.
+  (ADR-056). ADR-062 adds signed consumption proof; historical replay remains open.
 
 - Version-two seed manifests introduce signed WSS addresses through the existing
   private approval registry, with unchanged version-one signatures and resource
@@ -3432,6 +3482,10 @@
 - Events owns bounded WSS loops around existing SDK protocol/crypto and the
   concrete source/policy dialer. Public OK is acceptance only; no runtime
   capability, retention or receipt-return completion is inferred (ADR-061).
+
+- Forwarded receipt evidence and a cached terminal reply commit together; only
+  authenticated sender consumption retires ordinary returns. Terminal replay
+  ownership does not replace historical reconciliation or retention (ADR-062).
 
 ## Open Human Work
 
@@ -3458,14 +3512,15 @@ The Events-owned WSS client now uses existing SDK protocol/crypto through the
 concrete guarded transport, with bounded readers/queues/publications, exact signed
 URLs, current-attempt handshake success and source-owned cancellation/join.
 Two real encrypted Events stores exchange ciphertext and authenticated recipient
-receipts over it with deduplication; ordinary public OK still cannot retire the
-receiver's return. It is not installed as an application Internet backend.
+receipts and terminal consumption proofs over it with deduplication; ordinary
+public OK still cannot retire the receiver's return. It is not installed as an
+application Internet backend.
 Next: build bounded four-source scheduling owned by Events, using the SAME runtime
 connection/payload budgets as LAN and policy invocations cancelled on mode changes
 and stop. Add actual OS idle/battery ownership for the keepalive predicate. The
 current initial 200-event query is not complete history: implement bounded NIP-59
-historical reconciliation/pagination and qualified receipt-return completion/
-replay, including deduplicating relays that do not rebroadcast repeated packets.
+historical reconciliation/pagination and receipt/terminal replay, including
+deduplicating relays that do not rebroadcast repeated packets.
 Do not claim S7 retention/default approval or enable supported/running until the
 complete production contract has real blocked/open proof. Windows supplies offline
 native verification/configured DNS; Linux retains bounded numeric local resolver
@@ -3481,9 +3536,10 @@ out of chat, bounded references private and receipt return/retry owned by the
 existing policy-admitted return worker and future Internet client. The bounded
 encrypted receipt outbox now commits atomically with messages and survives
 restart. Only actual sender consumption retires returns; ordinary public
-publication acceptance is insufficient. The Internet client still needs its
-qualified completion/replay protocol and signed endpoint/admission/budget
-contract. This adds no Internet capability or mailbox retention proof. The
+publication acceptance is insufficient. Authenticated terminal consumption and
+its durable replay cache are implemented; the Internet client still needs full
+historical reconciliation and runtime source/admission/budget integration.
+This adds no Internet capability or mailbox retention proof. The
 composer/API/CLI still advertise a 32 KiB body while
 Events accepts 4096 UTF-8 bytes; align that existing boundary in a separate step
 without increasing the event/payload/store limits.

@@ -16,6 +16,7 @@ import (
 )
 
 const receiptOutboxMarker = "beacon/events/receipt-outbox/v1"
+const receiptCompletionOutboxMarker = "beacon/events/receipt-completions/v1"
 const maxReceiptPacketBytes = 4096
 
 // ReceiptOffer is a private copy and an invocation-bound completion lease.
@@ -29,6 +30,7 @@ type ReceiptOffer struct {
 	kind          PathKind
 	generation    int64
 	scope         *invocation
+	completion    bool
 }
 
 type receiptReturn struct {
@@ -37,6 +39,8 @@ type receiptReturn struct {
 	Generation int64    `json:"generation"`
 	Pending    bool     `json:"pending"`
 	Next       int64    `json:"next"`
+	ReceiptID  string   `json:"receipt_id,omitempty"`
+	Consumed   bool     `json:"consumed,omitempty"`
 }
 
 type receiptOutbox struct {
@@ -58,13 +62,17 @@ func (value receiptOutbox) index() (pending int, next int64) {
 	return pending, next
 }
 
-func (s *Service) decryptReceiptOutbox(ctx context.Context, id, encrypted string, pending int, next int64) (receiptOutbox, error) {
+func (s *Service) decryptControlOutbox(ctx context.Context, id, encrypted string, pending int, next int64, completion bool) (receiptOutbox, error) {
 	var value receiptOutbox
+	marker := receiptOutboxMarker
+	if completion {
+		marker = receiptCompletionOutboxMarker
+	}
 	if len(encrypted) > maxRecordBytes {
 		return value, ErrStore
 	}
 	plain, err := s.options.Identity.Signer().Decrypt(ctx, encrypted, s.options.Identity.NostrPublicKey())
-	if err != nil || json.Unmarshal([]byte(plain), &value) != nil || value.Marker != receiptOutboxMarker || value.MessageID != id || !canonicalEventID(id) || len(value.Returns) == 0 || len(value.Returns) > MaxDeliveryPaths {
+	if err != nil || json.Unmarshal([]byte(plain), &value) != nil || value.Marker != marker || value.MessageID != id || !canonicalEventID(id) || len(value.Returns) == 0 || len(value.Returns) > MaxDeliveryPaths {
 		return receiptOutbox{}, ErrStore
 	}
 	pub, err := nostr.PubKeyFromHex(value.Recipient)
@@ -72,6 +80,9 @@ func (s *Service) decryptReceiptOutbox(ctx context.Context, id, encrypted string
 		return receiptOutbox{}, ErrStore
 	}
 	for index, item := range value.Returns {
+		if completion && (!canonicalEventID(item.ReceiptID) || item.Consumed) || !completion && item.ReceiptID != "" || item.Consumed && item.Pending {
+			return receiptOutbox{}, ErrStore
+		}
 		family, _ := item.Kind.policy()
 		var wrap nostr.Event
 		if family == "" || index > 0 && item.Kind <= value.Returns[index-1].Kind || item.Generation <= 0 || item.Pending && item.Next <= 0 || !item.Pending && item.Next != 0 || len(item.Packet) == 0 || len(item.Packet) > maxReceiptPacketBytes || json.Unmarshal(item.Packet, &wrap) != nil || !s.validOuter(wrap, false) || !hasRecipient(wrap.Tags, pub) {
@@ -86,6 +97,10 @@ func (s *Service) decryptReceiptOutbox(ctx context.Context, id, encrypted string
 }
 
 func (s *Service) writeReceiptOutbox(ctx context.Context, tx *sql.Tx, value receiptOutbox) error {
+	return s.writeControlOutbox(ctx, tx, value, false)
+}
+
+func (s *Service) writeControlOutbox(ctx context.Context, tx *sql.Tx, value receiptOutbox, completion bool) error {
 	plain, err := json.Marshal(value)
 	if err != nil {
 		return err
@@ -95,18 +110,30 @@ func (s *Service) writeReceiptOutbox(ctx context.Context, tx *sql.Tx, value rece
 		return ErrStore
 	}
 	pending, next := value.index()
-	_, err = tx.ExecContext(ctx, `INSERT INTO receipt_outbox(id,record,pending,next) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET record=excluded.record,pending=excluded.pending,next=excluded.next`, value.MessageID, encrypted, pending, next)
+	query := `INSERT INTO receipt_outbox(id,record,pending,next) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET record=excluded.record,pending=excluded.pending,next=excluded.next`
+	if completion {
+		query = `INSERT INTO receipt_completions(id,record,pending,next) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET record=excluded.record,pending=excluded.pending,next=excluded.next`
+	}
+	_, err = tx.ExecContext(ctx, query, value.MessageID, encrypted, pending, next)
 	return err
 }
 
 func (s *Service) readReceiptOutbox(ctx context.Context, tx *sql.Tx, id string) (receiptOutbox, error) {
+	return s.readControlOutbox(ctx, tx, id, false)
+}
+
+func (s *Service) readControlOutbox(ctx context.Context, tx *sql.Tx, id string, completion bool) (receiptOutbox, error) {
 	var encrypted string
 	var pending int
 	var next int64
-	if err := tx.QueryRowContext(ctx, "SELECT record,pending,next FROM receipt_outbox WHERE id=?", id).Scan(&encrypted, &pending, &next); err != nil {
+	query := "SELECT record,pending,next FROM receipt_outbox WHERE id=?"
+	if completion {
+		query = "SELECT record,pending,next FROM receipt_completions WHERE id=?"
+	}
+	if err := tx.QueryRowContext(ctx, query, id).Scan(&encrypted, &pending, &next); err != nil {
 		return receiptOutbox{}, err
 	}
-	return s.decryptReceiptOutbox(ctx, id, encrypted, pending, next)
+	return s.decryptControlOutbox(ctx, id, encrypted, pending, next, completion)
 }
 
 func (s *Service) queueReceipt(ctx context.Context, tx *sql.Tx, m Message, rumor nostr.Event, kind PathKind) ([]byte, error) {
@@ -127,6 +154,9 @@ func (s *Service) queueReceipt(ctx context.Context, tx *sql.Tx, m Message, rumor
 		return nil, ErrStore
 	}
 	index := slices.IndexFunc(value.Returns, func(item receiptReturn) bool { return item.Kind == kind })
+	if index >= 0 && value.Returns[index].Consumed {
+		return bytes.Clone(value.Returns[index].Packet), nil
+	}
 	if index < 0 || !value.Returns[index].Pending {
 		var pending int
 		if err := tx.QueryRowContext(ctx, "SELECT coalesce(sum(pending),0) FROM receipt_outbox").Scan(&pending); err != nil {
@@ -165,7 +195,15 @@ func (s *Service) queueReceipt(ctx context.Context, tx *sql.Tx, m Message, rumor
 }
 
 func (s *Service) validateReceiptOutbox(ctx context.Context, tx *sql.Tx) error {
-	rows, err := tx.QueryContext(ctx, "SELECT id,record,pending,next FROM receipt_outbox LIMIT ?", MaxMessages+1)
+	return s.validateControlOutbox(ctx, tx, false)
+}
+
+func (s *Service) validateControlOutbox(ctx context.Context, tx *sql.Tx, completion bool) error {
+	query := "SELECT id,record,pending,next FROM receipt_outbox LIMIT ?"
+	if completion {
+		query = "SELECT id,record,pending,next FROM receipt_completions LIMIT ?"
+	}
+	rows, err := tx.QueryContext(ctx, query, MaxMessages+1)
 	if err != nil {
 		return err
 	}
@@ -178,7 +216,7 @@ func (s *Service) validateReceiptOutbox(ctx context.Context, tx *sql.Tx) error {
 		if err := rows.Scan(&id, &encrypted, &pending, &next); err != nil {
 			return err
 		}
-		value, err := s.decryptReceiptOutbox(ctx, id, encrypted, pending, next)
+		value, err := s.decryptControlOutbox(ctx, id, encrypted, pending, next, completion)
 		if err != nil {
 			return err
 		}
@@ -188,12 +226,26 @@ func (s *Service) validateReceiptOutbox(ctx context.Context, tx *sql.Tx) error {
 			return ErrStore
 		}
 		var record string
-		if err := tx.QueryRowContext(ctx, "SELECT record FROM messages WHERE id=?", id).Scan(&record); err != nil {
+		var outgoing int
+		if err := tx.QueryRowContext(ctx, "SELECT record,outgoing FROM messages WHERE id=?", id).Scan(&record, &outgoing); err != nil {
 			return ErrStore
 		}
 		m, err := s.decrypt(ctx, id, record)
-		if err != nil || m.From != value.Recipient || m.To != s.options.Identity.NostrPublicKey().Hex() {
+		if err != nil {
 			return ErrStore
+		}
+		if !completion && (m.From != value.Recipient || m.To != s.options.Identity.NostrPublicKey().Hex()) || completion && (m.To != value.Recipient || m.From != s.options.Identity.NostrPublicKey().Hex()) {
+			return ErrStore
+		}
+		if completion {
+			if outgoing != 1 {
+				return ErrStore
+			}
+			for _, item := range value.Returns {
+				if !slices.ContainsFunc(m.Receipts, func(receipt DeviceReceipt) bool { return receipt.Kind == item.Kind }) {
+					return ErrStore
+				}
+			}
 		}
 	}
 	return rows.Err()
@@ -202,12 +254,26 @@ func (s *Service) validateReceiptOutbox(ctx context.Context, tx *sql.Tx) error {
 // PendingReceipts returns at most QueryLimit independent, private copies. Due
 // times are persisted: selecting a snapshot does not itself claim or send work.
 func (s *Service) PendingReceipts(ctx context.Context) ([]ReceiptOffer, error) {
+	return s.pendingControls(ctx, false)
+}
+
+// PendingReceiptCompletions returns private terminal-control offers. They are
+// not receipt-retirement leases and cannot be passed to AcknowledgeReceipt.
+func (s *Service) PendingReceiptCompletions(ctx context.Context) ([]ReceiptOffer, error) {
+	return s.pendingControls(ctx, true)
+}
+
+func (s *Service) pendingControls(ctx context.Context, completion bool) ([]ReceiptOffer, error) {
 	a, ctx, release, err := s.acquire(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer release()
-	rows, err := a.db.QueryContext(ctx, "SELECT id,record,pending,next FROM receipt_outbox WHERE pending>0 ORDER BY next,id LIMIT ?", QueryLimit)
+	query := "SELECT id,record,pending,next FROM receipt_outbox WHERE pending>0 ORDER BY next,id LIMIT ?"
+	if completion {
+		query = "SELECT id,record,pending,next FROM receipt_completions WHERE pending>0 ORDER BY next,id LIMIT ?"
+	}
+	rows, err := a.db.QueryContext(ctx, query, QueryLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -220,13 +286,13 @@ func (s *Service) PendingReceipts(ctx context.Context) ([]ReceiptOffer, error) {
 		if err := rows.Scan(&id, &encrypted, &pending, &next); err != nil {
 			return nil, err
 		}
-		value, err := s.decryptReceiptOutbox(ctx, id, encrypted, pending, next)
+		value, err := s.decryptControlOutbox(ctx, id, encrypted, pending, next, completion)
 		if err != nil {
 			return nil, err
 		}
 		for _, item := range value.Returns {
 			if item.Pending && len(offers) < QueryLimit {
-				offers = append(offers, ReceiptOffer{Recipient: value.Recipient, Payload: bytes.Clone(item.Packet), Kind: item.Kind, NextAttemptAt: item.Next, id: id, kind: item.Kind, generation: item.Generation, scope: a})
+				offers = append(offers, ReceiptOffer{Recipient: value.Recipient, Payload: bytes.Clone(item.Packet), Kind: item.Kind, NextAttemptAt: item.Next, id: id, kind: item.Kind, generation: item.Generation, scope: a, completion: completion})
 			}
 		}
 	}
@@ -237,7 +303,7 @@ func (s *Service) PendingReceipts(ctx context.Context) ([]ReceiptOffer, error) {
 // Relay/forwarding acceptance is insufficient. The signed packet remains stored
 // for duplicate originals. Stale generations/invocations cannot clear newer work.
 func (s *Service) AcknowledgeReceipt(ctx context.Context, offer ReceiptOffer) (bool, error) {
-	if offer.scope == nil {
+	if offer.scope == nil || offer.completion {
 		return false, ErrStore
 	}
 	a, ctx, release, err := s.acquireFor(ctx, offer.scope)
@@ -249,7 +315,11 @@ func (s *Service) AcknowledgeReceipt(ctx context.Context, offer ReceiptOffer) (b
 }
 
 func (s *Service) updateReceiptOffer(ctx context.Context, a *invocation, offer ReceiptOffer, acknowledged bool) (bool, error) {
-	if offer.Kind != offer.kind {
+	return s.updateControlOffer(ctx, a, offer, acknowledged, false)
+}
+
+func (s *Service) updateControlOffer(ctx context.Context, a *invocation, offer ReceiptOffer, acknowledged, completion bool) (bool, error) {
+	if offer.Kind != offer.kind || offer.completion != completion {
 		return false, ErrStore
 	}
 	tx, err := a.db.BeginTx(ctx, nil)
@@ -257,7 +327,7 @@ func (s *Service) updateReceiptOffer(ctx context.Context, a *invocation, offer R
 		return false, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	value, err := s.readReceiptOutbox(ctx, tx, offer.id)
+	value, err := s.readControlOutbox(ctx, tx, offer.id, completion)
 	if err != nil {
 		return false, err
 	}
@@ -277,7 +347,7 @@ func (s *Service) updateReceiptOffer(ctx context.Context, a *invocation, offer R
 		}
 		item.Next = time.Now().Add(4 * time.Second).UnixMilli()
 	}
-	if err := s.writeReceiptOutbox(ctx, tx, value); err != nil {
+	if err := s.writeControlOutbox(ctx, tx, value, completion); err != nil {
 		return false, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -287,31 +357,39 @@ func (s *Service) updateReceiptOffer(ctx context.Context, a *invocation, offer R
 }
 
 func (s *Service) retryReceipt(ctx context.Context, a *invocation) error {
+	return s.retryControl(ctx, a, false)
+}
+
+func (s *Service) retryControl(ctx context.Context, a *invocation, completion bool) error {
 	if s.options.Deliver == nil && s.options.Paths == nil {
 		return nil
 	}
 	var id, encrypted string
 	var pending int
 	var next int64
-	err := a.db.QueryRowContext(ctx, "SELECT id,record,pending,next FROM receipt_outbox WHERE pending>0 AND next<=? ORDER BY next,id LIMIT 1", time.Now().UnixMilli()).Scan(&id, &encrypted, &pending, &next)
+	query := "SELECT id,record,pending,next FROM receipt_outbox WHERE pending>0 AND next<=? ORDER BY next,id LIMIT 1"
+	if completion {
+		query = "SELECT id,record,pending,next FROM receipt_completions WHERE pending>0 AND next<=? ORDER BY next,id LIMIT 1"
+	}
+	err := a.db.QueryRowContext(ctx, query, time.Now().UnixMilli()).Scan(&id, &encrypted, &pending, &next)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	value, err := s.decryptReceiptOutbox(ctx, id, encrypted, pending, next)
+	value, err := s.decryptControlOutbox(ctx, id, encrypted, pending, next, completion)
 	if err != nil {
 		return err
 	}
 	var offer ReceiptOffer
 	for _, item := range value.Returns {
 		if item.Pending && item.Next == next {
-			offer = ReceiptOffer{Recipient: value.Recipient, Payload: bytes.Clone(item.Packet), Kind: item.Kind, NextAttemptAt: item.Next, id: id, kind: item.Kind, generation: item.Generation, scope: a}
+			offer = ReceiptOffer{Recipient: value.Recipient, Payload: bytes.Clone(item.Packet), Kind: item.Kind, NextAttemptAt: item.Next, id: id, kind: item.Kind, generation: item.Generation, scope: a, completion: completion}
 			break
 		}
 	}
-	claimed, err := s.updateReceiptOffer(ctx, a, offer, false)
+	claimed, err := s.updateControlOffer(ctx, a, offer, false, completion)
 	if err != nil || !claimed {
 		return err
 	}
@@ -326,8 +404,8 @@ func (s *Service) retryReceipt(ctx context.Context, a *invocation) error {
 	var saveErr error
 	for range paths {
 		result := <-results
-		if ctx.Err() == nil && saveErr == nil && result.err == nil && result.result.Acknowledged {
-			_, saveErr = s.updateReceiptOffer(ctx, a, offer, true)
+		if ctx.Err() == nil && saveErr == nil && result.err == nil && (result.result.Acknowledged || completion && result.result.Accepted) {
+			_, saveErr = s.updateControlOffer(ctx, a, offer, true, completion)
 			if saveErr != nil {
 				cancel()
 			}

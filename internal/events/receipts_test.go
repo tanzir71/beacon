@@ -105,8 +105,12 @@ func TestReceiptConfirmsWhileForwardingResultStillPending(t *testing.T) {
 	if stored.ID != sent.ID || stored.Status != "delivered" || len(stored.Receipts) != 1 || stored.Receipts[0] != confirmed.Receipts[0] {
 		t.Fatal("receipt evidence did not survive restart", stored)
 	}
-	if reply, err := restarted.ReceiveVia(t.Context(), PathBeacon, receipt); err != nil || len(reply) != 0 {
-		t.Fatal("receipt generated an acknowledgement loop", len(reply), err)
+	reply, err := restarted.ReceiveVia(t.Context(), PathBeacon, receipt)
+	if err != nil || len(reply) == 0 {
+		t.Fatal("forwarded receipt did not produce terminal consumption proof", err)
+	}
+	if next, err := receiver.ReceiveVia(t.Context(), PathBeacon, reply); err != nil || len(next) != 0 {
+		t.Fatal("terminal proof generated an acknowledgement loop", len(next), err)
 	}
 }
 

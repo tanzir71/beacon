@@ -162,6 +162,12 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 			}
 			return err
 		}
+		if err := s.retryControl(ctx, a, true); err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
 		select {
 		case <-ctx.Done():
 			return nil
@@ -229,7 +235,10 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		CREATE INDEX IF NOT EXISTS giftwraps_recipient ON giftwraps(recipient,created DESC,id DESC);
 		CREATE TABLE IF NOT EXISTS receipt_outbox (
 		id TEXT PRIMARY KEY, record TEXT NOT NULL, pending INTEGER NOT NULL, next INTEGER NOT NULL);
-		CREATE INDEX IF NOT EXISTS receipt_outbox_due ON receipt_outbox(pending,next,id);`)
+		CREATE INDEX IF NOT EXISTS receipt_outbox_due ON receipt_outbox(pending,next,id);
+		CREATE TABLE IF NOT EXISTS receipt_completions (
+		id TEXT PRIMARY KEY, record TEXT NOT NULL, pending INTEGER NOT NULL, next INTEGER NOT NULL);
+		CREATE INDEX IF NOT EXISTS receipt_completions_due ON receipt_completions(pending,next,id);`)
 	if err != nil {
 		return i18n.Errorf("message.errorInitializeMessageStore", err)
 	}
@@ -242,7 +251,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	err = tx.QueryRowContext(ctx, "SELECT proof FROM owner WHERE singleton=1").Scan(&proof)
 	if errors.Is(err, sql.ErrNoRows) {
 		var count int
-		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)").Scan(&count); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)+(SELECT count(*) FROM receipt_completions)").Scan(&count); err != nil {
 			return err
 		}
 		if count != 0 {
@@ -320,6 +329,9 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		return ErrStore
 	}
 	if err := s.validateReceiptOutbox(ctx, tx); err != nil {
+		return err
+	}
+	if err := s.validateControlOutbox(ctx, tx, true); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -455,8 +467,18 @@ func (s *Service) receiveEvent(ctx context.Context, sender *nostr.PubKey, payloa
 	if (sender != nil && rumor.PubKey != *sender) || !hasRecipient(rumor.Tags, s.options.Identity.NostrPublicKey()) {
 		return false, nil, i18n.Errorf("message.errorTheMessageAuthorOrRecipientDoesNotMatch")
 	}
+	if isReceiptCompletion(rumor) {
+		return false, nil, s.receiveReceiptCompletion(ctx, a, rumor)
+	}
 	if isReceipt(rumor) {
-		return false, nil, s.receiveReceipt(ctx, a, rumor)
+		reply, err := s.receiveReceipt(ctx, a, rumor, wrap.ID.Hex(), arrival)
+		if err == nil && arrival != "" {
+			select {
+			case a.wake <- struct{}{}:
+			default:
+			}
+		}
+		return false, reply, err
 	}
 	path := ""
 	if sender != nil {

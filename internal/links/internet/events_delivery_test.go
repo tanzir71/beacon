@@ -159,10 +159,12 @@ func TestTwoEventsStoresDeliverCiphertextAndRecipientReceiptViaGuardedWSS(t *tes
 				t.Fatal("missing authenticated end-to-end arrival evidence", sent, arrived)
 			}
 			returns, err := stores[1].PendingReceipts(t.Context())
-			if err != nil || len(returns) != 1 {
-				t.Fatal("public publication retired an unqualified receipt return", err)
+			if err != nil {
+				t.Fatal(err)
 			}
-			break
+			if len(returns) == 0 {
+				break
+			} // Requires sender-signed terminal proof, not public OK.
 		}
 		if len(sent) > 1 || len(arrived) > 1 {
 			t.Fatal("duplicate ciphertext created another chat row")

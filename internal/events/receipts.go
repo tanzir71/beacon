@@ -40,7 +40,8 @@ var errReceipt = i18n.Errorf("message.errorTheMessageAuthorOrRecipientDoesNotMat
 // The same transaction queues a canonical return packet. Run retries it through
 // the existing admitted paths; forwarding acceptance does not clear the outbox.
 // Reoffering the original reuses that packet and invalidates stale completions.
-// Receiving a receipt consumes it and returns no further receipt.
+// A forwarded receipt queues/returns one terminal consumption proof. Receiving
+// that terminal proof never generates another control.
 func (s *Service) ReceiveVia(ctx context.Context, arrival PathKind, payload []byte) ([]byte, error) {
 	if family, _ := arrival.policy(); family == "" {
 		return nil, ErrDeliveryPaths
@@ -103,51 +104,60 @@ func parseReceipt(rumor nostr.Event, recipient nostr.PubKey) (receiptBody, error
 	return body, nil
 }
 
-func (s *Service) receiveReceipt(ctx context.Context, a *invocation, rumor nostr.Event) error {
+func (s *Service) receiveReceipt(ctx context.Context, a *invocation, rumor nostr.Event, packetID string, arrival PathKind) ([]byte, error) {
 	body, err := parseReceipt(rumor, s.options.Identity.NostrPublicKey())
 	if err != nil {
-		return err
+		return nil, err
 	}
 	a.evidence.Lock()
 	defer a.evidence.Unlock()
 	tx, err := a.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	var encrypted string
 	var outgoing int
 	if err := tx.QueryRowContext(ctx, "SELECT record,outgoing FROM messages WHERE id=?", body.MessageID).Scan(&encrypted, &outgoing); err != nil {
 		if err == sql.ErrNoRows {
-			return errReceipt
+			return nil, errReceipt
 		}
-		return err
+		return nil, err
 	}
 	m, err := s.decrypt(ctx, body.MessageID, encrypted)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if outgoing != 1 || m.From != s.options.Identity.NostrPublicKey().Hex() || m.To != rumor.PubKey.Hex() {
-		return errReceipt
+		return nil, errReceipt
 	}
-	if slices.ContainsFunc(m.Receipts, func(value DeviceReceipt) bool { return value.Kind == body.Arrival }) {
-		return nil // Retransmission never changes first arrival time or grows state.
+	if !slices.ContainsFunc(m.Receipts, func(value DeviceReceipt) bool { return value.Kind == body.Arrival }) {
+		at := max(time.Now().UnixMilli(), int64(1))
+		m.Receipts = append(m.Receipts, DeviceReceipt{Kind: body.Arrival, ID: rumor.ID.Hex(), ReceivedAt: at})
+		slices.SortFunc(m.Receipts, func(a, b DeviceReceipt) int { return strings.Compare(string(a.Kind), string(b.Kind)) })
+		if m.Status != "delivered" {
+			m.Status, m.FirstPath, m.ConfirmedAt = "delivered", body.Arrival, at
+			m.Path, _ = body.Arrival.policy()
+		}
+		encoded, err := s.encrypt(ctx, m)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE messages SET status=?,record=? WHERE id=?", m.Status, encoded, m.ID); err != nil {
+			return nil, err
+		}
 	}
-	at := max(time.Now().UnixMilli(), int64(1))
-	m.Receipts = append(m.Receipts, DeviceReceipt{Kind: body.Arrival, ID: rumor.ID.Hex(), ReceivedAt: at})
-	slices.SortFunc(m.Receipts, func(a, b DeviceReceipt) int { return strings.Compare(string(a.Kind), string(b.Kind)) })
-	if m.Status != "delivered" {
-		m.Status, m.FirstPath, m.ConfirmedAt = "delivered", body.Arrival, at
-		m.Path, _ = body.Arrival.policy()
+	var reply []byte
+	if arrival != "" {
+		reply, err = s.queueReceiptCompletion(ctx, tx, m, body, packetID)
+		if err != nil {
+			return nil, err
+		}
 	}
-	encoded, err := s.encrypt(ctx, m)
-	if err != nil {
-		return err
+	if err := tx.Commit(); err != nil {
+		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, "UPDATE messages SET status=?,record=? WHERE id=?", m.Status, encoded, m.ID); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return reply, nil
 }
 
 func validReceipts(m Message) bool {
