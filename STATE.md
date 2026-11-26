@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-26
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 69
+**Iterations completed:** 70
 
 ## Milestone Progress
 
@@ -3749,6 +3749,54 @@
   SDK/crypto construction, endpoint default, service count, PR, Actions, push,
   tag, release, publication or remote configuration change is included.
 
+### 70: Bounded Maximum Encrypted Recovery Catalog
+
+- Fresh complete isolated baseline passed at c2ac8ec. The initial native
+  regression failed when the existing single-operation snapshot reached 6,462
+  encrypted rows and its two-second context expired. This used the allowed
+  10,000-row journal and all 256 source records, without artificial slowdown.
+- Internal recovery now authenticates the bounded source directory and global
+  count, captures an exact source/upper-ID fence, and reads at most 128 rows per
+  operation. Each operation keeps the original two-second context within the
+  caller's query lifetime. Network send/response/body deadlines, request slots,
+  SQL connection count, journal/source limits and public inventory behavior stay
+  unchanged. No transaction, rows, connection or slot is retained between pages.
+- Every page authenticates ciphertext and source/ID/metadata bindings before
+  advancing. Corrupt empty IDs cannot hide below a synthetic lower bound; failed
+  pages discard the whole accumulated result. A cursor cannot enter a replacement
+  Events Run, even with the same database/identity/source ID or after reaching EOF.
+  The immutable upper-ID fence bounds growth; this is a paged committed enumeration,
+  not a transaction-wide point-in-time snapshot. Existing live deferral epochs and
+  idempotent exact-ID recovery retain their completion protection.
+- Native race checks passed in 14.339s. All 10,000 encrypted rows and 256 sources
+  loaded in 2.358s across short operations while three additional distinct-source
+  readers competed and a real Send committed within its original operation bound.
+  The other three sources were empty under the global row ceiling. Synthetic
+  journal IDs use real encryption and a real committed message anchor; this is
+  storage/local-contention evidence, not 10,000 actual network deliveries.
+- Tests check every ID/timestamp/deferred flag, corruption on first/second pages
+  with no returned prefix, global over-capacity rows at another source, caller
+  cancellation without advancement, no retained SQL/request lease, fenced growth
+  and an actual stop/restart rejecting the old cursor. Scoped native lint reports
+  zero issues. No failing gate was rerun unchanged to claim repair.
+- Final complete isolated gate passed at source tree
+  97a2f2952dcf5753bc5dead980140e8e46645c16: format, zero lint issues, default race
+  packages (command 27.841s, Events 149.421s, i18n 2.734s, Links 96.118s,
+  transport 360.680s, server 31.133s, dashboard 4.493s, scripts 3.930s;
+  unchanged packages cached), version injection, Windows/Linux/macOS zero-CGO
+  builds, tray and shipped scan. Only STATE/ADR evidence changed afterward.
+  Whole gates stayed sequential with default package concurrency and original
+  four-CPU/six-GiB fixtures, limits, assertions and deadlines.
+- Both exact baseline/final containers exited 0 without OOM, were inspected and
+  removed with their sole internal network. Recorded native/gate/cleanup runs
+  reached terminal results; retained artifacts/caches use beacon-catalog70-*.
+- ADR-069 records enumeration semantics and proof limits. Maximum-store startup,
+  sustained competing-peer/four-source wire fairness, pre-upgrade pressure,
+  native host/wire proof, S7 approval/retention, native whole-suite acceptance and
+  full B2/I6/I7 remain open. All milestone flags remain incomplete. No schema,
+  dependency, SDK/crypto construction, endpoint default, service count, PR,
+  Actions, push, tag, release, publication or remote configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -3895,6 +3943,10 @@
   pending native I/O never expires early, and byte admission is separate from
   path availability and authenticated delivery evidence (ADR-068).
 
+- Recovery reads authenticated catalog pages with an upper-ID fence and exact
+  store-invocation binding, releasing all SQL/request leases between operations.
+  Failed prefixes cannot establish reconciled membership (ADR-069).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -3935,9 +3987,11 @@ predicate, with actual Windows and controlled lifecycle/WSS proof. Positive Linu
 desktop/macOS and hardware-transition acceptance remains separate; unavailable
 facts stay unknown. Request/reply funding now preserves healthy streams while
 waiting for local byte allowance, with actual multi-window data/receipt/terminal
-progress. Next qualify maximum 10,000-entry encrypted catalog/snapshot loading,
-competing peers/four-source fairness and pre-upgrade pressure. Verified byte
-waits do not remove two-second started-body/operation bounds.
+progress. Maximum 10,000-entry encrypted catalog enumeration now uses bounded
+authenticated pages with local competing-source/Send and restart/corruption
+proof. Next qualify sustained competing-peer/four-source wire fairness,
+maximum-store startup costs and pre-upgrade pressure. Verified byte waits and
+catalog pages do not remove two-second started-body/operation bounds.
 Keep optional direct support/connection facts distinct from S7 retention/default
 approval and qualified mailbox contracts. Windows supplies offline
 native verification/configured DNS; Linux retains bounded numeric local resolver

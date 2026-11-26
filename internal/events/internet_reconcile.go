@@ -230,9 +230,7 @@ func (c *InternetClient) reconcile(ctx context.Context, wait bool) (runErr error
 		a.requests.Done()
 	}()
 	a.reconciled.Store(false)
-	op, stopOp := internetOperation(ctx)
-	items, err := c.options.History.internetRecoveryInventoryFor(op, a.endpoint, true, a.historyStore)
-	stopOp()
+	items, err := c.options.History.internetRecoverySnapshot(ctx, a.endpoint, a.historyStore)
 	if err != nil {
 		return err
 	}

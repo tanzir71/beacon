@@ -147,6 +147,26 @@ func (s *Service) internetRecoveryInventory(ctx context.Context, endpoint string
 	return s.internetRecoveryInventoryFor(ctx, endpoint, discoveries, nil)
 }
 
+func (s *Service) internetRecoverySnapshot(ctx context.Context, endpoint string, scope *invocation) ([]InternetInventoryItem, error) {
+	op, cancel := internetOperation(ctx)
+	cursor, err := s.beginInternetInventory(op, endpoint, scope)
+	cancel()
+	if err != nil {
+		return nil, err
+	}
+	items := make([]InternetInventoryItem, 0, cursor.capacity)
+	for !cursor.done {
+		op, cancel := internetOperation(ctx)
+		page, err := s.nextInternetInventory(op, cursor)
+		cancel()
+		if err != nil {
+			return nil, err
+		} // A failed prefix is never a reconciled snapshot.
+		items = append(items, page...)
+	}
+	return items, nil
+}
+
 func (s *Service) internetRecoveryInventoryFor(ctx context.Context, endpoint string, discoveries bool, scope *invocation) ([]InternetInventoryItem, error) {
 	if !validInventoryEndpoint(endpoint) {
 		return nil, ErrStore
