@@ -337,6 +337,12 @@ func ignored(name string) bool {
 	return ignoredName
 }
 
+// ExcludedSourceName reports names the scanner will never mount as a source.
+// Configuration guards use the same rules without scanning or creating a tree.
+func ExcludedSourceName(name string) bool {
+	return reservedName(name) || unsafeName(name) || ignored(name)
+}
+
 func syncProvider(path string) string {
 	for _, segment := range strings.Split(filepath.ToSlash(filepath.Clean(path)), "/") {
 		folded := strings.ToLower(segment)

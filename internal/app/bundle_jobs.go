@@ -23,11 +23,11 @@ const MaxBundleChunkBytes = 1 << 20
 
 var (
 	// ErrBundleUnavailable means offline work is disabled or its root is stopped.
-	ErrBundleUnavailable = i18n.Errorf("bundle.jobUnavailable")
+	ErrBundleUnavailable = bundle.ErrJobUnavailable
 	// ErrBundleBusy retains one operation until all of its work has joined.
-	ErrBundleBusy = i18n.Errorf("bundle.jobBusy")
+	ErrBundleBusy = bundle.ErrJobBusy
 	// ErrBundleNotFound refuses unknown, replaced or unavailable job results.
-	ErrBundleNotFound = i18n.Errorf("bundle.jobNotFound")
+	ErrBundleNotFound = bundle.ErrJobNotFound
 )
 
 // BundleEvents and BundleContacts preserve each service's invocation boundary.

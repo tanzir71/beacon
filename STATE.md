@@ -2,8 +2,8 @@
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-27
-**Gate status:** iteration 79 isolated whole gate passed; native timing qualification remains open
-**Iterations completed:** 79
+**Gate status:** iteration 80 isolated whole gate passed; native timing qualification remains open
+**Iterations completed:** 80
 
 ## Milestone Progress
 
@@ -4367,6 +4367,63 @@
   publication or remote configuration change. Full B7/CLI/browser/field and the
   wider handover remain incomplete.
 
+### 80: Private Operator API for Root-Owned Offline Jobs
+
+- Fresh complete isolated baseline passed at 42fcec4. New production API test
+  first failed because guest bundle metadata returned an ordinary 404 instead of
+  the private operator boundary. All bundle routes now require the root's exact
+  loopback capability, including GET/HEAD and malformed/unknown paths.
+- Export/import/cancel POSTs use the current UI invocation's nonce, same-origin
+  check and strict bounded JSON decoder, rejecting duplicate/case-alias fields.
+  Admission returns 202 with a job ID; no admitting request owns worker lifetime.
+  Job status and at-most-1-MiB encrypted chunk reads belong to the root and remain
+  available while UI is stopped/replaced. Responses are no-store; errors render
+  in the requesting language, and request secrets are absent from public status.
+- Production state-backed commands bind actual Events/Contacts owners and a
+  hidden private .beacon-offline tree. Source validation resolves existing
+  ancestors/aliases without scanning or writing. Collection roots remain distinct
+  from their child sites; missing possible site children and explicit registered
+  ancestors/descendants are protected. Configuration application refuses overlap
+  before changing Sites. Relative source paths retain scanner semantics.
+- A meaningful startup regression failed in 0.04s: refusing the new bundle
+  configuration happened after identity.key/network.json had already been written
+  inside a source. Validation now runs before listener/state/identity setup.
+  The unchanged refusal assertion passed native race in 1.220s (case 0.03s),
+  preserving the original index.html as the sole file.
+- Real production two-node API exchange passed native race in 86.132s (file
+  exchange case 76.85s, private API case 7.79s). LAN was stopped and relay lists
+  remained empty. Actual queued content traversed encrypted chunks/files/import,
+  replay retained owner idempotency, authenticated receipt/terminal/proof files
+  confirmed USB arrival and retired all pending packets. Inputs stayed unchanged;
+  writing the export alone left the sender queued.
+- UI replacement/source-policy native races passed in 6.731s (cases 5.37s/0.03s).
+  Root reads work with UI stopped, retired nonces fail after replacement, and
+  foreign origins cannot admit work. Controlled HTTP cancellation passed native
+  race in 1.419s (case 0.27s), proving canceling and 409 Busy persist until the
+  callback joins; it does not substitute for the real cryptographic exchange.
+- Native lint initially identified two public fixture passphrases as credentials;
+  narrow fixture-only explanations were added, and the controlled test request
+  now uses its test context. Final native lint has zero issues.
+- Complete isolated gate passed at source tree
+  eb9174aedb601d0eaed6dabe901cbd238bf1597e: formatting, zero lint issues, default
+  race suite (command 163.928s, application 418.387s, bundle 175.844s, Events
+  419.011s, i18n 2.531s, Links 116.998s, scanner 1.133s, Sites/server 18.182s,
+  UI 1.719s, dashboard 2.687s, scripts 3.442s, demo 1.314s, landing 1.389s),
+  version injection, Windows/Linux/macOS zero-CGO builds, tray and shipped scan.
+  Unchanged transport/book/policy and other packages reused passing Go results;
+  this does not claim fresh concurrent execution or resolve native/fairness
+  timing qualification. Original four-CPU/six-GiB/default scheduling, all existing
+  assertions/deadlines and product resource ceilings remain unchanged.
+- Baseline/final fixtures were inspected stopped at exit 0 without OOM, then
+  removed with their verified-empty internal network. All owned handles are
+  terminal. Logs/source archives/modules/tools/shared caches remain; artifacts
+  use beacon-bundle80-*. Only STATE and ADR evidence changed after validation.
+  ADR-079 records HTTP ownership and source protection. Command-line
+  export/import, off-argv input and exclusive USB destination publication, UI
+  file selection/upload, ephemeral-session enabling and broader B7/field proof
+  remain. No CLI/milestone completion, default/SDK/limit change, PR, Actions,
+  push, tag, release, publication or remote configuration change is claimed.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -4617,10 +4674,12 @@ and atomic preference-preserving merge through encrypted version-2 bundles,
 keeping decrypted claims out of the saved-copy cache. Events now consumes files
 with durable replay progress, truthful USB arrival, recipient/device confirmation
 and passive exact terminal proofs; full-backlog exchanges retire all work.
-Runtime now owns joined encrypted jobs and bounded private result reads. Next
-connect those jobs to the loopback operator API/CLI with fresh UI nonces and
-passphrases off argv, and preserve private-state/source-tree separation across
-configuration changes. Current production adapters do not enable the job core.
+Runtime now owns joined encrypted jobs and bounded private result reads. Stateful
+production commands bind their real owners through a private loopback operator
+API, fresh UI mutation nonces and guarded source/state configuration. Next add
+actual bundle export/import commands, bounded stdin passphrases off argv and
+exclusive destination publication outside sites, then real CLI/browser proof.
+Browser selection/upload and ephemeral-session enabling still need integration.
 Do not substitute the 200-item UI query for a complete queue snapshot
 or skip application work because the archive cache already exists. Contact
 merging must preserve local trust/preferences. Explicit network roles/drill,

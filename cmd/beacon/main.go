@@ -421,11 +421,21 @@ func serveCommandContextWithReady(
 	networkStatePath := ""
 	funnelStatePath := ""
 	stateDirectory := ""
+	bundleDirectory := ""
 	if *statePath != "" {
 		stateDirectory = filepath.Dir(*statePath)
 		indexPath = filepath.Join(stateDirectory, "index.json")
 		networkStatePath = filepath.Join(stateDirectory, "network.json")
 		funnelStatePath = filepath.Join(stateDirectory, "funnel.json")
+		var pathErr error
+		bundleDirectory, pathErr = filepath.Abs(filepath.Join(stateDirectory, ".beacon-offline"))
+		if pathErr == nil {
+			pathErr = application.ValidateBundleSourceConfiguration(bundleDirectory, scanner.Options{Roots: configuration.Server.AppsRoots, Registered: configuration.Server.RegisteredApps})
+		}
+		if pathErr != nil {
+			_, _ = commandPrintf(stderr, "cli.beacon", "bundle", pathErr)
+			return 1
+		}
 	}
 
 	listener, err := acquireMainListener(ctx, *listenAddress, *bindAddress, *statePath, configuration)
@@ -565,8 +575,18 @@ func serveCommandContextWithReady(
 		return discoveryManager.SetTailscaleServeEnabled(enabled)
 	}
 	saveDeliveryMode := deliveryModeSaver(*configPath)
+	var bundleOptions *application.BundleOptions
+	if stateDirectory != "" {
+		bundleOptions = &application.BundleOptions{Identity: peers.identity, Directory: bundleDirectory, Events: peers.events, Contacts: peers.contacts,
+			SiteFolders: func() ([]string, error) {
+				live := liveConfiguration.Load()
+				return application.BundleSourceFolders(bundleDirectory, scanner.Options{Roots: live.Server.AppsRoots, Registered: live.Server.RegisteredApps})
+			},
+		}
+	}
 	handler, err = application.NewRuntime(application.RuntimeOptions{
-		Events: peers.events,
+		Bundles: bundleOptions,
+		Events:  peers.events,
 		Sites: func(siteContext context.Context) (application.SitesResources, error) {
 			live := liveConfiguration.Load()
 			var manager *runtimes.Manager

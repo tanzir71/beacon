@@ -97,6 +97,17 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		if current.Rescan == nil {
 			current.Rescan = runtime.Reconcile
 		}
+		current.Bundles = dashboard.BundleActions{
+			Export: func(ctx context.Context, messages, book bool, passphrase string) (string, error) {
+				job, err := runtime.ExportBundle(ctx, BundleExportRequest{Messages: messages, AddressBook: book, Passphrase: passphrase})
+				return job.ID, err
+			},
+			Import: func(ctx context.Context, path, passphrase string) (string, error) {
+				job, err := runtime.ImportBundle(ctx, BundleImportRequest{ArchivePath: path, Passphrase: passphrase})
+				return job.ID, err
+			},
+			Cancel: runtime.CancelBundle,
+		}
 		if current.RestartApp == nil {
 			current.RestartApp = func(_ context.Context, slug string) error {
 				active := runtime.sites.acquire()
@@ -139,10 +150,16 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		}
 		request.Body = http.MaxBytesReader(response, request.Body, maximumBody)
 		seedAPI := request.URL.Path == "/_beacon/api/network/seeds" || strings.HasPrefix(request.URL.Path, "/_beacon/api/network/seeds/")
+		bundleAPI := request.URL.Path == "/_beacon/api/bundle" || strings.HasPrefix(request.URL.Path, "/_beacon/api/bundle/")
 		if seedAPI {
 			response.Header().Set("Cache-Control", "no-store")
 		}
 		switch {
+		case bundleAPI && !runtime.operatorAuthorized(request):
+			response.Header().Set("Cache-Control", "no-store")
+			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)
+		case strings.HasPrefix(request.URL.Path, "/_beacon/api/bundle/jobs/"):
+			runtime.serveBundleRead(response, request)
 		case (seedAPI || request.URL.Path == "/_beacon/api/contacts" || strings.HasPrefix(request.URL.Path, "/_beacon/api/contacts/")) && !runtime.operatorAuthorized(request):
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)
 		case request.URL.Path == "/_beacon/relay":
@@ -284,6 +301,11 @@ func (runtime *Runtime) Reconcile() error {
 
 // UpdateConfiguration applies site settings and independently refreshes UI options.
 func (runtime *Runtime) UpdateConfiguration(options scanner.Options, title, theme, pin string, first, last int) error {
+	if runtime.bundles != nil {
+		if err := ValidateBundleSourceConfiguration(runtime.bundles.options.Directory, options); err != nil {
+			return err
+		}
+	}
 	active := runtime.sites.acquire()
 	if active == nil {
 		return i18n.Errorf("service.errorTheSitesServiceIsUnavailable")

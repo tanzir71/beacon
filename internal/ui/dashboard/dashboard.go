@@ -66,6 +66,7 @@ type handler struct {
 	networkReach         reachSnapshot
 	contacts             ContactActions
 	seeds                SeedActions
+	bundles              BundleActions
 }
 
 // LocalHTTPSStatus is the live opt-in local TLS and trust state.
@@ -141,6 +142,7 @@ type Options struct {
 	NetworkReach       reachSnapshot
 	Contacts           ContactActions
 	Seeds              SeedActions
+	Bundles            BundleActions
 	// CSRFToken is supplied by the owning UI invocation, never by HTTP/config.
 	// Nil/zero creates an independent random token for this standalone handler.
 	CSRFToken *CSRFToken
@@ -186,6 +188,7 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		localizedHelp[locale] = help
 	}
 	return &handler{
+		bundles:              options.Bundles,
 		localizedIndex:       localizedIndex,
 		language:             i18n.Normalize(options.Language),
 		stylesheet:           stylesheet,
@@ -233,6 +236,10 @@ func cloneAppWarnings(source map[string][]i18n.Notice) map[string][]i18n.Notice 
 }
 
 func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
+	if strings.HasPrefix(request.URL.Path, "/_beacon/api/bundle/") {
+		dashboard.serveBundleMutation(response, request)
+		return
+	}
 	if request.URL.Path == "/_beacon/api/network/seeds" || strings.HasPrefix(request.URL.Path, "/_beacon/api/network/seeds/") {
 		dashboard.serveSeeds(response, request)
 		return

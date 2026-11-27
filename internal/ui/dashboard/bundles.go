@@ -1,0 +1,110 @@
+package dashboard
+
+import (
+	"context"
+	"encoding/hex"
+	"errors"
+	"net/http"
+	"path/filepath"
+
+	"github.com/tanzir71/beacon/internal/bundle"
+)
+
+// BundleActions admits application-owned jobs; the request does not own their
+// worker lifetime. Private status/result reads stay with the application root.
+type BundleActions struct {
+	Export func(context.Context, bool, bool, string) (string, error)
+	Import func(context.Context, string, string) (string, error)
+	Cancel func(context.Context, string) error
+}
+
+func (dashboard *handler) serveBundleMutation(response http.ResponseWriter, request *http.Request) {
+	response.Header().Set("Cache-Control", "no-store")
+	response.Header().Set("X-Content-Type-Options", "nosniff")
+	const root = "/_beacon/api/bundle/"
+	path := request.URL.Path
+	var fields []string
+	switch path {
+	case root + "export":
+		fields = []string{"messages", "address_book", "passphrase"}
+	case root + "import":
+		fields = []string{"archive_path", "passphrase"}
+	case root + "cancel":
+		fields = []string{"id"}
+	default:
+		http.NotFound(response, request)
+		return
+	}
+	if request.Method != http.MethodPost {
+		response.Header().Set("Allow", "POST")
+		http.Error(response, localizedMessage(request, "uiMethodNotAllowed"), http.StatusMethodNotAllowed)
+		return
+	}
+	var payload struct {
+		Messages    bool   `json:"messages"`
+		AddressBook bool   `json:"address_book"`
+		Passphrase  string `json:"passphrase"`
+		ArchivePath string `json:"archive_path"`
+		ID          string `json:"id"`
+	}
+	if !dashboard.decodeSeedMutation(response, request, &payload, fields) {
+		return
+	}
+	fail := func(err error, code int) { http.Error(response, localizedDiagnostic(request, err), code) }
+	unavailable := func() { fail(bundle.ErrJobUnavailable, http.StatusServiceUnavailable) }
+	if path != root+"cancel" {
+		if err := bundle.ValidatePassphrase(payload.Passphrase); err != nil {
+			fail(err, http.StatusBadRequest)
+			return
+		}
+	}
+	var id string
+	var err error
+	switch path {
+	case root + "export":
+		if !payload.Messages && !payload.AddressBook {
+			fail(bundle.ErrJobSelection, http.StatusBadRequest)
+			return
+		}
+		if dashboard.bundles.Export == nil {
+			unavailable()
+			return
+		}
+		id, err = dashboard.bundles.Export(request.Context(), payload.Messages, payload.AddressBook, payload.Passphrase)
+	case root + "import":
+		if !filepath.IsAbs(payload.ArchivePath) || len(payload.ArchivePath) > 4096 {
+			fail(bundle.ErrJobArchivePath, http.StatusBadRequest)
+			return
+		}
+		if dashboard.bundles.Import == nil {
+			unavailable()
+			return
+		}
+		id, err = dashboard.bundles.Import(request.Context(), payload.ArchivePath, payload.Passphrase)
+	case root + "cancel":
+		decoded, decodeErr := hex.DecodeString(payload.ID)
+		if decodeErr != nil || len(decoded) != 16 || hex.EncodeToString(decoded) != payload.ID {
+			fail(bundle.ErrJobNotFound, http.StatusNotFound)
+			return
+		}
+		if dashboard.bundles.Cancel == nil {
+			unavailable()
+			return
+		}
+		id, err = payload.ID, dashboard.bundles.Cancel(request.Context(), payload.ID)
+	}
+	if err != nil {
+		code := http.StatusServiceUnavailable
+		if errors.Is(err, bundle.ErrJobBusy) {
+			code = http.StatusConflict
+		}
+		if errors.Is(err, bundle.ErrJobNotFound) {
+			code = http.StatusNotFound
+		}
+		fail(err, code)
+		return
+	}
+	dashboard.serveJSONStatus(response, request, struct {
+		ID string `json:"id"`
+	}{id}, http.StatusAccepted)
+}
