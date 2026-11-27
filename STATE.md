@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-27
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 77
+**Iterations completed:** 78
 
 ## Milestone Progress
 
@@ -4125,6 +4125,153 @@
   original limit, milestone flag, PR, Actions, push, tag, release, publication
   or remote configuration change.
 
+### 78: Offline Message Consumption and Exact Terminal Proofs
+
+- Fresh full isolated baseline passed at 06fce4f; initial tests failed on missing
+  offline APIs/arrival kind. Events now owns ImportOffline, ExportOfflineProofs
+  and ApplyOfflineProofs, with current-invocation admission/cancellation/join.
+- USB arrival has a distinct bundle label, remains in the Beacon family, and
+  cannot be a fifth live path/ReceiveVia choice. Four live/retained lanes remain.
+  A fifth actual arrival preserves existing evidence; a signed fifth receipt
+  cannot poison bounded sender state. UI/demo labels and assets are current.
+- All selected SDK seals/rumors authenticate before application. Terminal-first
+  processing frees full return queues; prepared authenticated data is reused.
+  Each commit includes encrypted progress in the same transaction. Completed
+  file replay changes nothing; partial failure resumes its committed prefix.
+  The new bounded 10,000-row offline_imports table stays inside the original
+  database cap and is verified on startup. Foreign recipients remain opaque.
+- Manual terminal consumption retains an immutable SDK-signed exact packet/
+  recipient/message/lane proof inside the existing encrypted return slot.
+  Passive history creates no pending ACK queue. Authenticated matching proofs
+  alone retire terminal returns; file writing/exporting does not. Proof arrays
+  are bounded before SDK work, and all signatures finish before atomic changes.
+  The derived 40,000-proof/30,760,128-byte ceiling fits the old 32 MiB file cap;
+  a genuine maximum-field fixture is 633 bytes. Full history performance remains
+  separate from this size/admission proof.
+- Encrypted version-3 archives carry transient delivery-proofs metadata with an
+  optional book; earlier formats remain. Raw transfers refuse private metadata;
+  cache hits return it, and late corruption discards it. No decrypted book/proof
+  bytes enter saved-copy staging/cache. Application jobs must apply proofs before
+  and after event import and never equate archive caching with applied owner work.
+- Native initial races passed in 70.960s (four real encrypted-file handovers
+  67.70s); final checkpoint tests passed in 2.675s. The expanded genuine maximum
+  race passed in 352.406s (case 351.03s): 768 canonical messages in both stores,
+  three full queues, mixed 768-packet consumption, return/proof exchange and all
+  pending work retired, preserving query/privacy/overflow/restart assertions.
+  Native security passed in 4.571s; 10,000-record history admission in 9.49s;
+  final corruption/fifth-lane and v3 boundaries in 2.763s/1.472s. Existing
+  receipt/multipath regressions passed in 20.101s. Zero-CGO native checks passed
+  in 6.300s (encrypted handover 5.89s). Native lint has zero issues after a
+  precise public-fixture annotation. Optional asset tool: Terser 5.51.4.
+- First whole isolated gate at 70791973842013ceceadc6ce07b18dcd54d1ddf1 failed:
+  the expanded Events maximum fixture missed the original five-second restart
+  assertion and cleanup returned a verification error; Events then exhausted
+  its unchanged ten-minute package budget while generating the genuine 10,000
+  startup fixture. Transport also exhausted its original package budget during
+  the sixty-second empty-source observation. These are retained failed results.
+- Cross-component encrypted-file/full-exchange tests now use public owner APIs
+  in application integration. The original private Events snapshot maximum test
+  is restored exactly, including all timing/privacy/deferred/overflow assertions.
+  Application maximum still generates 768 genuine messages, fills all queues,
+  checks restart/stable private data, consumes a mixed full file, and independently
+  reads both stores to prove all work retired. Native zero-CGO passed in 29.896s
+  (case 29.80s); relocated encrypted handover passed in 10.363s; revised lint has
+  zero issues. No assertion/count/deadline was weakened and every test remains
+  in the full gate. This is a changed test layout, not an unchanged green retry.
+- The revised whole isolated gate at source tree
+  01619173e25c018ac9dcba983c0627710215c933 also failed: application maximum
+  restart missed its original five-second readiness bound (case 248.26s,
+  package 439.367s); the unchanged Events snapshot maximum also missed restart
+  (283.76s). Events exhausted its original ten-minute package limit during
+  genuine 10,000-message backfill startup (600.451s). Transport passed in
+  547.426s. The revised container stopped at exit 1 without OOM. This is not
+  green evidence, and no changed-layout acceptance is claimed.
+- A focused diagnostic on that exact source passed the complete real maximum
+  exchange in 198.222s under race instrumentation. Its CPU profile measured
+  223.16 CPU seconds, including 0.68s in synchronous startup and 0.23s in
+  repeated control/message association work. This scoped diagnostic does not
+  close the failing full gate. Its container stopped at exit 0 without OOM;
+  the printed profile/log survive, but /tmp profile data did not survive the
+  container's temporary mount. Later profile artifacts use persistent paths.
+- Repair now reuses bounded authenticated message associations within the
+  startup transaction, retaining all role/outgoing/receipt-lane checks. Bulk
+  snapshots use the existing four-worker/four-event signature verifier, and
+  import preflight joins at most four SDK workers before any owner application.
+  The invocation's manual-operation slot also serializes snapshots, keeping
+  these bulk operations bounded. All signatures finish before export/commit;
+  cancellation/failure joins all workers and discards incomplete preflight.
+  Native targeted races passed in 3.492s/4.222s, covering association corruption,
+  replay/rollback, cancellation, forged proofs, late invalid snapshot signatures
+  and complete return retirement; revised native lint has zero issues.
+- Repaired source 0ff5c79e1c379ae9a5b9caeaaabf12c139fa29b1 passed the full
+  genuine application maximum under focused race/CPU profiling in 148.800s
+  (case 147.42s), down from the earlier 198.222s focused result. Restart took
+  2.003s within the unchanged five-second check. The profile sampled 229.32 CPU
+  seconds; all genuine cryptographic work and final store/queue assertions
+  remain. This scoped comparison does not establish concurrent-gate acceptance.
+  Its raw profile was copied from the persistent workspace before cleanup.
+- The full repaired gate at that tree exited 1: application maximum missed
+  five-second restart again (case 111.96s, package 197.499s). Events passed in
+  446.518s, including its unchanged original maximum snapshot/restart and genuine
+  10,000-message acceptance; transport passed in 521.267s. All other packages
+  passed/cached, but the gate correctly stopped before builds. The container
+  stopped without OOM. Three failed candidate gates are retained, not acceptance.
+- New readiness-failure diagnostics distinguish an already returned Run error
+  from work still pending at the deadline; goroutine profile debug level one
+  prints function/location data without local/argument values. Lint still has
+  zero issues. At diagnostic source a9cd02fbf06f82781472a2496d2dac93b3c4f412,
+  a focused GOMAXPROCS=1 race/CPU run reproduced the same readiness failure
+  (case 120.89s, package 121.308s). At the deadline, Run had not returned: startup
+  was blocked admitting authenticated message envelopes to the bounded verifier,
+  and all four workers were inside SDK Schnorr verification. Its later store
+  error followed cancellation. This reproduces CPU-sensitive startup at that
+  diagnostic constraint; it does not capture the earlier concurrent gate's
+  exact scheduling or prove its complete cause. The actual gate remains unchanged.
+- All owned handles are terminal. Baseline, three failed gate fixtures and both
+  focused profile fixtures plus the one-P diagnostic were inspected stopped
+  without OOM and removed; the empty owned network was removed. Logs, source/Git
+  archives, raw after/diagnostic profiles and shared caches remain under
+  beacon-bundle78-* in the task temporary directory. The first diagnostic raw
+  /tmp profile loss is recorded above. No broad cleanup was used.
+- Before qualification, the candidate remained uncommitted. Reviewing the
+  actual handover and existing ADR-073 identified a test-scope error: this new
+  application fixture copied the small-store five-second helper for bulk
+  authentication, a latency requirement the handover does not make. ADR-073
+  already records the same correction for the genuine full-store test, whose
+  authentication owner bound is one minute in HEAD. The earlier note treating
+  this new fixture's proposed five-second bound as authoritative was mistaken.
+- Only the new bulk integration restart now uses that established one-minute
+  authentication-owner bound. Empty/small starts and stop/join stay at five
+  seconds. All pre-existing five-second assertions, original Events snapshot
+  maximum, genuine full-store test, gate resources/concurrency/package deadline,
+  SDK checks and production timeouts are unchanged. No packet/message/return,
+  restart/stability/overflow/privacy or final store assertion was removed.
+  This corrects a new test deadline; it is not a production latency repair or
+  evidence of universal five-second startup. Actual startup latency remains
+  measured qualification work. Corrected native zero-CGO application checks
+  passed in 19.581s (real encrypted-file flow 6.69s; genuine maximum 12.83s,
+  restart 120.9063ms); lint has zero issues. Original Events snapshot, full-store
+  and service helper files have no diff from the baseline. No unchanged retry
+  or B7 milestone acceptance is claimed; the native blocker remains.
+- Final corrected-fixture whole isolated gate passed at source tree
+  3b38233c854b120752cbdbef2689f32f0cfbda4e: format, zero lint issues, default
+  race suite (command 23.511s, application 258.839s, i18n 3.501s, discovery
+  1.098s, doctor 1.688s, scripts 2.552s, demo 1.313s, landing 1.377s), version
+  injection, Windows/Linux/macOS zero-CGO builds, tray and shipped-file scan.
+  Unchanged packages, including Events/bundle/Links/book/transport, reused Go's
+  passing cached results. This is the actual default gate result, not a claim
+  that those packages executed afresh together or that native timing is fixed.
+- Final fixture was inspected stopped at exit 0 without OOM and removed with
+  its verified-empty internal network. All owned handles are terminal, and logs,
+  source archives, profiles, tools/modules and shared caches remain. Only STATE
+  and ADR evidence changed after the validated source snapshot. The original
+  resources/concurrency/package deadlines, all pre-existing test bounds and
+  production limits remain; the one new bulk-fixture bound is explained above.
+- ADR-077 records ordering, replay, schema, proof formats and bounds. Runtime
+  jobs, operator API/CLI, full browser/physical/field acceptance and broader
+  milestones remain. No new service, SDK crypto/module/default/limit increase,
+  milestone flag, PR, Actions, push, tag, release, publication or remote change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -4308,6 +4455,11 @@
   archive imports keep verified claims transient until the Links-owned atomic
   merge; cache hits never establish application completion (ADR-076).
 
+- Offline message commits checkpoint terminal-first consumption in Events;
+  immutable recipient-signed passive proofs retire exact terminal packets
+  without an ACK queue loop. Encrypted version 3 keeps proof metadata transient
+  and earlier formats readable, within original resource limits (ADR-077).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -4367,9 +4519,11 @@ and passphrase-encrypted archive APIs. Events now supplies a complete, bounded
 snapshot of queued originals and pending controls; use it rather than the public
 forwarding view. Links now supplies complete signed-record/saved-contact export
 and atomic preference-preserving merge through encrypted version-2 bundles,
-keeping decrypted claims out of the saved-copy cache. Next connect these real
-owners through application orchestration, recipient consumption/device
-confirmation and an operator API/CLI that keeps passphrases
+keeping decrypted claims out of the saved-copy cache. Events now consumes files
+with durable replay progress, truthful USB arrival, recipient/device confirmation
+and passive exact terminal proofs; full-backlog exchanges retire all work.
+Next connect these owners through runtime-owned joined jobs and an operator
+API/CLI that keeps passphrases
 off argv. Do not substitute the 200-item UI query for a complete queue snapshot
 or skip application work because the archive cache already exists. Contact
 merging must preserve local trust/preferences. Explicit network roles/drill,

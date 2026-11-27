@@ -101,7 +101,7 @@ func TestAddressBookManifestVersionAndTransientCacheSemantics(t *testing.T) {
 			domain := addressBookDomain
 			switch attack {
 			case "unknown-version":
-				m.Version = addressBookVersion + 1
+				m.Version = controlProofVersion + 1
 			case "wrong-domain":
 				domain = manifestDomain
 			case "legacy-book":

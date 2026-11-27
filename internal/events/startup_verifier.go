@@ -8,9 +8,10 @@ import (
 	"fiatjaf.com/nostr"
 )
 
-// Startup may validate many persisted packets, but readiness/commit must await
-// EVERY signature. Four workers and four queued events bound CPU and memory;
-// transaction/identity/row validation remains with the caller. No constructor I/O.
+// Bulk validation may cover many persisted packets, but readiness/commit/export
+// must await EVERY signature. Four workers and four queued events bound CPU and
+// memory; transaction/identity/row validation remains with the caller. No
+// constructor I/O. Manual callers also hold their invocation's offline slot.
 type startupVerifier struct {
 	ctx       context.Context
 	cancel    context.CancelFunc

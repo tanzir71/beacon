@@ -21,21 +21,31 @@ func (s *Service) OfflineEvents(ctx context.Context) ([][]byte, error) {
 		return nil, err
 	}
 	defer release()
+	unlock, err := acquireOffline(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	tx, err := a.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	verifier := newStartupVerifier(ctx)
+	defer verifier.close()
 	packets := make(map[string][]byte)
-	if err := s.offlineOriginals(ctx, tx, packets); err != nil {
+	if err := s.offlineOriginals(ctx, tx, packets, verifier.verify); err != nil {
 		return nil, err
 	}
 	for _, completion := range []bool{false, true} {
-		if err := s.offlineControls(ctx, tx, packets, completion); err != nil {
+		if err := s.offlineControls(ctx, tx, packets, completion, verifier.verify); err != nil {
 			return nil, err
 		}
 	}
 	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := verifier.finish(); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -53,7 +63,7 @@ func (s *Service) OfflineEvents(ctx context.Context) ([][]byte, error) {
 	return result, nil
 }
 
-func (s *Service) offlineOriginals(ctx context.Context, tx *sql.Tx, packets map[string][]byte) error {
+func (s *Service) offlineOriginals(ctx context.Context, tx *sql.Tx, packets map[string][]byte, signature func(nostr.Event) bool) error {
 	rows, err := tx.QueryContext(ctx, "SELECT id,peer,record,wrapped FROM messages WHERE outgoing=1 AND status='queued' ORDER BY id LIMIT ?", MaxQueued+1)
 	if err != nil {
 		return err
@@ -73,7 +83,7 @@ func (s *Service) offlineOriginals(ctx context.Context, tx *sql.Tx, packets map[
 		}
 		pub, err := nostr.PubKeyFromHex(peer)
 		var wrap nostr.Event
-		if err != nil || pub.Hex() != peer || len(payload) == 0 || len(payload) > MaxPayloadBytes || json.Unmarshal(payload, &wrap) != nil || !s.validOuter(wrap, false) || !hasRecipient(wrap.Tags, pub) {
+		if err != nil || pub.Hex() != peer || len(payload) == 0 || len(payload) > MaxPayloadBytes || json.Unmarshal(payload, &wrap) != nil || !s.validOuterWith(wrap, false, signature) || !hasRecipient(wrap.Tags, pub) {
 			return ErrStore
 		}
 		packets[wrap.ID.Hex()] = bytes.Clone(payload)
@@ -81,7 +91,7 @@ func (s *Service) offlineOriginals(ctx context.Context, tx *sql.Tx, packets map[
 	return rows.Err()
 }
 
-func (s *Service) offlineControls(ctx context.Context, tx *sql.Tx, packets map[string][]byte, completion bool) error {
+func (s *Service) offlineControls(ctx context.Context, tx *sql.Tx, packets map[string][]byte, completion bool, signature func(nostr.Event) bool) error {
 	query := "SELECT id,record,pending,next FROM receipt_outbox WHERE pending>0 ORDER BY id LIMIT ?"
 	if completion {
 		query = "SELECT id,record,pending,next FROM receipt_completions WHERE pending>0 ORDER BY id LIMIT ?"
@@ -99,7 +109,7 @@ func (s *Service) offlineControls(ctx context.Context, tx *sql.Tx, packets map[s
 		if err := rows.Scan(&id, &encrypted, &pending, &next); err != nil {
 			return err
 		}
-		value, err := s.decryptControlOutbox(ctx, id, encrypted, pending, next, completion)
+		value, err := s.decryptControlOutboxWith(ctx, id, encrypted, pending, next, completion, signature)
 		if err != nil {
 			return err
 		}
@@ -112,8 +122,8 @@ func (s *Service) offlineControls(ctx context.Context, tx *sql.Tx, packets map[s
 		}
 		for _, item := range value.Returns {
 			if item.Pending {
-				// decryptControlOutbox already authenticated these exact independent
-				// bytes, including outer ID/signature and recipient binding.
+				// The bounded verifier must finish every signature before this
+				// invocation commits or returns any of these independent bytes.
 				var wrap nostr.Event
 				if err := json.Unmarshal(item.Packet, &wrap); err != nil {
 					return ErrStore

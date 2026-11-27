@@ -25,21 +25,24 @@ import (
 	"github.com/tanzir71/beacon/internal/identity"
 )
 
-// Version is the original signed-archive format. Private address-book transfers
-// select version 2; original hard resource bounds apply to both formats.
+// Version is the original signed-archive format. Address books select version 2;
+// private control proofs select version 3. Original resource bounds apply to all.
 const (
-	Version            = 1
-	MaxFileBytes       = 32 << 20
-	MaxTotalBytes      = 128 << 20
-	MaxArchiveBytes    = 160 << 20
-	MaxFiles           = 4096 // Includes manifest.json.
-	MaxEventBytes      = 1 << 20
-	maxManifestBytes   = 2 << 20
-	manifestName       = "manifest.json"
-	manifestDomain     = "beacon/offline-bundle/v1"
-	addressBookVersion = 2
-	addressBookName    = "address-book.json"
-	addressBookDomain  = "beacon/offline-bundle/v2"
+	Version             = 1
+	MaxFileBytes        = 32 << 20
+	MaxTotalBytes       = 128 << 20
+	MaxArchiveBytes     = 160 << 20
+	MaxFiles            = 4096 // Includes manifest.json.
+	MaxEventBytes       = 1 << 20
+	maxManifestBytes    = 2 << 20
+	manifestName        = "manifest.json"
+	manifestDomain      = "beacon/offline-bundle/v1"
+	addressBookVersion  = 2
+	addressBookName     = "address-book.json"
+	addressBookDomain   = "beacon/offline-bundle/v2"
+	controlProofVersion = 3
+	controlProofName    = "delivery-proofs.json"
+	controlProofDomain  = "beacon/offline-bundle/v3"
 )
 
 // Site contains explicitly selected static bytes, not filesystem references.
@@ -51,7 +54,7 @@ type Site struct {
 }
 
 // Content explicitly selects ciphertext envelopes, static site bytes and an
-// optional private owner-produced address-book transfer. Callers must not mutate
+// optional private owner-produced metadata. Callers must not mutate
 // the maps/slices during export.
 type Content struct {
 	CiphertextEvents [][]byte
@@ -59,6 +62,9 @@ type Content struct {
 	// AddressBook is a private, owner-produced transfer payload. Only encrypted
 	// export supports it; its owner validates record semantics during merge.
 	AddressBook []byte
+	// ControlProofs is private owner-produced terminal-consumption metadata.
+	// It requires encrypted export and is never written to the saved-copy cache.
+	ControlProofs []byte
 	// CreatedAt is the snapshot's as-of time. Zero selects the current time.
 	// Set it explicitly to reproduce a stable bundle ID across exports.
 	CreatedAt time.Time
@@ -83,7 +89,8 @@ type Result struct {
 	AlreadyImported  bool
 	// AddressBook is authenticated transient data, returned even for a cached
 	// archive. It is never written to the saved-copy cache or applied here.
-	AddressBook []byte
+	AddressBook   []byte
+	ControlProofs []byte // Authenticated transient owner data, even on cache hits.
 }
 
 type entry struct {
@@ -135,6 +142,15 @@ func exportArchive(ctx context.Context, destination string, id *identity.Identit
 			return err
 		}
 		version, domain = addressBookVersion, addressBookDomain
+	}
+	if len(content.ControlProofs) > 0 {
+		if encrypt == nil {
+			return i18n.Errorf("bundle.errorControlProofsRequireEncryption")
+		}
+		if err := add(controlProofName, content.ControlProofs); err != nil {
+			return err
+		}
+		version, domain = controlProofVersion, controlProofDomain
 	}
 	for _, data := range content.CiphertextEvents {
 		if err := ctx.Err(); err != nil {
@@ -357,6 +373,9 @@ func importArchive(ctx context.Context, zr *zip.Reader, cacheRoot string, encryp
 	if verified.Version == addressBookVersion && !encrypted {
 		return zero, i18n.Errorf("bundle.errorAddressBookRequiresEncryption")
 	}
+	if verified.Version == controlProofVersion && !encrypted {
+		return zero, i18n.Errorf("bundle.errorControlProofsRequireEncryption")
+	}
 	if len(files) != len(verified.Entries)+1 {
 		return zero, i18n.Errorf("bundle.errorBundleUnexpectedOrMissingEntries")
 	}
@@ -384,6 +403,10 @@ func importArchive(ctx context.Context, zr *zip.Reader, cacheRoot string, encryp
 		if e.Path == addressBookName {
 			result.AddressBook = data
 			continue // Keep decrypted private claims out of persistent archive cache.
+		}
+		if e.Path == controlProofName {
+			result.ControlProofs = data
+			continue
 		}
 		if strings.HasPrefix(e.Path, "events/") {
 			event, err := ciphertextEvent(data)
@@ -490,12 +513,15 @@ func validateManifest(data []byte) (manifest, error) {
 	if err := strictJSON([]byte(proof.Content), &m); err != nil {
 		return m, err
 	}
-	if (m.Version != Version && m.Version != addressBookVersion) || len(m.Entries) == 0 || len(m.Entries) >= MaxFiles {
+	if (m.Version != Version && m.Version != addressBookVersion && m.Version != controlProofVersion) || len(m.Entries) == 0 || len(m.Entries) >= MaxFiles {
 		return m, i18n.Errorf("bundle.errorBundleUnsupportedVersionOrEntryCount")
 	}
 	domain := manifestDomain
 	if m.Version == addressBookVersion {
 		domain = addressBookDomain
+	}
+	if m.Version == controlProofVersion {
+		domain = controlProofDomain
 	}
 	if proof.Tags[0][1] != domain {
 		return m, i18n.Errorf("bundle.errorBundleIncorrectManifestDomainOrKind")
@@ -505,12 +531,16 @@ func validateManifest(data []byte) (manifest, error) {
 	total := int64(len(data))
 	previous := ""
 	hasAddressBook := false
+	hasControlProofs := false
 	for _, e := range m.Entries {
 		parts := strings.SplitN(e.Path, "/", 3)
 		valid := len(parts) == 2 && parts[0] == "events" && len(parts[1]) == 69 && strings.HasSuffix(parts[1], ".json") && lowerHex(strings.TrimSuffix(parts[1], ".json"))
 		valid = valid || (len(parts) == 3 && parts[0] == "sites" && safeSlug(parts[1]) && safePath(parts[2]))
-		if m.Version == addressBookVersion && e.Path == addressBookName && e.Size > 0 {
+		if m.Version >= addressBookVersion && e.Path == addressBookName && e.Size > 0 {
 			valid, hasAddressBook = true, true
+		}
+		if m.Version == controlProofVersion && e.Path == controlProofName && e.Size > 0 {
+			valid, hasControlProofs = true, true
 		}
 		if !valid || !safePath(e.Path) || e.Path <= previous || seen[strings.ToLower(e.Path)] || e.Size < 0 || e.Size > MaxFileBytes || !lowerHex(e.SHA256) || (strings.HasPrefix(e.Path, "events/") && e.Size > MaxEventBytes) {
 			return m, i18n.Errorf("bundle.errorBundleInvalidManifestEntry")
@@ -529,7 +559,7 @@ func validateManifest(data []byte) (manifest, error) {
 			return m, i18n.Errorf("bundle.errorBundleManifestTotalTooLarge")
 		}
 	}
-	if m.Version == addressBookVersion && !hasAddressBook {
+	if m.Version == addressBookVersion && !hasAddressBook || m.Version == controlProofVersion && !hasControlProofs {
 		return m, i18n.Errorf("bundle.errorBundleInvalidManifestEntry")
 	}
 	for name := range seen {

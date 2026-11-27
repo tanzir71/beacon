@@ -43,7 +43,7 @@ var errReceipt = i18n.Errorf("message.errorTheMessageAuthorOrRecipientDoesNotMat
 // A forwarded receipt queues/returns one terminal consumption proof. Receiving
 // that terminal proof never generates another control.
 func (s *Service) ReceiveVia(ctx context.Context, arrival PathKind, payload []byte) ([]byte, error) {
-	if family, _ := arrival.policy(); family == "" {
+	if family, _ := arrival.policy(); family == "" || arrival == PathBundle {
 		return nil, ErrDeliveryPaths
 	}
 	_, receipt, err := s.receiveEvent(ctx, nil, payload, nil, arrival)
@@ -132,6 +132,9 @@ func (s *Service) receiveReceipt(ctx context.Context, a *invocation, rumor nostr
 		return nil, errReceipt
 	}
 	if !slices.ContainsFunc(m.Receipts, func(value DeviceReceipt) bool { return value.Kind == body.Arrival }) {
+		if len(m.Receipts) >= MaxDeliveryPaths {
+			return nil, errReceipt
+		}
 		at := max(time.Now().UnixMilli(), int64(1))
 		m.Receipts = append(m.Receipts, DeviceReceipt{Kind: body.Arrival, ID: rumor.ID.Hex(), ReceivedAt: at})
 		slices.SortFunc(m.Receipts, func(a, b DeviceReceipt) int { return strings.Compare(string(a.Kind), string(b.Kind)) })

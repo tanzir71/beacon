@@ -34,13 +34,14 @@ type ReceiptOffer struct {
 }
 
 type receiptReturn struct {
-	Kind       PathKind `json:"kind"`
-	Packet     []byte   `json:"packet"`
-	Generation int64    `json:"generation"`
-	Pending    bool     `json:"pending"`
-	Next       int64    `json:"next"`
-	ReceiptID  string   `json:"receipt_id,omitempty"`
-	Consumed   bool     `json:"consumed,omitempty"`
+	Kind         PathKind `json:"kind"`
+	Packet       []byte   `json:"packet"`
+	Generation   int64    `json:"generation"`
+	Pending      bool     `json:"pending"`
+	Next         int64    `json:"next"`
+	ReceiptID    string   `json:"receipt_id,omitempty"`
+	Consumed     bool     `json:"consumed,omitempty"`
+	OfflineProof []byte   `json:"offline_proof,omitempty"`
 }
 
 type receiptOutbox struct {
@@ -91,6 +92,12 @@ func (s *Service) decryptControlOutboxWith(ctx context.Context, id, encrypted st
 		var wrap nostr.Event
 		if family == "" || index > 0 && item.Kind <= value.Returns[index-1].Kind || item.Generation <= 0 || item.Pending && item.Next <= 0 || !item.Pending && item.Next != 0 || len(item.Packet) == 0 || len(item.Packet) > maxReceiptPacketBytes || json.Unmarshal(item.Packet, &wrap) != nil || !s.validOuterWith(wrap, false, signature) || !hasRecipient(wrap.Tags, pub) {
 			return receiptOutbox{}, ErrStore
+		}
+		if len(item.OfflineProof) > 0 {
+			proof, err := parseOfflineProof(item.OfflineProof, signature)
+			if err != nil || completion || !item.Consumed || proof.PubKey != s.options.Identity.NostrPublicKey() || proof.Tags[2][1] != value.Recipient || proof.Tags[3][1] != id || PathKind(proof.Tags[4][1]) != item.Kind {
+				return receiptOutbox{}, ErrStore
+			}
 		}
 	}
 	actualPending, actualNext := value.index()
@@ -161,6 +168,11 @@ func (s *Service) queueReceipt(ctx context.Context, tx *sql.Tx, m Message, rumor
 	if index >= 0 && value.Returns[index].Consumed {
 		return bytes.Clone(value.Returns[index].Packet), nil
 	}
+	if index < 0 && len(value.Returns) >= MaxDeliveryPaths {
+		// A fifth actual arrival cannot expand retained lane evidence. The
+		// existing canonical message and four authenticated returns stay intact.
+		return nil, nil
+	}
 	if index < 0 || !value.Returns[index].Pending {
 		var pending int
 		if err := tx.QueryRowContext(ctx, "SELECT coalesce(sum(pending),0) FROM receipt_outbox").Scan(&pending); err != nil {
@@ -198,7 +210,23 @@ func (s *Service) queueReceipt(ctx context.Context, tx *sql.Tx, m Message, rumor
 	return packet, nil
 }
 
-func (s *Service) validateControlOutboxWith(ctx context.Context, tx *sql.Tx, completion bool, signature func(nostr.Event) bool) error {
+// Startup retains only these associations from message rows authenticated in its
+// own transaction. Bodies and decrypted records are not retained in this index.
+type controlMessageBinding struct {
+	from, to string
+	outgoing int
+	receipts [MaxDeliveryPaths]PathKind
+}
+
+func messageControlBinding(m Message, outgoing int) controlMessageBinding {
+	value := controlMessageBinding{from: m.From, to: m.To, outgoing: outgoing}
+	for index, receipt := range m.Receipts {
+		value.receipts[index] = receipt.Kind
+	}
+	return value
+}
+
+func (s *Service) validateControlOutboxWith(ctx context.Context, tx *sql.Tx, completion bool, signature func(nostr.Event) bool, messages map[string]controlMessageBinding) error {
 	query := "SELECT id,record,pending,next FROM receipt_outbox LIMIT ?"
 	if completion {
 		query = "SELECT id,record,pending,next FROM receipt_completions LIMIT ?"
@@ -225,7 +253,11 @@ func (s *Service) validateControlOutboxWith(ctx context.Context, tx *sql.Tx, com
 		if count > MaxMessages || totalPending > MaxQueued {
 			return ErrStore
 		}
-		if err := s.validateControlBinding(ctx, tx, value, completion); err != nil {
+		binding, exists := messages[value.MessageID]
+		if !exists {
+			return ErrStore
+		}
+		if err := s.validateControlMessageBinding(value, completion, binding); err != nil {
 			return err
 		}
 	}
@@ -242,15 +274,19 @@ func (s *Service) validateControlBinding(ctx context.Context, tx *sql.Tx, value 
 	if err != nil {
 		return ErrStore
 	}
-	if !completion && (m.From != value.Recipient || m.To != s.options.Identity.NostrPublicKey().Hex()) || completion && (m.To != value.Recipient || m.From != s.options.Identity.NostrPublicKey().Hex()) {
+	return s.validateControlMessageBinding(value, completion, messageControlBinding(m, outgoing))
+}
+
+func (s *Service) validateControlMessageBinding(value receiptOutbox, completion bool, binding controlMessageBinding) error {
+	if !completion && (binding.from != value.Recipient || binding.to != s.options.Identity.NostrPublicKey().Hex()) || completion && (binding.to != value.Recipient || binding.from != s.options.Identity.NostrPublicKey().Hex()) {
 		return ErrStore
 	}
 	if completion {
-		if outgoing != 1 {
+		if binding.outgoing != 1 {
 			return ErrStore
 		}
 		for _, item := range value.Returns {
-			if !slices.ContainsFunc(m.Receipts, func(receipt DeviceReceipt) bool { return receipt.Kind == item.Kind }) {
+			if !slices.Contains(binding.receipts[:], item.Kind) {
 				return ErrStore
 			}
 		}

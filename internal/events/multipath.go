@@ -30,11 +30,13 @@ const (
 	PathInternet        PathKind = "internet"
 	PathBeaconMailbox   PathKind = "beacon-mailbox"
 	PathInternetMailbox PathKind = "internet-mailbox"
+	// PathBundle is explicit offline arrival evidence, never a live offer lane.
+	PathBundle PathKind = "bundle"
 )
 
 func (kind PathKind) policy() (family string, mailbox bool) {
 	switch kind {
-	case PathBeacon:
+	case PathBeacon, PathBundle:
 		return "beacon", false
 	case PathInternet:
 		return "internet", false
@@ -228,7 +230,7 @@ func (s *Service) deliveryPaths(ctx context.Context, peer string) ([]DeliveryPat
 	seen := make(map[PathKind]bool, len(paths))
 	for _, path := range paths {
 		family, _ := path.Kind.policy()
-		if family == "" || seen[path.Kind] || path.Deliver == nil {
+		if family == "" || path.Kind == PathBundle || seen[path.Kind] || path.Deliver == nil {
 			return nil, ErrDeliveryPaths
 		}
 		seen[path.Kind] = true

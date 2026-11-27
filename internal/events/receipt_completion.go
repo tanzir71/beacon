@@ -134,8 +134,9 @@ func (s *Service) queueReceiptCompletion(ctx context.Context, tx *sql.Tx, m Mess
 }
 
 // A terminal control is proof by the ORIGINAL sender that the exact canonical
-// recipient receipt was consumed. It never generates another control or chat.
-func (s *Service) receiveReceiptCompletion(ctx context.Context, a *invocation, rumor nostr.Event, checkpoint func(*sql.Tx) error) error {
+// recipient receipt was consumed. It never generates another queued control or
+// chat. Manual file consumption may retain an immutable passive signed proof.
+func (s *Service) receiveReceiptCompletion(ctx context.Context, a *invocation, rumor nostr.Event, packetID string, arrival PathKind, checkpoint func(*sql.Tx) error) error {
 	body, err := parseReceiptCompletion(rumor, s.options.Identity.NostrPublicKey())
 	if err != nil {
 		return err
@@ -172,7 +173,15 @@ func (s *Service) receiveReceiptCompletion(ctx context.Context, a *invocation, r
 	if err != nil || m.From != rumor.PubKey.Hex() || m.To != s.options.Identity.NostrPublicKey().Hex() {
 		return errReceipt
 	}
-	if item.Consumed {
+	changed := false
+	if arrival == PathBundle && len(item.OfflineProof) == 0 {
+		item.OfflineProof, err = s.prepareOfflineProof(ctx, body, packetID, value.Recipient)
+		if err != nil {
+			return err
+		}
+		changed = true
+	}
+	if item.Consumed && !changed {
 		return commitCheckpoint(tx, checkpoint)
 	}
 	released := item.Pending

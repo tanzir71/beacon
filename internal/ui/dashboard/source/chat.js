@@ -23,10 +23,11 @@ function deliveryRow() {
 }
 function renderDeliveryEvidence(row, message) {
   const kinds = ['beacon', 'internet', 'beacon-mailbox', 'internet-mailbox'];
+  const receiptKinds = [...kinds, 'bundle'];
   const states = ['attempting', 'interrupted', 'accepted', 'delivered', 'failed', 'unavailable'];
   const paths = message.paths || [], receipts = message.receipts || [];
   const valid = deliveryWordLanguage === language && Array.isArray(paths) && paths.length <= 4 && Array.isArray(receipts) && receipts.length <= 4 && (paths.length > 0 || receipts.length > 0) && receipts.every(receipt =>
-    kinds.includes(receipt.kind) && /^[0-9a-f]{64}$/.test(receipt.id) && Number.isSafeInteger(receipt.received_at) && receipt.received_at > 0) && paths.every(path =>
+    receiptKinds.includes(receipt.kind) && /^[0-9a-f]{64}$/.test(receipt.id) && Number.isSafeInteger(receipt.received_at) && receipt.received_at > 0) && paths.every(path =>
     kinds.includes(path.kind) && states.includes(path.status) && Number.isSafeInteger(path.offers) && path.offers > 0 && path.outcomes &&
     ['delivered', 'accepted', 'failed', 'unavailable', 'interrupted'].every(key => Number.isSafeInteger(path.outcomes[key]) && path.outcomes[key] >= 0) &&
     Array.isArray(path.recent) && path.recent.length <= 16 && path.recent.every(attempt => states.includes(attempt.status) && Number.isSafeInteger(attempt.offer) && attempt.offer > 0 && Number.isSafeInteger(attempt.started_at) && attempt.started_at > 0));
@@ -68,7 +69,7 @@ function renderChatMessages() {
     row.body.textContent = message.body;
     const status = message.status || 'unknown';
     const mark = status === 'delivered' ? '✓' : status === 'failed' ? '!' : '○';
-    const family = deliveryWordLanguage === language && ['beacon', 'internet'].includes(message.path) ? deliveryText(message.path) : message.path;
+    const family = deliveryWordLanguage === language && ['beacon', 'internet', 'bundle'].includes(message.path) ? deliveryText(message.path) : message.path;
     row.meta.textContent = [ `${text('from')}: ${message.from}`, `${text('at')}: ${deliveryTimestamp(message.created_at)}`, `${mark} ${[ 'queued', 'delivered', 'failed' ].includes(status) ? text(status) : status}`, family ].filter(Boolean).join(' · ');
     renderDeliveryEvidence(row, message);
   });

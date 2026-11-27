@@ -98,6 +98,7 @@ type invocation struct {
 	evidence         sync.Mutex // Serialize short read/merge/write sections, never network I/O.
 	admissionMu      sync.Mutex
 	admissionChanged chan struct{}
+	offline          chan struct{} // One joined manual import/proof operation per Run.
 }
 
 // NewService does no I/O. Configuration errors are returned by Run.
@@ -148,7 +149,7 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 	if err := s.initialize(ctx, db); err != nil {
 		return err
 	}
-	a := &invocation{ctx: ctx, db: db, slots: make(chan struct{}, 32), wake: make(chan struct{}, 1), admissionChanged: make(chan struct{})}
+	a := &invocation{ctx: ctx, db: db, slots: make(chan struct{}, 32), wake: make(chan struct{}, 1), admissionChanged: make(chan struct{}), offline: make(chan struct{}, 1)}
 	a.relay = s.newRelay(a)
 	s.mu.Lock()
 	s.active = a
@@ -277,7 +278,8 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		CREATE TABLE IF NOT EXISTS internet_sources (id TEXT PRIMARY KEY, record TEXT NOT NULL);
 		CREATE TABLE IF NOT EXISTS internet_seen (id TEXT NOT NULL, source TEXT NOT NULL,
 		record TEXT NOT NULL, PRIMARY KEY(id,source));
-		CREATE INDEX IF NOT EXISTS internet_seen_source ON internet_seen(source,id);`)
+		CREATE INDEX IF NOT EXISTS internet_seen_source ON internet_seen(source,id);
+		CREATE TABLE IF NOT EXISTS offline_imports (id TEXT PRIMARY KEY, record TEXT NOT NULL);`)
 	if err != nil {
 		return i18n.Errorf("message.errorInitializeMessageStore", err)
 	}
@@ -290,7 +292,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	err = tx.QueryRowContext(ctx, "SELECT proof FROM owner WHERE singleton=1").Scan(&proof)
 	if errors.Is(err, sql.ErrNoRows) {
 		var count int
-		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)+(SELECT count(*) FROM receipt_completions)+(SELECT count(*) FROM internet_sources)+(SELECT count(*) FROM internet_seen)").Scan(&count); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)+(SELECT count(*) FROM receipt_completions)+(SELECT count(*) FROM internet_sources)+(SELECT count(*) FROM internet_seen)+(SELECT count(*) FROM offline_imports)").Scan(&count); err != nil {
 			return err
 		}
 		if count != 0 {
@@ -323,7 +325,8 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	// This bounded set contains only message rows authenticated in this exact
 	// startup transaction. Catalog associations need no repeated SQL probes.
 	messageIDs := make(map[string]struct{})
-	rows, err := tx.QueryContext(ctx, "SELECT id,record,wrapped FROM messages LIMIT ?", MaxMessages+1)
+	messageBindings := make(map[string]controlMessageBinding)
+	rows, err := tx.QueryContext(ctx, "SELECT id,record,wrapped,outgoing FROM messages LIMIT ?", MaxMessages+1)
 	if err != nil {
 		return err
 	}
@@ -331,7 +334,8 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	for rows.Next() {
 		var id, record string
 		var wrapped []byte
-		if err := rows.Scan(&id, &record, &wrapped); err != nil {
+		var outgoing int
+		if err := rows.Scan(&id, &record, &wrapped, &outgoing); err != nil {
 			_ = rows.Close()
 			return err
 		}
@@ -342,6 +346,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 			return ErrStore
 		}
 		messageIDs[m.ID] = struct{}{}
+		messageBindings[m.ID] = messageControlBinding(m, outgoing)
 		interrupted := false
 		for index := range m.Paths {
 			if m.Paths[index].Status == "attempting" {
@@ -378,13 +383,16 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	if count > MaxMessages {
 		return ErrStore
 	}
-	if err := s.validateControlOutboxWith(ctx, tx, false, verifier.verify); err != nil {
+	if err := s.validateControlOutboxWith(ctx, tx, false, verifier.verify, messageBindings); err != nil {
 		return err
 	}
-	if err := s.validateControlOutboxWith(ctx, tx, true, verifier.verify); err != nil {
+	if err := s.validateControlOutboxWith(ctx, tx, true, verifier.verify, messageBindings); err != nil {
 		return err
 	}
 	if err := s.validateInternetInventory(ctx, tx, messageIDs); err != nil {
+		return err
+	}
+	if err := s.validateOfflineProgress(ctx, tx); err != nil {
 		return err
 	}
 	if err := verifier.finish(); err != nil {
@@ -508,6 +516,10 @@ func (s *Service) receiveEvent(ctx context.Context, sender *nostr.PubKey, payloa
 }
 
 func (s *Service) receiveEventFromSource(ctx context.Context, sender *nostr.PubKey, payload []byte, expected *invocation, arrival PathKind, endpoint string) (bool, []byte, error) {
+	return s.receiveEventCheckpoint(ctx, sender, payload, expected, arrival, endpoint, nil)
+}
+
+func (s *Service) receiveEventCheckpoint(ctx context.Context, sender *nostr.PubKey, payload []byte, expected *invocation, arrival PathKind, endpoint string, extra func(*sql.Tx) error) (bool, []byte, error) {
 	if len(payload) == 0 || len(payload) > MaxPayloadBytes {
 		return false, nil, i18n.Errorf("message.errorTheEncryptedMessageIsTooLargeOrEmpty")
 	}
@@ -524,19 +536,37 @@ func (s *Service) receiveEventFromSource(ctx context.Context, sender *nostr.PubK
 	if err != nil {
 		return false, nil, err
 	}
+	return s.consumePreparedEvent(ctx, a, sender, payload, expected, arrival, endpoint, wrap, rumor, extra)
+}
+
+// Only SDK-authenticated data from this invocation enters this private boundary.
+// Offline preflight can retain that result without repeating expensive crypto.
+func (s *Service) consumePreparedEvent(ctx context.Context, a *invocation, sender *nostr.PubKey, payload []byte, expected *invocation, arrival PathKind, endpoint string, wrap, rumor nostr.Event, extra func(*sql.Tx) error) (bool, []byte, error) {
 	if (sender != nil && rumor.PubKey != *sender) || !hasRecipient(rumor.Tags, s.options.Identity.NostrPublicKey()) {
 		return false, nil, i18n.Errorf("message.errorTheMessageAuthorOrRecipientDoesNotMatch")
 	}
+	checkpoint := s.internetCheckpoint(ctx, endpoint, wrap, rumor)
+	if extra != nil {
+		previous := checkpoint
+		checkpoint = func(tx *sql.Tx) error {
+			if previous != nil {
+				if err := previous(tx); err != nil {
+					return err
+				}
+			}
+			return extra(tx)
+		}
+	}
 	if isReceiptCompletion(rumor) {
-		err := s.receiveReceiptCompletion(ctx, a, rumor, s.internetCheckpoint(ctx, endpoint, wrap, rumor))
+		err := s.receiveReceiptCompletion(ctx, a, rumor, wrap.ID.Hex(), arrival, checkpoint)
 		if err == nil && endpoint != "" {
 			a.admissionReleased()
 		}
 		return false, nil, s.deferInternet(ctx, a, endpoint, wrap, rumor, err)
 	}
 	if isReceipt(rumor) {
-		reply, err := s.receiveReceipt(ctx, a, rumor, wrap.ID.Hex(), arrival, s.internetCheckpoint(ctx, endpoint, wrap, rumor))
-		if err == nil && endpoint != "" {
+		reply, err := s.receiveReceipt(ctx, a, rumor, wrap.ID.Hex(), arrival, checkpoint)
+		if err == nil && (endpoint != "" || arrival == PathBundle) {
 			a.admissionReleased()
 		}
 		if err == nil && arrival != "" {
@@ -554,13 +584,16 @@ func (s *Service) receiveEventFromSource(ctx context.Context, sender *nostr.PubK
 	if arrival != "" {
 		path, _ = arrival.policy()
 	}
+	if arrival == PathBundle {
+		path = string(PathBundle)
+	}
 	m := Message{ID: rumor.ID.Hex(), From: rumor.PubKey.Hex(), To: s.options.Identity.NostrPublicKey().Hex(), Body: rumor.Content, CreatedAt: int64(rumor.CreatedAt), Status: "delivered", Path: path}
 	var afterWrite func(*sql.Tx) ([]byte, error)
 	if arrival != "" {
 		afterWrite = func(tx *sql.Tx) ([]byte, error) {
 			reply, err := s.queueReceipt(ctx, tx, m, rumor, arrival)
 			if err == nil {
-				if checkpoint := s.internetCheckpoint(ctx, endpoint, wrap, rumor); checkpoint != nil {
+				if checkpoint != nil {
 					err = checkpoint(tx)
 				}
 			}
@@ -577,7 +610,7 @@ func (s *Service) receiveEventFromSource(ctx context.Context, sender *nostr.PubK
 		default:
 		}
 	}
-	if err == nil && inserted && expected == nil {
+	if err == nil && inserted && (expected == nil || arrival == PathBundle) {
 		select {
 		case a.relay.broadcast <- wrap:
 		default:
