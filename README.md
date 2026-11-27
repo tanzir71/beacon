@@ -133,8 +133,15 @@ the command leaves the job owned by Beacon; `status` without an ID recovers the
 current job. `cancel` requests cancellation, while status records when work has
 actually joined. Each HTTP call retains its five-second bound. Import cache hits
 still invoke the real owners; partial failure counts describe committed work.
-These commands cover encrypted message/contact files and their authenticated
-returns. Browser file controls, saved-copy serving, installer shelves, fire drill
+From this computer's control link, Network > Offline files can also create an
+encrypted export, recover its progress after refresh, cancel it and download the
+finished file. Choose the contents and enter a single-line passphrase; accepted
+spaces are kept. Use the bundle command to import the file until browser uploads
+are available. Downloading leaves messages queued until a returned receipt is
+imported. The browser's download notice does not claim the file was saved.
+
+These controls cover encrypted message/contact files and their authenticated
+returns. Browser uploads, saved-copy serving, installer shelves, fire drill
 and physical field qualification remain unfinished; no milestone is claimed.
 The bilingual website is a development preview, not a claim that
 planned messaging or off-grid features have shipped. `make landing` regenerates

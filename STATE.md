@@ -2,8 +2,8 @@
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-27
-**Gate status:** iteration 81 isolated Linux gate green; native timing and field qualification remain open
-**Iterations completed:** 81
+**Gate status:** iteration 82 complete isolated Linux gate green; native/default-scheduling stability acceptance remains open
+**Iterations completed:** 82
 
 ## Milestone Progress
 
@@ -4570,6 +4570,132 @@
   No full CLI/milestone flag, dependency/SDK-version/limit change, PR, Actions, push,
   tag, release, publication or remote configuration change is claimed.
 
+### 82: Private Browser Export and Bounded Encrypted Downloads
+
+- Fresh full isolated baseline passed at local main 5ea5d91, including format,
+  zero lint issues, default race (command 446.453s, application 520.118s;
+  unchanged Events/other packages reused passing Go results), version injection,
+  all three zero-CGO builds, optional tray and shipped scan. The fixture exited
+  0 without OOM, was inspected and removed. Its internal network remains for
+  this iteration's final gate; no source changes preceded that baseline.
+- New protected browser-capability tests first failed with 404/503. The root
+  now serves GET/HEAD /_beacon/api/bundle under the existing exact loopback
+  operator boundary, reporting configured owners, current-job presence and
+  original archive/chunk/passphrase limits. No request nonce, message/book data,
+  file operation or filesystem access is introduced by this read. It survives
+  a stopped UI and reports unavailable after root closure; private method/query,
+  disabled-owner and unused-workspace checks pass native race in 1.301s, then
+  1.654s with the final current-job-presence field. Existing reads share their
+  unchanged JSON writer; mutations retain the UI's fresh nonce and origin checks.
+- The new browser-asset test first failed on the absent module. Network now
+  loads a separate offline-file script, stylesheet and English/Banglish catalog;
+  Home loads no bundle controls or polling. Initial embedded dashboard/shared
+  assets remain 91,545 bytes under the original 100,000-byte gate. Checkbox
+  selection, exact single-line passphrase entry, phase/status recovery, explicit
+  cancel and encrypted-file download use the real root API. The passphrase is
+  cleared after an admission attempt and never put in browser storage. Browser
+  entry refuses multiline pastes rather than silently trimming them; the CLI
+  retains its already-verified exact multiline stdin support.
+- Browser downloads validate every encrypted chunk's range, length and fixed
+  total, using the owner's original bounds. Only a complete file becomes a
+  download. UI says Download started, without claiming the browser saved it;
+  completed external CLI outputs are distinguished from downloadable private
+  results. No file write/download claims recipient delivery. Configured-owner
+  support is distinct from later operation success; disabled/ephemeral jobs
+  remain unavailable and an unprivileged browser makes no bundle API reads.
+- Real native browser -> root -> actual Events/Contacts -> encrypted file ->
+  actual CLI import -> recipient message proof passed. The final file was 3,561
+  bytes with the age header and no known message plaintext; refresh recovered the
+  admitted job, exact leading/trailing spaces survived, import left the input
+  unchanged, one actual message arrived, and sender status stayed Queued before
+  and after download and recipient import without a returned receipt file.
+  Browser-level canceling/joined-state and malformed/complete two-chunk checks
+  use controlled responses and prove UI protocol facts only. Existing Go tests
+  retain actual worker/cancellation ownership proof. No physical USB/field proof.
+- Both languages and light/dark themes passed four axe WCAG AA/2.2 scans at
+  320px without horizontal overflow or focus/draft loss; screenshots were
+  inspected. Complete native dashboard/catalog race packages passed in
+  2.365s/2.457s. Review found stale operation-error detail across a language
+  switch; the client now drops old-locale detail and the revised real-browser
+  check passed. A mismatched development Playwright driver was replaced with
+  the installed matching Python-packaged Node runtime/Chromium 140. Optional
+  Terser/axe tooling remains outside the app; no production dependency changed.
+- Native lint reported zero issues for the browser implementation. The whole
+  isolated gate at tree 3df9b3b29423793208ec00ac62ccd1a127794e2d passed format/lint
+  but application and Events exceeded the unchanged ten-minute package limit
+  (601.914s/600.283s). Command passed in 590.755s and bundle in 334.543s.
+  Application was exporting genuine terminal proofs during the full-queue
+  exchange; Events was constructing its 10,000-row encrypted catalog fixture.
+  These stacks show active work but do not establish the full timeout cause.
+  No builds or whole-gate acceptance can be claimed from this run.
+  The generated-demo check also failed because its copied Network script was
+  stale. Demo generation now includes the new lazy module, styles and language
+  tables; the sample adapter permits those local tables without admitting
+  private jobs. Static-browser coverage now serves the actual lazy Network
+  assets and checks visible offline-file guidance with the private form hidden.
+  Internet transport passed in 535.734s. The failed container exited 1 without
+  OOM, was inspected and removed; its log/state and module/cache artifacts remain.
+- The retained iteration-81 capacity CPU profile includes 41.50 sampled CPU
+  seconds in NIP-44 conversation-key creation. Inspection found its two-result
+  btcec constructor derives and discards a public key before the shared-secret
+  operation. The SDK wrapper now calls the same already-pinned secp256k1
+  private-key constructor directly; btcec's PrivateKey is that exact type alias.
+  Scalar checks, peer parsing, HKDF and ciphertext are unchanged. The existing
+  manual ECDH x-coordinate sequence now delegates to the pinned library's exact
+  GenerateSharedSecret helper. Native reference/interoperability/concurrency
+  and invalid-key checks passed before this delegation in 2.709s. An initial
+  100-operation comparison against the library-helper reference measured the
+  revised constructor/manual ECDH at 5.156ms versus reference 2.706ms; this did
+  not demonstrate a throughput improvement. After helper delegation, native
+  identity/receipt/wrap/signature-cache/binding and generated-demo race checks
+  passed (1.826s/4.845s/1.995s). A 1,000-operation paired native race sample
+  measured the two-result-constructor/library-helper reference at 1.269ms and
+  revised SDK at 0.938ms, approximately 26% less in that scoped comparison;
+  this does not establish whole-gate causation or a general speed guarantee. No
+  cryptographic algorithm, version, dependency, resource or deadline changed.
+- The revised static demo passed the actual browser sweep: all six areas in
+  both languages/themes at 320/1440px, axe AA, both static bases, sample message
+  reset/site behavior and zero server API/outside requests/service workers.
+  Both bundle catalogs loaded and private export forms stayed hidden.
+- The revised whole gate at 54ec88a75cf4bf0714d56b5e99c6fa5bf19da61b passed
+  format/lint but command/application/Events again exceeded the original
+  ten-minute package limit (602.151s/601.085s/600.518s). Bundle passed in
+  372.518s. Command was in the actual CLI exchange, application in the maximum
+  exchange, and Events in genuine 10,000-message backfill. The SDK preparation
+  improvement does not repair or explain these whole-gate timeouts.
+- That run also caught a concrete terminal-admission ordering race in the
+  original worker-panic/book-only test: the next export returned Busy after the
+  failed status was observed. Finalization unlocked the status mutex before
+  releasing source admission. It now releases that gate while still holding
+  the mutex, so an observed terminal state cannot precede its own release.
+  This retains nonqueuing admission and keeps active/canceling protection until
+  work/source promotion joins. The original failure and a new bounded
+  512-admission completed/failed/canceled regression passed native race in
+  8.028s. The new loop alone also passed before repair (1.192s); it supplements
+  the observed full-gate failure rather than claiming deterministic reproduction.
+  Separate native race checks for root/HTTP cancellation, destination protection
+  and nonqueuing source promotion passed in 1.602s, retaining their original
+  blocked-worker and join assertions.
+- Final complete isolated gate passed at source tree
+  35ea7f92bb9022caa7457414551618bc7ef3fd38: format, zero lint issues, default
+  race suite (command 286.474s, application 305.072s, Events 301.632s,
+  dashboard 2.434s, demo 1.192s), version injection, Windows/Linux/macOS zero-CGO
+  builds, optional tray and shipped scan. Unchanged bundle, identity, Links and
+  Internet transport packages reused their passing Go cache. This is the actual
+  default gate result, not fresh simultaneous execution of every large package
+  or a repair claim for the two recorded timeout runs. Original test meanings,
+  counts/deadlines, scheduling and four-CPU/six-GiB resources remain intact.
+- Baseline, both failed candidates and final fixture were inspected and removed;
+  the final exited 0 without OOM. The sole internal network was removed after
+  verifying no attachments. Logs, snapshots, tooling and shared Go cache remain.
+  All recorded native/browser/gate/cleanup handles are joined. Only STATE/this
+  ADR changed after the validated source. Local main commit; no PR or push.
+- Browser upload/
+  import controls, ephemeral-session jobs, saved copies, shelves, drill and the
+  wider handover/native/physical/human-language qualifications remain. No whole
+  bundle-flow or milestone flag, original-bound change, PR, Actions, push, tag,
+  release, publication or remote configuration change is claimed.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -4825,8 +4951,12 @@ production commands bind their real owners through a private loopback operator
 API, fresh UI mutation nonces and guarded source/state configuration. Actual
 bundle export/import/status/cancel commands now use exact bounded stdin,
 exclusive root-owned destination publication and complete local file exchanges.
-Next add browser selection/upload/download controls and ephemeral-session
-enabling, then broader saved-copy/shelf/drill and physical/field qualification.
+Private browser export now has selection, progress/recovery, cancellation and
+bounded encrypted download with actual owner/recipient proof. Next finish the
+required network drill through its real owner/API/CLI/UI, including automatic
+expiry and reach evidence; network lighthouse roles also remain required for
+the U1 CLI criterion. Browser encrypted-file upload/import, ephemeral-session
+enabling, saved-copy/shelf work and physical/field qualification remain pending.
 Do not substitute the 200-item UI query for a complete queue snapshot
 or skip application work because the archive cache already exists. Contact
 merging must preserve local trust/preferences. Explicit network roles/drill,

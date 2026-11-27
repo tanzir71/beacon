@@ -158,7 +158,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		case bundleAPI && !runtime.operatorAuthorized(request):
 			response.Header().Set("Cache-Control", "no-store")
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)
-		case strings.HasPrefix(request.URL.Path, "/_beacon/api/bundle/jobs/"):
+		case request.URL.Path == "/_beacon/api/bundle" || strings.HasPrefix(request.URL.Path, "/_beacon/api/bundle/jobs/"):
 			runtime.serveBundleRead(response, request)
 		case (seedAPI || request.URL.Path == "/_beacon/api/contacts" || strings.HasPrefix(request.URL.Path, "/_beacon/api/contacts/")) && !runtime.operatorAuthorized(request):
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)

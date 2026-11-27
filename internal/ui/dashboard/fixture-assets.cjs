@@ -17,7 +17,9 @@ async function fixtureAsset(name, request) {
   if (seedLocale) return Buffer.from(JSON.stringify(data.seeds[seedLocale[1]]));
   const deliveryLocale = /^i18n\/delivery\/(en|bn)\.json$/.exec(name);
   if (deliveryLocale) return Buffer.from(JSON.stringify(data.delivery[deliveryLocale[1]]));
-  if (['chat.js', 'sites.js', 'network.js', 'contacts.js', 'contacts.css', 'seeds.js', 'seeds.css'].includes(name)) return fs.readFile(path.join(__dirname, 'modules', name));
+  const bundleLocale = /^i18n\/bundles\/(en|bn)\.json$/.exec(name);
+  if (bundleLocale) return Buffer.from(JSON.stringify(data.bundles[bundleLocale[1]]));
+  if (['chat.js', 'sites.js', 'network.js', 'contacts.js', 'contacts.css', 'seeds.js', 'seeds.css', 'bundles.js', 'bundles.css'].includes(name)) return fs.readFile(path.join(__dirname, 'modules', name));
   if (name === 'beam.svg') return fs.readFile(path.join(__dirname, '../resources', name));
   if (['anek-latin.woff2', 'jetbrains-mono.woff2', 'OFL-Anek-Latin.txt', 'OFL-JetBrains-Mono.txt'].includes(name)) return fs.readFile(path.join(__dirname, '../resources/fonts', name));
   if (['app.js', 'app.css'].includes(name)) return fs.readFile(path.join(__dirname, 'assets', name));

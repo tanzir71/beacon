@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { minify } = require(process.env.BEACON_TERSER || 'terser');
 (async () => {
-  for (const [input, output] of [['app.js', 'assets/app.js'], ['chat.js', 'modules/chat.js'], ['sites.js', 'modules/sites.js'], ['network.js', 'modules/network.js'], ['contacts.js', 'modules/contacts.js'], ['seeds.js', 'modules/seeds.js']]) {
+  for (const [input, output] of [['app.js', 'assets/app.js'], ['chat.js', 'modules/chat.js'], ['sites.js', 'modules/sites.js'], ['network.js', 'modules/network.js'], ['contacts.js', 'modules/contacts.js'], ['seeds.js', 'modules/seeds.js'], ['bundles.js', 'modules/bundles.js']]) {
   const source = await fs.readFile(path.join(__dirname, 'source', input), 'utf8');
   const script = await minify(source, {
     compress: { defaults: true, join_vars: false, toplevel: false, passes: 2 },
@@ -23,6 +23,8 @@ const { minify } = require(process.env.BEACON_TERSER || 'terser');
   const seeds = await fs.readFile(path.join(__dirname, 'source/seeds.css'), 'utf8');
   await fs.writeFile(path.join(__dirname, 'modules/seeds.css'), seeds.replace(/\s*([{};:,])\s*/g, '$1').replace(/;}/g, '}').trim() + '\n');
   const html = await fs.readFile(path.join(__dirname, 'source/index.html'), 'utf8');
+  const bundles = await fs.readFile(path.join(__dirname, 'source/bundles.css'), 'utf8');
+  await fs.writeFile(path.join(__dirname, 'modules/bundles.css'), bundles.replace(/\s*([{};:,])\s*/g, '$1').replace(/;}/g, '}').trim() + '\n');
   // Retain bindings: Go renders a complete localized fallback before JavaScript.
   await fs.writeFile(path.join(__dirname, 'assets/index.html'), html.replace(/>\s+</g, '><').trimEnd() + '\n');
   const help = await fs.readFile(path.join(__dirname, 'source/dhcp.html'), 'utf8');

@@ -9,8 +9,39 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/tanzir71/beacon/internal/bundle"
 	"github.com/tanzir71/beacon/internal/i18n"
 )
+
+type bundleBrowserCapabilities struct {
+	Available          bool `json:"available"`
+	Messages           bool `json:"messages"`
+	AddressBook        bool `json:"address_book"`
+	HasJob             bool `json:"has_job"`
+	MaxArchiveBytes    int  `json:"max_archive_bytes"`
+	MaxChunkBytes      int  `json:"max_chunk_bytes"`
+	MinPassphraseRunes int  `json:"min_passphrase_runes"`
+	MaxPassphraseBytes int  `json:"max_passphrase_bytes"`
+}
+
+// Bind browser choices to configured owners and the same limits as CLI/jobs.
+// This read performs no owner work or filesystem access and survives UI changes.
+func (r *Runtime) bundleBrowserCapabilities() bundleBrowserCapabilities {
+	facts := bundleBrowserCapabilities{
+		MaxArchiveBytes: bundle.MaxArchiveBytes, MaxChunkBytes: MaxBundleChunkBytes,
+		MinPassphraseRunes: bundle.MinPassphraseRunes, MaxPassphraseBytes: bundle.MaxPassphraseBytes,
+	}
+	j := r.bundles
+	if j == nil {
+		return facts
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	facts.Messages, facts.AddressBook = j.options.Events != nil, j.options.Contacts != nil
+	facts.HasJob = j.last.ID != ""
+	facts.Available = j.ctx != nil && j.ctx.Err() == nil && !j.closing && j.options.Identity != nil && j.options.Identity.Signer() != nil
+	return facts
+}
 
 func (r *Runtime) serveBundleRead(response http.ResponseWriter, request *http.Request) {
 	response.Header().Set("Cache-Control", "no-store")
@@ -18,6 +49,14 @@ func (r *Runtime) serveBundleRead(response http.ResponseWriter, request *http.Re
 	if request.Method != http.MethodGet && request.Method != http.MethodHead {
 		response.Header().Set("Allow", "GET, HEAD")
 		http.Error(response, i18n.Text(i18n.Select(request), "uiMethodNotAllowed"), http.StatusMethodNotAllowed)
+		return
+	}
+	if request.URL.Path == "/_beacon/api/bundle" {
+		if request.URL.RawQuery != "" {
+			http.Error(response, i18n.Text(i18n.Select(request), "bundle.jobChunkRange"), http.StatusBadRequest)
+			return
+		}
+		writeBundleRead(response, request, r.bundleBrowserCapabilities())
 		return
 	}
 	parts := strings.Split(strings.TrimPrefix(request.URL.Path, "/_beacon/api/bundle/jobs/"), "/")
@@ -85,6 +124,10 @@ func (r *Runtime) serveBundleRead(response http.ResponseWriter, request *http.Re
 			Total int64  `json:"total"`
 		}{chunk.Data, chunk.Total}
 	}
+	writeBundleRead(response, request, result)
+}
+
+func writeBundleRead(response http.ResponseWriter, request *http.Request, result any) {
 	response.Header().Set("Content-Type", "application/json")
 	if request.Method == http.MethodHead {
 		response.WriteHeader(http.StatusOK)

@@ -274,9 +274,10 @@ func (j *bundleJobs) run(ctx context.Context, cancel context.CancelFunc, id stri
 	err = i18n.Join(err, j.discard(previous))
 	// Finalization must join any source promotion even after job cancellation.
 	j.sourceGate <- struct{}{}
-	defer j.releaseSources()
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	// Release admission before a reader can observe the terminal status.
+	defer j.releaseSources()
 	j.last.State = "completed"
 	if err != nil {
 		j.last.State = "failed"

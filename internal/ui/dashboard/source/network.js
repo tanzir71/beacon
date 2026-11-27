@@ -1,6 +1,21 @@
 // Lazy message-path controls. Transport facts come only from the live owner.
 (() => {
 	let seedsLoading;
+	let bundlesLoading;
+	function refreshBundles() {
+		if (activeArea !== 'network' && !window.beaconBundles) return;
+		if (!bundlesLoading) bundlesLoading = new Promise((resolve, reject) => {
+			const script = document.createElement('script'); script.src = new URL('bundles.js', assetBase);
+			script.onload = () => { document.querySelector('#bundles-load-error')?.remove(); window.beaconBundles ? resolve() : reject(new Error('unavailable')); };
+			script.onerror = () => { script.remove(); bundlesLoading = null; reject(new Error('unavailable')); };
+			document.head.append(script);
+		});
+		bundlesLoading.then(() => window.beaconBundles.refresh()).catch(() => {
+			let state = document.querySelector('#bundles-load-error');
+			if (!state) { state = document.createElement('p'); state.id = 'bundles-load-error'; state.setAttribute('role', 'status'); document.querySelector('#network-paths').append(state); }
+			state.textContent = text('unavailable');
+		});
+	}
 	function refreshSeeds() {
 		if (activeArea !== 'network' && !window.beaconSeeds) return;
 		if (!seedsLoading) seedsLoading = new Promise((resolve, reject) => {
@@ -230,6 +245,7 @@
   }
   async function refresh() {
 	refreshSeeds();
+	refreshBundles();
     clearTimeout(timer);
     controller?.abort();
     const current = ++version;

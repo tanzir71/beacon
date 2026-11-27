@@ -230,7 +230,9 @@ func calcPadding(sLen int) int {
 
 // code adapted from nip04.ComputeSharedSecret()
 func computeSharedSecret(pub nostr.PubKey, sk [32]byte) (sharedSecret [32]byte, err error) {
-	privKey, _ := btcec.PrivKeyFromBytes(sk[:])
+	// btcec's two-result wrapper also derives a public key that is discarded
+	// here. Its underlying constructor returns the identical private key.
+	privKey := secp256k1.PrivKeyFromBytes(sk[:])
 
 	pubKey, err := btcec.ParsePubKey(append([]byte{2}, pub[:]...))
 	if err != nil {
@@ -238,11 +240,7 @@ func computeSharedSecret(pub nostr.PubKey, sk [32]byte) (sharedSecret [32]byte, 
 			"02"+nostr.HexEncodeToString(pub[:]), err)
 	}
 
-	var point, result secp256k1.JacobianPoint
-	pubKey.AsJacobian(&point)
-	secp256k1.ScalarMultNonConst(&privKey.Key, &point, &result)
-	result.ToAffine()
-
-	result.X.PutBytesUnchecked(sharedSecret[:])
+	// The pinned library provides the same ECDH x-coordinate operation.
+	copy(sharedSecret[:], secp256k1.GenerateSharedSecret(privKey, pubKey))
 	return sharedSecret, nil
 }
