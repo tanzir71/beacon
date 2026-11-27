@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-27
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 75
+**Iterations completed:** 76
 
 ## Milestone Progress
 
@@ -4034,6 +4034,51 @@
   SDK crypto change, milestone flag, PR, Actions, push, tag, release, publication
   or remote configuration change.
 
+### 76: Complete Events-Owned Offline Queue Snapshots
+
+- Fresh complete isolated Linux baseline passed at 5106d60. Initial native
+  tests failed to compile on the missing OfflineEvents method.
+- Added an invocation-bound, one-transaction snapshot of all queued outgoing
+  originals and pending receipt/terminal returns. It includes deferred work,
+  excludes received/completed history, and keeps the public query limit at 200.
+  All three queues retain their 256-pending-item ceilings; packet sizes and return
+  counts are checked before any complete result is returned. Output is sorted
+  by distinct outer event ID and contains independent ciphertext bytes.
+- Selected message/return records, indexes, outer signatures, recipients and
+  canonical-message associations authenticate before success. Startup shares
+  its existing return-binding checks with the new snapshot. Reading/exporting
+  changes no status, retry time, generation, acknowledgement or ownership.
+  Cancellation remains joined to the current Events invocation; no worker,
+  file handle or cursor survives the call. No new service or dependency.
+- The initial native race run passed in 203.307s (maximum case 201.79s), using
+  distinct genuine SDK messages and actual recipient/control consumption to
+  fill all three queues. It verified all 768 pending packets while the public
+  view remained at 200, future retry inclusion, stable/private bytes, mutation
+  isolation, unchanged encrypted state, actual return retirement and restart.
+  Final native boundary tests passed in 2.179s: corrupt/misbound receipt and
+  terminal queues, corrupt originals, invalid signatures, wrong recipients,
+  cancellation while waiting for SQL, and unstarted/retired owner rejection.
+  Native Events lint reported zero issues. The final maximum fixture also
+  injects a genuine 257th original past normal admission to test fail-closed
+  persisted overflow. Artifacts use beacon-bundle76-*.
+- Final whole isolated gate passed at source tree
+  46b99614e4ac12e75b4e501d1a48da44641aac9a: format, zero lint issues, default
+  race suite (command 23.186s, Events 421.638s, Links 84.461s, transport 521.854s,
+  server 14.156s, dashboard 1.859s), version injection, Windows/Linux/macOS
+  zero-CGO builds, tray and shipped-file scan. Original resources, concurrency,
+  deadlines and the native whole-suite blocker remain. The checked module capsule
+  was preloaded without external networking or a host source mount.
+- Both owned containers were inspected stopped at exit 0 without OOM, then
+  removed with their empty internal network. Every owned handle reached a
+  terminal result. Logs, archives, module/toolchain and shared build caches
+  remain. Only STATE/ADR evidence changed after the validated snapshot.
+  ADR-075 records the snapshot/ownership decision and proof limits.
+- This is the complete Events input to a bundle. Signed peer-record/contact
+  exchange, recipient consumption with truthful bundle evidence, application
+  idempotency and local operator API/CLI still remain, along with the broader
+  handover. No milestone flag, SDK crypto/schema/default/limit change, PR,
+  Actions, push, tag, release, publication or remote configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -4207,6 +4252,11 @@
   Native exclusive file moves preserve nonreplacement without requiring a hard
   link where supported. The application/CLI workflow remains required (ADR-074).
 
+- Offline export reads all three bounded Events queues in one invocation-owned
+  transaction, retaining pending work and authenticating every selected packet
+  and canonical return binding. The 200-item forwarding query remains separate
+  from the complete snapshot (ADR-075).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -4262,8 +4312,10 @@ capacity/privacy and final-signature rollback. Native zero-CGO readiness was
 observed near 18 seconds; startup latency still needs optimization/qualification.
 Continue the remaining real CLI/service integration, broader hostile/maximum-load
 fairness, pre-upgrade pressure and native wire measurement. Bundle now has signed
-and passphrase-encrypted archive APIs. Next connect all queued originals/control
-returns and signed contact data through the real owners, with recipient
+and passphrase-encrypted archive APIs. Events now supplies a complete, bounded
+snapshot of queued originals and pending controls; use it rather than the public
+forwarding view. Next connect that snapshot and signed contact data through the
+real owners, with recipient
 consumption/device confirmation and an operator API/CLI that keeps passphrases
 off argv. Do not substitute the 200-item UI query for a complete queue snapshot
 or skip application work because the archive cache already exists. Contact

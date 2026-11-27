@@ -336,8 +336,9 @@ func (r *relayStore) query(ctx context.Context, f nostr.Filter, maxLimit int) it
 }
 
 // WrappedEvents exports only the newest QueryLimit serialized NIP-59 gift wraps
-// for forwarding/bundles, including pending outgoing ciphertext. It never
-// exports the locally decrypted message record or a key.
+// for bounded forwarding queries, including pending outgoing ciphertext. It
+// never exports the locally decrypted message record or a key. Complete offline
+// queue export uses OfflineEvents, which also includes pending control returns.
 func (s *Service) WrappedEvents(ctx context.Context) ([][]byte, error) {
 	a, ctx, release, err := s.acquire(ctx)
 	if err != nil {

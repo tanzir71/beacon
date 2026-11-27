@@ -1,0 +1,126 @@
+package events
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"sort"
+
+	"fiatjaf.com/nostr"
+)
+
+// OfflineEvents snapshots every queued outgoing original and pending receipt or
+// terminal return, independently of UI query limits and live retry due times.
+// One invocation-bound SQL transaction supplies a consistent, bounded snapshot;
+// no lease, acknowledgement, delivery state or retry schedule changes. Callers
+// own the returned ciphertext bytes. Any error discards the entire snapshot.
+func (s *Service) OfflineEvents(ctx context.Context) ([][]byte, error) {
+	a, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	tx, err := a.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	packets := make(map[string][]byte)
+	if err := s.offlineOriginals(ctx, tx, packets); err != nil {
+		return nil, err
+	}
+	for _, completion := range []bool{false, true} {
+		if err := s.offlineControls(ctx, tx, packets, completion); err != nil {
+			return nil, err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(packets))
+	for id := range packets {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	result := make([][]byte, 0, len(ids))
+	for _, id := range ids {
+		result = append(result, packets[id])
+	}
+	return result, nil
+}
+
+func (s *Service) offlineOriginals(ctx context.Context, tx *sql.Tx, packets map[string][]byte) error {
+	rows, err := tx.QueryContext(ctx, "SELECT id,peer,record,wrapped FROM messages WHERE outgoing=1 AND status='queued' ORDER BY id LIMIT ?", MaxQueued+1)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	count := 0
+	for rows.Next() {
+		var id, peer, record string
+		var payload []byte
+		if err := rows.Scan(&id, &peer, &record, &payload); err != nil {
+			return err
+		}
+		count++
+		m, err := s.decrypt(ctx, id, record)
+		if err != nil || count > MaxQueued || !canonicalEventID(id) || m.From != s.options.Identity.NostrPublicKey().Hex() || m.To != peer || m.Status != "queued" {
+			return ErrStore
+		}
+		pub, err := nostr.PubKeyFromHex(peer)
+		var wrap nostr.Event
+		if err != nil || pub.Hex() != peer || len(payload) == 0 || len(payload) > MaxPayloadBytes || json.Unmarshal(payload, &wrap) != nil || !s.validOuter(wrap, false) || !hasRecipient(wrap.Tags, pub) {
+			return ErrStore
+		}
+		packets[wrap.ID.Hex()] = bytes.Clone(payload)
+	}
+	return rows.Err()
+}
+
+func (s *Service) offlineControls(ctx context.Context, tx *sql.Tx, packets map[string][]byte, completion bool) error {
+	query := "SELECT id,record,pending,next FROM receipt_outbox WHERE pending>0 ORDER BY id LIMIT ?"
+	if completion {
+		query = "SELECT id,record,pending,next FROM receipt_completions WHERE pending>0 ORDER BY id LIMIT ?"
+	}
+	rows, err := tx.QueryContext(ctx, query, MaxQueued+1)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	count := 0
+	for rows.Next() {
+		var id, encrypted string
+		var pending int
+		var next int64
+		if err := rows.Scan(&id, &encrypted, &pending, &next); err != nil {
+			return err
+		}
+		value, err := s.decryptControlOutbox(ctx, id, encrypted, pending, next, completion)
+		if err != nil {
+			return err
+		}
+		count += pending
+		if count > MaxQueued {
+			return ErrStore
+		}
+		if err := s.validateControlBinding(ctx, tx, value, completion); err != nil {
+			return err
+		}
+		for _, item := range value.Returns {
+			if item.Pending {
+				// decryptControlOutbox already authenticated these exact independent
+				// bytes, including outer ID/signature and recipient binding.
+				var wrap nostr.Event
+				if err := json.Unmarshal(item.Packet, &wrap); err != nil {
+					return ErrStore
+				}
+				packets[wrap.ID.Hex()] = bytes.Clone(item.Packet)
+			}
+		}
+	}
+	return rows.Err()
+}

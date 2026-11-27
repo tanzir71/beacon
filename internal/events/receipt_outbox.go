@@ -225,30 +225,37 @@ func (s *Service) validateControlOutboxWith(ctx context.Context, tx *sql.Tx, com
 		if count > MaxMessages || totalPending > MaxQueued {
 			return ErrStore
 		}
-		var record string
-		var outgoing int
-		if err := tx.QueryRowContext(ctx, "SELECT record,outgoing FROM messages WHERE id=?", id).Scan(&record, &outgoing); err != nil {
-			return ErrStore
-		}
-		m, err := s.decrypt(ctx, id, record)
-		if err != nil {
-			return ErrStore
-		}
-		if !completion && (m.From != value.Recipient || m.To != s.options.Identity.NostrPublicKey().Hex()) || completion && (m.To != value.Recipient || m.From != s.options.Identity.NostrPublicKey().Hex()) {
-			return ErrStore
-		}
-		if completion {
-			if outgoing != 1 {
-				return ErrStore
-			}
-			for _, item := range value.Returns {
-				if !slices.ContainsFunc(m.Receipts, func(receipt DeviceReceipt) bool { return receipt.Kind == item.Kind }) {
-					return ErrStore
-				}
-			}
+		if err := s.validateControlBinding(ctx, tx, value, completion); err != nil {
+			return err
 		}
 	}
 	return rows.Err()
+}
+
+func (s *Service) validateControlBinding(ctx context.Context, tx *sql.Tx, value receiptOutbox, completion bool) error {
+	var record string
+	var outgoing int
+	if err := tx.QueryRowContext(ctx, "SELECT record,outgoing FROM messages WHERE id=?", value.MessageID).Scan(&record, &outgoing); err != nil {
+		return ErrStore
+	}
+	m, err := s.decrypt(ctx, value.MessageID, record)
+	if err != nil {
+		return ErrStore
+	}
+	if !completion && (m.From != value.Recipient || m.To != s.options.Identity.NostrPublicKey().Hex()) || completion && (m.To != value.Recipient || m.From != s.options.Identity.NostrPublicKey().Hex()) {
+		return ErrStore
+	}
+	if completion {
+		if outgoing != 1 {
+			return ErrStore
+		}
+		for _, item := range value.Returns {
+			if !slices.ContainsFunc(m.Receipts, func(receipt DeviceReceipt) bool { return receipt.Kind == item.Kind }) {
+				return ErrStore
+			}
+		}
+	}
+	return nil
 }
 
 // PendingReceipts returns at most QueryLimit independent, private copies. Due
