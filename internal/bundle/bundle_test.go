@@ -502,7 +502,7 @@ func TestSignedManifestAndEventSemanticsRejectedOnImport(t *testing.T) {
 				t.Fatal(err)
 			}
 			if attack == "version" {
-				m.Version++
+				m.Version = addressBookVersion + 1
 			} else if strings.HasPrefix(attack, "event-") {
 				var e nostr.Event
 				if err := json.Unmarshal(items[1].data, &e); err != nil {

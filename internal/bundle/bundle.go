@@ -25,17 +25,21 @@ import (
 	"github.com/tanzir71/beacon/internal/identity"
 )
 
-// Version and limits define the supported wire format and hard resource bounds.
+// Version is the original signed-archive format. Private address-book transfers
+// select version 2; original hard resource bounds apply to both formats.
 const (
-	Version          = 1
-	MaxFileBytes     = 32 << 20
-	MaxTotalBytes    = 128 << 20
-	MaxArchiveBytes  = 160 << 20
-	MaxFiles         = 4096 // Includes manifest.json.
-	MaxEventBytes    = 1 << 20
-	maxManifestBytes = 2 << 20
-	manifestName     = "manifest.json"
-	manifestDomain   = "beacon/offline-bundle/v1"
+	Version            = 1
+	MaxFileBytes       = 32 << 20
+	MaxTotalBytes      = 128 << 20
+	MaxArchiveBytes    = 160 << 20
+	MaxFiles           = 4096 // Includes manifest.json.
+	MaxEventBytes      = 1 << 20
+	maxManifestBytes   = 2 << 20
+	manifestName       = "manifest.json"
+	manifestDomain     = "beacon/offline-bundle/v1"
+	addressBookVersion = 2
+	addressBookName    = "address-book.json"
+	addressBookDomain  = "beacon/offline-bundle/v2"
 )
 
 // Site contains explicitly selected static bytes, not filesystem references.
@@ -46,10 +50,15 @@ type Site struct {
 	Files map[string][]byte
 }
 
-// Content selects only ciphertext envelopes and static site bytes for export.
+// Content explicitly selects ciphertext envelopes, static site bytes and an
+// optional private owner-produced address-book transfer. Callers must not mutate
+// the maps/slices during export.
 type Content struct {
 	CiphertextEvents [][]byte
 	Sites            []Site
+	// AddressBook is a private, owner-produced transfer payload. Only encrypted
+	// export supports it; its owner validates record semantics during merge.
+	AddressBook []byte
 	// CreatedAt is the snapshot's as-of time. Zero selects the current time.
 	// Set it explicitly to reproduce a stable bundle ID across exports.
 	CreatedAt time.Time
@@ -72,6 +81,9 @@ type Result struct {
 	CiphertextEvents [][]byte // Original verified kind-1059 event JSON.
 	Sites            []CachedSite
 	AlreadyImported  bool
+	// AddressBook is authenticated transient data, returned even for a cached
+	// archive. It is never written to the saved-copy cache or applied here.
+	AddressBook []byte
 }
 
 type entry struct {
@@ -114,6 +126,16 @@ func exportArchive(ctx context.Context, destination string, id *identity.Identit
 		payloads[name] = data
 		return nil
 	}
+	version, domain := Version, manifestDomain
+	if len(content.AddressBook) > 0 {
+		if encrypt == nil {
+			return i18n.Errorf("bundle.errorAddressBookRequiresEncryption")
+		}
+		if err := add(addressBookName, content.AddressBook); err != nil {
+			return err
+		}
+		version, domain = addressBookVersion, addressBookDomain
+	}
 	for _, data := range content.CiphertextEvents {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -152,7 +174,7 @@ func exportArchive(ctx context.Context, destination string, id *identity.Identit
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	m := manifest{Version: Version, Entries: make([]entry, 0, len(names))}
+	m := manifest{Version: version, Entries: make([]entry, 0, len(names))}
 	for _, name := range names {
 		m.Entries = append(m.Entries, entry{name, int64(len(payloads[name])), digest(payloads[name])})
 	}
@@ -167,7 +189,7 @@ func exportArchive(ctx context.Context, destination string, id *identity.Identit
 	if created.Unix() < 0 {
 		return i18n.Errorf("bundle.errorBundleInvalidSnapshotTime")
 	}
-	proof := nostr.Event{Kind: 30078, CreatedAt: nostr.Timestamp(created.Unix()), Tags: nostr.Tags{{"d", manifestDomain}}, Content: string(encoded)}
+	proof := nostr.Event{Kind: 30078, CreatedAt: nostr.Timestamp(created.Unix()), Tags: nostr.Tags{{"d", domain}}, Content: string(encoded)}
 	if err := id.Signer().SignEvent(ctx, &proof); err != nil {
 		return err
 	}
@@ -271,7 +293,7 @@ func Import(ctx context.Context, archivePath, cacheRoot string) (Result, error) 
 	if err != nil {
 		return zero, err
 	}
-	return importArchive(ctx, zr, cacheRoot)
+	return importArchive(ctx, zr, cacheRoot, false)
 }
 
 func openArchive(archivePath string) (*os.File, os.FileInfo, error) {
@@ -298,7 +320,7 @@ func openArchive(archivePath string) (*os.File, os.FileInfo, error) {
 	return f, opened, nil
 }
 
-func importArchive(ctx context.Context, zr *zip.Reader, cacheRoot string) (Result, error) {
+func importArchive(ctx context.Context, zr *zip.Reader, cacheRoot string, encrypted bool) (Result, error) {
 	var zero Result
 	if len(zr.File) == 0 || len(zr.File) > MaxFiles {
 		return zero, i18n.Errorf("bundle.errorBundleInvalidEntryCount")
@@ -332,6 +354,9 @@ func importArchive(ctx context.Context, zr *zip.Reader, cacheRoot string) (Resul
 	if err != nil {
 		return zero, err
 	}
+	if verified.Version == addressBookVersion && !encrypted {
+		return zero, i18n.Errorf("bundle.errorAddressBookRequiresEncryption")
+	}
 	if len(files) != len(verified.Entries)+1 {
 		return zero, i18n.Errorf("bundle.errorBundleUnexpectedOrMissingEntries")
 	}
@@ -355,6 +380,10 @@ func importArchive(ctx context.Context, zr *zip.Reader, cacheRoot string) (Resul
 		actual += int64(len(data))
 		if actual > MaxTotalBytes || int64(len(data)) != e.Size || digest(data) != e.SHA256 {
 			return zero, i18n.Errorf("bundle.errorBundleContentSizeOrSHA256Mismatch")
+		}
+		if e.Path == addressBookName {
+			result.AddressBook = data
+			continue // Keep decrypted private claims out of persistent archive cache.
 		}
 		if strings.HasPrefix(e.Path, "events/") {
 			event, err := ciphertextEvent(data)
@@ -455,23 +484,34 @@ func validateManifest(data []byte) (manifest, error) {
 	if err != nil {
 		return m, err
 	}
-	if proof.Kind != 30078 || proof.CreatedAt < 0 || len(proof.Tags) != 1 || len(proof.Tags[0]) != 2 || proof.Tags[0][0] != "d" || proof.Tags[0][1] != manifestDomain {
+	if proof.Kind != 30078 || proof.CreatedAt < 0 || len(proof.Tags) != 1 || len(proof.Tags[0]) != 2 || proof.Tags[0][0] != "d" {
 		return m, i18n.Errorf("bundle.errorBundleIncorrectManifestDomainOrKind")
 	}
 	if err := strictJSON([]byte(proof.Content), &m); err != nil {
 		return m, err
 	}
-	if m.Version != Version || len(m.Entries) == 0 || len(m.Entries) >= MaxFiles {
+	if (m.Version != Version && m.Version != addressBookVersion) || len(m.Entries) == 0 || len(m.Entries) >= MaxFiles {
 		return m, i18n.Errorf("bundle.errorBundleUnsupportedVersionOrEntryCount")
+	}
+	domain := manifestDomain
+	if m.Version == addressBookVersion {
+		domain = addressBookDomain
+	}
+	if proof.Tags[0][1] != domain {
+		return m, i18n.Errorf("bundle.errorBundleIncorrectManifestDomainOrKind")
 	}
 	seen := make(map[string]bool)
 	spellings := make(map[string]string)
 	total := int64(len(data))
 	previous := ""
+	hasAddressBook := false
 	for _, e := range m.Entries {
 		parts := strings.SplitN(e.Path, "/", 3)
 		valid := len(parts) == 2 && parts[0] == "events" && len(parts[1]) == 69 && strings.HasSuffix(parts[1], ".json") && lowerHex(strings.TrimSuffix(parts[1], ".json"))
 		valid = valid || (len(parts) == 3 && parts[0] == "sites" && safeSlug(parts[1]) && safePath(parts[2]))
+		if m.Version == addressBookVersion && e.Path == addressBookName && e.Size > 0 {
+			valid, hasAddressBook = true, true
+		}
 		if !valid || !safePath(e.Path) || e.Path <= previous || seen[strings.ToLower(e.Path)] || e.Size < 0 || e.Size > MaxFileBytes || !lowerHex(e.SHA256) || (strings.HasPrefix(e.Path, "events/") && e.Size > MaxEventBytes) {
 			return m, i18n.Errorf("bundle.errorBundleInvalidManifestEntry")
 		}
@@ -488,6 +528,9 @@ func validateManifest(data []byte) (manifest, error) {
 		if total > MaxTotalBytes {
 			return m, i18n.Errorf("bundle.errorBundleManifestTotalTooLarge")
 		}
+	}
+	if m.Version == addressBookVersion && !hasAddressBook {
+		return m, i18n.Errorf("bundle.errorBundleInvalidManifestEntry")
 	}
 	for name := range seen {
 		for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {

@@ -148,7 +148,7 @@ func ImportEncrypted(ctx context.Context, archivePath, cacheRoot, passphrase str
 	if err != nil {
 		return zero, err
 	}
-	return importArchive(ctx, zr, cacheRoot)
+	return importArchive(ctx, zr, cacheRoot, true)
 }
 
 type passphraseIdentity struct {

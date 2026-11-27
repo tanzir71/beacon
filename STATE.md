@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-27
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 76
+**Iterations completed:** 77
 
 ## Milestone Progress
 
@@ -4079,6 +4079,52 @@
   handover. No milestone flag, SDK crypto/schema/default/limit change, PR,
   Actions, push, tag, release, publication or remote configuration change.
 
+### 77: Encrypted Address-Book Transfer Through the Links Owner
+
+- Fresh full isolated baseline passed at 1319dd3. Initial corrected tests failed
+  on missing offline owner APIs and the bundle address-book payload field.
+- Links now owns full ExportOffline/MergeOffline operations: signed records and
+  saved-contact choices transfer, while source petnames, human comparisons,
+  approvals and retry state stay local. Learned peers remain learned; new saved
+  contacts are unnamed/unverified; local names/trust/newer records are preserved.
+  Receiver-self records cannot replace its identity. One transaction rolls back
+  the entire merge on error; duplicates rewrite no rows or routing wake.
+- Authentic expired records retain contact history; future claims fail and
+  existing current-validity routing/exchange checks remain. Ordinary live
+  Import/Accept semantics are unchanged. The decoder bounds records/allocation
+  before SDK work and rejects ambiguous framing under the original 500-record/
+  16 KiB limits. Private merged state uses existing SDK self-encryption.
+- A selected book uses encrypted archive version 2 with a distinct signed domain
+  and reserved entry. Raw transfers refuse it. Version-1 output remains when no
+  book is selected. All archive resource limits remain. Verified book bytes are
+  transient, never cached on disk; cache hits return them for unapplied owner
+  work. Late corruption discards the result, and extra plaintext cache files fail.
+- Native initial new tests passed: book 53.585s (genuine full-500 case 48.63s),
+  bundle 35.274s, Links owner 26.546s. Full native bundle/book/i18n race
+  regressions passed in 140.250s/84.167s/16.128s. New format/original manifest
+  boundaries passed in 1.987s; book rejection/rollback in 2.634s; final bounded
+  parser tests in 3.030s. A test-only path read was replaced with os.Root;
+  final native lint has zero issues. Final native zero-CGO owner transfer passed
+  in 2.298s. Tests cover unavailable owner/cache retry, privacy, trust/expiry,
+  malformed/signature/domain/capacity refusal, duplicate nonmutation and restart.
+- Final whole isolated gate passed at source tree
+  32d7503d8a9da0d73ddaf5792471ef3a17a6f28c: format, zero lint issues, default
+  race suite (command 22.490s, app 3.991s, bundle 141.197s, Events 362.246s,
+  Links 116.336s, book 58.630s, transport 488.382s, server 13.359s, dashboard
+  2.345s), version injection, Windows/Linux/macOS zero-CGO builds, tray and
+  shipped-file scan. Original resources/concurrency/deadlines and the native
+  whole-suite blocker remain. The checked module capsule was preloaded without
+  external networking or a host source mount.
+- Both owned containers were inspected stopped at exit 0 without OOM and removed
+  with their empty internal network. Every owned handle reached a terminal
+  result. Artifacts use beacon-bundle77-*; logs, archives, module/toolchain and
+  shared build caches remain. Only STATE/ADR evidence changed after validation.
+- ADR-076 records formats, privacy, merge choices and proof limits. Runtime
+  orchestration, recipient consumption/device confirmation and API/CLI remain,
+  along with the broader ladder. No new service, dependency, schema, crypto,
+  original limit, milestone flag, PR, Actions, push, tag, release, publication
+  or remote configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -4257,6 +4303,11 @@
   and canonical return binding. The 200-item forwarding query remains separate
   from the complete snapshot (ADR-075).
 
+- Offline contact transfers preserve learned/saved distinctions and local
+  preferences; only signed records and saved choices cross. Encrypted version-2
+  archive imports keep verified claims transient until the Links-owned atomic
+  merge; cache hits never establish application completion (ADR-076).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -4314,9 +4365,11 @@ Continue the remaining real CLI/service integration, broader hostile/maximum-loa
 fairness, pre-upgrade pressure and native wire measurement. Bundle now has signed
 and passphrase-encrypted archive APIs. Events now supplies a complete, bounded
 snapshot of queued originals and pending controls; use it rather than the public
-forwarding view. Next connect that snapshot and signed contact data through the
-real owners, with recipient
-consumption/device confirmation and an operator API/CLI that keeps passphrases
+forwarding view. Links now supplies complete signed-record/saved-contact export
+and atomic preference-preserving merge through encrypted version-2 bundles,
+keeping decrypted claims out of the saved-copy cache. Next connect these real
+owners through application orchestration, recipient consumption/device
+confirmation and an operator API/CLI that keeps passphrases
 off argv. Do not substitute the 200-item UI query for a complete queue snapshot
 or skip application work because the archive cache already exists. Contact
 merging must preserve local trust/preferences. Explicit network roles/drill,
