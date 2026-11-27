@@ -59,6 +59,7 @@ type lanGater struct {
 	pendingDials   map[peer.ID]chan struct{}
 	authorizations map[peer.ID]*dialAuthorization
 	sourceCounts   policy.Counts
+	packets        quicPacketCounts
 }
 
 func (g *lanGater) beginDial(ctx context.Context, id peer.ID) (func(), error) {

@@ -2,8 +2,8 @@
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-27
-**Gate status:** iteration 83 complete isolated gate green; native stability remains open
-**Iterations completed:** 83
+**Gate status:** iteration 84 complete isolated gate green; native stability remains open
+**Iterations completed:** 84
 
 ## Milestone Progress
 
@@ -4830,6 +4830,75 @@
   monotonic deadline and existing-owner evidence. No milestone/status flag is
   ticked; native stability, wider handover and publication holds remain open.
 
+### 84: QUIC Packet Admission Before Stateless Replies
+
+- Fresh complete isolated baseline passed at local main b6b469a: format, zero
+  lint issues, default races (command 314.785s, application 343.566s, unchanged
+  Events/Internet and other packages reused passing cache), version injection,
+  all three zero-CGO builds, tray and shipped scan. The four-CPU/six-GiB fixture
+  ran 14:43:51Z-14:50:51Z on 2026-11-27, exited 0 without OOM, was inspected/
+  removed and its helper joined. The sole internal network was retained through
+  verification, then inspected empty and removed after the revised gate.
+- Lighthouse implementation requires guarded wider-network transport. Review
+  found QUIC stateless responses can precede the existing connection gater.
+  A real UDP/production-service regression first hit Windows' refusal to route
+  a NIC-bound source to loopback; both destinations were corrected to owned
+  local listeners. The functional regression then failed on an actual 31-byte
+  version-negotiation response outside the test service's LAN-only policy.
+  The allowed loopback probe answered, so this was not an inactive fixture.
+- A socket adapter now applies the existing on-link predicate before QUIC sees
+  incoming packets or sends responses. Ordinary, OOB and batched native paths
+  are covered. Batch admission retains the SDK's original buffer-slot ownership
+  and OOB/flags/address metadata; insufficient compaction storage fails closed.
+  Socket options and the SDK's ECN/GSO/batching interfaces remain available.
+  No cryptography, wire construction, library version, source authority,
+  default address, resource limit or service count changes.
+- The functional socket regression passed after the fix (package 1.578s).
+  Additional native batch/pool/write-admission checks passed (1.693s), including
+  all-rejected batches, unsafe compaction and allowed writes after refusals.
+  Added real ordinary/OOB/batch read tests retain absolute deadlines and join
+  close after rejected traffic. The first full native Links run failed the new
+  batch-deadline case because x/net has no batch receive syscall on Windows;
+  that is also why the pinned QUIC stack uses single-packet reads there.
+  The adapter now supplies that native single-packet Windows path and preserves
+  x/net batching elsewhere. Revised targeted races passed (2.485s), including
+  actual IPv6 authenticated delivery, ordinary/OOB/batch deadline and close,
+  and the existing TCP/QUIC reciprocal payload/persistence-ACK test.
+  Revised complete native Links races passed (100.683s), including the existing
+  introduction, retry/provenance, quota, cancellation, mDNS, UDP discovery and
+  encrypted transport checks. Native lint then flagged an unchecked native batch
+  count. A bounded malformed-reader regression reproduced an out-of-range panic;
+  an earlier negative-count fixture was stopped and joined rather than left
+  spinning. Batch counts now fail closed before indexing, without a lint
+  exclusion. Revised targeted races passed (2.377s) and full native lint has zero
+  issues. The first changed-source gate at tree
+  07cd882603041fbaee6b4fb3d0c9f669893e8d1e failed the new Linux batch-deadline
+  test: x/net returns count -1 with a native timeout/close error, and count
+  validation incorrectly replaced it with ErrShortBuffer. The failed fixture
+  exited 1 without OOM and was inspected/removed; its helper joined.
+  A separate native regression reproduced that error replacement. Native errors
+  now take priority when no packet was read, while impossible successful counts
+  still fail closed. Revised focused races passed (2.369s). A test error-chain
+  assertion was adjusted to errors.Is after errorlint feedback, without a rule
+  exclusion. Final full native lint has zero issues.
+- A focused Linux race run passed in 2.101s with no skips: actual IPv6 delivery,
+  default stateless-response refusal, pool/OOB metadata, native timeout/close and
+  malformed-count handling, plus reciprocal TCP/QUIC persistence-ACK behavior.
+  The revised full gate used that exact same source tree
+  70ef79ea0f67aaa8f58f39cd68bd365a9f0b8fcd and passed format, zero lint issues,
+  default races (command 204.579s, application 217.897s, Links 111.375s,
+  dashboard 2.515s, demo 1.249s), version injection, all three zero-CGO builds,
+  optional tray and shipped scan. Unchanged Events/Internet/bundle/book and
+  other packages reused passing Go cache. Default package scheduling, original
+  counts/deadlines and four-CPU/six-GiB fixtures stayed unchanged and sequential.
+  The final fixture ran 15:16:51Z-15:21:49Z on 2026-11-27, exited 0 without OOM,
+  was inspected/removed and its helper joined. The focused fixture was also
+  inspected/removed; all owned handles are joined and the empty sole internal
+  network is removed. Artifacts and shared cache remain. Only STATE and ADR-083
+  changed after the accepted source. Native whole-suite stability stays open.
+- ADR-083 records the packet boundary and prerequisite scope. No lighthouse
+  role/API/CLI, WAN dial path or milestone criterion is claimed complete.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -5042,6 +5111,9 @@
 ## Next Target
 
 Continue U1/B1 application acceptance with the remaining CLI/service integration.
+QUIC packet admission now applies before stateless responses, with native and
+Linux socket-path proof. Wider-network dial permits/byte accounting and explicit
+session lighthouse roles still need real transport, API and CLI integration.
 The Events-owned WSS client now uses existing SDK protocol/crypto through the
 concrete guarded transport, with bounded readers/queues/publications, exact signed
 URLs, current-attempt handshake success and source-owned cancellation/join.
