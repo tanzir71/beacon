@@ -35,6 +35,7 @@ type RuntimeOptions struct {
 	UI      ui.ServiceOptions
 	Links   Service
 	Events  Service
+	Bundles *BundleOptions
 	Backoff Options
 }
 
@@ -68,6 +69,7 @@ type Runtime struct {
 	operator    string
 	eventsReady func() bool
 	relay       http.Handler
+	bundles     *bundleJobs
 }
 
 // NewRuntime creates the application without scanning, binding or starting work.
@@ -76,6 +78,11 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		return nil, i18n.Errorf("service.errorTheSitesResourceFactoryIsRequired")
 	}
 	runtime := &Runtime{}
+	var err error
+	runtime.bundles, err = newBundleJobs(options.Bundles)
+	if err != nil {
+		return nil, err
+	}
 	var operator [32]byte
 	if _, err := rand.Read(operator[:]); err != nil {
 		return nil, err
@@ -205,10 +212,14 @@ func (runtime *Runtime) Start(ctx context.Context) error {
 		return i18n.Errorf("service.errorTheApplicationIsAlreadyStarted")
 	}
 	ctx, runtime.cancel = context.WithCancel(ctx)
+	runtime.bundles.start(ctx)
 	runtime.done = make(chan struct{})
+	cancel := runtime.cancel
 	go func() {
 		defer close(runtime.done)
-		runtime.runErr = runtime.supervisor.Run(ctx)
+		err := runtime.supervisor.Run(ctx)
+		cancel()
+		runtime.runErr = i18n.Join(err, runtime.bundles.close())
 	}()
 	return nil
 }

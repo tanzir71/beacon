@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"fiatjaf.com/nostr"
-	"fiatjaf.com/nostr/nip17"
 )
 
 const receiptCompletionMarker = "beacon/receipt/consumed/v1"
@@ -62,7 +61,7 @@ func (s *Service) prepareReceiptCompletion(ctx context.Context, body receiptComp
 	if err != nil {
 		return nil, err
 	}
-	_, wrap, err := nip17.PrepareMessage(ctx, string(content), nostr.Tags{{"d", receiptCompletionMarker}, {"e", body.MessageID}}, s.options.Identity.Signer(), pub, nil)
+	_, wrap, err := prepareRecipientMessage(ctx, string(content), nostr.Tags{{"d", receiptCompletionMarker}, {"e", body.MessageID}}, s.options.Identity.Signer(), pub)
 	if err != nil {
 		return nil, err
 	}

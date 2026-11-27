@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"fiatjaf.com/nostr"
-	"fiatjaf.com/nostr/nip17"
 	"github.com/tanzir71/beacon/internal/i18n"
 )
 
@@ -72,7 +71,7 @@ func (s *Service) prepareReceipt(ctx context.Context, original nostr.Event, arri
 	if err != nil {
 		return nil, err
 	}
-	_, wrap, err := nip17.PrepareMessage(ctx, string(content), nostr.Tags{{"d", receiptMarker}, {"e", original.ID.Hex()}}, s.options.Identity.Signer(), original.PubKey, nil)
+	_, wrap, err := prepareRecipientMessage(ctx, string(content), nostr.Tags{{"d", receiptMarker}, {"e", original.ID.Hex()}}, s.options.Identity.Signer(), original.PubKey)
 	if err != nil {
 		return nil, err
 	}

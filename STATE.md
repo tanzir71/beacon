@@ -2,8 +2,8 @@
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-27
-**Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 78
+**Gate status:** iteration 79 isolated whole gate passed; native timing qualification remains open
+**Iterations completed:** 79
 
 ## Milestone Progress
 
@@ -4272,6 +4272,101 @@
   milestones remain. No new service, SDK crypto/module/default/limit increase,
   milestone flag, PR, Actions, push, tag, release, publication or remote change.
 
+### 79: Root-Owned Encrypted Offline Jobs
+
+- Fresh whole isolated baseline passed at f1e0738. New runtime tests first failed
+  on missing bundle job APIs/options. Runtime now owns asynchronous export/import,
+  current status, cancellation and bounded encrypted result reads. Constructors
+  and unused starts create no workspace or worker; the four equal services remain.
+- One job or chunk read holds admission until joined; status polling is separate.
+  The admitting request can end without abandoning root-owned work. Cancellation
+  remains canceling until the worker returns. Root completion now joins jobs and
+  removes owned export staging even when only its parent context is canceled.
+  Worker panic data never enters status or service supervision failures.
+- Actual Events/Links snapshots feed standard age encryption. Import always
+  verifies the file, applies proofs before and after messages, merges the book,
+  and preserves committed prefix counts on owner failure. A cached archive never
+  bypasses owners. Book-only operations do not require Events. Status retains no
+  passphrase, body, private name/book or input request; errors render by language.
+- The dedicated private workspace is checked against configured source trees
+  before creation/removal, including aliases and missing child paths. Existing
+  unsafe permissions/symlink parents are refused. Only one previous result can
+  coexist with current work, and 1 MiB independent result chunks share admission.
+  Persisted verified cache remains separate from transient export staging.
+  Configuration adapters must keep this private state tree outside source
+  configuration for the root lifetime; operator/config wiring is still required.
+- A real negative test exposed completed-result reads following a replaced
+  workspace pathname outside its private root (0.706s failure). Reads now use
+  the already-opened private parent descriptor. Another negative test exposed
+  export staging surviving parent cancellation (0.960s failure); root completion
+  now includes job join/cleanup before publishing its done barrier.
+- Native race owner flow passed in 55.019s (case 53.80s): real encrypted message
+  and signed contact transfer, stopped Events after cache publication, truthful
+  partial contact progress, cached recovery after restart, duplicate nonmutation,
+  and all receipt/proof returns retired. Controlled cancellation passed in 1.276s;
+  final failure/path/descriptor/root-lifetime boundaries passed in 9.414s.
+- Final native zero-CGO job checks passed in 8.133s (owner flow 7.07s); catalog
+  argument/key checks passed in 0.039s and current-demo verification in 0.360s.
+  The controlled owner gate tests cancellation/join, not fake cryptography; real
+  transfer acceptance uses SDK/age and both real service owners. Native lint was
+  zero after documentation and a test-only raw read changed to os.Root.
+- ADR-078 records lifecycle, admission, file contracts and remaining adapters.
+  The first whole gate at 5fce6d99c4410ec07e1bb19e69a04fe119d7bf3d failed:
+  application exhausted the unchanged package deadline during the genuine
+  maximum exchange (600.409s); Events missed its original five-second maximum
+  restart (case 266.17s), then exhausted its package deadline during genuine
+  full-store authentication (600.309s). Transport fairness also reached its
+  existing three-minute context after partial progress (package 510.969s).
+  Bundle/Links/book passed in 288.070s/135.082s/104.234s. These are failed
+  results, not acceptance; the stopped exit-1/no-OOM container was removed.
+- The timeout stack was in standard SDK receipt-completion preparation. Source
+  inspection identified two-recipient NIP-17 preparation: return controls
+  discarded the self envelope, and Send wrapped/unwrapped its own copy to recover
+  metadata that was already local. A new helper retains the SDK's rumor layout
+  and uses SDK NIP-59 GiftWrap once for the actual recipient. The canonical local
+  record stays SDK-encrypted to self; all incoming/storage/startup checks remain.
+  No cryptographic primitive, signature-result cache, SDK dependency/version,
+  wire shape, tag, ID/nonce rule or timeout is changed.
+- The new helper test first failed on the missing API. Focused native receipt/
+  offline/SDK interoperation races passed in 2.415s. Its counting wrapper performs
+  real SDK work and requires exactly one seal encryption/signing callback, no
+  local self-decrypt, canonical recipient rumor/outer data, deep tag ownership and
+  successful recipient SDK authentication. The unchanged genuine application
+  maximum passed native race in 174.132s (case 172.15s), retaining every real
+  message, full-queue, mixed-file, restart, privacy and final retirement assertion;
+  its restart measured 2.999s. This is scoped functional evidence, not a
+  cross-environment speed comparison or concurrent-gate acceptance. The unchanged
+  Events maximum-snapshot case and final helper test passed native race in
+  91.565s (cases 90.37s/0.06s), retaining the original five-second restart check.
+  Revised native lint reports zero issues.
+- The focused native four-source fairness run failed in 193.767s (case 193.11s),
+  with seven messages delivered and one return still pending near the deadline.
+  Temporary fixture-only publication tracing then completed in 185.025s (case
+  183.91s; receiver exchange 182.566s). The trace changes only observations and
+  was removed. This differing outcome is timing-instability evidence, not a
+  fairness repair or an unchanged retry accepted as proof. The existing limits,
+  fanout, queues, retry schedule, assertions and deadlines remain unchanged;
+  fairness timing qualification remains open alongside the native blocker.
+- The revised full isolated gate passed at source tree
+  b6afb156c9b7a4f9e5e3e689b05b418c8405c8bf: formatting, zero lint issues,
+  default race tests (command 22.911s, application 359.286s, Events 375.231s,
+  i18n 2.262s, Links 106.486s, transport 474.197s, Sites/server 14.663s,
+  dashboard 2.251s, scripts 2.154s, demo 1.264s, landing 1.315s), version
+  injection, Windows/Linux/macOS zero-CGO builds, tray and shipped-file scan.
+  Unchanged bundle/book/policy and other packages reused passing Go cache entries.
+  This records the actual default gate, not fresh concurrent execution of every
+  cached package or native timing qualification. No fairness algorithm changed.
+- Baseline and revised fixtures were inspected stopped at exit 0 without OOM,
+  then removed with their verified-empty internal network. All owned shell/gate
+  handles are terminal; logs, source archives, modules, tools and shared caches
+  remain under beacon-bundle79-*. Only STATE and ADR evidence changed after the
+  validated source. Original four-CPU/six-GiB/default-concurrency/package-deadline
+  resources and offline module capsule remain. No original test bound or product
+  limit changed.
+  No new service, dependency, milestone flag, PR, Actions, push, tag, release,
+  publication or remote configuration change. Full B7/CLI/browser/field and the
+  wider handover remain incomplete.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -4522,9 +4617,11 @@ and atomic preference-preserving merge through encrypted version-2 bundles,
 keeping decrypted claims out of the saved-copy cache. Events now consumes files
 with durable replay progress, truthful USB arrival, recipient/device confirmation
 and passive exact terminal proofs; full-backlog exchanges retire all work.
-Next connect these owners through runtime-owned joined jobs and an operator
-API/CLI that keeps passphrases
-off argv. Do not substitute the 200-item UI query for a complete queue snapshot
+Runtime now owns joined encrypted jobs and bounded private result reads. Next
+connect those jobs to the loopback operator API/CLI with fresh UI nonces and
+passphrases off argv, and preserve private-state/source-tree separation across
+configuration changes. Current production adapters do not enable the job core.
+Do not substitute the 200-item UI query for a complete queue snapshot
 or skip application work because the archive cache already exists. Contact
 merging must preserve local trust/preferences. Explicit network roles/drill,
 saved-copy serving, installer shelves and field proof remain required. Verified

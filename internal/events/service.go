@@ -18,7 +18,6 @@ import (
 	"unicode/utf8"
 
 	"fiatjaf.com/nostr"
-	"fiatjaf.com/nostr/nip17"
 	"fiatjaf.com/nostr/nip59"
 	"github.com/tanzir71/beacon/internal/app/delivery"
 	"github.com/tanzir71/beacon/internal/i18n"
@@ -423,13 +422,12 @@ func (s *Service) Send(ctx context.Context, recipientNostrHex, body string) (Mes
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return Message{}, err
 	}
-	toUs, toThem, err := nip17.PrepareMessage(ctx, body, nostr.Tags{{"nonce", hex.EncodeToString(nonce[:])}}, s.options.Identity.Signer(), peer, nil)
-	if err != nil {
+	rumor, toThem, err := prepareRecipientMessage(ctx, body, nostr.Tags{{"nonce", hex.EncodeToString(nonce[:])}}, s.options.Identity.Signer(), peer)
+	if err != nil || rumor.PubKey != s.options.Identity.NostrPublicKey() {
+		if ctx.Err() != nil {
+			return Message{}, ctx.Err()
+		}
 		return Message{}, i18n.Errorf("message.errorTheMessageCouldNotBeEncrypted")
-	}
-	rumor, err := s.unwrap(ctx, toUs)
-	if err != nil {
-		return Message{}, err
 	}
 	m := Message{ID: rumor.ID.Hex(), From: rumor.PubKey.Hex(), To: peer.Hex(), Body: body, CreatedAt: int64(rumor.CreatedAt), Status: "queued", Path: ""}
 	payload, err := json.Marshal(toThem)

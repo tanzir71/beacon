@@ -1470,5 +1470,14 @@
   "seeds.introductions": "Talikar computer ({0}) · Internet-er thikana ({1})",
   "seeds.errorInternetBudget": "Internet jogajoger shima shesh. Abar cheshtar age opekkha korun.",
   "seeds.errorInternetClock": "Ghori pichhiye geche. Internet jogajoger shima ekhono projojjo.",
-  "seeds.errorInternetTransport": "Ei internet jogajoger onumoti nei, ba jogajoger shima shesh."
+  "seeds.errorInternetTransport": "Ei internet jogajoger onumoti nei, ba jogajoger shima shesh.",
+  "bundle.jobUnavailable": "Offline transfer ekhon paoa jacche na.",
+  "bundle.jobBusy": "Arekti offline transfer ba download cholche. Shesh howa porjonto opekkha korun.",
+  "bundle.jobNotFound": "Oi offline transfer-ti ar paoa jacche na.",
+  "bundle.jobSelection": "Export-er jonno opekkhay thaka message ba address book bachhun.",
+  "bundle.jobPrivateDirectory": "Offline transfer-er jonno shob site folder-er baire app-er nijoshsho private folder dorkar.",
+  "bundle.jobArchivePath": "Encrypted bundle file-er puro path bachhun.",
+  "bundle.jobChunkRange": "Encrypted bundle-er ei angsho onumodito shimar baire.",
+  "bundle.jobWorkerFailed": "Offline transfer shesh kora jayni.",
+  "bundle.jobCanceled": "Offline transfer batil kora hoyeche. Age proyog howa poriborton rakha hoyeche."
 }

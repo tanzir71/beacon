@@ -1470,5 +1470,14 @@
   "seeds.introductions": "Listed computers ({0}) · Internet addresses ({1})",
   "seeds.errorInternetBudget": "Internet connection budget exhausted. Please wait before retrying.",
   "seeds.errorInternetClock": "The clock moved backwards. Internet connection limits remain in effect.",
-  "seeds.errorInternetTransport": "This internet connection is not allowed or has reached a connection limit."
+  "seeds.errorInternetTransport": "This internet connection is not allowed or has reached a connection limit.",
+  "bundle.jobUnavailable": "Offline transfers are unavailable.",
+  "bundle.jobBusy": "Another offline transfer or download is running. Wait for it to finish.",
+  "bundle.jobNotFound": "That offline transfer is no longer available.",
+  "bundle.jobSelection": "Choose queued messages or the address book to export.",
+  "bundle.jobPrivateDirectory": "Offline transfers need a private application folder outside all site folders.",
+  "bundle.jobArchivePath": "Choose an absolute path to the encrypted bundle.",
+  "bundle.jobChunkRange": "The encrypted bundle chunk is outside its allowed range.",
+  "bundle.jobWorkerFailed": "The offline transfer could not finish.",
+  "bundle.jobCanceled": "The offline transfer was canceled. Already applied changes are kept."
 }
