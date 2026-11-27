@@ -589,6 +589,7 @@ func serveCommandContextWithReady(
 	}
 	handler, err = application.NewRuntime(application.RuntimeOptions{
 		Bundles: bundleOptions,
+		Drill:   peers.drill,
 		Events:  peers.events,
 		Sites: func(siteContext context.Context) (application.SitesResources, error) {
 			live := liveConfiguration.Load()

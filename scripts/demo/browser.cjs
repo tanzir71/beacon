@@ -10,7 +10,7 @@ const axePath = process.env.BEACON_AXE || require.resolve('axe-core/axe.min.js',
 (async () => {
   const requests = [], errors = [], outside = [];
   const landingFiles = new Set(['index.html', 'en/index.html', 'bn/index.html', 'favicon.ico', 'releases.json', ...['landing.js', 'landing.css', 'anek-latin.woff2', 'favicon.svg', 'favicon.ico'].map(name => 'assets/' + name)]);
-  const files = new Set(['index.html', 'demo.js', 'demo.css', 'fixtures.json', 'site.html', ...['app.js', 'chat.js', 'sites.js', 'network.js', 'contacts.js', 'contacts.css', 'seeds.js', 'seeds.css', 'bundles.js', 'bundles.css', 'app.css', 'beam.svg', 'anek-latin.woff2', 'jetbrains-mono.woff2', 'OFL-Anek-Latin.txt', 'OFL-JetBrains-Mono.txt', ...['', 'paths/', 'contacts/', 'seeds/', 'bundles/', 'delivery/'].flatMap(area => ['en', 'bn'].map(locale => `i18n/${area}${locale}.json`))].map(name => '_beacon/' + name)]);
+  const files = new Set(['index.html', 'demo.js', 'demo.css', 'fixtures.json', 'site.html', ...['app.js', 'chat.js', 'sites.js', 'network.js', 'contacts.js', 'contacts.css', 'seeds.js', 'seeds.css', 'bundles.js', 'bundles.css', 'drills.js', 'drills.css', 'app.css', 'beam.svg', 'anek-latin.woff2', 'jetbrains-mono.woff2', 'OFL-Anek-Latin.txt', 'OFL-JetBrains-Mono.txt', ...['', 'paths/', 'contacts/', 'seeds/', 'bundles/', 'drills/', 'delivery/'].flatMap(area => ['en', 'bn'].map(locale => `i18n/${area}${locale}.json`))].map(name => '_beacon/' + name)]);
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://fixture.test');
     requests.push(url.pathname);
@@ -106,6 +106,9 @@ const axePath = process.env.BEACON_AXE || require.resolve('axe-core/axe.min.js',
               await page.locator('#network-bundles').waitFor();
               assert.equal(await page.locator('#bundle-export-form').isVisible(), false, 'the static demo must not offer private bundle jobs');
               assert.ok(await page.locator('#bundle-state').textContent(), 'offline-file guidance must be localized and visible');
+              await page.locator('#network-drill').waitFor();
+              assert.equal(await page.locator('#drill-form').isVisible(), false, 'the static demo must not admit practice drills');
+              assert.ok(await page.locator('#drill-state').textContent(), 'drill guidance must be visible');
             }
             assert.equal(await page.locator('#demo-title').isVisible(), true);
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${language}/${scheme}/${width}/${area} overflow`);
@@ -140,6 +143,7 @@ const axePath = process.env.BEACON_AXE || require.resolve('axe-core/axe.min.js',
     assert.equal(requests.some(url => url.includes('/_beacon/api/')), false, 'the static server must receive no API request');
     assert.equal(requests.some(url => url === '/_beacon/anek-latin.woff2'), false, 'the font must stay within the project demo');
     for (const locale of ['en', 'bn']) assert.ok(requests.some(url => url.endsWith(`/_beacon/i18n/bundles/${locale}.json`)), 'the static preview must load the actual offline-file language table');
+    for (const locale of ['en', 'bn']) assert.ok(requests.some(url => url.endsWith(`/_beacon/i18n/drills/${locale}.json`)), 'the static preview must load the actual drill language table');
     assert.deepEqual(outside, []);
     assert.deepEqual(errors, []);
     await context.close();

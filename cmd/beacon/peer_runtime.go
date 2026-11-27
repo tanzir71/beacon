@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/tanzir71/beacon/internal/app/drill"
 	"github.com/tanzir71/beacon/internal/events"
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
@@ -23,6 +24,7 @@ type peerRuntime struct {
 	links       *peerlinks.Service
 	contacts    *peerlinks.ContactsService
 	events      *events.Service
+	drill       *drill.Controller
 	config      func() config.Config
 	allowLAN    bool
 	connections *policy.ConnectionBudget
@@ -57,6 +59,11 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		Receive: runtime.events.Receive, Records: runtime.contacts,
 		AllowOutbound: runtime.peerPathsAllowed,
 		Connections:   runtime.connections,
+	})
+	runtime.drill = drill.New(drill.Options{
+		ActiveInternet: func() int { return runtime.events.InternetStatus().Active },
+		Reach:          runtime.networkReach,
+		Refresh:        runtime.events.RefreshInternet,
 	})
 	return runtime, cleanup, nil
 }

@@ -2,6 +2,21 @@
 (() => {
 	let seedsLoading;
 	let bundlesLoading;
+	let drillsLoading;
+	function refreshDrills() {
+		if (activeArea !== 'network' && !window.beaconDrills) return;
+		if (!drillsLoading) drillsLoading = new Promise((resolve, reject) => {
+			const script = document.createElement('script'); script.src = new URL('drills.js', assetBase);
+			script.onload = () => { document.querySelector('#drills-load-error')?.remove(); window.beaconDrills ? resolve() : reject(new Error('unavailable')); };
+			script.onerror = () => { script.remove(); drillsLoading = null; reject(new Error('unavailable')); };
+			document.head.append(script);
+		});
+		drillsLoading.then(() => window.beaconDrills.refresh()).catch(() => {
+			let state = document.querySelector('#drills-load-error');
+			if (!state) { state = document.createElement('p'); state.id = 'drills-load-error'; state.setAttribute('role', 'status'); document.querySelector('#network-paths').append(state); }
+			state.textContent = text('unavailable');
+		});
+	}
 	function refreshBundles() {
 		if (activeArea !== 'network' && !window.beaconBundles) return;
 		if (!bundlesLoading) bundlesLoading = new Promise((resolve, reject) => {
@@ -246,6 +261,7 @@
   async function refresh() {
 	refreshSeeds();
 	refreshBundles();
+	refreshDrills();
     clearTimeout(timer);
     controller?.abort();
     const current = ++version;

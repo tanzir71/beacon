@@ -52,8 +52,10 @@ func TestFourSourcesAndCompetingPeersProgressThroughSharedTrafficWindows(t *test
 	defer cancel()
 	roots := x509.NewCertPool()
 	var endpoints []string
+	var hubs []*historyFixture
 	for range 4 {
 		hub := &historyFixture{stored: make(map[nostr.ID]nostr.Event), forwardLive: true, lifetime: 3*window + 30*time.Second}
+		hubs = append(hubs, hub)
 		server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hub.serve(t, w, r) }))
 		t.Cleanup(server.Close)
 		roots.AddCert(server.Certificate())
@@ -164,6 +166,11 @@ func TestFourSourcesAndCompetingPeersProgressThroughSharedTrafficWindows(t *test
 			t.Logf("elapsed=%s delivered=%d returns=%d receiver=%+v traffic=%+v", time.Since(started).Round(time.Second), delivered, len(returns), receiver.InternetStatus(), budgets[len(budgets)-1].Snapshot())
 			for index, p := range peers {
 				t.Logf("peer=%d status=%+v traffic=%+v", index, p.store.InternetStatus(), budgets[index].Snapshot())
+			}
+			for index, hub := range hubs {
+				hub.mu.Lock()
+				t.Logf("source=%d publications=%d retained=%d fetched=%d", index, hub.publications, len(hub.stored), len(hub.fetched))
+				hub.mu.Unlock()
 			}
 			nextReport = time.Now().Add(30 * time.Second)
 		}

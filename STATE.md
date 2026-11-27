@@ -2,8 +2,8 @@
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-27
-**Gate status:** iteration 82 complete isolated Linux gate green; native/default-scheduling stability acceptance remains open
-**Iterations completed:** 82
+**Gate status:** iteration 83 complete isolated gate green; native stability remains open
+**Iterations completed:** 83
 
 ## Milestone Progress
 
@@ -4696,6 +4696,140 @@
   bundle-flow or milestone flag, original-bound change, PR, Actions, push, tag,
   release, publication or remote configuration change is claimed.
 
+### 83: Expiring Internet-Path Practice Drill and Control Return Routing
+
+- Fresh complete isolated baseline passed at local main b00c8b9: format, zero
+  lint issues, default race (command 180.617s, application 197.601s, unchanged
+  Events/others reused passing cache), version injection, all three zero-CGO
+  builds, optional tray and shipped scan. It exited 0 without OOM, was inspected
+  and removed. Its internal network was retained through the changed-source
+  checks and removed after the final successful gate.
+- The next explicit U1 CLI gap is network drill/lighthouse. This iteration
+  implements a temporary Internet-delivery pause through real policy, root
+  ownership, private API, CLI and Network controls, with automatic expiry and
+  fresh observation evidence. It does not claim an OS-wide outage or enable
+  another path. Saved preferences remain the base policy throughout the drill.
+- New restrictive-policy/root-lifecycle tests first failed on the missing
+  policy field/controller. A separate report test then failed functionally:
+  the first implementation counted an answer first observed after expiry.
+  Report collection now retains one bounded frame observed while paused and
+  intersects it with fresh positive end observations. Initial constructor,
+  request detachment, expiry, cancellation/join, bounds and report checks are
+  passed native race (policy 1.053s, controller 11.185s). The controller samples
+  existing evidence without adding probes; its report cannot promote an answer
+  first seen after expiry into proof of in-drill availability.
+- New private root/API tests first failed on the absent binding, then passed
+  native race (1.181s): exact loopback operator, no-store/nosniff, HEAD, rejected
+  query/origin/duration, UI-independent reads, fresh mutation nonce after UI
+  replacement and joined root close. There remain exactly four services.
+- Production app integration first failed because the owner was not installed.
+  It then exposed a stale pause bit when false was omitted from JSON; full
+  policy snapshots now explicitly carry that bit in both states. The actual
+  saved-file/live-watcher test passed (1.597s): starting did not write config,
+  edits during a drill stayed restricted, and stopping retained those edits.
+  The fixture's initial 204-only client was corrected to the existing strict
+  202/fresh-nonce job helper, without changing the product response contract.
+- The CLI first failed on its absent duration/command grammar. Real production
+  network drill start/status/stop and pre-state invalid-input checks passed
+  native race (1.499s). Accepted jobs require 202/canonical IDs; commands read
+  observed state and retain normal five-second local HTTP bounds.
+- Actual approved-source TLS/WSS integration passed (27.186s): existing owned
+  clients joined and released connection permits before running was reported;
+  new guarded clients were refused without spending/resetting durable retry;
+  automatic expiry resumed real WSS work at its original due time. This uses
+  signed approvals and fixture-only local certificate/routing roots, not a live
+  public relay or a claimed WAN field test. Two actual production nodes also
+  committed a LAN message during an eight-second pause and reported the target's
+  fresh response at automatic completion (9.885s).
+- The lazy browser-asset test first failed at 404. Network script/style and
+  English/Banglish catalogs now exist separately from Home. Initial complete
+  dashboard/catalog native race packages passed (2.198s/2.374s).
+- The actual two-app browser/CLI flow passed: explicit start/early stop, refresh
+  recovery, automatic expiry, real recipient LAN delivery, confirmed report and
+  unchanged configuration bytes. Controlled read responses separately prove a
+  cached countdown stops claiming a pause after its remaining time elapses,
+  and failed reads clear stale facts. These are UI freshness proofs, not fake
+  network/worker acceptance. Guest viewers make no private drill reads.
+- Both languages/themes passed four axe WCAG AA/2.2 scans at 320px with no
+  overflow and preserved duration/focus. Screenshots were inspected. Review
+  added the completed drill's actual duration beside its before/after evidence;
+  the revised actual-browser flow and all four scans passed again. Constructors
+  remain idle; core Home assets are unchanged.
+- A delayed-final-report test proves the policy expires while final callback
+  work still holds admission; root close joins it. A panic after restriction
+  publication clears the guard, retains selected error copy and exposes no
+  panic data. Final targeted native delivery/controller/API races passed in
+  1.043s/16.085s/1.194s. Native lint initially required comments for exported
+  errors; those comments are present and the full native lint has zero issues.
+- Final full native dashboard/catalog/demo races passed (3.300s/3.921s/1.709s).
+  The regenerated static demo passed all six areas in both languages/themes at
+  320/1440px and axe AA, both static bases, sample reset/site behavior and zero
+  server API/outside requests/service workers. Private drill controls remain
+  hidden there; both actual drill catalogs load. All recorded native/browser
+  handles are joined. At that point, the changed-source whole gate and final
+  fixture cleanup were still pending. No whole milestone/status flag is ticked.
+- A final specification review caught the technical word peer in the new report
+  copy, contrary to section 8.1. It now says computer in both languages. Revised
+  native dashboard/catalog/demo races passed (2.405s/2.593s/1.547s); the actual
+  browser/CLI/LAN/report flow and all four 320px axe scans passed again, with
+  revised screenshots inspected. This copy was kept separate from the first
+  full-gate snapshot; its subsequent gate and repair evidence follows.
+- The first changed-source gate passed at tree
+  6fd1753ddd67e3e361055f91b87685033e1ca352 (transport race 498.307s).
+  The final-copy tree c9dc2e36eeb0891fdadd87aff080b4f8e0340dbf then failed the
+  existing four-source/eight-message fairness test at its original 193-second
+  owner deadline. All four sources stayed ready; only four messages reached
+  confirmed delivery and four recipient returns remained. The container exited
+  1 without OOM and was inspected/removed; its full log is retained. No unchanged
+  retry is accepted as a repair. Diagnostic publication/retention counts were
+  added without changing scheduling, deadlines, counts or limits.
+- The diagnostic-only native workload passed in 185.080s; that is not accepted
+  as a repair of the full-gate failure. A separate real TLS/WSS regression then
+  failed because a receipt consumed bytes at an unrelated approved source even
+  though its authenticated parent supplied a usable arrival route.
+- Control returns now first use exact committed parent-source hints, read from
+  existing authenticated encrypted journal records under the current Events
+  invocation. Originals retain normal fan-out. Missing, legacy/unclassified or
+  inactive hints retain fan-out; a failed preferred attempt permits ordinary
+  fan-out on retry. At most 512 private packet hashes are retained per Run for
+  failed preference hints; exhaustion disables the optimization. No positive
+  control acknowledgement is cached, and public OK still cannot retire receipts.
+- Native parent/restart/legacy/wrong-parent/terminal checks passed (2.222s), and
+  the actual preferred-return regression passed (initial package 2.132s).
+  A refined fault fixture keeps the first source connected but drops receipt
+  responses and suppresses the secondary's initial live duplicate so the test
+  actually exercises preference failure. Real fallback then passed (6.108s),
+  retaining the original two-second response deadline and both ready connections.
+  The original four-source/eight-message workload passed in 123.550s (package
+  124.707s), completing actual originals/receipts/terminals and zero leftover
+  funding/sockets, within unchanged assertions, traffic windows and owner bound.
+  These are focused repair proofs; final whole-gate evidence follows.
+- Review caught the bounded routing lookup propagating a local attempt timeout
+  as a service failure. That timeout now leaves the already-claimed control
+  queued on its unchanged retry schedule; corruption still fails closed.
+  The gate at tree 88dcefc38c5afad12682832932f25dc2fba61b26 was intentionally
+  superseded during race tests after format/zero lint, exited 143 without OOM,
+  was inspected/removed and its helper joined. It is not passing evidence.
+  Revised native parent/terminal and actual preferred/fallback races passed
+  (Events 1.659s, transport 6.466s).
+- Final complete isolated gate passed at source tree
+  7aabe49dbe64e8bba97a2de1ca3f17e8b7022258: format, zero lint issues,
+  default race (command 356.860s, application 401.182s, Events 395.111s,
+  Links 132.786s, Internet 460.137s, dashboard 3.176s, demo 1.366s), version
+  injection, Windows/Linux/macOS zero-CGO builds, optional tray and shipped
+  scan. Unchanged delivery/drill/bundle/book/identity and other packages reused
+  passing Go cache. Whole gates stayed sequential with default package
+  scheduling, four CPUs/six GiB and the original deadlines/counts/ceilings.
+  The final container ran 14:28:28Z-14:39:52Z on 2026-11-27 and exited 0 without
+  OOM; it was inspected/removed, its helper joined, and the now-empty sole
+  internal network was inspected/removed. Every owned gate/native/browser handle
+  is joined; logs, snapshots, screenshots and shared build cache are retained.
+  Only STATE and ADR-082 changed after the accepted source tree. The native
+  whole-suite stability blocker, wider coverage and publication holds stay open.
+- ADR-082 records the session-only scope, five-to-600-second bounds, independent
+  monotonic deadline and existing-owner evidence. No milestone/status flag is
+  ticked; native stability, wider handover and publication holds remain open.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -4952,15 +5086,17 @@ API, fresh UI mutation nonces and guarded source/state configuration. Actual
 bundle export/import/status/cancel commands now use exact bounded stdin,
 exclusive root-owned destination publication and complete local file exchanges.
 Private browser export now has selection, progress/recovery, cancellation and
-bounded encrypted download with actual owner/recipient proof. Next finish the
-required network drill through its real owner/API/CLI/UI, including automatic
-expiry and reach evidence; network lighthouse roles also remain required for
-the U1 CLI criterion. Browser encrypted-file upload/import, ephemeral-session
+bounded encrypted download with actual owner/recipient proof. The expiring
+Internet-path drill now has a real root owner/API/CLI/UI, automatic expiry and
+bounded actual reach evidence. Next implement guarded lighthouse roles and their
+real network lighthouse API/CLI; those still block the whole U1 CLI criterion.
+Browser encrypted-file upload/import, ephemeral-session
 enabling, saved-copy/shelf work and physical/field qualification remain pending.
 Do not substitute the 200-item UI query for a complete queue snapshot
 or skip application work because the archive cache already exists. Contact
-merging must preserve local trust/preferences. Explicit network roles/drill,
-saved-copy serving, installer shelves and field proof remain required. Verified
+merging must preserve local trust/preferences. Explicit lighthouse roles,
+broader drill coverage, saved-copy serving, installer shelves and field proof
+remain required. Verified
 byte waits and catalog pages retain two-second started-body/operation bounds.
 Keep optional direct support/connection facts distinct from S7 retention/default
 approval and qualified mailbox contracts. Windows supplies offline
@@ -5013,9 +5149,9 @@ the concrete guarded direct Internet backend; retention-qualified mailbox
 protocols and approved defaults remain open. Continue remaining message/
 network integration: S7's signed internet-list and production delivery contract,
 explicit-session lighthouse/mapping controls, spoken formats, WAN
-exchange/provenance/destination budgets/backoff. Network lighthouse/drill and
-bundle flows still need real services
-and end-to-end proof before the whole CLI criterion can be ticked. Full Internet
+exchange/provenance/destination budgets/backoff. Network lighthouse still needs
+real services and end-to-end proof before the whole CLI criterion can be ticked.
+Full Internet
 multipath qualification remains open. Preserve UI-invocation CSRF ownership, fresh client
 status reads and lazy People assets under the original initial-load bounds.
 Preserve shared TCP/QUIC cleanup ownership and all original resource/traffic limits.
@@ -5052,8 +5188,8 @@ S4 has actual-binary size/residency evidence and its scoped ADR;
 later Windows/macOS/load acceptance remains separate. Home uses
 fresh real LAN evidence within the core UI budget. The labelled demo and honest
 status ledger are ready locally; main /docs deployment and the live-demo URL
-must be verified after the owner permits publication. Remaining CLI flows need
-network and bundle services; spoken invites and WAN record routing remain open
+must be verified after the owner permits publication. The lighthouse CLI still
+needs its guarded network roles; spoken invites and WAN record routing remain open
 before the whole CLI criterion can be ticked. Keep shipped IDs empty until the required milestone evidence exists.
 Installer shelves and real signing/install/publication proofs remain release
 gaps. Preserve the hold on Actions, pushes, product tags and releases. Then finish

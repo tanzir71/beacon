@@ -106,7 +106,7 @@ no site folder is valid; a configured missing folder still fails. Service state
 alone does not prove readiness or network reach.
 Site logs return a stored JSON snapshot. Restart acknowledges the request;
 open uses a recorded ready local address, including a confirmed separate port
-when required. The remaining network lighthouse/drill commands and broader
+when required. The remaining network lighthouse command and broader
 handover integration are unfinished.
 
 Bundle commands use the running state-backed node and its private loopback API:
@@ -141,8 +141,8 @@ are available. Downloading leaves messages queued until a returned receipt is
 imported. The browser's download notice does not claim the file was saved.
 
 These controls cover encrypted message/contact files and their authenticated
-returns. Browser uploads, saved-copy serving, installer shelves, fire drill
-and physical field qualification remain unfinished; no milestone is claimed.
+returns. Browser uploads, saved-copy serving, installer shelves and broader
+network/physical field qualification remain unfinished; no milestone is claimed.
 The bilingual website is a development preview, not a claim that
 planned messaging or off-grid features have shipped. `make landing` regenerates
 the `/docs` Pages site and current root entrypoints from one template and local
@@ -192,9 +192,10 @@ saved preference. Neither a saved setting nor an allowed path proves delivery.
 
 `beacon network reach` reports fresh confirmed answers and observation coverage;
 the Network view shows the same reach evidence. Current live observations cover
-LAN contacts only. Internet-only delivery keeps
-messages queued locally; internet paths, mailboxes, wider reach measurements and remote
-site/file paths remain unfinished. Cautious mode requires Beacon/mailbox-only
+LAN contacts only. With the default empty internet list, internet-only delivery
+keeps messages queued locally. Direct internet delivery can use explicitly
+reviewed signed sources; approved defaults, retention-qualified mailboxes, wider
+reach measurements and remote site/file paths remain unfinished. Cautious mode requires Beacon/mailbox-only
 policy and rejects a conflicting mode. Delivery policy can apply while Sites is
 stopped. No site files are changed. See
 [ADR-045](docs/adr/045-live-message-delivery-path-controls.md).
@@ -205,6 +206,22 @@ selected mode or bare connection is not a reach proof. The classifier handles
 all handover states, but domestic/abroad/ISP observations require future trusted
 contact/lighthouse/internet owners. See
 [ADR-046](docs/adr/046-evidence-based-reach.md).
+
+### Practice drill
+
+`beacon network drill start --duration 1m` pauses Beacon's internet message path
+temporarily. `beacon network drill status` reads its progress/report, and
+`beacon network drill stop` requests an early end. The default is one minute;
+the shared bounds are five seconds to ten minutes. Network > Practice a
+connection loss provides the same controls through the private control link.
+
+The pause ends automatically if the command or browser is closed. It preserves
+saved settings, including edits made during the drill, and enables no other
+path. Existing retry and traffic limits still apply after expiry. This pauses
+Beacon's internet message family; it does not change the computer's networking.
+Reports show before/after reach coverage and fresh peer responses observed while
+paused and still confirmed in the final check. Current live coverage is LAN
+contacts; absent wider-network measurements are not presented as success.
 
 ### Lighthouse lists
 

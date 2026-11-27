@@ -67,6 +67,7 @@ type handler struct {
 	contacts             ContactActions
 	seeds                SeedActions
 	bundles              BundleActions
+	drill                DrillActions
 }
 
 // LocalHTTPSStatus is the live opt-in local TLS and trust state.
@@ -143,6 +144,7 @@ type Options struct {
 	Contacts           ContactActions
 	Seeds              SeedActions
 	Bundles            BundleActions
+	Drill              DrillActions
 	// CSRFToken is supplied by the owning UI invocation, never by HTTP/config.
 	// Nil/zero creates an independent random token for this standalone handler.
 	CSRFToken *CSRFToken
@@ -189,6 +191,7 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 	}
 	return &handler{
 		bundles:              options.Bundles,
+		drill:                options.Drill,
 		localizedIndex:       localizedIndex,
 		language:             i18n.Normalize(options.Language),
 		stylesheet:           stylesheet,
@@ -236,6 +239,10 @@ func cloneAppWarnings(source map[string][]i18n.Notice) map[string][]i18n.Notice 
 }
 
 func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
+	if strings.HasPrefix(request.URL.Path, "/_beacon/api/drill/") {
+		dashboard.serveDrillMutation(response, request)
+		return
+	}
 	if strings.HasPrefix(request.URL.Path, "/_beacon/api/bundle/") {
 		dashboard.serveBundleMutation(response, request)
 		return
@@ -332,7 +339,7 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=300")
 		content = dashboard.script
-	case "/_beacon/chat.js", "/_beacon/sites.js", "/_beacon/network.js", "/_beacon/contacts.js", "/_beacon/seeds.js", "/_beacon/bundles.js":
+	case "/_beacon/chat.js", "/_beacon/sites.js", "/_beacon/network.js", "/_beacon/contacts.js", "/_beacon/seeds.js", "/_beacon/bundles.js", "/_beacon/drills.js":
 		name := "modules/chat.js"
 		if request.URL.Path == "/_beacon/sites.js" {
 			name = "modules/sites.js"
@@ -349,16 +356,22 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		if request.URL.Path == "/_beacon/bundles.js" {
 			name = "modules/bundles.js"
 		}
+		if request.URL.Path == "/_beacon/drills.js" {
+			name = "modules/drills.js"
+		}
 		content, _ = modules.ReadFile(name)
 		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=300")
-	case "/_beacon/contacts.css", "/_beacon/seeds.css", "/_beacon/bundles.css":
+	case "/_beacon/contacts.css", "/_beacon/seeds.css", "/_beacon/bundles.css", "/_beacon/drills.css":
 		name := "modules/contacts.css"
 		if request.URL.Path == "/_beacon/seeds.css" {
 			name = "modules/seeds.css"
 		}
 		if request.URL.Path == "/_beacon/bundles.css" {
 			name = "modules/bundles.css"
+		}
+		if request.URL.Path == "/_beacon/drills.css" {
+			name = "modules/drills.css"
 		}
 		content, _ = modules.ReadFile(name)
 		response.Header().Set("Content-Type", "text/css; charset=utf-8")
@@ -378,6 +391,15 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 			locale = "bn"
 		}
 		content = i18n.JSONFor(locale, "delivery")
+		response.Header().Set("Content-Type", "application/json; charset=utf-8")
+		response.Header().Set("Content-Language", i18n.Language(locale))
+		response.Header().Set("Cache-Control", "public, max-age=300")
+	case "/_beacon/i18n/drills/en.json", "/_beacon/i18n/drills/bn.json":
+		locale := "en"
+		if request.URL.Path == "/_beacon/i18n/drills/bn.json" {
+			locale = "bn"
+		}
+		content = i18n.JSONFor(locale, "drills")
 		response.Header().Set("Content-Type", "application/json; charset=utf-8")
 		response.Header().Set("Content-Language", i18n.Language(locale))
 		response.Header().Set("Cache-Control", "public, max-age=300")

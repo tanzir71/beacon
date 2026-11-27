@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/tanzir71/beacon/internal/app/drill"
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/sites/indexer"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
@@ -36,6 +37,7 @@ type RuntimeOptions struct {
 	Links   Service
 	Events  Service
 	Bundles *BundleOptions
+	Drill   *drill.Controller
 	Backoff Options
 }
 
@@ -70,6 +72,7 @@ type Runtime struct {
 	eventsReady func() bool
 	relay       http.Handler
 	bundles     *bundleJobs
+	drill       *drill.Controller
 }
 
 // NewRuntime creates the application without scanning, binding or starting work.
@@ -77,7 +80,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 	if options.Sites == nil {
 		return nil, i18n.Errorf("service.errorTheSitesResourceFactoryIsRequired")
 	}
-	runtime := &Runtime{}
+	runtime := &Runtime{drill: options.Drill}
 	var err error
 	runtime.bundles, err = newBundleJobs(options.Bundles)
 	if err != nil {
@@ -107,6 +110,13 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 				return job.ID, err
 			},
 			Cancel: runtime.CancelBundle,
+		}
+		current.Drill = dashboard.DrillActions{
+			Start: func(ctx context.Context, seconds int) (string, error) {
+				job, err := runtime.drill.Begin(ctx, seconds)
+				return job.ID, err
+			},
+			Stop: runtime.drill.Stop,
 		}
 		if current.RestartApp == nil {
 			current.RestartApp = func(_ context.Context, slug string) error {
@@ -151,15 +161,18 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		request.Body = http.MaxBytesReader(response, request.Body, maximumBody)
 		seedAPI := request.URL.Path == "/_beacon/api/network/seeds" || strings.HasPrefix(request.URL.Path, "/_beacon/api/network/seeds/")
 		bundleAPI := request.URL.Path == "/_beacon/api/bundle" || strings.HasPrefix(request.URL.Path, "/_beacon/api/bundle/")
+		drillAPI := request.URL.Path == "/_beacon/api/drill" || strings.HasPrefix(request.URL.Path, "/_beacon/api/drill/")
 		if seedAPI {
 			response.Header().Set("Cache-Control", "no-store")
 		}
 		switch {
-		case bundleAPI && !runtime.operatorAuthorized(request):
+		case (bundleAPI || drillAPI) && !runtime.operatorAuthorized(request):
 			response.Header().Set("Cache-Control", "no-store")
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)
 		case request.URL.Path == "/_beacon/api/bundle" || strings.HasPrefix(request.URL.Path, "/_beacon/api/bundle/jobs/"):
 			runtime.serveBundleRead(response, request)
+		case request.URL.Path == "/_beacon/api/drill":
+			runtime.serveDrillRead(response, request)
 		case (seedAPI || request.URL.Path == "/_beacon/api/contacts" || strings.HasPrefix(request.URL.Path, "/_beacon/api/contacts/")) && !runtime.operatorAuthorized(request):
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)
 		case request.URL.Path == "/_beacon/relay":
@@ -230,13 +243,14 @@ func (runtime *Runtime) Start(ctx context.Context) error {
 	}
 	ctx, runtime.cancel = context.WithCancel(ctx)
 	runtime.bundles.start(ctx)
+	runtime.drill.Start(ctx)
 	runtime.done = make(chan struct{})
 	cancel := runtime.cancel
 	go func() {
 		defer close(runtime.done)
 		err := runtime.supervisor.Run(ctx)
 		cancel()
-		runtime.runErr = i18n.Join(err, runtime.bundles.close())
+		runtime.runErr = i18n.Join(err, runtime.bundles.close(), runtime.drill.Close())
 	}()
 	return nil
 }

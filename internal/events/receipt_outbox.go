@@ -31,6 +31,7 @@ type ReceiptOffer struct {
 	generation    int64
 	scope         *invocation
 	completion    bool
+	parent        string
 }
 
 type receiptReturn struct {
@@ -335,7 +336,7 @@ func (s *Service) pendingControls(ctx context.Context, completion bool) ([]Recei
 		}
 		for _, item := range value.Returns {
 			if item.Pending && len(offers) < QueryLimit {
-				offers = append(offers, ReceiptOffer{Recipient: value.Recipient, Payload: bytes.Clone(item.Packet), Kind: item.Kind, NextAttemptAt: item.Next, id: id, kind: item.Kind, generation: item.Generation, scope: a, completion: completion})
+				offers = append(offers, ReceiptOffer{Recipient: value.Recipient, Payload: bytes.Clone(item.Packet), Kind: item.Kind, NextAttemptAt: item.Next, id: id, kind: item.Kind, generation: item.Generation, scope: a, completion: completion, parent: item.ReceiptID})
 			}
 		}
 	}
@@ -431,7 +432,7 @@ func (s *Service) retryControl(ctx context.Context, a *invocation, completion bo
 	var offer ReceiptOffer
 	for _, item := range value.Returns {
 		if item.Pending && item.Next == next {
-			offer = ReceiptOffer{Recipient: value.Recipient, Payload: bytes.Clone(item.Packet), Kind: item.Kind, NextAttemptAt: item.Next, id: id, kind: item.Kind, generation: item.Generation, scope: a, completion: completion}
+			offer = ReceiptOffer{Recipient: value.Recipient, Payload: bytes.Clone(item.Packet), Kind: item.Kind, NextAttemptAt: item.Next, id: id, kind: item.Kind, generation: item.Generation, scope: a, completion: completion, parent: item.ReceiptID}
 			break
 		}
 	}
@@ -441,6 +442,16 @@ func (s *Service) retryControl(ctx context.Context, a *invocation, completion bo
 	}
 	attemptCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
+	sources, err := s.internetReturnSources(attemptCtx, a, offer)
+	if err != nil {
+		if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+			return nil // This bounded attempt remains queued; the service is healthy.
+		}
+		return err
+	}
+	if len(sources) > 0 {
+		attemptCtx = context.WithValue(attemptCtx, internetReturnSourcesKey{}, sources)
+	}
 	paths, err := s.deliveryPaths(attemptCtx, offer.Recipient)
 	if err != nil {
 		return err

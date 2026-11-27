@@ -31,7 +31,8 @@ func main() {
 		Seeds    map[string]map[string]string `json:"seeds"`
 		Delivery map[string]map[string]string `json:"delivery"`
 		Bundles  map[string]map[string]string `json:"bundles"`
-	}{pages, catalogs(""), catalogs("paths"), catalogs("contacts"), catalogs("seeds"), catalogs("delivery"), catalogs("bundles")}); err != nil {
+		Drills   map[string]map[string]string `json:"drills"`
+	}{pages, catalogs(""), catalogs("paths"), catalogs("contacts"), catalogs("seeds"), catalogs("delivery"), catalogs("bundles"), catalogs("drills")}); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

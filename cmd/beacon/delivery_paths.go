@@ -33,7 +33,7 @@ func (runtime *peerRuntime) messagePaths(ctx context.Context, _ string) ([]event
 
 func (runtime *peerRuntime) deliveryPolicy() delivery.Policy {
 	configuration := runtime.config()
-	return delivery.Policy{Mode: configuration.Messages.DeliveryMode, Cautious: configuration.Safety.Cautious, MailboxOnly: configuration.Safety.MailboxOnly}
+	return delivery.Policy{Mode: configuration.Messages.DeliveryMode, Cautious: configuration.Safety.Cautious, MailboxOnly: configuration.Safety.MailboxOnly, InternetPaused: runtime.drill.InternetPaused()}
 }
 
 // applyDeliveryConfiguration is independent of Sites reconfiguration. Existing

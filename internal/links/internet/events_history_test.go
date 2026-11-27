@@ -43,6 +43,16 @@ type historyFixture struct {
 // This bounded local fixture intentionally drops ALL live notifications and
 // deduplicates publication. Only retained-set reconciliation can recover them.
 func (h *historyFixture) serve(t *testing.T, w http.ResponseWriter, r *http.Request) {
+	h.serveDroppingRecipient(t, w, r, "")
+}
+
+// A selected fixture endpoint can stop answering one recipient's publications
+// while keeping its existing authenticated stream and other traffic healthy.
+func (h *historyFixture) serveDroppingRecipient(t *testing.T, w http.ResponseWriter, r *http.Request, recipient string) {
+	h.serveWithRecipientFault(t, w, r, recipient, "")
+}
+
+func (h *historyFixture) serveWithRecipientFault(t *testing.T, w http.ResponseWriter, r *http.Request, recipient, suppressLive string) {
 	h.mu.Lock()
 	mode := h.mode
 	live := h.live
@@ -158,7 +168,7 @@ func (h *historyFixture) serve(t *testing.T, w http.ResponseWriter, r *http.Requ
 			}
 			filter := message.Filters[0]
 			if message.SubscriptionID == "beacon-private" {
-				if h.forwardLive {
+				if h.forwardLive && filter.Tags["p"][0] != suppressLive {
 					h.mu.Lock()
 					if h.subscribers == nil {
 						h.subscribers = make(map[*websocket.Conn]string)
@@ -204,6 +214,9 @@ func (h *historyFixture) serve(t *testing.T, w http.ResponseWriter, r *http.Requ
 			if message.Kind != 1059 || message.ID != message.GetID() || !message.VerifySignature() {
 				t.Error("invalid public fixture packet")
 				return
+			}
+			if recipient != "" && message.Tags.ContainsAny("p", []string{recipient}) {
+				continue
 			}
 			h.mu.Lock()
 			if len(h.stored) >= events.MaxMessages {

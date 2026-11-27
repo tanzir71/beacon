@@ -2,6 +2,7 @@ package events
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"sync"
 	"time"
@@ -53,14 +54,16 @@ type internetWorker struct {
 }
 
 type internetManager struct {
-	service    *Service
-	options    InternetOptions
-	refresh    chan struct{}
-	mu         sync.Mutex // Never held over database, network or join operations.
-	ctx        context.Context
-	workers    map[string]*internetWorker
-	attempts   uint64
-	publishing sync.Mutex
+	service             *Service
+	options             InternetOptions
+	refresh             chan struct{}
+	mu                  sync.Mutex // Never held over database, network or join operations.
+	ctx                 context.Context
+	workers             map[string]*internetWorker
+	attempts            uint64
+	publishing          sync.Mutex
+	returnFallback      map[[32]byte]struct{} // private packet hashes, bounded by the two control queues
+	returnHintsDisabled bool
 }
 
 func (s *Service) currentDeliveryPolicy() delivery.Policy {
@@ -154,6 +157,7 @@ func (m *internetManager) run(ctx context.Context) (runErr error) {
 	finished := make(chan *internetWorker, policy.Internet().InternetConnections)
 	m.mu.Lock()
 	m.ctx, m.workers = ctx, make(map[string]*internetWorker)
+	m.returnFallback, m.returnHintsDisabled = make(map[[32]byte]struct{}), false
 	m.mu.Unlock()
 	defer func() {
 		m.mu.Lock()
@@ -318,8 +322,9 @@ func maxInternetTime(a, b time.Time) time.Time {
 	return a
 }
 
-// publish fans one bounded offer to every ready approved source and joins all
-// results. Public OK is acceptance only, never recipient acknowledgement.
+// publish offers originals to every ready approved source. Returns first use
+// their authenticated parent sources; absent/failed hints retain fan-out.
+// Public OK is acceptance only, never recipient acknowledgement.
 func (m *internetManager) publish(ctx context.Context, recipient string, packet []byte) (DeliveryResult, error) {
 	if !m.publishing.TryLock() {
 		return DeliveryResult{}, ErrNoPath
@@ -330,10 +335,25 @@ func (m *internetManager) publish(ctx context.Context, recipient string, packet 
 	}
 	m.mu.Lock()
 	clients := make([]*InternetClient, 0, len(m.workers))
+	preferred := make([]*InternetClient, 0, len(m.workers))
+	sources, hinted := ctx.Value(internetReturnSourcesKey{}).([]string)
+	var key [32]byte
+	if hinted {
+		key = sha256.Sum256(packet)
+	}
+	_, failed := m.returnFallback[key]
 	if m.ctx != nil && m.ctx.Err() == nil {
 		for _, worker := range m.workers {
 			if !worker.retiring && worker.client.Ready() {
 				clients = append(clients, worker.client)
+				if hinted && !failed && !m.returnHintsDisabled {
+					for _, source := range sources {
+						if source == worker.route.URL {
+							preferred = append(preferred, worker.client)
+							break
+						}
+					}
+				}
 			}
 		}
 	}
@@ -341,6 +361,37 @@ func (m *internetManager) publish(ctx context.Context, recipient string, packet 
 	if len(clients) == 0 {
 		return DeliveryResult{}, ErrNoPath
 	}
+	if len(preferred) == 0 || len(preferred) == len(clients) {
+		return m.publishClients(ctx, clients, recipient, packet)
+	}
+	value, err := m.publishClients(ctx, preferred, recipient, packet)
+	m.mu.Lock()
+	if value.Accepted {
+		delete(m.returnFallback, key)
+	} else if len(m.returnFallback) < 2*MaxQueued {
+		m.returnFallback[key] = struct{}{}
+	} else {
+		// Exhausted optimization metadata falls back to ordinary behavior.
+		m.returnHintsDisabled = true
+	}
+	m.mu.Unlock()
+	if value.Accepted || ctx.Err() != nil {
+		return value, err
+	}
+	remaining := make([]*InternetClient, 0, len(clients)-len(preferred))
+	for _, client := range clients {
+		found := false
+		for _, candidate := range preferred {
+			found = found || candidate == client
+		}
+		if !found {
+			remaining = append(remaining, client)
+		}
+	}
+	return m.publishClients(ctx, remaining, recipient, packet)
+}
+
+func (m *internetManager) publishClients(ctx context.Context, clients []*InternetClient, recipient string, packet []byte) (DeliveryResult, error) {
 	type result struct {
 		value DeliveryResult
 		err   error
