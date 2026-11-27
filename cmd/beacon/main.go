@@ -86,6 +86,8 @@ func runWithConfigPath(args []string, stdout, stderr io.Writer, configPath strin
 		return serveCommand(args[1:], stdout, stderr, configPath)
 	case "sites", "people", "messages", "network":
 		return areaCommand(args[0], args[1:], stdout, stderr)
+	case "bundle":
+		return bundleCommandWithInput(context.Background(), args[1:], os.Stdin, stdout, stderr)
 	case "status":
 		return statusCommand(args[1:], stdout, stderr)
 	case "open":
@@ -578,6 +580,7 @@ func serveCommandContextWithReady(
 	var bundleOptions *application.BundleOptions
 	if stateDirectory != "" {
 		bundleOptions = &application.BundleOptions{Identity: peers.identity, Directory: bundleDirectory, Events: peers.events, Contacts: peers.contacts,
+			Sources: &scanner.Options{Roots: configuration.Server.AppsRoots, Registered: configuration.Server.RegisteredApps},
 			SiteFolders: func() ([]string, error) {
 				live := liveConfiguration.Load()
 				return application.BundleSourceFolders(bundleDirectory, scanner.Options{Roots: live.Server.AppsRoots, Registered: live.Server.RegisteredApps})

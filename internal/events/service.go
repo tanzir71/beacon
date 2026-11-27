@@ -80,11 +80,12 @@ type Options struct {
 
 // Service owns the encrypted message store and its context-bound workers.
 type Service struct {
-	options  Options
-	runMu    sync.Mutex
-	mu       sync.Mutex
-	active   *invocation
-	internet *internetManager
+	options    Options
+	runMu      sync.Mutex
+	mu         sync.Mutex
+	active     *invocation
+	internet   *internetManager
+	signatures signatureFacts
 }
 
 type invocation struct {
@@ -314,7 +315,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	if err != nil || plain != storeMarker+s.options.Identity.NostrPublicKey().Hex() {
 		return ErrStore
 	}
-	verifier := newStartupVerifier(ctx)
+	verifier := newStartupVerifierWith(ctx, s.verifySignature)
 	defer verifier.close()
 	wraps, err := newStartupWrapIndex(ctx, tx)
 	if err != nil {
@@ -458,7 +459,7 @@ func hasRecipient(tags nostr.Tags, pub nostr.PubKey) bool {
 }
 
 func (s *Service) unwrap(ctx context.Context, wrap nostr.Event) (nostr.Event, error) {
-	if wrap.Kind != nostr.KindGiftWrap || wrap.ID != wrap.GetID() || !wrap.VerifySignature() || !hasRecipient(wrap.Tags, s.options.Identity.NostrPublicKey()) {
+	if wrap.Kind != nostr.KindGiftWrap || wrap.ID != wrap.GetID() || !s.verifySignature(wrap) || !hasRecipient(wrap.Tags, s.options.Identity.NostrPublicKey()) {
 		return nostr.Event{}, i18n.Errorf("message.errorTheEncryptedMessageIsInvalidOrAddressedToSomeoneElse")
 	}
 	stage := 0
@@ -692,7 +693,7 @@ func (s *Service) insertAtomic(ctx context.Context, db *sql.DB, m Message, peer 
 }
 
 func (s *Service) insertWrap(ctx context.Context, tx *sql.Tx, rumor, recipient string, payload []byte) (bool, error) {
-	return s.insertWrapWith(ctx, tx, rumor, recipient, payload, func(event nostr.Event) bool { return event.VerifySignature() })
+	return s.insertWrapWith(ctx, tx, rumor, recipient, payload, s.verifySignature)
 }
 
 func (s *Service) insertWrapWith(ctx context.Context, tx *sql.Tx, rumor, recipient string, payload []byte, signature func(nostr.Event) bool) (bool, error) {

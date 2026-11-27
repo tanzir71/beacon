@@ -2,8 +2,8 @@
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-27
-**Gate status:** iteration 80 isolated whole gate passed; native timing qualification remains open
-**Iterations completed:** 80
+**Gate status:** iteration 81 isolated Linux gate green; native timing and field qualification remain open
+**Iterations completed:** 81
 
 ## Milestone Progress
 
@@ -4424,6 +4424,152 @@
   remain. No CLI/milestone completion, default/SDK/limit change, PR, Actions,
   push, tag, release, publication or remote configuration change is claimed.
 
+### 81: Encrypted Bundle CLI and Exclusive Root-Owned Output
+
+- Fresh full isolated baseline passed at e478fd4. New CLI/destination tests first
+  failed on absent command/input functions and Sources/Destination options.
+  The real dispatcher now provides bundle export/import plus status/cancel,
+  --state targeting and English/Banglish help. Transfer selection is explicit.
+- Passphrases arrive only through --passphrase-stdin, bounded to the archive
+  policy's 1024 UTF-8 bytes and used exactly, including whitespace/newlines.
+  Invalid/oversized input and unsafe password options fail without echoing it.
+  No passphrase argument/environment option or secure-erasure promise is added.
+  Each mutation reads a fresh UI nonce and expects the actual 202 admission;
+  existing seed mutations retain their original 200 response contract.
+- Export/import wait for application-owned work, keep each local call at five
+  seconds and return one terminal JSON status, including truthful failed counts.
+  Ending the CLI does not cancel a root-owned job. Current status recovers its
+  ID after disconnect; explicit cancel reports the actual canceling/terminal
+  state rather than claiming the worker already joined. All metadata stays
+  behind the existing exact loopback operator capability.
+- Optional explicit export destinations use the existing standard age writer
+  and platform exclusive publication directly in an existing trusted folder.
+  Existing files are refused and caller-owned output survives root cleanup.
+  Private export/chunk behavior remains available when no destination is given.
+  The new Saved result means actual external publication, not device delivery.
+- The root owns a copied source-configuration snapshot. Destination admission
+  and configuration promotion share one bounded guard; no job queues behind a
+  promotion, and active/canceling destinations stay protected until work and
+  cleanup finish. Successful promotion updates the snapshot before releasing
+  the guard. Source-policy filesystem checks do not hold the status mutex.
+  Collection files remain distinct from potential child sites; explicit source
+  trees, HTML site files, aliases and managed private storage are refused.
+- Real CLI subprocess/native race acceptance passed in 233.296s (case 227.54s):
+  two real state-backed nodes with LAN stopped and empty relay lists exchanged
+  actual queued content, merged signed saved contacts while preserving local
+  names/comparison choices, replayed a cached file idempotently, and consumed
+  receipt/terminal/proof files until both complete packet snapshots were empty.
+  Exact passphrase whitespace, immutable imports, overwrite refusal, truthful
+  wrong-passphrase failure, current-job recovery and no stray USB fixture files
+  were checked. Software file fixtures are not physical USB/phone/field proof.
+- Focused native race admission/input/help/cancel checks passed (application
+  2.011s, command 2.018s). Final source-promotion/destination/cancel checks passed
+  in 1.568s/1.208s, including immediate Busy during a held source promotion.
+  Controlled gates/UI callbacks prove lifecycle/protocol behavior; the actual
+  subprocess exchange above supplies SDK/age and owner acceptance evidence.
+- Lint findings were fixed without global exclusions: fixture error matching,
+  test imports/parameter, ineffective reference clearing, and an unconditional
+  finalization guard in place of a detached-context expression. An initial
+  test-only os.Root.ReadDir typo was corrected, not counted as a product failure.
+  A full catalog check exposed CLI keys in the library namespace; product keys
+  moved to cli.bundle*, leaving the verifier unchanged. Catalog/demo checks
+  then passed in 0.531s/0.142s. Final native lint has zero issues.
+- The first whole gate at 3b95a7ecf145ee8805636be9d15fd8e3d789c577 failed.
+  Command/application/bundle passed in 429.522s/570.562s/195.352s. Events missed
+  its original five-second full-queue restart (case 149.04s), and both indexed
+  and backfill genuine 10,000-message authentication missed their original
+  one-minute owner bounds (60.10s/60.06s), followed by SQLITE_BUSY during cleanup;
+  Events package 493.063s. WSS delivery's shutdown returned sql.ErrTxDone
+  (case 0.51s, transport 512.857s). The unchanged HTTP/TLS rotation test observed
+  the superseded leaf (case 0.05s, package 0.476s). Formatting/lint passed;
+  cross-build steps were not reached. The stopped fixture exited 1 without OOM.
+  These are failures, not acceptance. No original assertion, count, deadline,
+  scheduling or resource limit is being weakened.
+- The receive/shutdown regression first reproduced sql.ErrTxDone deterministically;
+  live store errors and operation-only timeouts were correctly reported. The
+  WSS client now treats errors after owner cancellation like its existing Done
+  branch, without hiding live errors. All three cases, actual two-store delivery
+  and unchanged hostile-input cases pass native race in 20.786s. TLS traces did
+  not reproduce the failure in 50 native or 100 Linux iterations; these diagnostic
+  passes do not establish repair. Local Go transport code confirms unread Body.Close
+  can return before drain/idle publication. The fixture now reaches EOF first and
+  explicitly checks that rotation uses a fresh connection (native race 1.622s),
+  preserving the original new-leaf assertion and production TLS logic.
+- The original-source scoped startup diagnostic passed in 440.652s (full-queue
+  case 214.94s; maximum-store indexed/backfill 37.19s/37.74s). It does not qualify
+  full-suite load. Its profiles were mistakenly placed in ephemeral /tmp and
+  disappeared at stop; logs/test binary remain. A capacity-only diagnostic now
+  writes profiles into the durable workspace. Four stopped baseline/final/scoped
+  fixtures were inspected without OOM and removed; the profiling fixture still
+  owns the internal network.
+- The durable capacity-only profile passed in 206.748s (readiness 31.46s/38.26s).
+  It attributes 109.14 sampled CPU seconds to the SDK signature workers across
+  three starts, versus 35.54 seconds in the initialize caller, including SQL;
+  message decryption is roughly 3.9 seconds. This does not qualify load latency.
+  Logs, CPU/memory profiles and the test binary are retained; the inspected
+  stopped profiling fixture exited 0 without OOM and was removed.
+- Events now keeps only exact positive SDK signature facts in memory across a
+  Service's Runs. Keys bind SDK-recomputed ID, public key and full signature;
+  new/mutated/evicted packets still invoke the unchanged SDK. Lazy bounded FIFO
+  capacity is MaxMessages+3*MaxQueued, with no plaintext or persisted trust.
+  Current packet/recipient/record/control checks and joined validation stay in
+  place; cold maximum-store startup still authenticates all 10,000 distinct
+  packets. New tests first failed on the missing cache, then exact reuse,
+  changed body/tags/kind/time/key/signature with a forged claimed ID, invalid
+  nonretention, bounded eviction/reverification and concurrent checks passed
+  native race with existing corrupt-index/backfill/recipient/cancellation cases
+  (4.064s). The first revised whole gate at be7ba35abd832dd09b8490257f9f1e4cbeb0202a
+  stopped at two SA4000 warnings about deliberate repeated test calls; each call
+  now has an explicit result variable, preserving all assertions and ensuring
+  both calls execute. No race/cross-build acceptance came from that stopped run.
+  The fixture exited 1 without OOM. Changed-source gate and cleanup remain pending.
+- The next whole gate at 9798b9ea687c38108bb33c64287fbf904aa4f4fc passed
+  format/lint but reached the unchanged ten-minute package limit in command
+  (600.810s), application (601.819s) and Events (600.496s). The active command
+  case was ContactInvites after the bundle CLI exchange; application was still
+  signing recipient terminal controls in its genuine maximum exchange; Events
+  was inserting backfill rows. This does not qualify those packages or cold
+  startup. Transport passed in 564.267s and HTTP/TLS in 1.453s, including the
+  earlier shutdown/rotation corrections. Cross-build steps were not reached.
+  No OOM occurred; sampled memory-limit events and approximately 151 MiB swap
+  were observed, without a proven causal attribution. The stopped fixture exited
+  1, was inspected, its state/log preserved, and was removed.
+- The pinned local SDK signer rebuilt the same library key/public-key
+  representation on every event. Its existing signing body is now extracted
+  into a retained immutable library capability for KeySigner; the same Schnorr
+  call/options, canonical serialization, event signatures and ephemeral NIP-59
+  keys remain. Optional libsecp256k1 retains its existing fallback behavior;
+  versions/dependencies are unchanged. A new golden/concurrency test first failed
+  on the absent helper, then reproduced exact original SDK ID/public key/signature
+  bytes and passed independent BIP-340 verification and concurrent use. Native
+  race benchmark (100 operations) measured 1.032ms direct versus 0.823ms retained,
+  a scoped observation rather than a whole-suite guarantee. Native identity and
+  receipt/wrap/corruption/binding/cache regressions passed in 1.766s/17.120s.
+  The changed-source gate result is recorded below.
+- The final whole isolated gate passed at source tree
+  690800b4a339563bc7eda2a2bf5c61ae773bea85: format, zero lint issues, the
+  default race suite (command 417.201s, application 465.010s, bundle 181.700s,
+  Events 458.067s, identity 6.117s, Links 173.480s, address book 81.603s,
+  transport 480.947s, HTTP/TLS 1.187s, Sites/server 17.847s, UI 1.865s,
+  dashboard 3.765s, scripts 3.826s, demo 1.440s, landing 1.618s), version
+  injection, Windows/Linux/macOS zero-CGO builds, optional tray and shipped scan.
+  Other unchanged packages reused passing Go results. The earlier failed runs
+  remain part of the evidence; this does not establish universal latency,
+  native default-scheduling acceptance, new physical/OS proof or a whole milestone.
+  No original assertion/count/deadline, package schedule, four-CPU/six-GiB
+  fixture, crypto primitive, SDK version, dependency or protocol ceiling changed.
+- All iteration-81 fixtures were inspected stopped without OOM and removed;
+  the final fixture exited 0. Its internal network was verified empty and removed.
+  Every owned tool/process handle joined. Logs, source/Git/module archives,
+  retained diagnostic test binaries, durable CPU/memory profiles, toolchains
+  and shared caches remain (beacon-bundle81-*). Only STATE and ADR-080 evidence
+  changed after the accepted source. This is one local-main CLI checkpoint.
+  ADR-080 records output ownership and the exact stdin/command lifetime choices.
+  Browser file controls, ephemeral-session enabling, saved copies, shelves,
+  drill, native timing/OS/physical qualification and wider handover remain.
+  No full CLI/milestone flag, dependency/SDK-version/limit change, PR, Actions, push,
+  tag, release, publication or remote configuration change is claimed.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -4676,10 +4822,11 @@ with durable replay progress, truthful USB arrival, recipient/device confirmatio
 and passive exact terminal proofs; full-backlog exchanges retire all work.
 Runtime now owns joined encrypted jobs and bounded private result reads. Stateful
 production commands bind their real owners through a private loopback operator
-API, fresh UI mutation nonces and guarded source/state configuration. Next add
-actual bundle export/import commands, bounded stdin passphrases off argv and
-exclusive destination publication outside sites, then real CLI/browser proof.
-Browser selection/upload and ephemeral-session enabling still need integration.
+API, fresh UI mutation nonces and guarded source/state configuration. Actual
+bundle export/import/status/cancel commands now use exact bounded stdin,
+exclusive root-owned destination publication and complete local file exchanges.
+Next add browser selection/upload/download controls and ephemeral-session
+enabling, then broader saved-copy/shelf/drill and physical/field qualification.
 Do not substitute the 200-item UI query for a complete queue snapshot
 or skip application work because the archive cache already exists. Contact
 merging must preserve local trust/preferences. Explicit network roles/drill,

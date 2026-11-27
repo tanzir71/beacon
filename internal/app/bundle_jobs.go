@@ -16,6 +16,7 @@ import (
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
 	"github.com/tanzir71/beacon/internal/links/addressbook"
+	"github.com/tanzir71/beacon/internal/sites/scanner"
 )
 
 // MaxBundleChunkBytes bounds one private encrypted result read.
@@ -56,12 +57,16 @@ type BundleOptions struct {
 	SiteFolders func() ([]string, error)
 	Events      BundleEvents
 	Contacts    BundleContacts
+	// Sources enables operator-selected output files using an owned initial
+	// configuration snapshot. Runtime configuration updates replace this snapshot.
+	Sources *scanner.Options
 }
 
 // BundleExportRequest selects the owners whose private snapshots will transfer.
 type BundleExportRequest struct {
 	Messages, AddressBook bool
 	Passphrase            string
+	Destination           string
 }
 
 // BundleImportRequest selects one encrypted local archive without changing it.
@@ -83,6 +88,7 @@ type BundleTransferResult struct {
 	Packets         int                            `json:"packets"`
 	Sites           int                            `json:"sites"`
 	Bytes           int64                          `json:"bytes"`
+	Saved           bool                           `json:"saved,omitempty"`
 }
 
 // BundleJobStatus contains no request, passphrase, message body or private book.
@@ -114,17 +120,20 @@ type BundleChunk struct {
 }
 
 type bundleJobs struct {
-	options   BundleOptions
-	mu        sync.Mutex
-	ctx       context.Context
-	closing   bool
-	busy      bool
-	last      BundleJobStatus
-	cancel    context.CancelFunc
-	workspace *bundle.Workspace
-	requests  sync.WaitGroup
-	closeOnce sync.Once
-	closeErr  error
+	options     BundleOptions
+	mu          sync.Mutex
+	ctx         context.Context
+	closing     bool
+	busy        bool
+	last        BundleJobStatus
+	cancel      context.CancelFunc
+	workspace   *bundle.Workspace
+	requests    sync.WaitGroup
+	closeOnce   sync.Once
+	closeErr    error
+	sourceGate  chan struct{}
+	sources     *scanner.Options // protected by sourceGate
+	destination string           // active output protection, retained until worker join
 }
 
 func newBundleJobs(options *BundleOptions) (*bundleJobs, error) {
@@ -134,7 +143,13 @@ func newBundleJobs(options *BundleOptions) (*bundleJobs, error) {
 	if !filepath.IsAbs(options.Directory) || filepath.Clean(options.Directory) != options.Directory || options.SiteFolders == nil {
 		return nil, i18n.Errorf("bundle.jobPrivateDirectory")
 	}
-	return &bundleJobs{options: *options}, nil
+	j := &bundleJobs{options: *options, sourceGate: make(chan struct{}, 1)}
+	if options.Sources != nil {
+		sources := cloneBundleSources(*options.Sources)
+		j.sources = &sources
+		j.options.Sources = &sources
+	}
+	return j, nil
 }
 
 func (j *bundleJobs) start(ctx context.Context) {
@@ -154,7 +169,11 @@ func (r *Runtime) ExportBundle(ctx context.Context, request BundleExportRequest)
 	if !request.Messages && !request.AddressBook {
 		return BundleJobStatus{}, i18n.Errorf("bundle.jobSelection")
 	}
-	return r.bundles.admit(ctx, "export", func(ctx context.Context, id string) error {
+	if request.Destination != "" && (!filepath.IsAbs(request.Destination) || len(request.Destination) > 4096) {
+		return BundleJobStatus{}, bundle.ErrJobDestination
+	}
+	return r.bundles.admit(ctx, "export", request.Destination, func(ctx context.Context, id, destination string) error {
+		request.Destination = destination
 		return r.bundles.export(ctx, id, request)
 	})
 }
@@ -168,27 +187,40 @@ func (r *Runtime) ImportBundle(ctx context.Context, request BundleImportRequest)
 	if !filepath.IsAbs(request.ArchivePath) || len(request.ArchivePath) > 4096 {
 		return BundleJobStatus{}, i18n.Errorf("bundle.jobArchivePath")
 	}
-	return r.bundles.admit(ctx, "import", func(ctx context.Context, id string) error {
+	return r.bundles.admit(ctx, "import", "", func(ctx context.Context, id, _ string) error {
 		return r.bundles.importFile(ctx, id, request)
 	})
 }
 
-func (j *bundleJobs) admit(ctx context.Context, operation string, work func(context.Context, string) error) (BundleJobStatus, error) {
+func (j *bundleJobs) admit(ctx context.Context, operation, destination string, work func(context.Context, string, string) error) (BundleJobStatus, error) {
 	if err := ctx.Err(); err != nil {
 		return BundleJobStatus{}, err
 	}
 	if j == nil {
 		return BundleJobStatus{}, ErrBundleUnavailable
 	}
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	if j.ctx == nil || j.ctx.Err() != nil || j.closing {
-		return BundleJobStatus{}, ErrBundleUnavailable
-	}
-	if j.busy {
+	select {
+	case j.sourceGate <- struct{}{}:
+	default:
 		return BundleJobStatus{}, ErrBundleBusy
 	}
-	if err := ctx.Err(); err != nil {
+	defer j.releaseSources()
+	j.mu.Lock()
+	err := j.admissionError(ctx)
+	j.mu.Unlock()
+	if err != nil {
+		return BundleJobStatus{}, err
+	}
+	if destination != "" {
+		var err error
+		destination, err = j.checkDestination(destination)
+		if err != nil {
+			return BundleJobStatus{}, err
+		}
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if err := j.admissionError(ctx); err != nil {
 		return BundleJobStatus{}, err
 	}
 	var token [16]byte
@@ -200,9 +232,23 @@ func (j *bundleJobs) admit(ctx context.Context, operation string, work func(cont
 	j.workspace, j.last, j.busy = nil, job, true
 	jobCtx, cancel := context.WithCancel(j.ctx)
 	j.cancel = cancel
+	j.destination = destination
 	j.requests.Add(1)
-	go j.run(jobCtx, cancel, job.ID, previous, work)
+	go j.run(jobCtx, cancel, job.ID, previous, func(ctx context.Context, id string) error { return work(ctx, id, destination) })
 	return job, nil
+}
+
+func (j *bundleJobs) admissionError(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if j.ctx == nil || j.ctx.Err() != nil || j.closing {
+		return ErrBundleUnavailable
+	}
+	if j.busy {
+		return ErrBundleBusy
+	}
+	return nil
 }
 
 func (j *bundleJobs) run(ctx context.Context, cancel context.CancelFunc, id string, previous *bundle.Workspace, work func(context.Context, string) error) {
@@ -226,6 +272,9 @@ func (j *bundleJobs) run(ctx context.Context, cancel context.CancelFunc, id stri
 		j.mu.Unlock()
 	}
 	err = i18n.Join(err, j.discard(previous))
+	// Finalization must join any source promotion even after job cancellation.
+	j.sourceGate <- struct{}{}
+	defer j.releaseSources()
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.last.State = "completed"
@@ -236,6 +285,7 @@ func (j *bundleJobs) run(ctx context.Context, cancel context.CancelFunc, id stri
 		}
 	}
 	j.last.diagnostic, j.cancel, j.busy = err, nil, false
+	j.destination = ""
 }
 
 func (j *bundleJobs) update(phase string, result BundleTransferResult) {
@@ -286,13 +336,29 @@ func (j *bundleJobs) export(ctx context.Context, _ string, request BundleExportR
 			return err
 		}
 	}
-	w, err := j.prepare(ctx)
-	if err != nil {
+	destination := request.Destination
+	var w *bundle.Workspace
+	if destination == "" {
+		w, err = j.prepare(ctx)
+		if err != nil {
+			return err
+		}
+		destination = filepath.Join(w.Directory, "transfer.age")
+	} else if err := j.checkDirectory(); err != nil {
 		return err
 	}
 	j.update("encrypting", result)
-	if err := bundle.ExportEncrypted(ctx, filepath.Join(w.Directory, "transfer.age"), j.options.Identity, content, request.Passphrase); err != nil {
+	if err := bundle.ExportEncrypted(ctx, destination, j.options.Identity, content, request.Passphrase); err != nil {
 		return err
+	}
+	if w == nil {
+		info, err := os.Stat(destination)
+		if err != nil {
+			return err
+		}
+		result.Bytes, result.Saved = info.Size(), true
+		j.update("ready", result)
+		return nil
 	}
 	f, err := w.OpenRoot()
 	if err != nil {
@@ -365,6 +431,16 @@ func (j *bundleJobs) importFile(ctx context.Context, _ string, request BundleImp
 
 // BundleJob returns only this root's current bounded status snapshot.
 func (r *Runtime) BundleJob(ctx context.Context, id string) (BundleJobStatus, error) {
+	return r.bundleStatus(ctx, id, false)
+}
+
+// CurrentBundleJob recovers the one current status after a command disconnects.
+// It grants no work or file authority without the operator HTTP boundary.
+func (r *Runtime) CurrentBundleJob(ctx context.Context) (BundleJobStatus, error) {
+	return r.bundleStatus(ctx, "", true)
+}
+
+func (r *Runtime) bundleStatus(ctx context.Context, id string, current bool) (BundleJobStatus, error) {
 	if err := ctx.Err(); err != nil {
 		return BundleJobStatus{}, err
 	}
@@ -377,7 +453,7 @@ func (r *Runtime) BundleJob(ctx context.Context, id string) (BundleJobStatus, er
 	if j.ctx == nil || j.ctx.Err() != nil || j.closing {
 		return BundleJobStatus{}, ErrBundleUnavailable
 	}
-	if id == "" || j.last.ID != id {
+	if j.last.ID == "" || !current && (id == "" || j.last.ID != id) {
 		return BundleJobStatus{}, ErrBundleNotFound
 	}
 	return j.last, nil

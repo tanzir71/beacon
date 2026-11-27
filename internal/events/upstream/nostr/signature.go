@@ -42,22 +42,31 @@ func (evt Event) VerifySignature() bool {
 //
 // Returns an error if the private key is invalid or if signing fails.
 func (evt *Event) Sign(secretKey [32]byte) error {
-	if evt.Tags == nil {
-		evt.Tags = make(Tags, 0)
-	}
+	return NewEventSigner(secretKey)(evt)
+}
 
+// NewEventSigner retains an immutable library key representation for repeated
+// signing. Each event still uses the same Schnorr implementation and options.
+// The returned function may sign independent events concurrently.
+func NewEventSigner(secretKey [32]byte) func(*Event) error {
 	sk, pk := btcec.PrivKeyFromBytes(secretKey[:])
 	pkBytes := pk.SerializeCompressed()[1:]
-	evt.PubKey = PubKey(pkBytes)
+	publicKey := PubKey(pkBytes)
+	return func(evt *Event) error {
+		if evt.Tags == nil {
+			evt.Tags = make(Tags, 0)
+		}
+		evt.PubKey = publicKey
 
-	evt.SetID()
-	sig, err := schnorr.Sign(sk, evt.ID[:], schnorr.FastSign())
-	if err != nil {
-		return err
+		evt.SetID()
+		sig, err := schnorr.Sign(sk, evt.ID[:], schnorr.FastSign())
+		if err != nil {
+			return err
+		}
+
+		sigb := sig.Serialize()
+		evt.Sig = [64]byte(sigb)
+
+		return nil
 	}
-
-	sigb := sig.Serialize()
-	evt.Sig = [64]byte(sigb)
-
-	return nil
 }

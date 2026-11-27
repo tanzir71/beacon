@@ -98,8 +98,8 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 			current.Rescan = runtime.Reconcile
 		}
 		current.Bundles = dashboard.BundleActions{
-			Export: func(ctx context.Context, messages, book bool, passphrase string) (string, error) {
-				job, err := runtime.ExportBundle(ctx, BundleExportRequest{Messages: messages, AddressBook: book, Passphrase: passphrase})
+			Export: func(ctx context.Context, messages, book bool, passphrase, destination string) (string, error) {
+				job, err := runtime.ExportBundle(ctx, BundleExportRequest{Messages: messages, AddressBook: book, Passphrase: passphrase, Destination: destination})
 				return job.ID, err
 			},
 			Import: func(ctx context.Context, path, passphrase string) (string, error) {
@@ -302,10 +302,12 @@ func (runtime *Runtime) Reconcile() error {
 // UpdateConfiguration applies site settings and independently refreshes UI options.
 func (runtime *Runtime) UpdateConfiguration(options scanner.Options, title, theme, pin string, first, last int) error {
 	if runtime.bundles != nil {
-		if err := ValidateBundleSourceConfiguration(runtime.bundles.options.Directory, options); err != nil {
-			return err
-		}
+		return runtime.bundles.updateSources(options, func() error { return runtime.updateSiteConfiguration(options, title, theme, pin, first, last) })
 	}
+	return runtime.updateSiteConfiguration(options, title, theme, pin, first, last)
+}
+
+func (runtime *Runtime) updateSiteConfiguration(options scanner.Options, title, theme, pin string, first, last int) error {
 	active := runtime.sites.acquire()
 	if active == nil {
 		return i18n.Errorf("service.errorTheSitesServiceIsUnavailable")

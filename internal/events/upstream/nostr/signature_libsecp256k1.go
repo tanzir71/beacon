@@ -71,6 +71,11 @@ func (evt *Event) Sign(secretKey [32]byte, signOpts ...schnorr.SignOption) error
 
 var globalSecp256k1Context *C.secp256k1_context
 
+// NewEventSigner keeps this optional backend's existing signing behavior.
+func NewEventSigner(secretKey [32]byte) func(*Event) error {
+	return func(evt *Event) error { return evt.Sign(secretKey) }
+}
+
 func init() {
 	globalSecp256k1Context = C.secp256k1_context_create(C.SECP256K1_CONTEXT_SIGN | C.SECP256K1_CONTEXT_VERIFY)
 	if globalSecp256k1Context == nil {

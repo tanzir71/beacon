@@ -13,7 +13,7 @@ import (
 // BundleActions admits application-owned jobs; the request does not own their
 // worker lifetime. Private status/result reads stay with the application root.
 type BundleActions struct {
-	Export func(context.Context, bool, bool, string) (string, error)
+	Export func(context.Context, bool, bool, string, string) (string, error)
 	Import func(context.Context, string, string) (string, error)
 	Cancel func(context.Context, string) error
 }
@@ -26,7 +26,7 @@ func (dashboard *handler) serveBundleMutation(response http.ResponseWriter, requ
 	var fields []string
 	switch path {
 	case root + "export":
-		fields = []string{"messages", "address_book", "passphrase"}
+		fields = []string{"messages", "address_book", "passphrase", "destination"}
 	case root + "import":
 		fields = []string{"archive_path", "passphrase"}
 	case root + "cancel":
@@ -46,6 +46,7 @@ func (dashboard *handler) serveBundleMutation(response http.ResponseWriter, requ
 		Passphrase  string `json:"passphrase"`
 		ArchivePath string `json:"archive_path"`
 		ID          string `json:"id"`
+		Destination string `json:"destination"`
 	}
 	if !dashboard.decodeSeedMutation(response, request, &payload, fields) {
 		return
@@ -62,6 +63,10 @@ func (dashboard *handler) serveBundleMutation(response http.ResponseWriter, requ
 	var err error
 	switch path {
 	case root + "export":
+		if payload.Destination != "" && (!filepath.IsAbs(payload.Destination) || len(payload.Destination) > 4096) {
+			fail(bundle.ErrJobDestination, http.StatusBadRequest)
+			return
+		}
 		if !payload.Messages && !payload.AddressBook {
 			fail(bundle.ErrJobSelection, http.StatusBadRequest)
 			return
@@ -70,7 +75,7 @@ func (dashboard *handler) serveBundleMutation(response http.ResponseWriter, requ
 			unavailable()
 			return
 		}
-		id, err = dashboard.bundles.Export(request.Context(), payload.Messages, payload.AddressBook, payload.Passphrase)
+		id, err = dashboard.bundles.Export(request.Context(), payload.Messages, payload.AddressBook, payload.Passphrase, payload.Destination)
 	case root + "import":
 		if !filepath.IsAbs(payload.ArchivePath) || len(payload.ArchivePath) > 4096 {
 			fail(bundle.ErrJobArchivePath, http.StatusBadRequest)
@@ -100,6 +105,9 @@ func (dashboard *handler) serveBundleMutation(response http.ResponseWriter, requ
 		}
 		if errors.Is(err, bundle.ErrJobNotFound) {
 			code = http.StatusNotFound
+		}
+		if errors.Is(err, bundle.ErrJobDestination) {
+			code = http.StatusBadRequest
 		}
 		fail(err, code)
 		return

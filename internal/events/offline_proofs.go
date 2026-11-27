@@ -105,7 +105,7 @@ func (s *Service) ExportOfflineProofs(ctx context.Context) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	verifier := newStartupVerifier(ctx)
+	verifier := newStartupVerifierWith(ctx, s.verifySignature)
 	defer verifier.close()
 	proofs := make(map[string]json.RawMessage)
 	for index, row := range stored {
@@ -223,7 +223,7 @@ func (s *Service) ApplyOfflineProofs(ctx context.Context, wire []byte) (int, err
 	if len(wire) == 0 {
 		return 0, ctx.Err()
 	}
-	verifier := newStartupVerifier(ctx)
+	verifier := newStartupVerifierWith(ctx, s.verifySignature)
 	defer verifier.close()
 	proofs, err := decodeOfflineProofSet(ctx, wire, verifier.verify)
 	if err != nil {

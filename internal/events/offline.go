@@ -31,7 +31,7 @@ func (s *Service) OfflineEvents(ctx context.Context) ([][]byte, error) {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	verifier := newStartupVerifier(ctx)
+	verifier := newStartupVerifierWith(ctx, s.verifySignature)
 	defer verifier.close()
 	packets := make(map[string][]byte)
 	if err := s.offlineOriginals(ctx, tx, packets, verifier.verify); err != nil {

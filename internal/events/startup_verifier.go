@@ -22,6 +22,10 @@ type startupVerifier struct {
 }
 
 func newStartupVerifier(ctx context.Context) *startupVerifier {
+	return newStartupVerifierWith(ctx, startupSignature)
+}
+
+func newStartupVerifierWith(ctx context.Context, signature func(nostr.Event) bool) *startupVerifier {
 	ctx, cancel := context.WithCancel(ctx)
 	v := &startupVerifier{ctx: ctx, cancel: cancel, jobs: make(chan nostr.Event, MaxDeliveryPaths)}
 	for range MaxDeliveryPaths {
@@ -36,7 +40,7 @@ func newStartupVerifier(ctx context.Context) *startupVerifier {
 					if !ok {
 						return
 					}
-					if !startupSignature(event) {
+					if !signature(event) {
 						v.invalid.Store(true)
 					}
 				}

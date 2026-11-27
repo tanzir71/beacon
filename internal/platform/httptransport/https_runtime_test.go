@@ -9,9 +9,11 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -69,32 +71,45 @@ func TestHTTPRemainsAvailableWhenHTTPSIsEnabled(t *testing.T) {
 		}
 	}
 
-	first := fetchTLSSerial(t, client, httpsURL)
+	first, _ := fetchTLSSerial(t, client, httpsURL)
 	if _, err := authority.UpdateAddresses([]netip.Addr{netip.MustParseAddr("192.168.1.77")}); err != nil {
 		t.Fatalf("reissue leaf: %v", err)
 	}
 	transport.CloseIdleConnections()
-	second := fetchTLSSerial(t, client, httpsURL)
+	second, fresh := fetchTLSSerial(t, client, httpsURL)
+	if !fresh {
+		t.Fatal("certificate rotation was not checked on a new TLS connection")
+	}
 	if first == second {
 		t.Fatal("new TLS handshake kept serving the superseded leaf")
 	}
 }
 
-func fetchTLSSerial(t *testing.T, client *http.Client, target string) string {
+func fetchTLSSerial(t *testing.T, client *http.Client, target string) (string, bool) {
 	t.Helper()
 	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, target, nil)
 	if err != nil {
 		t.Fatalf("create TLS request: %v", err)
 	}
+	var fresh atomic.Bool
+	request = request.WithContext(httptrace.WithClientTrace(request.Context(), &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) {
+		fresh.Store(!info.Reused)
+	}}))
 	response, err := client.Do(request) // #nosec G107 -- target is the loopback test runtime.
 	if err != nil {
 		t.Fatalf("fetch TLS certificate: %v", err)
 	}
+	// Close may return before an unread body is drained and its connection
+	// becomes idle. Reach EOF before the caller closes idle connections.
+	_, readErr := io.Copy(io.Discard, response.Body)
 	_ = response.Body.Close()
+	if readErr != nil {
+		t.Fatalf("read TLS response: %v", readErr)
+	}
 	if response.TLS == nil || len(response.TLS.PeerCertificates) == 0 {
 		t.Fatal("HTTPS response has no peer certificate")
 	}
-	return response.TLS.PeerCertificates[0].SerialNumber.String()
+	return response.TLS.PeerCertificates[0].SerialNumber.String(), fresh.Load()
 }
 
 func readHTTPSRoot(t *testing.T, path string) *x509.Certificate {

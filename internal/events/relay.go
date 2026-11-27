@@ -223,7 +223,7 @@ func (s *Service) newRelay(a *invocation) *relayRuntime {
 }
 
 func (s *Service) validOuter(event nostr.Event, toUs bool) bool {
-	return s.validOuterWith(event, toUs, func(event nostr.Event) bool { return event.VerifySignature() })
+	return s.validOuterWith(event, toUs, s.verifySignature)
 }
 
 func (s *Service) validOuterWith(event nostr.Event, toUs bool, signature func(nostr.Event) bool) bool {

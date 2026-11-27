@@ -130,6 +130,10 @@ func readSeedCommandFile(path string) ([]byte, error) {
 // postJSON reads the current UI nonce for this one mutation. It never redirects,
 // retries a mutation, carries a proxy, or reuses a nonce across publications.
 func (api *localAPI) postJSON(ctx context.Context, path string, payload, result any) error {
+	return api.postJSONStatus(ctx, path, payload, result, http.StatusOK)
+}
+
+func (api *localAPI) postJSONStatus(ctx context.Context, path string, payload, result any, expected int) error {
 	var status struct {
 		Token string `json:"csrf_token"`
 	}
@@ -157,7 +161,7 @@ func (api *localAPI) postJSON(ctx context.Context, path string, payload, result 
 		return i18n.Errorf("cli.reachTheRunningBeaconServer", err)
 	}
 	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != http.StatusOK {
+	if response.StatusCode != expected {
 		return responseError(response)
 	}
 	wire, err := io.ReadAll(io.LimitReader(response.Body, maximumCLIResponse+1))

@@ -22,8 +22,9 @@ func (r *Runtime) serveBundleRead(response http.ResponseWriter, request *http.Re
 	}
 	parts := strings.Split(strings.TrimPrefix(request.URL.Path, "/_beacon/api/bundle/jobs/"), "/")
 	id := parts[0]
+	current := id == "current" && len(parts) == 1
 	decoded, err := hex.DecodeString(id)
-	if err != nil || len(decoded) != 16 || hex.EncodeToString(decoded) != id || len(parts) > 2 || len(parts) == 2 && parts[1] != "chunk" {
+	if !current && (err != nil || len(decoded) != 16 || hex.EncodeToString(decoded) != id) || len(parts) > 2 || len(parts) == 2 && parts[1] != "chunk" {
 		http.NotFound(response, request)
 		return
 	}
@@ -46,7 +47,13 @@ func (r *Runtime) serveBundleRead(response http.ResponseWriter, request *http.Re
 			fail(i18n.Errorf("bundle.jobChunkRange"), http.StatusBadRequest)
 			return
 		}
-		job, err := r.BundleJob(request.Context(), id)
+		var job BundleJobStatus
+		var err error
+		if current {
+			job, err = r.CurrentBundleJob(request.Context())
+		} else {
+			job, err = r.BundleJob(request.Context(), id)
+		}
 		if err != nil {
 			fail(err, http.StatusServiceUnavailable)
 			return

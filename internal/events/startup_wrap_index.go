@@ -9,7 +9,8 @@ import (
 )
 
 // Startup alone owns this transaction-bound index. Both maps are bounded by
-// MaxMessages; no signature result is cached or omitted.
+// MaxMessages. Every packet still passes canonical ID, recipient and signature
+// validation; the Service may reuse an exact previously SDK-verified fact.
 type startupWrapIndex struct {
 	wraps      map[string]string
 	recipients map[string]nostr.PubKey

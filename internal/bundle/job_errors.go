@@ -13,4 +13,6 @@ var (
 	ErrJobSelection = i18n.Errorf("bundle.jobSelection")
 	// ErrJobArchivePath requires an absolute bounded local input path.
 	ErrJobArchivePath = i18n.Errorf("bundle.jobArchivePath")
+	// ErrJobDestination refuses output inside site sources or managed state.
+	ErrJobDestination = i18n.Errorf("bundle.jobDestination")
 )

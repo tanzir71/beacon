@@ -106,8 +106,36 @@ no site folder is valid; a configured missing folder still fails. Service state
 alone does not prove readiness or network reach.
 Site logs return a stored JSON snapshot. Restart acknowledges the request;
 open uses a recorded ready local address, including a confirmed separate port
-when required. The remaining handover commands, including bundle integration,
-are unfinished.
+when required. The remaining network lighthouse/drill commands and broader
+handover integration are unfinished.
+
+Bundle commands use the running state-backed node and its private loopback API:
+
+```text
+beacon bundle export transfer.age --messages --address-book --passphrase-stdin
+beacon bundle import transfer.age --passphrase-stdin
+beacon bundle status
+beacon bundle cancel JOB_ID
+```
+
+Supply protected passphrase data as standard input for export/import. The input
+is at most 1024 UTF-8 bytes and is used exactly, including spaces and newlines;
+both sides must provide the same bytes. Passphrases are never command-line or
+environment options. Add `--state PATH` to address another running local node,
+and use `--lang en|bn-Latn` before `bundle` to select command/error language.
+Export selects queued messages and/or address-book claims explicitly. It uses
+exclusive file publication, refuses existing files and keeps output outside site
+sources and managed private state. The root protects an active output against
+source-configuration changes until the worker joins.
+
+Export/import wait for a root-owned job and return one JSON status. Interrupting
+the command leaves the job owned by Beacon; `status` without an ID recovers the
+current job. `cancel` requests cancellation, while status records when work has
+actually joined. Each HTTP call retains its five-second bound. Import cache hits
+still invoke the real owners; partial failure counts describe committed work.
+These commands cover encrypted message/contact files and their authenticated
+returns. Browser file controls, saved-copy serving, installer shelves, fire drill
+and physical field qualification remain unfinished; no milestone is claimed.
 The bilingual website is a development preview, not a claim that
 planned messaging or off-grid features have shipped. `make landing` regenerates
 the `/docs` Pages site and current root entrypoints from one template and local

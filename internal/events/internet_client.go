@@ -283,6 +283,9 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 				}
 				cancel()
 				if err != nil && (c.options.History == nil || !errors.Is(err, errInternetDeferred)) {
+					if ctx.Err() != nil || client.Context().Err() != nil {
+						return nil
+					}
 					return err
 				}
 				if errors.Is(err, errInternetDeferred) {

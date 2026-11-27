@@ -64,7 +64,7 @@ func (value receiptOutbox) index() (pending int, next int64) {
 }
 
 func (s *Service) decryptControlOutbox(ctx context.Context, id, encrypted string, pending int, next int64, completion bool) (receiptOutbox, error) {
-	return s.decryptControlOutboxWith(ctx, id, encrypted, pending, next, completion, func(event nostr.Event) bool { return event.VerifySignature() })
+	return s.decryptControlOutboxWith(ctx, id, encrypted, pending, next, completion, s.verifySignature)
 }
 
 func (s *Service) decryptControlOutboxWith(ctx context.Context, id, encrypted string, pending int, next int64, completion bool, signature func(nostr.Event) bool) (receiptOutbox, error) {

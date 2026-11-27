@@ -17,17 +17,27 @@ type KeySigner struct {
 	pk nostr.PubKey
 
 	conversationKeys *xsync.MapOf[nostr.PubKey, [32]byte]
+	signingKey       *eventSigningKey
 }
+
+// Keep the immutable signing closure behind a pointer so KeySigner values
+// retain their existing comparability as well as safe sharing across copies.
+type eventSigningKey struct{ sign func(*nostr.Event) error }
 
 // NewPlainKeySigner creates a new KeySigner from a private key.
 // Returns an error if the private key is invalid.
 func NewPlainKeySigner(sec [32]byte) KeySigner {
-	return KeySigner{sec, nostr.GetPublicKey(sec), xsync.NewMapOf[nostr.PubKey, [32]byte]()}
+	return KeySigner{sk: sec, pk: nostr.GetPublicKey(sec), conversationKeys: xsync.NewMapOf[nostr.PubKey, [32]byte](), signingKey: &eventSigningKey{nostr.NewEventSigner(sec)}}
 }
 
 // SignEvent signs the provided event with the signer's private key.
 // It sets the event's ID, PubKey, and Sig fields.
-func (ks KeySigner) SignEvent(ctx context.Context, evt *nostr.Event) error { return evt.Sign(ks.sk) }
+func (ks KeySigner) SignEvent(ctx context.Context, evt *nostr.Event) error {
+	if ks.signingKey == nil {
+		return evt.Sign(ks.sk)
+	}
+	return ks.signingKey.sign(evt)
+}
 
 // GetPublicKey returns the public key associated with this signer.
 func (ks KeySigner) GetPublicKey(ctx context.Context) (nostr.PubKey, error) { return ks.pk, nil }
