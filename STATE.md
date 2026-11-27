@@ -3,7 +3,7 @@
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-11-27
 **Gate status:** full isolated Linux gate passes; native full-suite timing failures remain open
-**Iterations completed:** 74
+**Iterations completed:** 75
 
 ## Milestone Progress
 
@@ -3980,6 +3980,60 @@
   dependency, schema, service, default, original resource/protocol limit, PR,
   Actions, push, tag, release, publication or remote configuration change.
 
+### 75: Passphrase-Encrypted Bundles and Exclusive File Publication
+
+- Fresh complete isolated Linux baseline passed at 4d80fa5. Initial tests failed
+  on absent encrypted APIs and then on absent exclusive file publication.
+- Added age-backed ExportEncrypted/ImportEncrypted around the existing signed
+  ZIP. Export streams directly into encryption; import authenticates the complete
+  age stream before signed-archive validation and private-cache publication.
+  Legacy raw APIs and content/count/size bounds remain. This is a prerequisite,
+  not the runtime/CLI USB workflow or completed B7 acceptance.
+- Passphrases preserve exact valid UTF-8 bytes, with nonblank/12-code-point/
+  1024-byte bounds. One whole encrypted operation owns admission; waiting work
+  cancels without file I/O. The standard work factor 18 is fixed and input cannot
+  increase it or request other recipients/plugins. Already-started SDK KDF work
+  joins before return and resource release; cancellation is not instantaneous.
+- Encrypted file publication uses native exclusive moves on Windows/Linux/macOS,
+  with only exclusive-link fallback on unsupported Unix systems. Existing paths,
+  source-equals-destination and racing winners cannot be replaced. Physical
+  FAT/exFAT/macOS acceptance remains separate. Raw Export retains its contract.
+- Pinned age v1.3.2 (Go 1.25.0, BSD-3-Clause) and indirect hpke v0.4.0
+  (Go 1.24.0, BSD-3-Clause); existing root requirements/Go 1.26.0 remain.
+  Upstream test metadata adds CCTV age vectors/x/term checksums and selects
+  go-internal v1.16.0. Module verification passed. govulncheck v1.10.0 reported
+  no bundle-source vulnerabilities using its 2026-11-24 database.
+- Native full bundle/i18n races passed in 107.333s/4.557s. Tests cover standard
+  SDK interoperability, private transfer bytes, stable proof, duplicate import,
+  wrong passphrases, final-tag corruption/truncation despite a valid ZIP prefix,
+  signed-inner tampering, excessive work, oversized inputs and cancellation.
+  Final cancellation proof passed in 9.823s, joining an observed 8.409s SDK step.
+  Native publication/Windows regressions passed in 1.706s; eight-writer exclusion
+  passed in a 1.206s package run. Final native lint reports zero issues; the
+  zero-CGO encrypted round trip passed in 11.491s.
+- A tool-runtime replacement interrupted the first final preparation shell;
+  authoritative inspection found no surviving shell or final container. Recovery
+  kept staged source/completed checks and resumed packing. Final whole isolated
+  gate passed at source tree ccf2be06f3037f3889b96aca6ec1a7df2f3d44bb: format,
+  lint, default race suite (command 24.903s, app 5.671s, bundle 168.560s,
+  Events 318.376s, i18n 3.517s, Links 95.576s, book 18.449s, transport 497.960s,
+  server 23.167s, dashboard 3.101s), version injection, Windows/Linux/macOS
+  zero-CGO builds, tray and shipped scan. Whole gates stayed sequential with
+  four CPUs/six GiB, default concurrency and original deadlines. Checked new
+  module archives were preloaded without enabling external networking.
+- Both owned containers were inspected stopped at exit 0 without OOM and removed
+  with their empty internal network. All owned handles terminated or were
+  authoritatively missing with no surviving original process/container. Only
+  STATE/ADR evidence changed after the validated snapshot. Artifacts use
+  beacon-bundle75-*; future isolated baselines must preload its checked module
+  cache (or equivalent) because the base image is unchanged. ADR-074 records
+  dependency, cancellation, format/publication decisions and proof limits.
+- Queued-message/control snapshots and consumption, signed peer-record exchange,
+  real owner API/CLI with passphrases off argv, cached-site serving, installer
+  shelves, field proof and the remaining milestones stay open. No fifth service,
+  SDK crypto change, milestone flag, PR, Actions, push, tag, release, publication
+  or remote configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -4148,6 +4202,11 @@
   retain complete verification; their new owner budget is distinct from
   existing five-second readiness assertions and product deadlines (ADR-073).
 
+- Passphrase bundles use the maintained age SDK with a fixed bounded policy,
+  one operation owner and full-stream authentication before cache publication.
+  Native exclusive file moves preserve nonreplacement without requiring a hard
+  link where supported. The application/CLI workflow remains required (ADR-074).
+
 ## Open Human Work
 
 - No question blocks current U1 work. Eventual release secrets, relay-list
@@ -4156,8 +4215,8 @@
 
 ## Dependencies
 
-- 19 direct module-graph entries including main; versions, floors and licenses are
-  recorded in ADR-019 to ADR-021 and ADR-028. ADR-028 originally promoted the
+- 20 direct module-graph entries including main; versions, floors and licenses are
+  recorded in ADR-019 to ADR-021, ADR-028 and ADR-074. ADR-028 originally promoted the
   existing x/net module for development DOM checks; ADR-059 now uses its pinned
   DNS message codec at the owned transport boundary, without a module/version
   change. The root Go floor remains 1.26.0; local checks
@@ -4165,6 +4224,9 @@
   replacements, including source hashes and unchanged cryptography.
   ADR-061 promotes the already-pinned coder/websocket v1.8.13 (Go 1.19, ISC)
   to direct use, without adding or changing a module/version node.
+  ADR-074 adds age v1.3.2 (Go 1.25.0, BSD-3-Clause) and indirect hpke v0.4.0
+  (Go 1.24.0, BSD-3-Clause) for passphrase-encrypted bundle files, retaining
+  existing root requirements and the Go 1.26.0 floor.
 
 ## Next Target
 
@@ -4199,10 +4261,15 @@ journal and 256-source fixture now proves full-store functional restart/backfill
 capacity/privacy and final-signature rollback. Native zero-CGO readiness was
 observed near 18 seconds; startup latency still needs optimization/qualification.
 Continue the remaining real CLI/service integration, broader hostile/maximum-load
-fairness, pre-upgrade pressure and native wire measurement. Bundle currently has
-a signed storage library but no real CLI/API workflow; explicit network roles
-and drill controls also remain service gaps. Verified byte waits and catalog
-pages retain two-second started-body/operation bounds.
+fairness, pre-upgrade pressure and native wire measurement. Bundle now has signed
+and passphrase-encrypted archive APIs. Next connect all queued originals/control
+returns and signed contact data through the real owners, with recipient
+consumption/device confirmation and an operator API/CLI that keeps passphrases
+off argv. Do not substitute the 200-item UI query for a complete queue snapshot
+or skip application work because the archive cache already exists. Contact
+merging must preserve local trust/preferences. Explicit network roles/drill,
+saved-copy serving, installer shelves and field proof remain required. Verified
+byte waits and catalog pages retain two-second started-body/operation bounds.
 Keep optional direct support/connection facts distinct from S7 retention/default
 approval and qualified mailbox contracts. Windows supplies offline
 native verification/configured DNS; Linux retains bounded numeric local resolver

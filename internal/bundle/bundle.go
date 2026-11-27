@@ -89,6 +89,10 @@ type manifest struct {
 // The destination's parent must already exist and be caller-owned, never a
 // source site folder. No encryption or key material is serialized here.
 func Export(ctx context.Context, destination string, id *identity.Identity, content Content) error {
+	return exportArchive(ctx, destination, id, content, nil)
+}
+
+func exportArchive(ctx context.Context, destination string, id *identity.Identity, content Content, encrypt func(io.Writer) (io.WriteCloser, error)) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -181,7 +185,21 @@ func Export(ctx context.Context, destination string, id *identity.Identity, cont
 	}
 	defer func() { _ = os.Remove(f.Name()) }()
 	defer func() { _ = f.Close() }()
-	w := zip.NewWriter(f)
+	var output io.Writer = &archiveWriter{ctx: ctx, output: f}
+	var encrypted io.WriteCloser
+	if encrypt != nil {
+		encrypted, err = encrypt(output)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			if encrypted != nil {
+				_ = encrypted.Close()
+			}
+		}()
+		output = encrypted
+	}
+	w := zip.NewWriter(output)
 	write := func(name string, data []byte) error {
 		h := &zip.FileHeader{Name: name, Method: zip.Deflate}
 		h.SetMode(0600)
@@ -203,6 +221,12 @@ func Export(ctx context.Context, destination string, id *identity.Identity, cont
 	if err := w.Close(); err != nil {
 		return err
 	}
+	if encrypted != nil {
+		if err := encrypted.Close(); err != nil {
+			return err
+		}
+		encrypted = nil
+	}
 	if err := f.Sync(); err != nil {
 		return err
 	}
@@ -218,6 +242,9 @@ func Export(ctx context.Context, destination string, id *identity.Identity, cont
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if encrypt != nil {
+		return publishEncryptedFile(ctx, f.Name(), destination)
 	}
 	// Hard-link publication is atomic and cannot replace a competing export.
 	return os.Link(f.Name(), destination)
@@ -235,29 +262,44 @@ func Import(ctx context.Context, archivePath, cacheRoot string) (Result, error) 
 	if archivePath == "" || cacheRoot == "" {
 		return zero, i18n.Errorf("bundle.errorBundleArchiveAndPrivateCacheRootRequired")
 	}
-	info, err := os.Lstat(archivePath)
-	if err != nil {
-		return zero, err
-	}
-	if !info.Mode().IsRegular() || info.Size() > MaxArchiveBytes {
-		return zero, i18n.Errorf("bundle.errorBundleArchiveMustBeBoundedRegularFile")
-	}
-	f, err := os.Open(archivePath) // #nosec G304 -- Explicit caller-selected archive, Lstat/handle identity checked and read-only.
+	f, opened, err := openArchive(archivePath)
 	if err != nil {
 		return zero, err
 	}
 	defer func() { _ = f.Close() }()
-	opened, err := f.Stat()
-	if err != nil {
-		return zero, err
-	}
-	if !os.SameFile(info, opened) || opened.Size() != info.Size() {
-		return zero, i18n.Errorf("bundle.errorBundleArchiveChangedWhileOpening")
-	}
 	zr, err := zip.NewReader(f, opened.Size())
 	if err != nil {
 		return zero, err
 	}
+	return importArchive(ctx, zr, cacheRoot)
+}
+
+func openArchive(archivePath string) (*os.File, os.FileInfo, error) {
+	info, err := os.Lstat(archivePath)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > MaxArchiveBytes {
+		return nil, nil, i18n.Errorf("bundle.errorBundleArchiveMustBeBoundedRegularFile")
+	}
+	f, err := os.Open(archivePath) // #nosec G304 -- Explicit caller-selected archive, Lstat/handle identity checked and read-only.
+	if err != nil {
+		return nil, nil, err
+	}
+	opened, err := f.Stat()
+	if err != nil {
+		_ = f.Close()
+		return nil, nil, err
+	}
+	if !os.SameFile(info, opened) || opened.Size() != info.Size() {
+		_ = f.Close()
+		return nil, nil, i18n.Errorf("bundle.errorBundleArchiveChangedWhileOpening")
+	}
+	return f, opened, nil
+}
+
+func importArchive(ctx context.Context, zr *zip.Reader, cacheRoot string) (Result, error) {
+	var zero Result
 	if len(zr.File) == 0 || len(zr.File) > MaxFiles {
 		return zero, i18n.Errorf("bundle.errorBundleInvalidEntryCount")
 	}
