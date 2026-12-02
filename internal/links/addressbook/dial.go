@@ -32,6 +32,8 @@ type DialReservation struct {
 	granted bool
 	used    *atomic.Bool
 	seed    *SeedRoute
+	book    *Book
+	claims  *atomic.Uint32
 }
 
 // Granted separates a newly claimed attempt from an existing future due time.
@@ -129,7 +131,7 @@ func (b *Book) reserveDialState(ctx context.Context, tx *sql.Tx, public, recordI
 	if err := b.saveDialState(ctx, tx, state); err != nil {
 		return nil, err
 	}
-	return &DialReservation{state: state, granted: true, used: &atomic.Bool{}}, nil
+	return &DialReservation{state: state, granted: true, used: &atomic.Bool{}, book: b, claims: &atomic.Uint32{}}, nil
 }
 
 // DialSucceeded resets progression for the current receipt without bringing its

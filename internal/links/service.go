@@ -317,6 +317,7 @@ func (s *Service) Run(ctx context.Context) error {
 		return err
 	}
 	gater.allowOutbound = s.opts.AllowOutbound
+	gater.lifetime = ctx
 	if s.listenForTest != nil {
 		listen = s.listenForTest
 		gater.prefixes = nil

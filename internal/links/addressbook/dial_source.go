@@ -1,0 +1,149 @@
+package addressbook
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/tanzir71/beacon/internal/links/policy"
+)
+
+type peerEpoch struct {
+	recordID string
+	ctx      context.Context
+	cancel   context.CancelFunc
+}
+
+// revokePeer runs under the book lock, only after a changed record commits.
+func (b *Book) revokePeer(public string) {
+	if epoch := b.peerEpochs[public]; epoch != nil {
+		epoch.cancel()
+		delete(b.peerEpochs, public)
+	}
+}
+
+// AuthorizeAddressFor rechecks one exact signed address against this live book
+// and current persisted retry immediately before transport I/O. Value copies
+// share one claim per signed address. This is source authority only: the caller
+// must still enforce path policy, address scope, connection and traffic limits.
+// The returned connection lifetime is independent of the short operation.
+func (r *DialReservation) AuthorizeAddressFor(ctx, lifetime context.Context, address string, now time.Time) (context.Context, context.CancelFunc, error) {
+	started := time.Now()
+	if !r.Granted() || r.book == nil || r.used == nil || !r.used.Load() || r.claims == nil || address == "" || len(address) > maxAddressSize {
+		return nil, nil, ErrRecord
+	}
+	if err := lifetime.Err(); err != nil {
+		return nil, nil, err
+	}
+	b := r.book
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.db == nil {
+		return nil, nil, ErrClosed
+	}
+	if err := b.lifetime.Err(); err != nil {
+		return nil, nil, err
+	}
+	at := now.UnixMilli()
+	if !validWANTime(at) || at < r.state.LastAttempt || at-r.state.LastAttempt >= policy.Internet().AttemptMillis {
+		return nil, nil, ErrRecord
+	}
+	tx, err := b.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, nil, storeError(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	current, err := b.loadDialState(ctx, tx, r.state.PublicKey)
+	if err != nil {
+		return nil, nil, err
+	}
+	if current.RecordID != r.state.RecordID || current.LastAttempt != r.state.LastAttempt {
+		return nil, nil, ErrRecord
+	}
+	var addresses []string
+	var peerID string
+	var expires time.Time
+	var source context.Context
+	if r.seed != nil {
+		route, err := r.SeedAuthority(now)
+		if err != nil {
+			return nil, nil, err
+		}
+		if b.seedEpochs[route.ListKey] != route.epoch {
+			return nil, nil, ErrSeedApproval
+		}
+		stored, exists, err := b.loadSeed(ctx, tx, route.ListKey)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !exists || !stored.state.Enabled || stored.review.Digest != route.Digest {
+			return nil, nil, ErrSeedApproval
+		}
+		addresses, peerID = route.Entry.Addresses, route.Entry.PeerID
+		expires, source = time.Unix(route.ExpiresAt, 0), route.epoch.ctx
+	} else {
+		var encrypted string
+		if err := tx.QueryRowContext(ctx, "SELECT payload FROM records WHERE public_key=?", r.state.PublicKey).Scan(&encrypted); err != nil {
+			return nil, nil, storeError(err)
+		}
+		record, err := b.decrypt(ctx, r.state.PublicKey, encrypted)
+		if err != nil {
+			return nil, nil, err
+		}
+		if record.event.ID.Hex() != r.state.RecordID {
+			return nil, nil, ErrRecord
+		}
+		if err := validAt(record.record, now); err != nil {
+			return nil, nil, err
+		}
+		addresses, peerID = record.record.Addresses, record.record.PeerID
+		expires = time.Unix(record.record.ExpiresAt, 0)
+	}
+	index := slices.Index(addresses, address+"/p2p/"+peerID)
+	if index < 0 || index >= MaxAddresses || r.claims.Load()&(1<<index) != 0 {
+		return nil, nil, ErrRecord
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, nil, storeError(err)
+	}
+	// Waiting for the store and verifying signatures cannot buy a longer retry
+	// window or source lifetime. Preserve the caller's clock plus elapsed time.
+	checkedAt := now.Add(time.Since(started))
+	if checkedAt.UnixMilli()-r.state.LastAttempt >= policy.Internet().AttemptMillis {
+		return nil, nil, ErrRecord
+	}
+	if !checkedAt.Before(expires) {
+		return nil, nil, ErrExpired
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+	if source == nil {
+		if b.peerEpochs == nil {
+			b.peerEpochs = make(map[string]*peerEpoch)
+		}
+		epoch := b.peerEpochs[r.state.PublicKey]
+		if epoch == nil || epoch.recordID != r.state.RecordID {
+			b.revokePeer(r.state.PublicKey)
+			parent, cancel := context.WithCancel(b.lifetime)
+			epoch = &peerEpoch{recordID: r.state.RecordID, ctx: parent, cancel: cancel}
+			b.peerEpochs[r.state.PublicKey] = epoch
+		}
+		source = epoch.ctx
+	}
+	// The book lock serializes all claims, including copies of the same receipt.
+	r.claims.Or(1 << index)
+	lease, cancel := context.WithDeadline(lifetime, started.Add(expires.Sub(now)))
+	stop := context.AfterFunc(source, cancel)
+	if err := lease.Err(); err != nil {
+		stop()
+		cancel()
+		return nil, nil, err
+	}
+	if err := source.Err(); err != nil {
+		stop()
+		cancel()
+		return nil, nil, err
+	}
+	return lease, func() { stop(); cancel() }, nil
+}

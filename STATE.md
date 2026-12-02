@@ -1,9 +1,9 @@
 # Build State
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
-**Last updated:** 2026-11-27
-**Gate status:** iteration 84 complete isolated gate green; native stability remains open
-**Iterations completed:** 84
+**Last updated:** 2026-12-02
+**Gate status:** iteration 85 complete isolated gate green; native stability remains open
+**Iterations completed:** 85
 
 ## Milestone Progress
 
@@ -4899,6 +4899,56 @@
 - ADR-083 records the packet boundary and prerequisite scope. No lighthouse
   role/API/CLI, WAN dial path or milestone criterion is claimed complete.
 
+### 85: Live Source Lifetimes For Introduced Connections
+
+- The fresh complete isolated baseline at local main 6bab2e6 passed on
+  2026-11-28: zero lint issues, default races, version injection, three zero-CGO
+  targets, tray and shipped scan. The four-CPU/six-GiB fixture exited 0 without
+  OOM, was inspected/removed and its helper joined. Work was then explicitly
+  paused with the source change uncommitted and resumed on 2026-12-02.
+- A real TCP/QUIC regression reproduced established connections surviving their
+  source book's closure. An initial receiver callback rejected the probe payload;
+  after correcting that fixture, both transports failed specifically on source
+  retirement. The transport now rechecks the current encrypted source and durable
+  retry at actual dial admission, claims each exact signed address once across
+  receipt copies, and binds the resulting connection to that live source.
+- Committed record replacements, including offline merge, revoke bounded
+  per-record epochs. Replays and older records preserve current authority.
+  Approved seeds retain their separate live approval epochs. Book/Contacts owner
+  cancellation and expiry retire connections without retaining a store-operation
+  slot. Connection Close/CloseWithError preserve backend results/codes and join
+  concurrent retirement before resource ownership is released. Constructors
+  remain free of I/O; no crypto, library, protocol or resource ceiling changes.
+- A second regression reproduced book-lock waits extending both the ten-second
+  retry-admission window and source expiry. Monotonic elapsed operation time now
+  counts against both. The first broader native run failed the original
+  10,000-tick routing check (one backend call for six reservations) because its
+  advanced scheduler clock and the new source clock differed. Source checks now
+  share that fixture clock; production still uses time.Now. Counts, expiry,
+  restart, provenance and backoff assertions remain unchanged.
+- Revised focused races passed (Links 14.732s, address book 5.048s), including
+  the store-wait regression and existing Contacts-run lease shutdown check.
+  Broader native races passed (Links 123.383s, address book 70.934s), including
+  real TCP/QUIC closure after record refresh, offline refresh, seed withdrawal,
+  owner cancellation and book closure, with successful payload/ACK first.
+  Controlled cleanup checks cover error codes, concurrent Close/revocation,
+  repeated close and refused new streams. Full native lint has zero issues
+  after correcting two context-argument ordering diagnostics without exclusions.
+- Frozen source dc4caf0e849090c9fdc16bca493ab28d9a19bd7b passed the complete
+  isolated gate: format, zero lint issues, default races (command 264.239s,
+  application 272.693s, Events 265.344s, Links 112.836s, book 81.106s,
+  Internet 435.443s), injection, Windows/Linux/macOS zero-CGO builds, tray and
+  shipped scan. Unchanged packages reused passing Go cache. The sequential
+  four-CPU/six-GiB fixture used the original counts/deadlines and reaping init,
+  ran 07:00:48Z-07:12:55Z on 2026-12-02, exited 0 without OOM, was inspected/
+  removed and its helper joined. The empty sole internal network was removed;
+  logs, source archives and shared cache remain. The verification snapshot had
+  no unstaged changes. Only STATE and ADR-084 changed after the frozen source.
+- ADR-084 records this prerequisite. LAN-only scope remains enforced; WAN
+  destination/byte admission, delivery-family classification, session consent,
+  lighthouse roles/services/CLI and native whole-suite stability remain open.
+  No milestone criterion, publication or release is claimed complete.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -4934,6 +4984,9 @@
 - Fresh LAN introductions own and supersede stale discovery; arriving authenticated
   connections end pending dials without adding event retries or raising limits
   (ADR-040).
+- Introduced TCP/QUIC connections retain their current book/source lifetime;
+  committed source changes revoke them without extending retry or expiry windows
+  while waiting for store admission (ADR-084).
 - File/inspection causes retain owned language bindings through one live Notice
   carrier; serialized warnings keep their fallback without storing error graphs
   or changing files during presentation (ADR-039).
@@ -5227,6 +5280,9 @@ Full Internet
 multipath qualification remains open. Preserve UI-invocation CSRF ownership, fresh client
 status reads and lazy People assets under the original initial-load bounds.
 Preserve shared TCP/QUIC cleanup ownership and all original resource/traffic limits.
+Introduced connections now retain live source leases through actual connection
+cleanup; preserve exact one-use address claims and revocation after committed
+record changes, approval withdrawal, expiry and owner shutdown (ADR-084).
 Access/PIN, startup/launch/update, watcher/port and PHP/stream presentation now have
 scoped native/browser and whole isolated Linux evidence. Preserve upstream SDK/OS
 output as raw data; human Banglish review and native whole-suite acceptance remain

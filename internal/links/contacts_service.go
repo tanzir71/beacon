@@ -76,14 +76,15 @@ func (s *ContactsService) Run(ctx context.Context) (result error) {
 	if ctx.Err() != nil {
 		return nil
 	}
-	book, err := addressbook.Open(ctx, s.path, s.id)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	book, err := addressbook.OpenFor(ctx, ctx, s.path, s.id)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil
 		}
 		return err
 	}
-	ctx, cancel := context.WithCancel(ctx)
 	a := &contactsScope{ctx: ctx, book: book, slots: make(chan struct{}, 16)}
 	s.mu.Lock()
 	s.active = a

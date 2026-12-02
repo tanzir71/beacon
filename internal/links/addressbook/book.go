@@ -41,12 +41,24 @@ type Book struct {
 	id         *identity.Identity
 	limit      int
 	seedEpochs map[string]*seedEpoch
+	peerEpochs map[string]*peerEpoch
+	lifetime   context.Context
+	cancel     context.CancelFunc
 }
 
 // Open opens a trusted local state path, validates its encrypted identity proof
 // and checks every stored signature. It performs no network or resolver I/O.
 // The caller supplies a file inside its state directory, never a request path.
 func Open(ctx context.Context, path string, id *identity.Identity) (*Book, error) {
+	return OpenFor(ctx, context.Background(), path, id)
+}
+
+// OpenFor separates the short open operation from the owning service lifetime.
+// Ending that lifetime revokes sources before pending store operations join.
+func OpenFor(ctx, lifetime context.Context, path string, id *identity.Identity) (*Book, error) {
+	if err := lifetime.Err(); err != nil {
+		return nil, err
+	}
 	if path == "" || path == ":memory:" || strings.HasPrefix(path, "file:") || id == nil {
 		return nil, i18n.Errorf("contacts.errorLocalStoreRequired")
 	}
@@ -59,8 +71,10 @@ func Open(ctx context.Context, path string, id *identity.Identity) (*Book, error
 		return nil, storeError(err)
 	}
 	db.SetMaxOpenConns(1)
-	b := &Book{db: db, id: id, limit: MaxRecords}
+	owned, cancel := context.WithCancel(lifetime)
+	b := &Book{db: db, id: id, limit: MaxRecords, lifetime: owned, cancel: cancel}
 	if err := b.initialize(ctx); err != nil {
+		cancel()
 		return nil, errors.Join(err, db.Close())
 	}
 	return b, nil
@@ -73,10 +87,15 @@ func (b *Book) Close() error {
 	if b.db == nil {
 		return nil
 	}
+	b.cancel()
 	for _, epoch := range b.seedEpochs {
 		epoch.cancel()
 	}
 	b.seedEpochs = nil
+	for _, epoch := range b.peerEpochs {
+		epoch.cancel()
+	}
+	b.peerEpochs = nil
 	err := b.db.Close()
 	b.db = nil
 	return storeError(err)
@@ -172,6 +191,9 @@ func (b *Book) importRecord(ctx context.Context, wire []byte, now time.Time, pet
 	}
 	if err := tx.Commit(); err != nil {
 		return false, storeError(err)
+	}
+	if recordChanged {
+		b.revokePeer(candidate.record.PublicKey)
 	}
 	return recordChanged || contactChanged, nil
 }

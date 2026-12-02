@@ -46,6 +46,8 @@ const (
 var errLANOnly = i18n.Errorf("transport.errorLinksOnlyDirectOnLinkIPAddressesArePermitted")
 
 type lanGater struct {
+	lifetime          context.Context
+	sourceNowForTest  func() time.Time
 	allowOutbound     func() bool
 	prefixes          []netip.Prefix
 	broadcastPrefixes []netip.Prefix
@@ -60,6 +62,13 @@ type lanGater struct {
 	authorizations map[peer.ID]*dialAuthorization
 	sourceCounts   policy.Counts
 	packets        quicPacketCounts
+}
+
+func (g *lanGater) sourceNow() time.Time {
+	if g.sourceNowForTest != nil {
+		return g.sourceNowForTest()
+	}
+	return time.Now()
 }
 
 func (g *lanGater) beginDial(ctx context.Context, id peer.ID) (func(), error) {

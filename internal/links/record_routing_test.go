@@ -276,7 +276,8 @@ func TestRecordSchedulerHasProvenanceAcross10000Ticks(t *testing.T) {
 	if _, err := book.Import(t.Context(), wire, now); err != nil {
 		t.Fatal(err)
 	}
-	g := &lanGater{}
+	tickTime := now
+	g := &lanGater{sourceNowForTest: func() time.Time { return tickTime }}
 	backend := &sourceCheckingTransport{}
 	dialer := &dialLimitedTransport{Transport: backend, gater: g}
 	router := recordRouter{source: source, localID: owner.opts.Identity.PeerID(), permits: g.permits, connected: func(peer.ID, string) bool { return false }, dial: func(ctx context.Context, wire []byte, receipt *addressbook.DialReservation) error {
@@ -293,7 +294,8 @@ func TestRecordSchedulerHasProvenanceAcross10000Ticks(t *testing.T) {
 		return err
 	}}
 	for i := 0; i < 10000; i++ {
-		if err := router.tick(t.Context(), now.Add(time.Duration(i)*time.Second)); err != nil {
+		tickTime = now.Add(time.Duration(i) * time.Second)
+		if err := router.tick(t.Context(), tickTime); err != nil {
 			t.Fatal(err)
 		}
 		if i%1000 == 999 {

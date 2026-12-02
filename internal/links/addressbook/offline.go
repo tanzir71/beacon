@@ -108,6 +108,7 @@ func (b *Book) MergeOffline(ctx context.Context, wire []byte, now time.Time) (Of
 		return zero, ErrStore
 	}
 	var result OfflineMergeResult
+	var changedPeers []string
 	for index, candidate := range records {
 		if err := ctx.Err(); err != nil {
 			return zero, err
@@ -121,6 +122,7 @@ func (b *Book) MergeOffline(ctx context.Context, wire []byte, now time.Time) (Of
 		}
 		if changed {
 			result.Records++
+			changedPeers = append(changedPeers, candidate.record.PublicKey)
 		}
 		if snapshot.Records[index].Saved {
 			details, exists, err := b.loadDetails(ctx, tx, candidate.record.PublicKey)
@@ -137,6 +139,9 @@ func (b *Book) MergeOffline(ctx context.Context, wire []byte, now time.Time) (Of
 	}
 	if err := tx.Commit(); err != nil {
 		return zero, storeError(err)
+	}
+	for _, public := range changedPeers {
+		b.revokePeer(public)
 	}
 	return result, nil
 }

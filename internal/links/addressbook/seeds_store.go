@@ -157,7 +157,7 @@ func (b *Book) replaceSeedEpoch(key string, enabled bool) *seedEpoch {
 	if !enabled {
 		return nil
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(b.lifetime)
 	epoch := &seedEpoch{ctx: ctx, cancel: cancel}
 	b.seedEpochs[key] = epoch
 	return epoch

@@ -47,6 +47,7 @@ type dialAuthorization struct {
 	proof     dialProvenance
 	expires   time.Time
 	approval  context.Context
+	receipt   *addressbook.DialReservation
 }
 
 func recordIntroduction(wire []byte, now time.Time) (peer.AddrInfo, dialProvenance, time.Time, error) {
@@ -100,13 +101,13 @@ func (g *lanGater) authorize(ctx context.Context, info peer.AddrInfo, source str
 			if receipts[0].SeedContext() != nil {
 				return nil, ErrNoIntroduction
 			}
-			original, verified, until, err = recordIntroduction(wire, time.Now())
+			original, verified, until, err = recordIntroduction(wire, g.sourceNow())
 		} else {
 			if len(wire) != 0 {
 				return nil, ErrNoIntroduction
 			}
 			var route addressbook.SeedRoute
-			route, err = receipts[0].SeedAuthority(time.Now())
+			route, err = receipts[0].SeedAuthority(g.sourceNow())
 			if err == nil {
 				original, err = seedIntroduction(route)
 				verified = dialProvenance{Source: dialApprovedSeed, RecordID: route.Digest, PublicKey: route.Entry.PublicKey, SeedListKey: route.ListKey}
@@ -153,6 +154,9 @@ func (g *lanGater) authorize(ctx context.Context, info peer.AddrInfo, source str
 	}
 	cancel := func() { stopApproval(); cancelOwned() }
 	lease := &dialAuthorization{ctx: owned, cancel: cancel, addresses: addresses, proof: proof, expires: expires, approval: approval}
+	if len(receipts) == 1 {
+		lease.receipt = receipts[0]
+	}
 	g.mu.Lock()
 	if g.authorizations == nil {
 		g.authorizations = make(map[peer.ID]*dialAuthorization)
@@ -186,7 +190,7 @@ func (g *lanGater) authorization(id peer.ID, addr ma.Multiaddr) (*dialAuthorizat
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	lease := g.authorizations[id]
-	if lease != nil && lease.ctx.Err() == nil && (lease.approval == nil || lease.approval.Err() == nil) && (lease.expires.IsZero() || time.Now().Before(lease.expires)) {
+	if lease != nil && lease.ctx.Err() == nil && (lease.approval == nil || lease.approval.Err() == nil) && (lease.expires.IsZero() || g.sourceNow().Before(lease.expires)) {
 		if _, ok := lease.addresses[addr.String()]; ok {
 			return lease, nil
 		}

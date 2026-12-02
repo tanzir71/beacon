@@ -20,7 +20,7 @@ func reserveProvenanceRecord(t *testing.T, wire []byte, now time.Time) *addressb
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = book.Close() }()
+	t.Cleanup(func() { _ = book.Close() })
 	if _, err := book.Import(t.Context(), wire, now); err != nil {
 		t.Fatal(err)
 	}

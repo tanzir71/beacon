@@ -70,6 +70,20 @@ func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Mult
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	var source context.Context
+	var cancelSource context.CancelFunc
+	if lease.receipt != nil {
+		lifetime := t.gater.lifetime
+		if lifetime == nil {
+			lifetime = lease.ctx
+		}
+		source, cancelSource, err = lease.receipt.AuthorizeAddressFor(ctx, lifetime, addr.String(), t.gater.sourceNow())
+		if err != nil {
+			return nil, err
+		}
+		stopSource := context.AfterFunc(source, cancel)
+		defer stopSource()
+	}
 	t.gater.mu.Lock()
 	if lease.proof.Source == dialSignedRecord || lease.proof.Source == dialApprovedSeed {
 		delete(lease.addresses, addr.String())
@@ -86,10 +100,20 @@ func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Mult
 	}
 	t.gater.mu.Unlock()
 	ctx = context.WithValue(ctx, provenanceKey{}, lease.proof)
+	var conn transport.CapableConn
 	if updater, ok := t.Transport.(transport.DialUpdater); ok {
-		return updater.DialWithUpdates(ctx, addr, id, updates)
+		conn, err = updater.DialWithUpdates(ctx, addr, id, updates)
+	} else {
+		conn, err = t.Transport.Dial(ctx, addr, id)
 	}
-	return t.Transport.Dial(ctx, addr, id)
+	if source == nil {
+		return conn, err
+	}
+	if err != nil || conn == nil {
+		cancelSource()
+		return conn, err
+	}
+	return bindSourceConnection(source, conn, cancelSource)
 }
 
 func (t *dialLimitedTransport) Close() error {
