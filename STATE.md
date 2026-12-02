@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 102, focused smoke checks only
+**Latest implementation checkpoint:** iteration 103, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -5866,6 +5866,57 @@ known failures are not promoted to complete by this policy change.
   byte and relay circuit limits are intact. No full gate, broad matrix, external
   lab, public relay, PR, push, Actions, tag, release or publication was used.
 
+### 103: Three Spoken Words Through an Introduced Lighthouse (smoke checked)
+
+- Added the maintained pure-Go OPAQUE RFC-9807 library, pinned at v0.18.0, with
+  version/floor/license and transitive-module review in ADR-101. Sender-local
+  registration, library transcript/key confirmation and standard HKDF/AES-GCM
+  protect the existing signed invitation. A wrong word reveals no invitation
+  through the exchange. No cryptographic primitive is implemented in Beacon.
+- Three uniformly random vocabulary words use one public slot and 22 secret
+  bits. Offers expire after at most two minutes, permit one attempt including
+  failure, and remain in the current native Run only. The same introduced,
+  currently signed/connected rendezvous key is selected on both devices; no
+  endpoint default, extra dial, role grant or persistence is added.
+- The captured lighthouse forwards four bounded opaque frames, with four rooms
+  globally/one per offering peer, the original paired request deadline, native
+  resource scopes and shared traffic limits. One joined pending read detects
+  cancellation immediately and becomes the KE2 read after pairing. Queued
+  joiners racing with owner closure are retired. Client work retains the exact
+  record lease and server work the current role epoch.
+- The first browser smoke exposed automatic directory refreshes consuming every
+  request slot. Background record exchange now leaves one shared slot per peer
+  and four globally for explicit actions. Original 4/16 request, byte, connection
+  and physical-budget ceilings remain unchanged. Bounded streams reserve a new
+  minute before spending; resuming cannot reset an existing minute's bytes.
+- Private operator/CSRF/origin-protected list/offer/join/cancel API, strict bounded
+  duplicate/alias/unknown-field rejection, local CLI commands and lazy People
+  controls are wired to the actual owners. English/Banglish help, README and
+  generated assets/demo catalogs are current. Acceptance remains unverified
+  until the separate human safety-number comparison.
+- Focused PAKE smoke covers correct/wrong words, different lighthouse, expiry
+  and replay refusal (package 0.355s). Actual WAN-class TCP three-host smoke
+  covers wrong-word failure, exact signed transfer through the lighthouse, no
+  direct inviter/joiner socket or trust side effect, joined cancellation and
+  room retirement; window/fairness smokes retain ceilings (Links 0.413s).
+- Actual three-app CLI/API acceptance and guest-boundary smoke passed (0.777s),
+  strict mutation smoke 0.048s and catalog parity 0.032s. One real three-app
+  English/dark 320px People flow passed with no overflow/page errors and an
+  inspected screenshot. The earlier fixture-only invalid listener setup was
+  corrected; browser quota refusal led to the concrete background scheduling
+  change above. Neither is counted as an unchanged successful retry.
+- The dependency graph has 29 direct entries including main; tidy promotes
+  already-pinned/imported fx and x/crypto without upgrading any existing
+  version. New modules have Go floors at or below root 1.26.0 and MIT/BSD licenses.
+  The word resource's original MIT license is retained. Brand lint still flags
+  the pre-existing contact status glyph and rounded-control token declarations;
+  the current Beacon product design is retained.
+- This is scoped B5 implementation evidence, not full native/field/milestone
+  acceptance. No full gate, broad race/fuzz/browser matrix, external NAT/capacity/
+  phone lab, PR, remote push, Actions, tag, release or publication was used.
+  Remaining guest joining, peer sites, saved copies/shelves, safety/squares and
+  platform/release work remain open under the original full handover goal.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6073,7 +6124,7 @@ known failures are not promoted to complete by this policy change.
 
 ## Dependencies
 
-- 26 direct module-graph entries including main; versions, floors and licenses are
+- 29 direct module-graph entries including main; versions, floors and licenses are
   recorded in ADR-019 to ADR-021, ADR-028 and ADR-074. ADR-028 originally promoted the
   existing x/net module for development DOM checks; ADR-059 now uses its pinned
   DNS message codec at the owned transport boundary, without a module/version
@@ -6096,11 +6147,12 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue remaining spoken invitation formats and B2/B5 integration from
-ADR-100. Direct and forwarded mailbox-only/cautious transport now retain distinct
-mailbox/relay authority, disabled private-contact paths and scoped native smoke
-proof (iteration 102). The captured address-event startup deadlock has a concrete
-fix and reproduction; broader native/default-scheduling acceptance remains open.
+Continue B2/B5 integration and the full remaining handover ladder from ADR-101.
+Three spoken words now transfer an authenticated invitation through an introduced
+lighthouse, with scoped native/CLI/People smoke proof (iteration 103). Direct and
+forwarded mailbox-only/cautious permissions remain distinct. The captured native
+address-event startup deadlock has a fix and reproduction; broader native/default-
+scheduling acceptance remains open.
 Preserve source revocation, queue/offline ownership, recipient-proof priority and
 all resource/byte/signature/retry/circuit limits. Reconnect/renewal, capacity,
 NAT/platform and field acceptance remain unqualified. Guest joining, peer sites,

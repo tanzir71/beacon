@@ -57,7 +57,7 @@ Commands use the saved setup language. Put `--lang en` or `--lang bn-Latn` befor
 the command to override it, for example `beacon --lang bn-Latn people --help`.
 Command names, JSON fields and message content keep their original form.
 Implemented area commands include
-`beacon sites add|remove|list|rescan|logs|restart|open`, `beacon people list|identity|invite|accept|verify`,
+`beacon sites add|remove|list|rescan|logs|restart|open`, `beacon people list|identity|invite|accept|verify|spoken`,
 `beacon messages list|send` and `beacon network status|paths|reach`; use each area's `--help`
 for its arguments. Global status, doctor and version commands remain available.
 
@@ -97,17 +97,43 @@ Authenticated Beacon peers exchange bounded pages of signed public records.
 These warm addresses can reconnect; they do not import names or human trust.
 The node renews its own record on listener changes and every six hours, preserving
 issue-time ordering across restarts. Network shows publication times and quotas.
-Spoken invites, signed seed bundles and wider-network exchange remain unfinished.
-Accepting either format does not enable WAN
-connections; phone/carrier delivery remains a field check.
+Broader reach, capacity and WAN field qualification remain unfinished;
+phone/carrier delivery remains a field check.
+
+People also offers three spoken words through a connected, introduced rendezvous
+lighthouse. Introduce the same lighthouse on both devices with its signed QR
+invitation, and enable its rendezvous role in that app session. In People, load
+connected lighthouses and choose the same key on both devices. One person creates
+three random words; the other enters those words and optionally a local name.
+Speak the words privately and keep the inviting app running. Each phrase lasts
+two minutes and permits one attempt, including a wrong word. Stop and create a
+fresh invitation after failure. The lighthouse forwards opaque PAKE frames and
+the encrypted signed invitation; the wrong words reveal no invitation through
+this exchange. The resulting contact still needs human safety-number comparison.
+Current delivery settings and introduction rules apply; no default server or
+extra dial is added. The equivalent local commands are:
+
+```sh
+beacon people spoken list
+beacon people spoken offer --lighthouse HEX
+beacon people spoken join --lighthouse HEX --words 'THREE WORDS' --name 'My friend'
+beacon people spoken cancel
+```
+
+Creating an offer and accepting it are private, CSRF-protected actions. The
+pending phrase belongs to the current Run, survives the short CLI/HTTP request,
+and is cancelled on stop, expiry or one attempt. Nothing restores it after a
+restart. Acceptance stores an unverified contact and lets that person connect
+until you quit, within the selected network policy. Automatic directory refreshes
+leave room for explicit actions inside the existing shared traffic allowance.
+
 `beacon doctor` is read-only and supports both languages. It reports identity-file
 presence, four service lifecycles, optional sites and platform diagnostics. Having
 no site folder is valid; a configured missing folder still fails. Service state
 alone does not prove readiness or network reach.
 Site logs return a stored JSON snapshot. Restart acknowledges the request;
 open uses a recorded ready local address, including a confirmed separate port
-when required. The remaining network lighthouse command and broader
-handover integration are unfinished.
+when required. Broader handover integration remains unfinished.
 
 Bundle commands use the running state-backed node and its private loopback API:
 

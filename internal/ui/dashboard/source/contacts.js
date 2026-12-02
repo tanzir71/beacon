@@ -67,13 +67,59 @@
   accept.type = 'submit';
   accept.className = 'primary-button';
   accept.setAttribute('aria-describedby', 'contact-session-permission');
+  const spoken = add('section', 'spoken');
+  spoken.setAttribute('aria-labelledby', 'contact-spoken-title');
+  add('h3', 'spokenTitle', spoken).id = 'contact-spoken-title';
+  add('p', 'spokenHelp', spoken).id = 'contact-spoken-help';
+  const spokenForm = add('form', 'spokenForm', spoken);
+  spokenForm.id = 'contact-spoken-form';
+  spokenForm.setAttribute('aria-describedby', 'contact-spoken-help');
+  const lighthouseLabel = add('label', 'spokenLighthouse', spokenForm);
+  lighthouseLabel.htmlFor = 'contact-spoken-lighthouse';
+  const lighthouse = add('select', 'lighthouse', spokenForm);
+  lighthouse.id = 'contact-spoken-lighthouse';
+  const chooseLighthouse = document.createElement('option');
+  chooseLighthouse.value = '';
+  lighthouse.append(chooseLighthouse);
+  const loadLighthouses = add('button', 'spokenLoad', spokenForm);
+  loadLighthouses.id = 'contact-spoken-load';
+  loadLighthouses.type = 'button';
+  loadLighthouses.className = 'mini-button';
+  const offerSpoken = add('button', 'spokenOffer', spokenForm);
+  offerSpoken.id = 'contact-spoken-offer';
+  offerSpoken.type = 'button';
+  offerSpoken.className = 'mini-button';
+  const cancelSpoken = add('button', 'spokenCancel', spokenForm);
+  cancelSpoken.id = 'contact-spoken-cancel';
+  cancelSpoken.type = 'button';
+  cancelSpoken.className = 'mini-button';
+  const spokenLabel = add('label', 'spokenWords', spokenForm);
+  spokenLabel.htmlFor = 'contact-spoken-words';
+  const spokenInput = add('input', 'spokenInput', spokenForm);
+  spokenInput.id = 'contact-spoken-words';
+  spokenInput.maxLength = 80;
+  spokenInput.required = true;
+  spokenInput.spellcheck = false;
+  spokenInput.autocomplete = 'off';
+  spokenInput.setAttribute('autocapitalize', 'none');
+  const spokenNameLabel = add('label', 'spokenName', spokenForm);
+  spokenNameLabel.htmlFor = 'contact-spoken-name';
+  const spokenName = add('input', 'spokenNameInput', spokenForm);
+  spokenName.id = 'contact-spoken-name';
+  spokenName.maxLength = 80;
+  spokenName.autocomplete = 'off';
+  const joinSpoken = add('button', 'spokenJoin', spokenForm);
+  joinSpoken.id = 'contact-spoken-join';
+  joinSpoken.type = 'submit';
+  joinSpoken.className = 'primary-button';
+  joinSpoken.setAttribute('aria-describedby', 'contact-session-permission contact-spoken-help');
   const list = add('div', 'list');
   list.id = 'contacts-list';
   list.className = 'people-list';
   const rows = new Map(), catalogs = new Map();
   const discoveredTitle = document.createElement('h2');
   document.querySelector('#people-list').before(discoveredTitle);
-  let words, contacts = [], failed = false, busy = false, timer, controller, version = 0, observed = 0, result = '', resultError = '', resultLanguage = '', generated;
+  let words, contacts = [], failed = false, busy = false, timer, controller, version = 0, observed = 0, result = '', resultError = '', resultLanguage = '', generated, spokenExpires = 0;
   const cText = (key, ...args) => (words?.[key] || key).replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
   function operator() {
     try { return /^[a-f0-9]{64}$/i.test(sessionStorage.getItem('beacon.operator') || ''); } catch { return false; }
@@ -129,12 +175,21 @@
     if (!words) return;
     section.hidden = false;
     discoveredTitle.textContent = cText('discoveredTitle');
-    for (const key of ['title', 'explanation', 'create', 'createSMS', 'inviteLabel', 'nameLabel', 'nameHelp', 'sessionPermission', 'accept']) elements[key].textContent = cText(key);
-    elements.inviteTitle.textContent = cText(generated?.format === 'sms' ? 'smsTitle' : 'inviteTitle');
-    copy.textContent = cText(generated?.format === 'sms' ? 'copySMS' : 'copy');
+    for (const key of ['title', 'explanation', 'create', 'createSMS', 'inviteLabel', 'nameLabel', 'nameHelp', 'sessionPermission', 'accept', 'spokenTitle', 'spokenHelp', 'spokenLighthouse', 'spokenLoad', 'spokenOffer', 'spokenCancel', 'spokenWords', 'spokenName', 'spokenJoin']) elements[key].textContent = cText(key);
+    if (spokenExpires && spokenExpires <= Date.now()/1000) {
+      spokenExpires = 0;
+      if (generated?.format === 'spoken') { generated = undefined; inviteText.value = ''; invitation.hidden = true; result = 'spokenExpired'; }
+    }
+    elements.inviteTitle.textContent = cText(generated?.format === 'sms' ? 'smsTitle' : generated?.format === 'spoken' ? 'spokenTitle' : 'inviteTitle');
+    copy.textContent = cText(generated?.format === 'sms' ? 'copySMS' : generated?.format === 'spoken' ? 'spokenCopy' : 'copy');
+    chooseLighthouse.textContent = cText(lighthouse.options.length > 1 ? 'spokenChoose' : 'spokenNone');
     qr.alt = cText('qrAlt');
     const canChange = operator() && !busy;
     create.disabled = createSMS.disabled = accept.disabled = input.disabled = name.disabled = !canChange;
+    lighthouse.disabled = loadLighthouses.disabled = spokenInput.disabled = spokenName.disabled = !canChange;
+    offerSpoken.disabled = !canChange || !lighthouse.value || spokenExpires > 0;
+    joinSpoken.disabled = !canChange || !lighthouse.value;
+    cancelSpoken.disabled = !canChange || !spokenExpires;
     copy.disabled = !generated || busy;
     state.textContent = !operator() ? cText('operatorOnly') : busy ? cText('working') : resultError && resultLanguage === language ? resultError : result ? cText(result) : failed ? cText('unavailable') : cText(contacts.length ? 'loaded' : 'empty');
     elements.expiry.textContent = generated ? cText('expires', timestamp(generated.expires_at)) : '';
@@ -174,10 +229,11 @@
     if (!response.ok) throw new Error((await response.text()).trim() || cText('unavailable'));
     return response;
   }
-  async function mutate(path, payload) {
+  async function mutate(path, payload, json = false) {
     const status = await (await checked(await apiFetch('/_beacon/api/status', {cache:'no-store'}))).json();
     if (!status.csrf_token) throw new Error(cText('unavailable'));
     const response = await checked(await apiFetch(path, { method:'POST', headers:{'Content-Type':'application/json','X-Beacon-CSRF':status.csrf_token}, body:JSON.stringify(payload) }));
+    if (json && response.status === 200) return response.json();
     if (response.status !== 204) throw new Error(cText('unavailable'));
   }
   async function act(action) {
@@ -199,6 +255,37 @@
   }
   create.addEventListener('click', () => generate('qr'));
   createSMS.addEventListener('click', () => generate('sms'));
+  lighthouse.addEventListener('change', render);
+  loadLighthouses.addEventListener('click', () => act(async () => {
+    const previous = lighthouse.value;
+    lighthouse.replaceChildren(chooseLighthouse);
+    const data = await (await checked(await apiFetch('/_beacon/api/contacts/spoken', {cache:'no-store'}))).json();
+    if (!Array.isArray(data.lighthouses) || data.lighthouses.length > 4 || !data.lighthouses.every(key => typeof key === 'string' && /^[a-f0-9]{64}$/.test(key)) || new Set(data.lighthouses).size !== data.lighthouses.length) throw new Error(cText('unavailable'));
+    for (const key of data.lighthouses) {
+      const option = document.createElement('option'); option.value = key; option.textContent = key; lighthouse.append(option);
+    }
+    lighthouse.value = data.lighthouses.includes(previous) ? previous : '';
+    result = data.lighthouses.length ? 'spokenLoaded' : 'spokenNone';
+  }));
+  offerSpoken.addEventListener('click', () => act(async () => {
+    const data = await mutate('/_beacon/api/contacts/spoken/offer', {lighthouse:lighthouse.value}, true);
+    if (data.format !== 'spoken' || typeof data.text !== 'string' || !/^[a-z]{3,8} [a-z]{3,8} [a-z]{3,8}$/.test(data.text) || !Number.isSafeInteger(data.expires_at) || data.expires_at <= Date.now()/1000 || data.expires_at > Date.now()/1000 + 120 || data.qr_png) throw new Error(cText('unavailable'));
+    generated = data; spokenExpires = data.expires_at; inviteText.value = data.text; qr.hidden = true; qr.removeAttribute('src'); invitation.hidden = false; result = 'spokenReady';
+    inviteText.focus();
+  }));
+  cancelSpoken.addEventListener('click', () => act(async () => {
+    await mutate('/_beacon/api/contacts/spoken/cancel', {});
+    spokenExpires = 0;
+    if (generated?.format === 'spoken') { generated = undefined; inviteText.value = ''; invitation.hidden = true; }
+    result = 'spokenStopped';
+  }));
+  spokenForm.addEventListener('submit', event => {
+    event.preventDefault();
+    act(async () => {
+      await mutate('/_beacon/api/contacts/spoken/join', {lighthouse:lighthouse.value,words:spokenInput.value.trim(),petname:spokenName.value.trim()});
+      spokenInput.value = ''; spokenName.value = ''; result = 'accepted';
+    });
+  });
   copy.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(inviteText.value); result = 'copied'; resultError = ''; }
     catch { result = 'copyFailed'; }
@@ -218,7 +305,7 @@
       await loadWords();
       if (current !== version) return;
       render();
-      if (!operator()) { contacts = []; failed = true; render(); return; }
+      if (!operator()) { contacts = []; lighthouse.replaceChildren(chooseLighthouse); failed = true; render(); return; }
       const requestController = new AbortController();
       controller = requestController;
       const requestedAt = performance.now();

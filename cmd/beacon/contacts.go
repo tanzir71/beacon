@@ -39,3 +39,15 @@ func (runtime *peerRuntime) createInvite(ctx context.Context) (invite.Invitation
 func (runtime *peerRuntime) createSMSInvite(ctx context.Context) (invite.Invitation, error) {
 	return runtime.contacts.CreateSMSInvite(ctx, runtime.links.Addresses())
 }
+
+func (runtime *peerRuntime) acceptSpoken(ctx context.Context, public, words, name string) error {
+	wire, err := runtime.links.JoinSpoken(ctx, public, words)
+	if err != nil {
+		return err
+	}
+	text, err := invite.EncodeQR(wire, time.Now())
+	if err != nil {
+		return err
+	}
+	return runtime.contacts.Accept(ctx, text, name)
+}

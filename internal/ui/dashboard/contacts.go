@@ -25,11 +25,15 @@ type Contact struct {
 
 // ContactActions binds the local private API to the Links contact-store owner.
 type ContactActions struct {
-	List      func(context.Context) ([]Contact, error)
-	Invite    func(context.Context) (invite.Invitation, error)
-	SMSInvite func(context.Context) (invite.Invitation, error)
-	Accept    func(context.Context, string, string) error
-	Confirm   func(context.Context, string, string) error
+	List          func(context.Context) ([]Contact, error)
+	Invite        func(context.Context) (invite.Invitation, error)
+	SMSInvite     func(context.Context) (invite.Invitation, error)
+	SpokenTargets func(context.Context) ([]string, error)
+	SpokenOffer   func(context.Context, string) (invite.Invitation, error)
+	SpokenJoin    func(context.Context, string, string, string) error
+	SpokenCancel  func(context.Context) error
+	Accept        func(context.Context, string, string) error
+	Confirm       func(context.Context, string, string) error
 }
 
 func (dashboard *handler) serveContacts(response http.ResponseWriter, request *http.Request) {
@@ -37,6 +41,10 @@ func (dashboard *handler) serveContacts(response http.ResponseWriter, request *h
 	response.Header().Set("X-Content-Type-Options", "nosniff")
 	path := request.URL.Path
 	actions := dashboard.contacts
+	if path == "/_beacon/api/contacts/spoken" || path == "/_beacon/api/contacts/spoken/offer" || path == "/_beacon/api/contacts/spoken/join" || path == "/_beacon/api/contacts/spoken/cancel" {
+		dashboard.serveSpoken(response, request)
+		return
+	}
 	if path == "/_beacon/api/contacts" || path == "/_beacon/api/contacts/invite" {
 		if request.Method != http.MethodGet && request.Method != http.MethodHead {
 			response.Header().Set("Allow", "GET, HEAD")
@@ -138,7 +146,7 @@ func contactErrorStatus(err error) int {
 	if errors.Is(err, addressbook.ErrFull) {
 		return http.StatusConflict
 	}
-	for _, invalid := range []error{addressbook.ErrRecord, addressbook.ErrExpired, addressbook.ErrContact, addressbook.ErrSafetyNumber, invite.ErrInvalid, invite.ErrTooLarge, invite.ErrOwn} {
+	for _, invalid := range []error{addressbook.ErrRecord, addressbook.ErrExpired, addressbook.ErrContact, addressbook.ErrSafetyNumber, invite.ErrInvalid, invite.ErrTooLarge, invite.ErrOwn, invite.ErrSpoken} {
 		if errors.Is(err, invalid) {
 			return http.StatusBadRequest
 		}

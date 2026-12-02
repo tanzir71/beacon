@@ -144,6 +144,7 @@ type serviceScope struct {
 	failures      chan error
 	introductions map[peer.ID]*pendingIntroduction
 	exchange      *recordExchangeScope
+	spoken        *spokenScope
 	observation   *observationScope
 	relay         *relayScope
 	relayClient   *relayClientScope
@@ -569,6 +570,7 @@ func (s *Service) Run(ctx context.Context) error {
 		}
 		h.RemoveStreamHandler(deliveryProtocol)
 		h.RemoveStreamHandler(recordExchangeProtocol)
+		h.RemoveStreamHandler(spokenProtocol)
 		_ = h.Close()
 		if r.relayClient != nil {
 			_ = r.relayClient.sdk.Close()
@@ -591,6 +593,7 @@ func (s *Service) Run(ctx context.Context) error {
 		return err
 	}
 	s.prepareMailbox(r)
+	s.prepareSpoken(r)
 	if err := s.prepareObservation(r); err != nil {
 		return err
 	}

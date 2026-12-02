@@ -24,6 +24,19 @@ type exchangeBudget struct {
 }
 
 func (b *exchangeBudget) request(id peer.ID, now time.Time) bool {
+	limits := policy.Exchange()
+	return b.requestWithin(id, now, limits.RequestsPerPeer, limits.RequestsGlobal)
+}
+
+// Automatic directory refreshes cannot consume the whole control allowance.
+// Keep one slot per peer and four globally for explicit actions such as spoken
+// invitations. All users still share the original total request/byte ceilings.
+func (b *exchangeBudget) backgroundRequest(id peer.ID, now time.Time) bool {
+	limits := policy.Exchange()
+	return b.requestWithin(id, now, limits.RequestsPerPeer-1, limits.RequestsGlobal-spokenRooms)
+}
+
+func (b *exchangeBudget) requestWithin(id peer.ID, now time.Time, perPeer, global int) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	limits := policy.Exchange()
@@ -34,7 +47,7 @@ func (b *exchangeBudget) request(id peer.ID, now time.Time) bool {
 	if b.global.start.IsZero() || now.Sub(b.global.start) >= window {
 		b.global = exchangeAllowance{start: now}
 	}
-	if now.Before(b.global.start) || b.global.requests >= limits.RequestsGlobal {
+	if now.Before(b.global.start) || b.global.requests >= global {
 		return false
 	}
 	if b.peers == nil {
@@ -53,12 +66,23 @@ func (b *exchangeBudget) request(id peer.ID, now time.Time) bool {
 		p = &exchangeAllowance{start: now}
 		b.peers[id] = p
 	}
-	if now.Before(p.start) || p.requests >= limits.RequestsPerPeer {
+	if now.Before(p.start) || p.requests >= perPeer {
 		return false
 	}
 	p.requests++
 	b.global.requests++
 	return true
+}
+
+// resume reserves the current window when a bounded spoken stream outlives
+// its original request window. It never restores spent bytes or adds quota.
+func (b *exchangeBudget) resume(id peer.ID, now time.Time) bool {
+	b.mu.Lock()
+	p := b.peers[id]
+	window := time.Duration(policy.Exchange().WindowSeconds) * time.Second
+	current := p != nil && !now.Before(p.start) && now.Sub(p.start) < window && !now.Before(b.global.start) && now.Sub(b.global.start) < window
+	b.mu.Unlock()
+	return current || b.request(id, now)
 }
 
 func (b *exchangeBudget) spend(id peer.ID, now time.Time, inbound bool, bytes, records int) bool {

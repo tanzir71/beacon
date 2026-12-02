@@ -228,7 +228,7 @@ func (x *recordExchangeScope) serve(stream network.Stream) {
 		return
 	}
 	remote, ok := x.authenticated(stream.Conn())
-	if !ok || !x.s.exchangeBudget.request(stream.Conn().RemotePeer(), time.Now()) || !x.r.admit() {
+	if !ok || !x.s.exchangeBudget.backgroundRequest(stream.Conn().RemotePeer(), time.Now()) || !x.r.admit() {
 		x.refuse()
 		_ = stream.Reset()
 		return
@@ -378,7 +378,7 @@ func (x *recordExchangeScope) exchangeOnce(ctx context.Context, id peer.ID, curs
 		return cursor, ErrBusy
 	}
 	defer x.r.release()
-	if !x.s.exchangeBudget.request(id, time.Now()) {
+	if !x.s.exchangeBudget.backgroundRequest(id, time.Now()) {
 		return cursor, ErrExchangeQuota
 	}
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
