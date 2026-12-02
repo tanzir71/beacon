@@ -59,6 +59,7 @@ type lanGater struct {
 	observationReady    atomic.Bool
 	relayReady          atomic.Bool
 	relayClient         atomic.Pointer[relayClientScope]
+	tcpListeners        atomic.Pointer[tcpListenerSource]
 	observationCallback *observationCallback
 	connectionLimit     int
 	prefixes            []netip.Prefix

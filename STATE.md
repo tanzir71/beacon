@@ -5552,6 +5552,38 @@ known failures are not promoted to complete by this policy change.
   presentation and field/release acceptance remain open. No full gate, broad
   race/fuzz/browser run, external lab or remote operation was performed.
 
+### 94: Guarded TCP Listening-Port Reuse and Direct Upgrades (smoke checked)
+
+- Previous local main checkpoint is 77f9355. Found the guarded plain TCP dialer
+  bypassed SDK listening-port reuse. The Run now supplies only its current
+  native ListenAddresses as the source of reusable local TCP endpoints. Remote
+  records, observations and the peerstore grant no local port authority.
+- Reused the pinned kernel routing reader and socket Control helper. Wider
+  source IPs must match a current owned listener; there is no DNS lookup, probe,
+  route change or new socket listener. No-listen observation callbacks retain
+  normal source selection. Disabled/unavailable reuse keeps the ordinary path.
+- Preserve *net.TCPConn for SDK keepalive/linger setup before upgrade. Keep
+  existing resource/source admission, current policy and source checks, byte
+  allowance and target identity exact. Only pre-connect bind/control failure
+  can fall back to an ephemeral port; refused/timed-out/connect-stage failures
+  cannot cause a second hidden WAN attempt. ADR-092 records the boundary.
+- Initial TCP DCUtR smoke exposed Windows connectex address-in-use while the
+  other side actually completed the matching incoming connection. Retained
+  beacon-punch94-tcp-debug.log in the local temporary workspace. The adapter
+  now awaits the authenticated direct result within the existing deadline,
+  without a redial, timeout increase or reduced relay fallback.
+- Focused CGO-disabled source-port/socket-option and TCP+QUIC DCUtR smokes passed
+  together in 4.528s. The real guarded TCP WAN consent/traffic/policy smoke passed
+  in 0.466s, including an assertion that its actual local endpoint equals the
+  owned signed listening endpoint. Missing consent still refuses admission;
+  withdrawal retires WAN while retaining LAN. No extensive testing was added.
+- Promoted existing go-netroute/go-reuseport v0.4.0 to direct use, with no new
+  module/version node, go.sum change, crypto patch or root Go-floor change.
+- Router mapping consent, mailbox, observation burst-budget repair, real NAT
+  ratios/IPv6/platform field qualification, status presentation and remaining
+  handover work stay open. No full gate, race/fuzz/browser matrix, external lab,
+  public endpoint, router change, PR, push, Actions, tag or release was used.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -5771,6 +5803,9 @@ known failures are not promoted to complete by this policy change.
   ADR-074 adds age v1.3.2 (Go 1.25.0, BSD-3-Clause) and indirect hpke v0.4.0
   (Go 1.24.0, BSD-3-Clause) for passphrase-encrypted bundle files, retaining
   existing root requirements and the Go 1.26.0 floor.
+  ADR-092 promotes the already-pinned go-netroute/go-reuseport v0.4.0 helpers
+  to direct use for native TCP source-port selection. Their Go 1.24/1.20 floors
+  remain below the root floor; no module/version or checksum node is added.
 
 ## Next Target
 
@@ -5830,7 +5865,8 @@ bounded actual reach evidence. The guarded rendezvous role now has the real
 network lighthouse API/CLI/UI and three-subnet production proof. Guarded
 observation, relay serving/client reservations, signed circuit routing, bounded
 fallback and standard direct-upgrade coordination now have native integration
-and focused smoke evidence. Continue TCP source-port reuse, NAT/transport
+and focused smoke evidence. TCP listening-port reuse now has native Windows
+TCP/QUIC coordination and guarded wider-path proof. Continue NAT/transport
 qualification, router mapping with session consent, mailbox and the observation
 burst-budget issue before full B5 acceptance. The whole U1 CLI criterion is not
 promoted by these scoped checkpoints.

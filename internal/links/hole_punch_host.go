@@ -146,19 +146,45 @@ func (h *holePunchHost) Connect(ctx context.Context, info peer.AddrInfo) error {
 	op, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(attempt.ctx, cancel)
 	defer func() { stop(); cancel() }()
-	if err := h.Host.Connect(op, selected); err != nil {
-		return err
+	arrived := make(chan struct{}, 1)
+	notice := &network.NotifyBundle{ConnectedF: func(_ network.Network, conn network.Conn) {
+		if conn.RemotePeer() == info.ID && !conn.Stat().Limited {
+			select {
+			case arrived <- struct{}{}:
+			default:
+			}
+		}
+	}}
+	h.Host.Network().Notify(notice)
+	defer h.Host.Network().StopNotify(notice)
+	dialErr := h.Host.Connect(op, selected)
+	// In simultaneous TCP, the listening socket can accept the shared four-tuple
+	// before its outgoing connect completes. That connect may report EADDRINUSE
+	// while the authenticated incoming connection is still finishing Noise.
+	// Await that outcome within this same SDK operation, without a second dial.
+	var direct network.Conn
+	for direct == nil && op.Err() == nil && attempt.ctx.Err() == nil {
+		for _, conn := range h.Host.Network().ConnsToPeer(info.ID) {
+			if _, _, valid := policy.DirectEndpoint(conn.RemoteMultiaddr()); valid && !conn.IsClosed() && !conn.Stat().Limited && g.connectionAllowed(info.ID, conn.RemoteMultiaddr()) {
+				direct = conn
+				break
+			}
+		}
+		if direct == nil {
+			select {
+			case <-arrived:
+			case <-op.Done():
+			}
+		}
 	}
-	if !hasDirectPeerConnection(h.Host, info.ID) {
+	if direct == nil {
+		if dialErr != nil {
+			return dialErr
+		}
 		return ErrNoIntroduction
 	}
-	for _, conn := range h.Host.Network().ConnsToPeer(info.ID) {
-		if !conn.IsClosed() && !conn.Stat().Limited {
-			if err := h.owner.s.refreshPeerEvidence(op, h.owner.r, conn); err == nil {
-				_ = h.owner.store.DialSucceeded(op, attempt.receipt)
-			}
-			break
-		}
+	if err := h.owner.s.refreshPeerEvidence(op, h.owner.r, direct); err == nil {
+		_ = h.owner.store.DialSucceeded(op, attempt.receipt)
 	}
 	return nil
 }

@@ -482,6 +482,7 @@ func (s *Service) Run(ctx context.Context) error {
 		return i18n.Errorf("transport.errorLinksHost", err)
 	}
 	runCtx, cancel := context.WithCancel(ctx)
+	gater.tcpListeners.Store(&tcpListenerSource{network: h.Network()})
 	r := &serviceScope{ctx: runCtx, localID: h.ID(), h: h, gater: gater,
 		requests: make(chan struct{}, maxRequests), found: make(chan peer.AddrInfo, discoveryQueue), peers: make(map[string]Peer), failures: make(chan error, 3), routingWake: make(chan struct{}, 1), policyWake: make(chan struct{}, 1), peerAvailable: s.opts.PeerAvailable}
 	var discovery mdns.Service

@@ -36,6 +36,15 @@ func (b *holePunchSmokeBook) ReserveDial(ctx context.Context, wire []byte, now t
 }
 
 func TestGuardedHolePunchQUICSmoke(t *testing.T) {
+	guardedHolePunchSmoke(t, "quic-v1")
+}
+
+func TestGuardedHolePunchTCPSmoke(t *testing.T) {
+	guardedHolePunchSmoke(t, "tcp")
+}
+
+func guardedHolePunchSmoke(t *testing.T, transport string) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	server := loopbackService(t, "tcp", nil)
@@ -53,7 +62,7 @@ func TestGuardedHolePunchQUICSmoke(t *testing.T) {
 	t.Cleanup(func() { _ = serverBook.Close() })
 	server.opts.Records = &relaySmokeBook{Book: serverBook}
 	startTestService(t, server)
-	b := loopbackService(t, "quic-v1", nil)
+	b := loopbackService(t, transport, nil)
 	b.opts.AllowWAN = func() bool { return true }
 	b.holePunchPrivateForTest, b.holePunchImmediateForTest = true, true
 	book, err := addressbook.Open(ctx, filepath.Join(t.TempDir(), "client.db"), b.opts.Identity)
@@ -74,9 +83,13 @@ func TestGuardedHolePunchQUICSmoke(t *testing.T) {
 		t.Fatal(err)
 	}
 	identity := testIdentity(t)
+	listen := "/ip4/127.0.0.1/udp/0/quic-v1"
+	if transport == "tcp" {
+		listen = "/ip4/127.0.0.1/tcp/0"
+	}
 	a, err := libp2p.New(libp2p.Identity(identity.Libp2pPrivateKey()), libp2p.NoTransports,
 		libp2p.Transport(tcp.NewTCPTransport), libp2p.Transport(quic.NewTransport),
-		libp2p.ListenAddrStrings("/ip4/127.0.0.1/udp/0/quic-v1"), libp2p.DisableIdentifyAddressDiscovery(),
+		libp2p.ListenAddrStrings(listen), libp2p.DisableIdentifyAddressDiscovery(),
 		libp2p.ForceReachabilityPrivate(), libp2p.Ping(false), libp2p.DisableMetrics())
 	if err != nil {
 		t.Fatal(err)
@@ -161,7 +174,7 @@ func TestGuardedHolePunchQUICSmoke(t *testing.T) {
 	if conns := a.Network().ConnsToPeer(b.scope.localID); len(conns) != 1 || !conns[0].Stat().Limited {
 		t.Fatal("smoke bypassed the initial circuit")
 	}
-	wait("authenticated standard QUIC upgrade", func() bool {
+	wait("authenticated standard "+transport+" upgrade", func() bool {
 		p := b.scope.holePunch
 		p.mu.Lock()
 		success := p.succeeded == 1

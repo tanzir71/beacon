@@ -36,9 +36,8 @@ func (d *peerTCPDialer) DialContext(ctx context.Context, family, target string) 
 	if !valid || err != nil || expected != actual || !familyMatches {
 		return nil, ErrNoIntroduction
 	}
-	dialer := &net.Dialer{KeepAlive: -1}
 	if d.g.permits(d.address) {
-		return dialer.DialContext(ctx, family, target)
+		return d.dialNative(ctx, family, target, nil)
 	}
 	session, ok := ctx.Value(peerDialKey{}).(*peerDialSession)
 	if !ok || session.g != d.g || session.key != (peerSocketKey{expected, ma.P_TCP}) {
@@ -54,7 +53,7 @@ func (d *peerTCPDialer) DialContext(ctx context.Context, family, target string) 
 	if err := session.check(); err != nil {
 		return nil, err
 	}
-	native, err := dialer.DialContext(operation, family, target)
+	native, err := d.dialNative(operation, family, target, session.check)
 	if err != nil {
 		return nil, err
 	}

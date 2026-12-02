@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/libp2p/go-libp2p/p2p/transport/tcpreuse"
 	ma "github.com/multiformats/go-multiaddr"
 	"github.com/tanzir71/beacon/internal/links/addressbook"
 	"github.com/tanzir71/beacon/internal/links/policy"
@@ -235,6 +236,12 @@ func TestSignedWANConnectionsUseSharedGuardsAndSessionPermission(t *testing.T) {
 				connections := a.scope.h.Network().ConnsToPeer(b.opts.Identity.PeerID())
 				if len(connections) != 1 {
 					t.Fatal("missing source-bound native connection")
+				}
+				if protocol == "tcp" && tcpreuse.ReuseportIsAvailable() {
+					owned, _, _, err := recordIntroduction(clientWire, time.Now())
+					if err != nil || len(owned.Addrs) != 1 || !connections[0].LocalMultiaddr().Equal(owned.Addrs[0]) {
+						t.Fatal("guarded WAN TCP did not use its actual owned listening endpoint", connections[0].LocalMultiaddr(), owned.Addrs, err)
+					}
 				}
 				if err := a.refreshPeerEvidence(t.Context(), a.scope, connections[0]); err != nil {
 					t.Fatal("existing WAN connection could not refresh authenticated evidence", err)
