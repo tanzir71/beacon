@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -15,12 +16,14 @@ import (
 )
 
 type lighthouseCommandFacts struct {
-	Available       bool   `json:"available"`
-	Enabled         bool   `json:"enabled"`
-	Active          bool   `json:"active"`
-	Role            string `json:"role"`
-	Generation      uint64 `json:"generation"`
-	ConnectionLimit int    `json:"connection_limit"`
+	Available       bool     `json:"available"`
+	Enabled         bool     `json:"enabled"`
+	Active          bool     `json:"active"`
+	Role            string   `json:"role"`
+	Generation      uint64   `json:"generation"`
+	ConnectionLimit int      `json:"connection_limit"`
+	Roles           []string `json:"roles"`
+	ActiveRoles     []string `json:"active_roles"`
 }
 
 func TestLighthouseCommandUsesActualSessionOwnerWithoutSavingExposure(t *testing.T) {
@@ -110,11 +113,57 @@ func TestLighthouseCommandUsesActualSessionOwnerWithoutSavingExposure(t *testing
 }
 
 func TestLighthouseCommandRefusesAmbiguousConsentBeforeReadingState(t *testing.T) {
-	for _, args := range [][]string{{"start"}, {"start", "--role", "rendezvous"}, {"start", "--role", "relay", "--confirm", "relay"}, {"start", "--role", "rendezvous", "--confirm", "true"}, {"stop", "--role", "rendezvous"}, {"status", "--confirm", "rendezvous"}, {"unknown"}} {
+	for _, args := range [][]string{{"start"}, {"start", "--role", "rendezvous"}, {"start", "--role", "relay", "--confirm", "relay"}, {"start", "--role", "rendezvous", "--confirm", "true"}, {"stop", "--role", "relay"}, {"status", "--confirm", "rendezvous"}, {"unknown"}} {
 		var out, diagnostic bytes.Buffer
 		args = append(append([]string{"lighthouse"}, args...), "--state", filepath.Join(t.TempDir(), "missing.json"))
 		if code := areaCommand("network", args, &out, &diagnostic); code != 2 || out.Len() != 0 {
 			t.Fatal("ambiguous action reached app state or granted permission", args, code, out.String(), diagnostic.String())
 		}
+	}
+}
+
+func TestLighthouseCommandControlsActualRolesSeparatelyInOneAppSession(t *testing.T) {
+	app := startPathApplication(t)
+	before, err := os.ReadFile(app.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := func(args ...string) lighthouseCommandFacts {
+		t.Helper()
+		var out, diagnostic bytes.Buffer
+		if code := areaCommand("network", append(append([]string{"lighthouse"}, args...), "--state", app.State), &out, &diagnostic); code != 0 {
+			t.Fatal(code, diagnostic.String())
+		}
+		var facts lighthouseCommandFacts
+		if err := json.Unmarshal(out.Bytes(), &facts); err != nil {
+			t.Fatal(err)
+		}
+		return facts
+	}
+	wait := func(roles ...string) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			facts := call("status")
+			if facts.Available && slices.Equal(facts.Roles, roles) && slices.Equal(facts.ActiveRoles, roles) && facts.Active == (len(roles) > 0) && facts.ConnectionLimit == map[bool]int{true: 512, false: 32}[len(roles) > 0] {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("requested roles did not become real installed services", facts)
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+	wait()
+	call("start", "--role", "observation", "--confirm", "observation")
+	wait("observation")
+	call("start", "--role", "rendezvous", "--confirm", "rendezvous")
+	wait("observation", "rendezvous")
+	call("stop", "--role", "observation")
+	wait("rendezvous")
+	call("stop")
+	wait()
+	if after, err := os.ReadFile(app.Config); err != nil || !bytes.Equal(before, after) {
+		t.Fatal("per-role session actions saved exposure configuration", err)
 	}
 }

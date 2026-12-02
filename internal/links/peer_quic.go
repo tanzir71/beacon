@@ -96,8 +96,11 @@ func (g *lanGater) quicPacketSource(address *net.UDPAddr, write bool) (*peerSock
 	if incoming != nil {
 		return &incoming.source, incoming.source.ctx.Err() == nil
 	}
-	if g.publicRendezvous() {
+	if g.publicLighthouse() {
 		return &peerSocketSource{ctx: g.publicContext}, true
+	}
+	if callback := g.callbackForIP(endpoint.Addr()); callback != nil {
+		return &peerSocketSource{ctx: callback.ctx}, true
 	}
 	// Before TLS identifies the peer, only an explicitly permitted signed IP
 	// can elicit a packet. Identity is checked again by the secured gater.

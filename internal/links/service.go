@@ -103,13 +103,14 @@ type Service struct {
 	running bool
 	scope   *serviceScope
 	// Package-private test injection; production always enables local mDNS.
-	listenForTest        []ma.Multiaddr
-	disableMDNSForTest   bool
-	mdnsServiceForTest   string
-	datagramsForTest     *datagramSettings
-	resourceTraceForTest rcmgr.TraceReporter
-	lastBroadcast        time.Time
-	exchangeBudget       exchangeBudget
+	listenForTest             []ma.Multiaddr
+	disableMDNSForTest        bool
+	mdnsServiceForTest        string
+	datagramsForTest          *datagramSettings
+	resourceTraceForTest      rcmgr.TraceReporter
+	observationPrivateForTest bool
+	lastBroadcast             time.Time
+	exchangeBudget            exchangeBudget
 }
 
 type serviceScope struct {
@@ -128,6 +129,7 @@ type serviceScope struct {
 	failures      chan error
 	introductions map[peer.ID]*pendingIntroduction
 	exchange      *recordExchangeScope
+	observation   *observationScope
 	routingWake   chan struct{}
 	policyWake    chan struct{}
 	peerAvailable chan<- string
@@ -211,6 +213,21 @@ func (s *Service) Addresses() []string {
 	for _, addr := range r.h.Addrs() {
 		if r.gater.advertiseOwned(addr) {
 			local = append(local, addr)
+		}
+	}
+	if r.observation != nil {
+		if candidates := r.observation.publicationCandidates(); len(candidates) > 0 {
+			var chosen []ma.Multiaddr
+			for _, address := range append(candidates, local...) {
+				duplicate := false
+				for _, current := range chosen {
+					duplicate = duplicate || current.Equal(address)
+				}
+				if !duplicate && len(chosen) < maxPublicAddresses {
+					chosen = append(chosen, address)
+				}
+			}
+			local = chosen
 		}
 	}
 	addrs, err := peer.AddrInfoToP2pAddrs(&peer.AddrInfo{ID: r.localID, Addrs: local})
@@ -462,6 +479,9 @@ func (s *Service) Run(ctx context.Context) error {
 		if r.exchange != nil {
 			r.exchange.close()
 		}
+		if r.observation != nil {
+			r.observation.close()
+		}
 		if r.datagrams != nil {
 			_ = r.datagrams.modern.Close()
 			_ = r.datagrams.legacy.Close()
@@ -484,6 +504,9 @@ func (s *Service) Run(ctx context.Context) error {
 		s.receive(r, stream)
 	})
 	if err := s.prepareRecordExchange(r); err != nil {
+		return err
+	}
+	if err := s.prepareObservation(r); err != nil {
 		return err
 	}
 	if !s.disableMDNSForTest {
@@ -534,6 +557,9 @@ func (s *Service) Run(ctx context.Context) error {
 	s.startRecordRouting(r)
 	s.startSeedRouting(r)
 	s.startRecordExchange(r)
+	if r.observation != nil {
+		r.observation.start()
+	}
 	select {
 	case <-runCtx.Done():
 		return nil

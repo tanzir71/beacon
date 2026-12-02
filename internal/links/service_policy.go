@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/netip"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/libp2p/go-libp2p/core/control"
@@ -47,22 +48,24 @@ const (
 var errLANOnly = i18n.Errorf("transport.errorLinksOnlyDirectOnLinkIPAddressesArePermitted")
 
 type lanGater struct {
-	lifetime          context.Context
-	sourceNowForTest  func() time.Time
-	allowOutbound     func() bool
-	allowWAN          func() bool
-	incomingChoice    func(string) bool
-	traffic           *policy.TrafficBudget
-	lighthouse        lighthouse.Grant
-	publicContext     context.Context
-	connectionLimit   int
-	prefixes          []netip.Prefix
-	broadcastPrefixes []netip.Prefix
-	mu                sync.Mutex
-	window            time.Time
-	dials             int
-	allowedDials      uint64
-	deniedDials       uint64
+	lifetime            context.Context
+	sourceNowForTest    func() time.Time
+	allowOutbound       func() bool
+	allowWAN            func() bool
+	incomingChoice      func(string) bool
+	traffic             *policy.TrafficBudget
+	lighthouse          lighthouse.Grant
+	publicContext       context.Context
+	observationReady    atomic.Bool
+	observationCallback *observationCallback
+	connectionLimit     int
+	prefixes            []netip.Prefix
+	broadcastPrefixes   []netip.Prefix
+	mu                  sync.Mutex
+	window              time.Time
+	dials               int
+	allowedDials        uint64
+	deniedDials         uint64
 	// Ownership extends through transport cleanup, beyond a cancelled swarm
 	// request. TCP and QUIC share this per-peer reservation boundary.
 	pendingDials   map[peer.ID]chan struct{}

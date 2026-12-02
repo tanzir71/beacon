@@ -25,6 +25,10 @@ func (runtime *peerRuntime) disableLighthouse(ctx context.Context) error {
 	return runtime.lighthouse.Disable(ctx)
 }
 
+func (runtime *peerRuntime) disableLighthouseRole(ctx context.Context, role string) error {
+	return runtime.lighthouse.DisableRole(ctx, role)
+}
+
 // The existing Links worker joins its former transport before applying another
 // permission epoch. Contacts and Events keep their own independent lifetimes.
 func (runtime *peerRuntime) runLighthouseTransport(ctx context.Context) error {

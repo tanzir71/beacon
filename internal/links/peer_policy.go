@@ -65,6 +65,9 @@ func (s *Service) startPeerPolicy(r *serviceScope) {
 func (g *lanGater) retireWAN() {
 	g.mu.Lock()
 	var cancel []func()
+	if g.observationCallback != nil {
+		cancel = append(cancel, g.observationCallback.cancel)
+	}
 	for _, session := range g.outgoing {
 		cancel = append(cancel, session.cancel)
 	}

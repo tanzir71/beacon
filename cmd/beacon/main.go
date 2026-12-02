@@ -665,7 +665,7 @@ func serveCommandContextWithReady(
 				People: peers.people, Messages: peers.messages, SendMessage: peers.send,
 				Contacts:      dashboard.ContactActions{List: peers.contactSnapshot, Invite: peers.createInvite, SMSInvite: peers.createSMSInvite, Accept: peers.contacts.Accept, Confirm: peers.contacts.Confirm},
 				Seeds:         dashboard.SeedActions{List: peers.contacts.SeedBundles, Import: peers.contacts.ImportSeedBundle, Enabled: peers.contacts.SetSeedEnabled, Export: peers.contacts.ExportSeedBundle, Sign: peers.contacts.SignSeedBundle},
-				Lighthouse:    dashboard.LighthouseActions{Snapshot: peers.lighthouseSnapshot, Enable: peers.enableLighthouse, Disable: peers.disableLighthouse},
+				Lighthouse:    dashboard.LighthouseActions{Snapshot: peers.lighthouseSnapshot, Enable: peers.enableLighthouse, Disable: peers.disableLighthouse, DisableRole: peers.disableLighthouseRole},
 				DeliveryPaths: peers.savedDeliveryPaths(*configPath), ChangeDeliveryMode: saveDeliveryMode, NetworkReach: peers.networkReach,
 				Title: live.Dashboard.Title, Theme: live.Dashboard.Theme, Language: live.People.Language, Warnings: warnings,
 				Discovery:            discoveryManager.Snapshot,

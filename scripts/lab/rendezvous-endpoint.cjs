@@ -11,10 +11,14 @@ main().catch(error => { console.error(error.stack || error); process.exitCode = 
 
 async function main() {
   const role = process.argv[2];
+  const pacedObservation = process.argv[5] === 'observation-paced';
+  const observation = pacedObservation || process.argv[5] === 'observation';
+  const prefix = observation ? '23.86' : '10.86';
+  const serviceRole = observation ? 'observation' : 'rendezvous';
   assert.ok(['a', 'b', 'c'].includes(role));
-  const route = (destination, gateway) => cp.execFileSync('python3', ['/lab-bin/wan-route.py', destination, gateway], { stdio: 'inherit', timeout: 5000 });
+  const route = (destination, gateway) => cp.execFileSync('python3', ['/lab-bin/wan-route.py', destination, gateway, ...(observation ? ['--fixture-public'] : [])], { stdio: 'inherit', timeout: 5000 });
   route(process.argv[3], process.argv[4]);
-  if (role === 'b') route('10.86.3.0/24', '10.86.2.254');
+  if (role === 'b') route(prefix + '.3.0/24', prefix + '.2.254');
   const control = '/lab-control';
   const directory = '/lab-state';
   const binary = '/lab-bin/beacon';
@@ -25,7 +29,10 @@ async function main() {
   fs.writeFileSync(config, originalConfig, { mode: 0o600, flag: 'wx' });
   const logPath = path.join(directory, 'beacon.log');
   const log = fs.openSync(logPath, 'wx', 0o600);
-  const daemon = cp.spawn(binary, ['serve', '--config', config, '--state', state, '--listen', '0.0.0.0:0'], { stdio: ['ignore', log, log] });
+  const daemon = cp.spawn(binary, ['serve', '--config', config, '--state', state, '--listen', '0.0.0.0:0'], {
+    stdio: ['ignore', log, log],
+    env: { ...process.env, ...(observation ? { GOLOG_LOG_LEVEL: 'warn,swarm2=debug,autonatv2=debug,beacon/observation=debug', GOLOG_LOG_FMT: 'json' } : {}) }
+  });
   const probe = net.createServer(socket => socket.end('beacon-rendezvous-route'));
   let stopped = false;
   let canceled = false;
@@ -93,17 +100,17 @@ async function main() {
     let paths;
     let facts;
     if (role === 'b') {
-      cli('network', 'lighthouse', 'start', '--role', 'rendezvous', '--confirm', 'rendezvous');
+      cli('network', 'lighthouse', 'start', '--role', serviceRole, '--confirm', serviceRole);
       facts = await wait('actual signed rendezvous publication', () => {
         const value = cli('network', 'lighthouse', 'status');
         return value.active && value.wan_allowed && value.connection_limit === 512 && value;
       }, Date.now() + 5000);
       const invitation = cli('people', 'invite', '--format', 'qr');
-      assert.deepEqual(inspectInvite(invitation).roles, ['rendezvous']);
+      assert.deepEqual(inspectInvite(invitation).roles, [serviceRole]);
       write('lighthouse-invite.json', { invite: invitation.text, public_key: identity.public_key });
       await wait('first client registered over WAN', () => cli('network', 'lighthouse', 'status').records.imported >= 1);
       write('first-registered.json', { registered: true });
-      await wait('third node learned first client through rendezvous', () => read('c-discovered.json'));
+      await wait(observation ? 'both clients verified their actual addresses' : 'third node learned first client through rendezvous', () => read(observation ? 'c-checked.json' : 'c-discovered.json'));
       await wait('client attempted an unaccepted personal message', () => read('a-private-attempt.json'));
       assert.deepEqual(cli('messages', 'list', '--peer', read('a-public.json').public_key).messages, [], 'directory consent accepted a personal message');
       assert.deepEqual(cli('people', 'list').contacts, [], 'directory registration created a human contact');
@@ -120,15 +127,22 @@ async function main() {
       write('lighthouse-stopped.json', { restored_limit: ended.connection_limit, invite: withdrawal.text });
       await wait('client A verified role withdrawal', () => read('a-withdrawal.json'));
       await wait('client C verified role withdrawal', () => read('c-withdrawal.json'));
-      facts = { active_limit: facts.connection_limit, restored_limit: ended.connection_limit };
+      facts = { active_limit: facts.connection_limit, restored_limit: ended.connection_limit, service_role: serviceRole };
     } else {
       const server = await wait('explicit lighthouse invite', () => read('lighthouse-invite.json'));
       const serverPublic = read('b-public.json');
-      await wait('actual routed TCP preflight', () => tcpProbe('10.86.2.2', serverPublic.probe_port), Date.now() + 5000);
+      await wait('actual routed TCP preflight', () => tcpProbe(prefix + '.2.2', serverPublic.probe_port), Date.now() + 5000);
       const other = role === 'a' ? 'c' : 'a';
       const otherPublic = await wait('other client probe', () => read(other + '-public.json'));
-      assert.equal(await tcpProbe(role === 'a' ? '10.86.3.2' : '10.86.1.2', otherPublic.probe_port), false, 'fixture accidentally routed between clients');
+      assert.equal(await tcpProbe(prefix + (role === 'a' ? '.3.2' : '.1.2'), otherPublic.probe_port), false, 'fixture accidentally routed between clients');
       if (role === 'c') await wait('A registration before C is introduced', () => read('first-registered.json'));
+      if (observation && role === 'c') await wait('first address check before the second client starts', () => read('a-checked.json'));
+      if (pacedObservation && role === 'c') {
+        // Separate recovery evidence; the original burst scenario is unchanged.
+        // Include timestamp rounding in the existing conservative 61s window.
+        const recoveryAt = read('a-checked.json').evidence.checked_at * 1000 + 62000;
+        await wait('existing shared byte window recovered', () => Date.now() >= recoveryAt);
+      }
       assert.equal(cli('people', 'accept', '--invite', server.invite, '--name', 'Fixture lighthouse').accepted, true);
       paths = await wait('actual signed WAN introduction', () => {
         const value = cli('network', 'paths');
@@ -142,7 +156,23 @@ async function main() {
         assert.equal(message.status, 'queued');
         write('a-private-attempt.json', { id: message.id });
       }
-      if (role === 'c') {
+      if (observation) {
+        const transitions = [];
+        const evidence = await wait('actual production standard AutoNAT check', () => {
+          const value = cli('network', 'lighthouse', 'status').observation;
+          if (transitions.length === 0 || JSON.stringify(transitions.at(-1).evidence) !== JSON.stringify(value)) {
+            transitions.push({ at: Date.now(), evidence: value });
+            write(role + '-observation.json', transitions);
+          }
+          return value.available && value.state === 'reachable' && value;
+        });
+        assert.equal(evidence.observer, server.public_key);
+        assert.match(evidence.address, new RegExp('^/ip4/' + prefix.replaceAll('.', '\\.') + '\\.' + (role === 'a' ? '1' : '3') + '\\.2/'));
+        assert.ok(evidence.checked_at > 0 && evidence.valid_until > evidence.checked_at);
+        assert.equal(cli('network', 'reach').state, 'unknown', 'address reachability invented geographic reach');
+        assert.equal(cli('network', 'paths').dialing.records.imported, 0, 'observation-only server shared another client record');
+        write(role + '-checked.json', { address_checked: true, evidence });
+      } else if (role === 'c') {
         paths = await wait('other authentic client record imported through B', () => {
           const value = cli('network', 'paths');
           return value.dialing.records.imported >= 1 && value;
@@ -154,6 +184,7 @@ async function main() {
       const withdrawal = await wait('server explicit stop', () => read('lighthouse-stopped.json'));
       assert.deepEqual(inspectInvite({text: withdrawal.invite}).roles, []);
       assert.equal(cli('people', 'accept', '--invite', withdrawal.invite, '--name', 'Fixture lighthouse').accepted, true);
+      if (observation) await wait('role withdrawal retired current address evidence', () => cli('network', 'lighthouse', 'status').observation.state !== 'reachable', Date.now() + 5000);
       if (role === 'a') {
         const message = cli('messages', 'list', '--peer', server.public_key).messages.find(value => value.id === read('a-private-attempt.json').id);
         assert.equal(message.status, 'queued', 'unaccepted directory operator received a personal message');
@@ -161,7 +192,7 @@ async function main() {
       const own = cli('network', 'lighthouse', 'status');
       assert.equal(own.enabled, false);
       assert.equal(own.connection_limit, 32);
-      facts = { learned_another_client: role === 'c' };
+      facts = { learned_another_client: !observation && role === 'c', address_checked: observation, paced_observation: pacedObservation };
       write(role + '-withdrawal.json', { verified: true });
     }
     assert.deepEqual(fs.readFileSync(config), originalConfig, 'session role wrote saved configuration');

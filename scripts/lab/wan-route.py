@@ -49,9 +49,16 @@ isolating = sys.argv[1:] == ["--isolate"]
 if not isolating:
     destination = ipaddress.ip_network(sys.argv[1], strict=True)
     gateway = ipaddress.ip_address(sys.argv[2])
-    if destination.version != 4 or destination.prefixlen != 24 or not destination.is_private:
+    # Explicitly named, isolated observation fixtures need the production SDK's
+    # public-address predicate. These three prefixes exist only on owned Docker
+    # bridges with no masquerading, host ports or external default route.
+    fixture_public = sys.argv[3:] == ["--fixture-public"]
+    fixture_networks = [ipaddress.ip_network(f"23.86.{index}.0/24") for index in (1, 2, 3)]
+    allowed_destination = destination.is_private or fixture_public and destination in fixture_networks
+    allowed_gateway = gateway.is_private or fixture_public and any(gateway in network for network in fixture_networks)
+    if destination.version != 4 or destination.prefixlen != 24 or not allowed_destination:
         raise ValueError("fixture destination must be a private IPv4 /24")
-    if gateway.version != 4 or not gateway.is_private or gateway in destination:
+    if gateway.version != 4 or not allowed_gateway or gateway in destination:
         raise ValueError("fixture gateway must belong to the other private subnet")
 
 # Only this fixture namespace's IPv4 default routes are removed. This permits

@@ -84,7 +84,15 @@ func (b *Book) PublishLocalRoles(ctx context.Context, addresses, roles []string,
 }
 
 func validPublishedRoles(roles []string) bool {
-	return len(roles) == 0 || len(roles) == 1 && roles[0] == "rendezvous"
+	if len(roles) > 2 {
+		return false
+	}
+	for i, role := range roles {
+		if role != "rendezvous" && role != "observation" || i > 0 && role <= roles[i-1] {
+			return false
+		}
+	}
+	return true
 }
 
 func (b *Book) loadLocalPublication(ctx context.Context, tx *sql.Tx) (verifiedRecord, int64, bool, error) {

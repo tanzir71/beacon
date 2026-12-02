@@ -1,6 +1,8 @@
 package links
 
 import (
+	"bytes"
+	"context"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -16,6 +18,55 @@ import (
 	"github.com/tanzir71/beacon/internal/identity"
 	"github.com/tanzir71/beacon/internal/links/addressbook"
 )
+
+func TestPeerExchangeFreshPublicationDoesNotBorrowPreviousRegistration(t *testing.T) {
+	a, _ := recordTestService(t, "tcp")
+	b, book := recordTestService(t, "tcp")
+	startTestService(t, b)
+	startTestService(t, a)
+	waitRecordPublication(t, a)
+	waitRecordPublication(t, b)
+	if err := a.ConnectLAN(t.Context(), b.opts.Identity.PeerID().String(), b.Addresses()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.scope.exchange.exchange(t.Context(), b.opts.Identity.PeerID(), 0); err != nil {
+		t.Fatal(err)
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := a.scope.exchange.exchange(canceled, b.opts.Identity.PeerID(), 0); !errors.Is(err, context.Canceled) {
+		t.Fatal("cached registration ignored caller cancellation", err)
+	}
+	before, err := a.LocalRecord(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.scope.h.Network().Listen(ma.StringCast("/ip4/127.0.0.1/tcp/0")); err != nil {
+		t.Fatal(err)
+	}
+	var changed []byte
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if err := a.scope.exchange.refreshPublication(time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		changed, _ = a.LocalRecord(t.Context())
+		if len(changed) > 0 && !bytes.Equal(before, changed) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("actual new listener was not published")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if _, err := a.scope.exchange.exchange(t.Context(), b.opts.Identity.PeerID(), 0); err != nil {
+		t.Fatal(err)
+	}
+	registered, err := book.Record(t.Context(), a.opts.Identity.NostrPublicKey().Hex(), time.Now())
+	if err != nil || !bytes.Equal(registered, changed) {
+		t.Fatal("old registration hid the actual changed publication", err)
+	}
+}
 
 func TestPeerExchangeRefusesBadLastSignatureBeforeAnyImport(t *testing.T) {
 	a, book := recordTestService(t, "tcp")

@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -10,9 +11,10 @@ import (
 
 // LighthouseActions connects private UI requests to the existing Links owner.
 type LighthouseActions struct {
-	Snapshot func(context.Context) (lighthouse.Snapshot, error)
-	Enable   func(context.Context, string, bool) error
-	Disable  func(context.Context) error
+	Snapshot    func(context.Context) (lighthouse.Snapshot, error)
+	Enable      func(context.Context, string, bool) error
+	Disable     func(context.Context) error
+	DisableRole func(context.Context, string) error
 }
 
 func (dashboard *handler) serveLighthouse(response http.ResponseWriter, request *http.Request) {
@@ -39,28 +41,41 @@ func (dashboard *handler) serveLighthouse(response http.ResponseWriter, request 
 			return
 		}
 		var payload struct {
-			Role      string `json:"role"`
-			Confirmed bool   `json:"confirmed"`
+			Role      json.RawMessage `json:"role"`
+			Confirmed bool            `json:"confirmed"`
 		}
-		var fields []string
+		fields := []string{"role"}
 		if request.URL.Path == root+"/start" {
 			fields = []string{"role", "confirmed"}
 		}
 		if !dashboard.decodeSeedMutation(response, request, &payload, fields) {
 			return
 		}
+		var role string
+		if len(payload.Role) > 0 && json.Unmarshal(payload.Role, &role) != nil {
+			http.Error(response, localizedDiagnostic(request, lighthouse.ErrRole), http.StatusBadRequest)
+			return
+		}
 		if request.URL.Path == root+"/start" {
-			if payload.Role != lighthouse.Rendezvous {
+			if !lighthouse.SupportedRole(role) {
 				err = lighthouse.ErrRole
 			} else if !payload.Confirmed {
 				err = lighthouse.ErrConsent
 			} else if dashboard.lighthouse.Enable == nil {
 				err = lighthouse.ErrClosed
 			} else {
-				err = dashboard.lighthouse.Enable(request.Context(), payload.Role, payload.Confirmed)
+				err = dashboard.lighthouse.Enable(request.Context(), role, payload.Confirmed)
 			}
 		} else {
-			if dashboard.lighthouse.Disable == nil {
+			if len(payload.Role) > 0 {
+				if !lighthouse.SupportedRole(role) {
+					err = lighthouse.ErrRole
+				} else if dashboard.lighthouse.DisableRole == nil {
+					err = lighthouse.ErrClosed
+				} else {
+					err = dashboard.lighthouse.DisableRole(request.Context(), role)
+				}
+			} else if dashboard.lighthouse.Disable == nil {
 				err = lighthouse.ErrClosed
 			} else {
 				err = dashboard.lighthouse.Disable(request.Context())

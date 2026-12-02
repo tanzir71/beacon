@@ -87,6 +87,20 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.waitForFunction(()=>document.querySelector('#lighthouse-state').textContent==='Sharing introductions with other networks.');
     const activeRole=cli('network','lighthouse','status');
     assert.equal(activeRole.enabled,true);assert.equal(activeRole.active,true);assert.equal(activeRole.connection_limit,512);assert.equal(activeRole.records.available,true);
+    assert.deepEqual(activeRole.roles,['rendezvous']);
+    assert.equal(await page.locator('#lighthouse-observation-confirm').isChecked(),false,'rendezvous cannot implicitly enable observation');
+    assert.equal(await page.locator('#lighthouse-observation-start').isDisabled(),true);
+    await page.locator('#lighthouse-observation-confirm').check();
+    await page.locator('#lighthouse-observation-confirm').focus();
+    await page.waitForResponse(response=>response.url().endsWith('/_beacon/api/network/lighthouse')&&response.request().method()==='GET');
+    assert.equal(await page.locator('#lighthouse-observation-confirm').isChecked(),true);
+    assert.equal(await page.locator('#lighthouse-observation-confirm').evaluate(node=>node===document.activeElement),true);
+    await page.locator('#lighthouse-observation-start').click();
+    await page.waitForFunction(()=>document.querySelector('#lighthouse-observation-state').textContent==='Checking addresses for introduced peers.'&&document.querySelector('#lighthouse-state').textContent==='Sharing introductions with other networks.');
+    const bothRoles=cli('network','lighthouse','status');
+    assert.deepEqual(bothRoles.roles,['observation','rendezvous']);
+    assert.deepEqual(bothRoles.active_roles,['observation','rendezvous']);
+    assert.equal(bothRoles.observation.state,'unknown','no introduced observer can create positive address evidence');
     for(const theme of ['dark','light']){
       await page.emulateMedia({colorScheme:theme});
       for(const language of ['en','bn']){
@@ -95,12 +109,21 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${language}/${theme} lighthouse overflow`);
         await page.evaluate(await fs.readFile(process.env.BEACON_AXE,'utf8'));
         assert.deepEqual((await page.evaluate(async()=>(await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations)).map(value=>value.id),[],`${language}/${theme} lighthouse accessibility`);
-        await page.evaluate(()=>document.activeElement?.blur());
-        if(process.env.BEACON_SCREENSHOTS)await page.locator('#network-lighthouse').screenshot({path:path.join(process.env.BEACON_SCREENSHOTS,`lighthouse-${language}-${theme}.png`),animations:'disabled'});
+        await page.locator('#lighthouse-observation-stop').focus();
+        await page.mouse.move(0,0);
+        await page.waitForFunction(()=>{const link=document.querySelector('.skip-link');return !link||link.getBoundingClientRect().bottom<=0;});
+        if(process.env.BEACON_SCREENSHOTS){
+          await page.evaluate(()=>window.scrollTo(0,0));
+          await page.screenshot({path:path.join(process.env.BEACON_SCREENSHOTS,`lighthouse-${language}-${theme}.png`),fullPage:true,animations:'disabled'});
+        }
       }
     }
     if(await page.locator('html').getAttribute('lang')!=='en')await page.locator('#language-toggle').click();
     await page.waitForFunction(()=>document.querySelector('#lighthouse-title').textContent==='Be a lighthouse');
+    await page.locator('#lighthouse-observation-stop').click();
+    await page.waitForFunction(()=>document.querySelector('#lighthouse-observation-state').textContent==='Address-check service is off.'&&document.querySelector('#lighthouse-state').textContent==='Sharing introductions with other networks.');
+    const oneRole=cli('network','lighthouse','status');
+    assert.deepEqual(oneRole.roles,['rendezvous']);assert.equal(oneRole.connection_limit,512);
     await page.locator('#lighthouse-stop').click();
     await page.waitForFunction(()=>document.querySelector('#lighthouse-state').textContent==='Lighthouse role is off.'&&!document.querySelector('#lighthouse-form').hidden);
     assert.equal(cli('network','lighthouse','status').connection_limit,32);
@@ -176,7 +199,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(await done, 0, output);
     await page.waitForFunction(() => document.querySelector('#paths-state').textContent.includes('Delivery pother obostha'));
     assert.equal(await page.locator('#paths-body div').isVisible(), false, 'an outage must hide previous live path facts');
-    console.log('PASS actual serve/CLI Network: explicit session lighthouse start/stop and 512/32 ownership, private guest boundary, eight language/theme axe scans, 320px, lazy loading, draft/focus, unchanged role config, mode reload, LAN blocked with Internet host retained, queued message, cautious guard and real outage');
+    console.log('PASS actual serve/CLI Network: separate rendezvous/observation consent and withdrawal with 512/32 ownership, private guest boundary, eight language/theme axe scans, 320px, lazy loading, draft/focus, unchanged role config, mode reload, LAN blocked with Internet host retained, queued message, cautious guard and real outage');
   } finally {
     if (browser) await browser.close();
     await fs.writeFile(path.join(directory, 'stop'), 'stop');

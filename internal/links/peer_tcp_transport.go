@@ -169,8 +169,10 @@ func (l *peerTCPGatedListener) Accept() (manet.Conn, network.ConnManagementScope
 			l.g.mu.Unlock()
 		}
 		lifetime := l.g.lifetime
-		if l.g.publicRendezvous() {
+		if l.g.publicLighthouse() {
 			lifetime = l.g.publicContext
+		} else if callback := l.g.callbackForIP(endpoint.Addr()); callback != nil {
+			lifetime = callback.ctx
 		}
 		guard, err := newPeerTCPConn(lifetime, conn, l.g.traffic, accepted.established.Load, check, closed)
 		if err != nil {

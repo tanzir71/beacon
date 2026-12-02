@@ -63,5 +63,34 @@ old native sockets are covered by the native transport tests.
 The three endpoints plus router use at most 3.25 CPUs and 5,228 MiB. All default
 routes are removed, there is no NAT or masquerading, and private identity/store
 files stay inside their endpoint containers. This proves the rendezvous directory
-across routed networks; NAT traversal, observation, relay and mailbox roles remain
-separate work.
+across routed networks; NAT traversal, relay and mailbox roles remain separate
+work.
+
+Pass `-Scenario observation` for the standard libp2p Identify/AutoNAT v2 check.
+B explicitly enables only the observation role. A and C separately accept B's
+actual signed publication and verify their own addresses through real callback
+connections. The server registers both clients without sharing their records or
+accepting personal messages. Its signed withdrawal retires current address
+evidence, restores the 32-slot profile and leaves saved configuration unchanged.
+Geographic reach must remain unknown.
+
+This scenario uses only `23.86.{1,2,3}.0/24` inside the owned isolated bridges so
+the production SDK's public-address filter runs unchanged. The explicit
+`--fixture-public` route option accepts only those three prefixes. There are no
+external default routes, bridge masquerading or published host ports. These
+public-looking fixture addresses do not establish public Internet accessibility,
+NAT traversal or ISP/field qualification. The production binary uses no test-only
+SDK options. Public observation transitions, aggregate shared-traffic debug
+events and the endpoint daemon logs are retained to distinguish callback,
+protocol and allowance failures. No identity keys or private database are copied
+out of the endpoint containers.
+
+`-Scenario observation-paced` is separate byte-window recovery evidence. It
+introduces C after A's check and the conservative 61-second shared allowance
+window, retaining the original 120-second endpoint deadline and every result,
+privacy and withdrawal assertion. The original `observation` burst scenario is
+unchanged: a burst can exhaust 59,000 bytes before the second callback completes.
+The maintained SDK then throttles that observer for two minutes. A paced pass
+does not repair or qualify burst throughput. The first client's earlier positive
+result may expire before withdrawal; the second client's fresh result exercises
+actual withdrawal. Keep burst/pressure qualification open separately.

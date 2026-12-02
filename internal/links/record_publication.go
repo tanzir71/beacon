@@ -47,10 +47,7 @@ func (x *recordExchangeScope) storeFailure(ctx context.Context, err error) error
 
 func (x *recordExchangeScope) refreshPublication(now time.Time) error {
 	addresses := x.s.Addresses()
-	var roles []string
-	if x.r.gater.publicRendezvous() {
-		roles = []string{"rendezvous"}
-	}
+	roles := x.r.gater.publishedRoles()
 	x.mu.Lock()
 	if !slices.Equal(addresses, x.addresses) || !slices.Equal(roles, x.roles) {
 		x.wire = nil
@@ -190,7 +187,7 @@ func (x *recordExchangeScope) runExchange() {
 			if err != nil {
 				continue
 			}
-			if peers[index].Family == "internet" && !x.r.gater.rendezvousPeer(id) {
+			if peers[index].Family == "internet" && !x.r.gater.rendezvousPeer(id) && !x.r.gater.observationPeer(id) {
 				continue
 			}
 			state := states[id]

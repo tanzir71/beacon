@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"slices"
 	"sync"
 	"time"
 
@@ -45,6 +46,7 @@ type recordExchangeScope struct {
 	wake                         chan struct{}
 	subscription                 event.Subscription
 	closeOnce                    sync.Once
+	outbound                     map[peer.ID]*recordExchangeOperation
 }
 
 func (x *recordExchangeScope) allowed() bool {
@@ -61,7 +63,7 @@ func (x *recordExchangeScope) close()  { x.closeOnce.Do(func() { _ = x.subscript
 func (x *recordExchangeScope) current() ([]byte, uint64) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	if time.Now().Unix() >= x.expires || time.Now().Unix() < x.issued-int64(addressbook.FutureSkew/time.Second) || (len(x.roles) > 0) != x.r.gater.publicRendezvous() {
+	if time.Now().Unix() >= x.expires || time.Now().Unix() < x.issued-int64(addressbook.FutureSkew/time.Second) || !slices.Equal(x.roles, x.r.gater.publishedRoles()) {
 		return nil, x.revision
 	}
 	return bytes.Clone(x.wire), x.revision
@@ -69,7 +71,7 @@ func (x *recordExchangeScope) current() ([]byte, uint64) {
 func (x *recordExchangeScope) snapshot() policy.RecordSnapshot {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	current := time.Now().Unix() < x.expires && time.Now().Unix() >= x.issued-int64(addressbook.FutureSkew/time.Second) && (len(x.roles) > 0) == x.r.gater.publicRendezvous()
+	current := time.Now().Unix() < x.expires && time.Now().Unix() >= x.issued-int64(addressbook.FutureSkew/time.Second) && slices.Equal(x.roles, x.r.gater.publishedRoles())
 	return policy.RecordSnapshot{Available: x.allowed() && len(x.wire) > 0 && current, IssuedAt: x.issued, ExpiresAt: x.expires, Completed: x.completed, Imported: x.imported, Refused: x.refused, Limits: policy.Exchange()}
 }
 
@@ -92,7 +94,7 @@ func (x *recordExchangeScope) authenticated(conn network.Conn) (string, bool) {
 		return "", false
 	}
 	if !x.r.gater.permits(conn.RemoteMultiaddr()) {
-		return public, x.r.gater.publicRendezvous() || x.r.gater.rendezvousPeer(conn.RemotePeer())
+		return public, x.r.gater.publicLighthouse() || x.r.gater.rendezvousPeer(conn.RemotePeer()) || x.r.gater.observationPeer(conn.RemotePeer())
 	}
 	x.r.mu.Lock()
 	defer x.r.mu.Unlock()
@@ -216,7 +218,7 @@ func (x *recordExchangeScope) response(ctx context.Context, request exchangeRequ
 }
 
 func (x *recordExchangeScope) serve(stream network.Stream) {
-	if !x.r.gater.permits(stream.Conn().RemoteMultiaddr()) && !x.r.gater.publicRendezvous() {
+	if !x.r.gater.permits(stream.Conn().RemoteMultiaddr()) && !x.r.gater.publicLighthouse() {
 		x.refuse()
 		_ = stream.Reset()
 		return
@@ -258,6 +260,9 @@ func (x *recordExchangeScope) handle(ctx context.Context, stream network.Stream,
 	if err := x.importRecords(ctx, []json.RawMessage{request.Self}); err != nil {
 		return err
 	}
+	if !x.r.gater.permits(stream.Conn().RemoteMultiaddr()) && !x.r.gater.publicRendezvous() {
+		request.Cursor, request.Want = 0, 1 // Observation registers subjects; it offers no directory.
+	}
 	response, err := x.response(ctx, request, remote)
 	if err != nil {
 		return err
@@ -291,14 +296,84 @@ func validateExchangeRecords(records []json.RawMessage, remote peer.ID, now time
 }
 
 func (x *recordExchangeScope) exchange(ctx context.Context, id peer.ID, cursor int) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
+	for {
+		if err := ctx.Err(); err != nil {
+			return cursor, err
+		}
+		own, revision := x.current()
+		if len(own) == 0 {
+			return cursor, ErrContactsUnavailable
+		}
+		x.mu.Lock()
+		if previous := x.outbound[id]; previous != nil {
+			select {
+			case <-previous.done:
+				if previous.err == nil && previous.revision == revision && previous.cursor == cursor && time.Now().Before(previous.until) && previous.conn != nil && !previous.conn.IsClosed() {
+					if _, valid := x.authenticated(previous.conn); valid {
+						next := previous.next
+						x.mu.Unlock()
+						return next, nil
+					}
+				}
+			default:
+				done := previous.done
+				x.mu.Unlock()
+				select {
+				case <-ctx.Done():
+					return cursor, ctx.Err()
+				case <-done:
+					continue
+				}
+			}
+		}
+		if x.outbound == nil {
+			x.outbound = make(map[peer.ID]*recordExchangeOperation)
+		}
+		for key, previous := range x.outbound {
+			select {
+			case <-previous.done:
+				if previous.err != nil || !time.Now().Before(previous.until) || previous.conn == nil || previous.conn.IsClosed() {
+					delete(x.outbound, key)
+				}
+			default:
+			}
+		}
+		if x.outbound[id] == nil && len(x.outbound) >= x.r.gater.peerCapacity() {
+			x.mu.Unlock()
+			return cursor, ErrBusy
+		}
+		operation := &recordExchangeOperation{done: make(chan struct{}), revision: revision, cursor: cursor}
+		x.outbound[id] = operation
+		x.mu.Unlock()
+		next, err := x.exchangeOnce(ctx, id, cursor, own, operation)
+		x.mu.Lock()
+		operation.next, operation.err, operation.until = next, err, time.Now().Add(15*time.Second)
+		close(operation.done)
+		x.mu.Unlock()
+		return next, err
+	}
+}
+
+// One successful response acknowledges the exact self publication on this live
+// authenticated connection. Concurrent owners share it for the scheduler's
+// existing 15-second refresh interval; neither a new revision nor a replacement
+// connection can borrow that registration. The map is bounded to the peer cap.
+type recordExchangeOperation struct {
+	done         chan struct{}
+	revision     uint64
+	cursor, next int
+	until        time.Time
+	conn         network.Conn
+	err          error
+}
+
+func (x *recordExchangeScope) exchangeOnce(ctx context.Context, id peer.ID, cursor int, own []byte, operation *recordExchangeOperation) (int, error) {
 	if !x.allowed() || !x.r.admit() {
 		return cursor, ErrBusy
 	}
 	defer x.r.release()
-	own, _ := x.current()
-	if len(own) == 0 {
-		return cursor, ErrContactsUnavailable
-	}
 	if !x.s.exchangeBudget.request(id, time.Now()) {
 		return cursor, ErrExchangeQuota
 	}
@@ -315,6 +390,7 @@ func (x *recordExchangeScope) exchange(ctx context.Context, id peer.ID, cursor i
 		_ = stream.Reset()
 		return cursor, ErrPeerUnavailable
 	}
+	operation.conn = stream.Conn()
 	request := exchangeRequest{Self: own, Cursor: cursor, Want: policy.Exchange().RecordsPerFrame}
 	if !x.s.exchangeBudget.spend(id, time.Now(), false, 0, 1) {
 		return cursor, ErrExchangeQuota

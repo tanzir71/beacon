@@ -4,6 +4,7 @@ package lighthouse
 
 import (
 	"context"
+	"slices"
 	"sync"
 
 	"github.com/tanzir71/beacon/internal/i18n"
@@ -11,6 +12,12 @@ import (
 
 // Rendezvous is the implemented signed-record directory role.
 const Rendezvous = "rendezvous"
+
+// Observation identifies the permission to offer standard address observation.
+const Observation = "observation"
+
+// SupportedRole identifies the explicitly implemented lighthouse services.
+func SupportedRole(role string) bool { return role == Rendezvous || role == Observation }
 
 var (
 	// ErrConsent refuses exposure without specific confirmation in this session.
@@ -26,13 +33,16 @@ var (
 type Grant struct {
 	Context    context.Context
 	Generation uint64
-	Role       string
+	Roles      []string
 }
 
 // Enabled requires both the supported role and its still-live permission epoch.
 func (g Grant) Enabled() bool {
-	return g.Role == Rendezvous && g.Context != nil && g.Context.Err() == nil
+	return len(g.Roles) > 0 && g.Context != nil && g.Context.Err() == nil
 }
+
+// Has checks a specific permission without granting the other lighthouse roles.
+func (g Grant) Has(role string) bool { return g.Enabled() && slices.Contains(g.Roles, role) }
 
 // Session owns one local choice and its coalesced transport notification.
 type Session struct {
@@ -54,7 +64,9 @@ func NewSession() *Session {
 func (s *Session) Capture() Grant {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.grant
+	grant := s.grant
+	grant.Roles = slices.Clone(grant.Roles)
+	return grant
 }
 
 // Changed wakes the transport owner; it must compare the captured generation.
@@ -66,7 +78,7 @@ func (s *Session) Enable(ctx context.Context, role string, confirmed bool) error
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if role != Rendezvous {
+	if !SupportedRole(role) {
 		return ErrRole
 	}
 	if !confirmed {
@@ -80,13 +92,49 @@ func (s *Session) Enable(ctx context.Context, role string, confirmed bool) error
 	if s.closed {
 		return ErrClosed
 	}
-	if s.grant.Enabled() {
+	if s.grant.Has(role) {
 		return nil
 	}
+	roles := append(slices.Clone(s.grant.Roles), role)
+	slices.Sort(roles)
+	s.replace(roles)
+	return nil
+}
+
+func (s *Session) replace(roles []string) {
+	s.cancel()
 	owned, cancel := context.WithCancel(context.Background())
-	s.grant = Grant{Context: owned, Generation: s.grant.Generation + 1, Role: role}
+	s.grant = Grant{Context: owned, Generation: s.grant.Generation + 1, Roles: roles}
 	s.cancel = cancel
 	s.notify()
+}
+
+// DisableRole withdraws one choice while retaining other choices in this app.
+// The old shared native epoch is revoked; the owner joins before rebuilding.
+func (s *Session) DisableRole(ctx context.Context, role string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !SupportedRole(role) {
+		return ErrRole
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if s.closed {
+		return ErrClosed
+	}
+	if !s.grant.Has(role) {
+		return nil
+	}
+	roles := slices.DeleteFunc(slices.Clone(s.grant.Roles), func(existing string) bool { return existing == role })
+	if len(roles) == 0 {
+		s.revoke()
+	} else {
+		s.replace(roles)
+	}
 	return nil
 }
 
@@ -123,7 +171,7 @@ func (s *Session) Close() {
 
 func (s *Session) revoke() {
 	s.cancel()
-	s.grant.Role = ""
+	s.grant.Roles = nil
 	s.grant.Generation++
 	s.notify()
 }

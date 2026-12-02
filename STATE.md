@@ -2,8 +2,18 @@
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-12-02
-**Gate status:** iteration 87 complete isolated gate green; native stability remains open
+**Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
+
+## Current Verification Policy
+
+On 2026-12-02 the owner requested: "You should skip extensive testing, and only
+do minimal smoke tests." This supersedes earlier instructions to run exhaustive
+gates for ongoing implementation. Use focused smoke checks for changed behavior;
+do not launch full gates, broad race/fuzz runs or browser matrices unless the
+owner changes this direction. Existing tests and assertions remain intact.
+Historical evidence remains recorded. Unverified field/release requirements and
+known failures are not promoted to complete by this policy change.
 
 ## Milestone Progress
 
@@ -5212,6 +5222,162 @@
   only STATE/ADR edits followed the source freeze. This is one scoped local-main
   checkpoint, not a full milestone, native whole-suite or later-role acceptance.
 
+### In progress 88: Guarded Address Observation (not accepted)
+
+- Previous turn made progress: iteration 87 was committed locally as fd0ea3b,
+  with a clean worktree and complete isolated gate. The clean fd0ea3b baseline
+  passed the same complete gate again on 2026-12-02, 14:12:51Z-14:17:26Z, exit
+  0/no OOM, original four-CPU/six-GiB/init/default scheduling. The helper joined,
+  terminal inspection was retained under beacon-lighthouse88-baseline, and its
+  container was removed. The beacon-lighthouse88-lan internal network is empty.
+- Next feature remains full address observation through standard Identify and
+  AutoNAT v2, not a substitute custom probe. Read the pinned SDK's actual client,
+  server and options. Its server calls a separate host's Connect/NewStream for a
+  genuine callback, so enabling it unwrapped would bypass Beacon provenance and
+  shared admission. Its amplification guard can request 30-100KB for a different
+  IP; this adapter instead refuses any callback IP other than the authenticated
+  requester IP and requires the exact current subject-signed address.
+- Failing-first session tests now require separate observation/rendezvous consent,
+  preserve an already chosen role when another is explicitly enabled, allow
+  withdrawing just one role, clone returned role sets and revoke old shared
+  native epochs. Grant.Has checks the specific role. The existing native
+  rendezvous predicate now checks that role, so a mere observation choice cannot
+  implicitly expose the directory. Session/policy races passed in 1.113s/1.083s.
+- Failing-first bounded lookup tests preceded Book.Record and Contacts.Record.
+  One callback reads/decrypts/verifies only its current requested signed subject,
+  with canonical keys, expiry/corruption/cancellation/close checks and independent
+  returned bytes. No names/trust mutate. A corrupt unrelated row demonstrates
+  that the callback does not enumerate/decrypt the whole directory. Green native
+  race evidence: beacon-lighthouse88-lookup-green.log (1.332s).
+- New observationDialer is the production transport adapter for the maintained
+  AutoNAT server, now installed by Run. It has no listener or resolver and
+  shares the primary SDK resource manager and root socket/destination/traffic
+  policy. Its independent bounded peerstore prevents callback cleanup from
+  erasing primary-host addresses; borrowed manager Close cannot close the main
+  manager. Exactly one admitted signed request can authorize a callback; only
+  its recorded addresses on the authenticated source IP pass CanDial. Connect
+  durably reserves the current signed source and uses the existing guarded
+  native TCP/QUIC path. NewStream allows only the SDK callback protocol on an
+  existing connection. Actual read-back ACK bytes qualify retry success, not
+  mere socket connection. Close is idempotent and retires child ownership.
+- Real maintained AutoNAT client/server tests exercise both TCP and QUIC callback
+  connections, accepted exact signed addresses and rejected unsigned ports,
+  source counters, shared destination/byte admission and continued primary-host
+  usability after child Close. Private fixture addresses are explicitly allowed
+  only by the test SDK options; this is not public Internet or NAT field proof.
+- First native protocol run failed QUIC's unsigned-address response: inner
+  cleanup cancelled the watched context after the SDK queued a successful Close,
+  allowing a late Reset to discard the response. Cleanup now stops that watch
+  before cancellation. The changed test passed all four cases three times in
+  6.157s (beacon-lighthouse88-autonat2.log), without deadline/assertion changes.
+- A new old-host regression then proved that reading the latest Session grant
+  could lend a new permission to an unjoined former host. Construction now uses
+  the actual native scope's captured grant/public context. Red evidence is
+  beacon-lighthouse88-epoch-red.log; combined focused native races passed in
+  2.934s/1.099s/1.409s (beacon-lighthouse88-epoch-green.log).
+- Full affected native races passed: Links 134.599s, book 76.189s, session 1.123s
+  and policy 1.091s (beacon-lighthouse88-native1.log). Subsequent child-peerstore
+  bounds/idempotent-close changes passed fresh native SDK/epoch checks in 2.873s
+  (beacon-lighthouse88-autonat3.log). Full native lint is zero issues after using
+  errors.Is in the test (beacon-lighthouse88-lint2.log), with no rule exclusion.
+- Run now owns the actual SDK, bounded Identify subscription, one client worker,
+  separate callback host and shutdown join before the primary manager closes.
+  Only a live signed/approved observation source can supply an Identify claim or
+  receive a check request. Unverified observed addresses stay distinct from the
+  standard SDK's nonce-validated callback result. Callback allowance names one
+  server identity/IP and one probe/source lifetime, never a personal contact.
+  Listener changes recompute the owned candidates; revocation and expiry clear
+  current positive evidence. Geographic reach remains unknown.
+- Observation publications/routing use the actual installed role. Observation-
+  only WAN registration serves self only, never another client's record. Shared
+  native callback provenance counters now appear in the root snapshot. The
+  private API/CLI/UI support specifically confirmed independent roles and
+  withdrawing one while retaining the other. Both languages/themes, consent
+  draft/focus, private guest metadata and 512/32 cleanup are covered by the
+  extended real browser check (beacon-lighthouse88-browser1.log).
+- Production routed lab observation2 failed on C after A's actual success.
+  Observation3 added bounded public transition evidence and SDK daemon logs;
+  its callback connected but Identify timed out. Observation4's diagnostic-only
+  pass used 58,399/59,000 server bytes and is not evidence of a repaired failure.
+  A failing-first Contacts-owner regression then showed duplicate registration
+  of the same signed self record by the exchange worker and address-check owner.
+  Exchanges now share a bounded in-flight/completed entry for the same live
+  connection, publication revision and cursor during the existing 15-second
+  refresh interval. New revisions, source withdrawal, closed connections and
+  expired entries cannot borrow it; request and byte quotas remain unchanged.
+- Changed source 11d3a8a50f5ac34e91bba7b458f998ccb1d21572 passed production
+  observation5: both clients verified their actual addresses, learned no other
+  client record, retained unknown geography and verified the signed withdrawal.
+  B restored 32 slots without saving consent; callback completion used 53,834
+  shared bytes. Each endpoint exited zero/no OOM; all owned objects were removed.
+  The lab uses only owned isolated public-looking prefixes so the production SDK
+  filter runs unchanged, not test SDK allowances or external Internet/NAT proof.
+- Added exact identity/IP, overlap, WAN pause and revoked callback checks, real
+  Contacts ownership with two clients/both transports, duplicate-registration
+  rejection and actual changed-listener/publication regression. Fresh combined
+  focused native races passed in Links 10.116s, dashboard 1.152s and command
+  2.984s (beacon-lighthouse88-focused3.log). Earlier failures and diagnostic runs
+  remain retained. No test deadlines, scheduling, counts or limits were weakened.
+- At that point, still required: fresh full lint, refreshed browser/screenshots, production
+  direct/rendezvous regressions and final-source observation proof, unchanged
+  complete candidate gate and ADR-087. The complete milestone/field acceptance
+  remained open. That intermediate WIP was uncommitted at fd0ea3b. Preserve the hold
+  on PRs, Actions, pushes, tags, releases and publication.
+- Further acceptance work kept the failure boundary explicit. Frozen source
+  b53b9cf392371904d85df893e3294c6d8930e6c8 failed the unchanged observation6
+  burst: callback connected, Identify timed out, and shared usage reached
+  58,978/59,000 bytes. Coalescing is a real reduction, not a complete burst fix.
+  All endpoint failures/no-OOM inspections were retained; the helper joined and
+  removed every owned object. Later scenarios in that serial command did not run.
+- Tightened source selection to the exact Identify/request connection rather
+  than any outgoing source for that peer ID. Multiple server addresses cannot
+  borrow each other's IP or lifetime. Native source/Contacts/changed-publication
+  races passed in 4.719s (beacon-lighthouse88-exact-source.log). Cached responses
+  now also reject canceled callers. Fresh whole lint is zero issues
+  (beacon-lighthouse88-lint6.log).
+- Separate observation-paced recovery evidence retains the original burst
+  scenario and its failure, the 120-second endpoint deadline and every assertion.
+  C is introduced after A's check plus the existing conservative byte window.
+  Frozen source 7e18bca58f8b6211fd587f6270355091f0911e44 passed
+  beacon-wan88-recovery1: A checked at 1796227064, C at 1796227129, both current
+  addresses verified, no directory/private-message leak, unknown geography,
+  signed withdrawal and 32-slot restoration. The earlier positive can expire
+  before withdrawal; C's fresh positive exercises actual withdrawal. This is
+  recovery proof, not a repair or qualification of burst throughput. The SDK's
+  two-minute per-observer throttle remains unchanged.
+- The same recovery source passed the actual production rendezvous2 and direct2
+  regressions. All builders/endpoints/routers exited zero without OOM, were
+  inspected and removed; helpers joined and all owned networks were empty before
+  removal. No host port, external route, publication or remote action was used.
+  Browser2 passed all eight language/theme axe scans;
+  one screenshot retained the axe skip-link focus overlay, so screenshot focus
+  is being moved to a real role control for a fresh capture. Product CSS was not
+  changed to hide that artifact. ADR-087 now records the implementation and
+  explicitly open burst/final acceptance, not whole B5 completion.
+- Browser3 passed the fresh compiled implementation. The cropped capture could
+  still include Chrome's off-viewport fixed skip link when it scrolled a tall
+  card. Browser4 instead captures the whole Network page from scroll zero, with
+  a real role control focused. Its complete eight-scan/action/config/guest check
+  passed, and the 320px Banglish/light image was inspected without that overlay.
+  Corrected the Network record-limit copy in both languages to distinguish
+  sharing others' records (rendezvous) from serving self only (observation), then
+  regenerated embedded UI assets and the labelled demo. The complete candidate
+  gate and burst qualification were still open at that point.
+- Frozen source 781b863c7e8c554f4a953d0ba5aa9d439d225b54 passed formatting,
+  zero-issue lint and completed full races for Commands (355.623s), app
+  (397.436s), Events (382.531s), Links (178.436s), book (54.762s), drill
+  (16.310s), bundle, identity, invite, i18n and discovery before the owner asked
+  for smoke checks only. The still-running full gate was stopped immediately,
+  not retried: exit 143/no OOM, 16:06:39Z-16:15:31Z. Its helper joined; terminal
+  inspection is beacon-lighthouse88-gate1-final.json. The exact container and
+  verified empty owned network were removed. This is not a complete gate pass.
+- The Run/API/CLI/UI implementation is retained as a local main checkpoint with
+  ADR-087 and its focused smoke evidence. Burst-budget qualification, native
+  whole-suite stability and full B5/field acceptance remain open. The temporary
+  packet-trace helper was prepared but not run; no new extensive diagnostic lab
+  is authorized under the current smoke-only policy. No PR, push, Actions, tag,
+  release, publication or remote configuration change was made.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -5220,6 +5386,8 @@
   reading remains a compatibility requirement.
 - No GitHub Actions. Use local native/cross-target lint, race tests, security
   tools, browsers, installer tooling or local VMs where available.
+- Latest owner direction is minimal smoke checks only. It supersedes the earlier
+  exhaustive verification loop for new work; keep unverified acceptance explicit.
 - Linux validation containers use a reaping init; keep strict PID disappearance
   checks (ADR-030). Owner requests local commits directly to main without PRs;
   the hold on Actions, pushes, product tags, releases and publication continues.

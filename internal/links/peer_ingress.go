@@ -129,7 +129,10 @@ func (g *lanGater) incomingIP(ip netip.Addr) bool {
 	if g.allowWAN == nil || !g.allowWAN() {
 		return false
 	}
-	if ip.IsGlobalUnicast() && g.publicRendezvous() {
+	if ip.IsGlobalUnicast() && g.publicLighthouse() {
+		return true
+	}
+	if g.callbackForIP(ip) != nil {
 		return true
 	}
 	g.mu.Lock()

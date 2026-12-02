@@ -10,7 +10,24 @@ import (
 )
 
 func (g *lanGater) publicRendezvous() bool {
-	return g.lighthouse.Enabled() && g.publicContext != nil && g.publicContext.Err() == nil
+	return g.lighthouse.Has(lighthouse.Rendezvous) && g.publicContext != nil && g.publicContext.Err() == nil
+}
+
+func (g *lanGater) publicObservation() bool {
+	return g.lighthouse.Has(lighthouse.Observation) && g.observationReady.Load() && g.publicContext != nil && g.publicContext.Err() == nil
+}
+
+func (g *lanGater) publicLighthouse() bool { return g.publicRendezvous() || g.publicObservation() }
+
+func (g *lanGater) publishedRoles() []string {
+	var roles []string
+	if g.publicObservation() {
+		roles = append(roles, lighthouse.Observation)
+	}
+	if g.publicRendezvous() {
+		roles = append(roles, lighthouse.Rendezvous)
+	}
+	return roles
 }
 
 // Called only with the host's own listener/advertisement snapshot, never with a
@@ -20,7 +37,7 @@ func (g *lanGater) advertiseOwned(address ma.Multiaddr) bool {
 		return true
 	}
 	endpoint, _, direct := policy.DirectEndpoint(address)
-	return g.publicRendezvous() && direct && endpoint.Addr().IsGlobalUnicast()
+	return g.publicLighthouse() && direct && endpoint.Addr().IsGlobalUnicast()
 }
 
 func (g *lanGater) connectionCapacity() int {
@@ -75,17 +92,32 @@ func (g *lanGater) incomingConnectionContext(id peer.ID, address ma.Multiaddr) c
 	if source := g.incomingPeer(id, address); source != nil {
 		return source.ctx
 	}
-	if g.permitsWAN(address) && g.publicRendezvous() && g.outgoingSession(address) == nil {
+	if source := g.observationIncoming(id, address); source != nil {
+		return source
+	}
+	if g.permitsWAN(address) && g.publicLighthouse() && g.outgoingSession(address) == nil {
 		return g.publicContext
 	}
 	return nil
 }
 
 func (g *lanGater) rendezvousPeer(id peer.ID) bool {
+	return g.lighthousePeer(id, false)
+}
+
+func (g *lanGater) observationPeer(id peer.ID) bool {
+	return g.lighthousePeer(id, true)
+}
+
+func (g *lanGater) lighthousePeer(id peer.ID, observation bool) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, session := range g.outgoing {
-		if session.id == id && session.lease.proof.Rendezvous && session.source.Load() != nil && session.check() == nil {
+		role := session.lease.proof.Rendezvous
+		if observation {
+			role = session.lease.proof.Observation
+		}
+		if session.id == id && role && session.source.Load() != nil && session.check() == nil {
 			return true
 		}
 	}
@@ -104,8 +136,9 @@ func (s *Service) captureLighthouse() lighthouse.Grant {
 func (s *Service) LighthouseSnapshot() lighthouse.Snapshot {
 	wanted := s.captureLighthouse()
 	counts := s.opts.Connections.Snapshot()
-	result := lighthouse.Snapshot{Role: lighthouse.Rendezvous, Enabled: wanted.Enabled(), Generation: wanted.Generation,
+	result := lighthouse.Snapshot{Role: lighthouse.Rendezvous, Roles: []string{}, ActiveRoles: []string{}, Observation: lighthouse.AddressObservation{State: "unknown"}, Enabled: wanted.Enabled(), Generation: wanted.Generation,
 		ConnectionLimit: s.opts.Connections.Limit(), Connections: counts.Total, WANConnections: counts.PeerInternet}
+	result.Roles = append(result.Roles, wanted.Roles...)
 	result.WANAllowed = s.opts.AllowWAN != nil && s.opts.AllowWAN()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -114,10 +147,14 @@ func (s *Service) LighthouseSnapshot() lighthouse.Snapshot {
 		return result
 	}
 	result.Available = true
+	if r.observation != nil {
+		result.Observation = r.observation.snapshot()
+	}
 	result.Records = r.exchange.snapshot()
-	if r.gater.publicRendezvous() && wanted.Generation == r.gater.lighthouse.Generation && result.Records.Available {
+	if r.gater.publicLighthouse() && wanted.Generation == r.gater.lighthouse.Generation && result.Records.Available {
 		result.Active = true
 		result.ActiveGeneration = r.gater.lighthouse.Generation
+		result.ActiveRoles = r.gater.publishedRoles()
 	}
 	return result
 }

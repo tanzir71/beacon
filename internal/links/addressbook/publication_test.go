@@ -132,7 +132,7 @@ func TestLocalRendezvousRolePublishesAndWithdrawsWithoutRestoringConsent(t *test
 	if repeated, changed, err := book.PublishLocalRoles(t.Context(), addresses, []string{"rendezvous"}, recordTime); err != nil || changed || !bytes.Equal(repeated, wire) {
 		t.Fatal("unchanged role republished early", err)
 	}
-	for _, roles := range [][]string{{"relay"}, {"mailbox"}, {"observation"}, {"rendezvous", "rendezvous"}} {
+	for _, roles := range [][]string{{"relay"}, {"mailbox"}, {"rendezvous", "rendezvous"}, {"rendezvous", "observation"}} {
 		if _, _, err := book.PublishLocalRoles(t.Context(), addresses, roles, recordTime); !errors.Is(err, ErrRecord) {
 			t.Fatal("unimplemented or ambiguous local role was advertised", roles, err)
 		}

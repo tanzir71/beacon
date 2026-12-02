@@ -28,6 +28,17 @@ func (s *ContactsService) Records(ctx context.Context, now time.Time) ([][]byte,
 	return book.Records(ctx, now)
 }
 
+// Record obtains one current signed subject through this Contacts invocation.
+// It performs no directory enumeration, network work or trust mutation.
+func (s *ContactsService) Record(ctx context.Context, public string, now time.Time) ([]byte, error) {
+	book, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return book.Record(ctx, public, now)
+}
+
 // ReserveDial owns the short SQLite operation, never the ensuing network wait.
 func (s *ContactsService) ReserveDial(ctx context.Context, wire []byte, now time.Time) (*addressbook.DialReservation, error) {
 	book, ctx, release, err := s.acquire(ctx)
