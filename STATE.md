@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 103, focused smoke checks only
+**Latest implementation checkpoint:** iteration 104, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -5917,6 +5917,46 @@ known failures are not promoted to complete by this policy change.
   Remaining guest joining, peer sites, saved copies/shelves, safety/squares and
   platform/release work remain open under the original full handover goal.
 
+### 104: Host-Held Phone Keys and Guest Session Boundary (smoke checked foundation)
+
+- Added the Events-owned phone identity/session store as B3 foundation (ADR-102).
+  Eight pending 256-bit join capabilities are single-use, expire in ten minutes,
+  and belong only to the current Run. They are not persisted or restored.
+  A successful claim atomically commits a distinct host-held guest key and
+  session before consuming the invitation; racing claims produce one identity.
+- Guest key/name records and session CSRF/binding records use existing SDK
+  NIP-44 host-self encryption in the existing SQLite owner. Session credentials
+  are stored only as hashes. Public JSON excludes raw credentials and signing
+  keys. Thirty-day sessions and joined keys survive reopen; unused QR authority
+  does not. Retained key/session bounds are 32/64, with no eviction of live keys.
+- Session lookup authenticates both encrypted rows and their public/digest/expiry
+  indexes, rejects identity substitution and expired sessions, and resolves the
+  actual signing identity only inside Events. Own-session CSRF, logout and
+  operator revocation are separate capabilities. Revocation retains keys for
+  future message ownership; key-forgetting/retention integration remains open.
+- Startup includes both new tables in owner-proof checks and authenticates their
+  bounded records, orphan/duplicate bindings and creation ordering. The existing
+  database page/operation limits remain. Identity.FromSecret reuses the original
+  scalar checks and SDK constructors for host-held keys; file loading shares it.
+- All dashboard API mutations now require the real loopback operator capability
+  before UI/hosting dispatch, covering older controls and future routes. A valid
+  phone credential and public dashboard CSRF cannot authorize a mutation. Local
+  operator origin/CSRF controls still work. PIN policy and site-app URLs are
+  unchanged. No new HTTP/QR/phone UI surface is advertised by this checkpoint.
+- Events session/expiry/quota smoke passed (0.156s): distinct identities,
+  concurrent claim, encryption/recovery, cross-phone CSRF denial, JSON secrecy,
+  tampered index rejection, session expiry, reopen, pending-token invalidation,
+  independent revocation and bounded/cancelled invitation work. Actual Runtime
+  guest/desktop capability smoke passed (0.094s), including a valid guest and
+  paired local operator. Existing key reload/malformed smoke passed (0.080s),
+  catalog parity 0.032s, and actual spoken three-app CLI/API smoke 0.777s.
+- B3 remains unfinished. Next: LAN QR/Join HTTP and cookie/PIN integration,
+  plain host-readability disclosure, identity-scoped messages/receipts/queues,
+  Reachable now and the actual phone flow. Do not substitute the desktop key or
+  disable peer-author checks. No guest browser claim, new dependency/service/
+  listener/worker/crypto, full gate, broad matrix, external lab, PR, push,
+  Actions, tag, release, publication or completed milestone flag is added.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6147,12 +6187,14 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue B2/B5 integration and the full remaining handover ladder from ADR-101.
-Three spoken words now transfer an authenticated invitation through an introduced
-lighthouse, with scoped native/CLI/People smoke proof (iteration 103). Direct and
-forwarded mailbox-only/cautious permissions remain distinct. The captured native
-address-event startup deadlock has a fix and reproduction; broader native/default-
-scheduling acceptance remains open.
+Continue the full handover from ADR-102, next completing B3 phone guest HTTP,
+LAN QR/cookie/PIN boundaries and the phone's own messaging/Reachable now flow.
+Host-held guest keys and scoped sessions now have backend/Runtime smoke proof
+(iteration 104); no Join screen or guest messaging is claimed complete. Preserve
+independent phone identity and model hosted routing explicitly rather than using
+the desktop key or weakening secured peer-author checks. Spoken invitations and
+direct/forwarded cautious mailbox permissions retain their scoped evidence.
+Broader B2/B5 and original native/default-scheduling acceptance remain open.
 Preserve source revocation, queue/offline ownership, recipient-proof priority and
 all resource/byte/signature/retry/circuit limits. Reconnect/renewal, capacity,
 NAT/platform and field acceptance remain unqualified. Guest joining, peer sites,

@@ -324,6 +324,12 @@ Phones keep their keys and messages on the host computer, whose operator can
 read them. These screens and protocol guarantees must be verified before the
 corresponding features ship.
 
+Dashboard changes require the local operator credential supplied by Beacon's
+launcher or CLI, in addition to the origin/CSRF checks. A phone session or the
+network PIN does not grant permission to change hosting or dashboard settings.
+Phone joining is still in progress; its host-held identity/session foundation
+is recorded in [ADR-102](docs/adr/102-host-held-phone-identities-and-sessions.md).
+
 Hosting runs local app code with the computer user's privileges, not inside a
 security sandbox. Site folders are never written. Exposure beyond the LAN,
 router mappings, lighthouse roles and OS trust installation require explicit,

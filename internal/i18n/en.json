@@ -1675,5 +1675,10 @@
   "contacts.spokenLoaded": "Choose the same lighthouse on both devices.",
   "contacts.spokenExpired": "The spoken invitation expired. Create a fresh one.",
   "contacts.spokenReady": "Speak these words privately. This invite allows one attempt for two minutes.",
-  "contacts.spokenStopped": "The spoken invitation has stopped."
+  "contacts.spokenStopped": "The spoken invitation has stopped.",
+  "phone.errorInvite": "This join code has expired or has already been used. Ask the computer's owner for a fresh QR code.",
+  "phone.errorSession": "This phone session is unavailable. Join this computer again.",
+  "phone.errorName": "Enter a name of 1 to 80 characters, without control characters or line breaks.",
+  "phone.errorFull": "This computer has reached its phone or join-code limit. Ask its owner to manage existing phone access.",
+  "service.httpOperatorActionsOnly": "Only this computer's operator may change the dashboard."
 }

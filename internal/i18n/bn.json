@@ -1675,5 +1675,10 @@
   "contacts.spokenLoaded": "Dui device-e eki lighthouse bachhun.",
   "contacts.spokenExpired": "Kothar invite-er meyad shesh. Notun kore toiri korun.",
   "contacts.spokenReady": "Ei shobdo gopone bolun. Dui minute-er moddhe ekbar chesta kora jay.",
-  "contacts.spokenStopped": "Kothar invite theme geche."
+  "contacts.spokenStopped": "Kothar invite theme geche.",
+  "phone.errorInvite": "Ei join code-er meyad shesh ba agei use hoyeche. Computer-er malik-er kachhe notun QR code chan.",
+  "phone.errorSession": "Ei phone session ar nei. Computer-e abar join korun.",
+  "phone.errorName": "1 theke 80 character-er naam din, control character ba notun line chara.",
+  "phone.errorFull": "Ei computer-e phone ba join code-er limit hoyeche. Malik-ke ager phone access guchhie nite bolun.",
+  "service.httpOperatorActionsOnly": "Shudhu ei computer-er operator dashboard bodlate paren."
 }

@@ -167,7 +167,15 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		if seedAPI {
 			response.Header().Set("Cache-Control", "no-store")
 		}
+		// Phone credentials never grant dashboard authority. Apply the local
+		// operator boundary to every dashboard API mutation, including older
+		// hosting controls and future paths, before any UI/backend dispatch.
+		api := request.URL.Path == "/_beacon/api" || strings.HasPrefix(request.URL.Path, "/_beacon/api/")
+		mutation := request.Method != http.MethodGet && request.Method != http.MethodHead
 		switch {
+		case api && mutation && !runtime.operatorAuthorized(request):
+			response.Header().Set("Cache-Control", "no-store")
+			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorActionsOnly"), http.StatusForbidden)
 		case (bundleAPI || drillAPI || lighthouseAPI || routerAPI) && !runtime.operatorAuthorized(request):
 			response.Header().Set("Cache-Control", "no-store")
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)

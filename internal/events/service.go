@@ -111,6 +111,7 @@ type invocation struct {
 	admissionChanged chan struct{}
 	offline          chan struct{} // One joined manual import/proof operation per Run.
 	mailboxSweep     time.Time
+	phones           phoneInvitations
 	mailboxWake      chan struct{}
 }
 
@@ -342,7 +343,11 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		CREATE TABLE IF NOT EXISTS offline_imports (id TEXT PRIMARY KEY, record TEXT NOT NULL);
 		CREATE TABLE IF NOT EXISTS mailbox_events(id TEXT PRIMARY KEY,recipient TEXT NOT NULL,size INTEGER NOT NULL,expires INTEGER NOT NULL,record TEXT NOT NULL);
 		CREATE INDEX IF NOT EXISTS mailbox_recipient ON mailbox_events(recipient,id);
-		CREATE INDEX IF NOT EXISTS mailbox_expiry ON mailbox_events(expires);`)
+		CREATE INDEX IF NOT EXISTS mailbox_expiry ON mailbox_events(expires);
+		CREATE TABLE IF NOT EXISTS phone_guests(public TEXT PRIMARY KEY,record TEXT NOT NULL);
+		CREATE TABLE IF NOT EXISTS phone_sessions(digest TEXT PRIMARY KEY,guest TEXT NOT NULL,expires INTEGER NOT NULL,record TEXT NOT NULL);
+		CREATE INDEX IF NOT EXISTS phone_sessions_guest ON phone_sessions(guest);
+		CREATE INDEX IF NOT EXISTS phone_sessions_expiry ON phone_sessions(expires);`)
 	if err != nil {
 		return i18n.Errorf("message.errorInitializeMessageStore", err)
 	}
@@ -355,7 +360,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	err = tx.QueryRowContext(ctx, "SELECT proof FROM owner WHERE singleton=1").Scan(&proof)
 	if errors.Is(err, sql.ErrNoRows) {
 		var count int
-		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)+(SELECT count(*) FROM receipt_completions)+(SELECT count(*) FROM internet_sources)+(SELECT count(*) FROM internet_seen)+(SELECT count(*) FROM offline_imports)+(SELECT count(*) FROM mailbox_events)").Scan(&count); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)+(SELECT count(*) FROM receipt_completions)+(SELECT count(*) FROM internet_sources)+(SELECT count(*) FROM internet_seen)+(SELECT count(*) FROM offline_imports)+(SELECT count(*) FROM mailbox_events)+(SELECT count(*) FROM phone_guests)+(SELECT count(*) FROM phone_sessions)").Scan(&count); err != nil {
 			return err
 		}
 		if count != 0 {
@@ -377,6 +382,9 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	plain, err := s.options.Identity.Signer().Decrypt(ctx, proof, s.options.Identity.NostrPublicKey())
 	if err != nil || plain != storeMarker+s.options.Identity.NostrPublicKey().Hex() {
 		return ErrStore
+	}
+	if err := s.validatePhoneStore(ctx, tx); err != nil {
+		return err
 	}
 	verifier := newStartupVerifierWith(ctx, s.verifySignature)
 	defer verifier.close()

@@ -130,6 +130,15 @@ func load(path string) (*Identity, error) {
 	if _, err := hex.Decode(sk[:], encoded); err != nil {
 		return nil, i18n.Errorf("platform.errorIdentityIsNotAHexScalar")
 	}
+	defer clear(sk[:])
+	return FromSecret(sk)
+}
+
+// FromSecret imports an already owned scalar through the same validation and
+// SDK constructors as a file identity. It performs no I/O and grants no network
+// permission. Hosted phone keys use it after authenticating their encrypted row.
+func FromSecret(sk nostr.SecretKey) (*Identity, error) {
+	defer clear(sk[:])
 	if err := validateScalar(sk); err != nil {
 		return nil, err
 	}
