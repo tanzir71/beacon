@@ -3,7 +3,6 @@ package links
 import (
 	"context"
 	"errors"
-	"slices"
 	"sync"
 	"time"
 
@@ -103,9 +102,7 @@ func (o *observationScope) candidates(observed *identifiedObservation) []ma.Mult
 	}
 	var result []ma.Multiaddr
 	appendUnique := func(address ma.Multiaddr) {
-		if len(result) < maxPublicAddresses && !slices.ContainsFunc(result, func(existing ma.Multiaddr) bool { return existing.Equal(address) }) {
-			result = append(result, address)
-		}
+		result = addObservationCandidate(result, address)
 	}
 	local, localProtocol, localValid := policy.DirectEndpoint(observed.conn.LocalMultiaddr())
 	for _, address := range o.r.h.Network().ListenAddresses() {
@@ -156,6 +153,7 @@ func (o *observationScope) check() {
 	o.mu.Lock()
 	o.claimSource = observed
 	o.probe = operation
+	requests := o.plan.requests(observed.conn.ID(), candidates)
 	o.result = lighthouse.AddressObservation{Available: true, State: "checking", ObservedAddress: observed.address.String(), ObservedAt: observed.at.Unix()}
 	o.resultSource = nil
 	o.mu.Unlock()
@@ -178,10 +176,6 @@ func (o *observationScope) check() {
 		o.finishProbe(operation, autonatv2.Result{}, err)
 		return
 	}
-	requests := make([]autonatv2.Request, len(candidates))
-	for i, address := range candidates {
-		requests[i] = autonatv2.Request{Addr: address}
-	}
 	result, err := o.sdk.GetReachability(ctx, requests)
 	o.finishProbe(operation, result, err)
 }
@@ -190,6 +184,9 @@ func (o *observationScope) finishProbe(operation *observationProbe, result auton
 	observationLog.Debug("address check completed", "reachability", result.Reachability.String(), "refused", result.AllAddrsRefused, "error", err, "traffic", o.s.opts.Traffic.Snapshot())
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if operation.callback != nil && o.ctx.Err() == nil && operation.source != nil && operation.source.ctx.Err() == nil && !errors.Is(operation.ctx.Err(), context.Canceled) {
+		o.plan.complete(result, err)
+	}
 	o.next = time.Now().Add(2 * time.Minute) // At least the maintained SDK's per-server throttle.
 	if errors.Is(err, autonatv2.ErrNoPeers) {
 		o.next = time.Now().Add(time.Second)

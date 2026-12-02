@@ -38,6 +38,7 @@ type observationScope struct {
 	result       lighthouse.AddressObservation
 	resultSource *observationSource
 	next         time.Time
+	plan         observationPlan // protected by mu
 }
 
 func (s *Service) prepareObservation(r *serviceScope) error {

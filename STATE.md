@@ -5378,6 +5378,29 @@ known failures are not promoted to complete by this policy change.
   is authorized under the current smoke-only policy. No PR, push, Actions, tag,
   release, publication or remote configuration change was made.
 
+### 89: Address Check Candidate Scheduling (smoke checked)
+
+- Previous goal turn committed the observation implementation locally on main as
+  a1d663c. The whole milestone and burst/pressure qualification remain open.
+- Inspection of the pinned SDK confirms that one call chooses the first usable
+  requested address and throttles that observer for two minutes. Native listener
+  enumeration provided no stable protocol preference, and the former worker
+  discarded fallback progress between calls.
+- Candidates now have deterministic QUIC-first order, deduplication and the same
+  four-address cap, retaining a TCP candidate when available. A Run-owned plan
+  advances after a failed admitted callback, preserves a successful address and
+  resets for a replacement connection or changed candidate set. No-peer/throttle
+  results do not advance it. Revoked/canceled source work cannot update it. The
+  SDK still owns the protocol, nonce and throttle; no extra request or dial is
+  introduced, and source, resource, traffic and destination limits are unchanged.
+- Minimal smoke only: scheduler preference/fallback/cap/reset cases and the real
+  automatic standard AutoNAT client on TCP and QUIC passed. Structured output
+  confirms both protocol cases ran, not skipped: 0.14s TCP, 0.16s QUIC, 0.35s
+  package total (beacon-observation89-smoke.jsonl). No full gate, broad race run,
+  browser matrix or packet-trace fixture was launched. Burst qualification and
+  physical/NAT/field acceptance remain unverified. Local main only; no remote
+  action, PR, push, Actions, tag, release or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and

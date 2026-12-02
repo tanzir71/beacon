@@ -63,6 +63,15 @@ is revoked. This never upgrades geographic Internet/country reach, establishes
 NAT topology or claims a message was delivered. The SDK's two-minute per-server
 throttle is retained, so expired or resource-limited evidence can remain unknown.
 
+Candidate order is independent of native listener enumeration: QUIC is preferred
+and at least one TCP candidate is retained when available, within the four-address
+limit. Since the SDK checks one selected address per call, a failed admitted
+check advances the next scheduled call instead of retrying the same first
+candidate forever. SDK throttling/no-peer results consume no candidate, and a
+verified candidate remains preferred until its live connection or address set
+changes. The schedule is Run-local and makes no extra protocol requests. It does
+not shorten the SDK throttle or qualify burst behavior.
+
 Production diagnostics exposed real shared-byte pressure. One diagnostic pass
 left only 601 of 59,000 bytes; a subsequent burst exhausted the window before
 the second callback's Identify exchange. A failing-first real Contacts-owner
