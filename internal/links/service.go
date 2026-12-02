@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"io"
+	"net/netip"
 	"sort"
 	"sync"
 	"time"
@@ -34,6 +35,7 @@ import (
 	"github.com/tanzir71/beacon/internal/links/addressbook"
 	"github.com/tanzir71/beacon/internal/links/lighthouse"
 	"github.com/tanzir71/beacon/internal/links/policy"
+	"github.com/tanzir71/beacon/internal/links/router"
 	"go.uber.org/fx"
 )
 
@@ -84,6 +86,10 @@ type Options struct {
 	Traffic *policy.TrafficBudget
 	// Lighthouse is explicit permission in this app session, never a saved setting.
 	Lighthouse *lighthouse.Session
+	// RouterMapping is a separate, session-only permission. It never increases
+	// lighthouse capacity or authorizes arbitrary local/router destinations.
+	RouterMapping *router.Session
+	RouterFactory router.Factory
 }
 
 // Peer is fresh evidence of an authenticated stream, not human verification.
@@ -137,6 +143,7 @@ type serviceScope struct {
 	relay         *relayScope
 	relayClient   *relayClientScope
 	holePunch     *holePunchScope
+	routerMapping *routerMappingScope
 	routingWake   chan struct{}
 	policyWake    chan struct{}
 	peerAvailable chan<- string
@@ -233,6 +240,37 @@ func (s *Service) Addresses() []string {
 				if !duplicate && len(chosen) < maxPublicAddresses {
 					chosen = append(chosen, address)
 				}
+			}
+			local = chosen
+		}
+	}
+	if r.routerMapping != nil {
+		if mapped := r.routerMapping.publicationCandidates(); len(mapped) > 0 {
+			var chosen []ma.Multiaddr
+			appendUnique := func(address ma.Multiaddr) {
+				for _, current := range chosen {
+					if current.Equal(address) {
+						return
+					}
+				}
+				if len(chosen) < maxPublicAddresses {
+					chosen = append(chosen, address)
+				}
+			}
+			// Retain a concrete LAN path alongside the mapped QUIC/TCP routes.
+			for _, candidate := range r.gater.rankAddresses(append([]ma.Multiaddr(nil), r.h.Addrs()...)) {
+				first, _ := ma.SplitFirst(candidate.Addr)
+				ip, _ := netip.ParseAddr(first.Value())
+				if r.gater.permits(candidate.Addr) && !ip.IsLoopback() {
+					appendUnique(candidate.Addr)
+					break
+				}
+			}
+			for _, candidate := range r.gater.rankAddresses(mapped) {
+				appendUnique(candidate.Addr)
+			}
+			for _, address := range local {
+				appendUnique(address)
 			}
 			local = chosen
 		}
@@ -494,6 +532,12 @@ func (s *Service) Run(ctx context.Context) error {
 		r.mu.Unlock()
 		s.mu.Unlock()
 		cancel()
+		if r.routerMapping != nil {
+			// Stop the old peer listeners before potentially slow router deletion.
+			// A failed cleanup cannot keep the former Run serving mapped ports.
+			_ = h.Network().Close()
+			r.routerMapping.stop()
+		}
 		if r.holePunch != nil {
 			r.holePunch.close()
 		}
@@ -523,6 +567,9 @@ func (s *Service) Run(ctx context.Context) error {
 		if r.relayClient != nil {
 			_ = r.relayClient.sdk.Close()
 		}
+		if r.routerMapping != nil {
+			r.routerMapping.close()
+		}
 		r.wg.Wait()
 		_ = rm.Close()
 	}()
@@ -549,6 +596,7 @@ func (s *Service) Run(ctx context.Context) error {
 	if err := s.prepareHolePunch(r); err != nil {
 		return err
 	}
+	s.prepareRouterMapping(r)
 	if !s.disableMDNSForTest {
 		serviceName := "_beacon._udp"
 		if s.mdnsServiceForTest != "" {
@@ -602,6 +650,9 @@ func (s *Service) Run(ctx context.Context) error {
 	}
 	if r.holePunch != nil {
 		r.holePunch.start()
+	}
+	if r.routerMapping != nil {
+		r.routerMapping.start()
 	}
 	if r.observation != nil {
 		r.observation.start()

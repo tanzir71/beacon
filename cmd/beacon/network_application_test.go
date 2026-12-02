@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/tanzir71/beacon/internal/identity"
+	"github.com/tanzir71/beacon/internal/links/router"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
@@ -18,7 +19,7 @@ type pathApplication struct{ URL, State, Config, Token string }
 
 // Use the real command-owned application, saved operator credential, config
 // watcher and Links restart path; there are no replacement product callbacks.
-func startPathApplication(t *testing.T) pathApplication {
+func startPathApplication(t *testing.T, routerFactories ...router.Factory) pathApplication {
 	t.Helper()
 	directory := t.TempDir()
 	configuration := config.Default()
@@ -33,7 +34,7 @@ func startPathApplication(t *testing.T) pathApplication {
 	var stdout, stderr lockedBuffer
 	ready, done := make(chan string, 1), make(chan int, 1)
 	go func() {
-		done <- serveCommandContextWithReady(ctx, []string{"--config", configPath, "--state", statePath, "--listen", "0.0.0.0:0"}, &stdout, &stderr, "", func(address string) { ready <- address }, nil, nil)
+		done <- serveCommandContextWithReady(ctx, []string{"--config", configPath, "--state", statePath, "--listen", "0.0.0.0:0"}, &stdout, &stderr, "", func(address string) { ready <- address }, nil, nil, routerFactories...)
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -130,7 +131,12 @@ func TestNetworkBrowserApplicationFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = control.Close() }()
-	application := startPathApplication(t)
+	var routerFactories []router.Factory
+	if os.Getenv("BEACON_ROUTER_SMOKE") == "1" {
+		track := &routerCommandSmokeTracker{}
+		routerFactories = append(routerFactories, track.discover)
+	}
+	application := startPathApplication(t, routerFactories...)
 	other, err := identity.Open(filepath.Join(t.TempDir(), "identity.key"))
 	if err != nil {
 		t.Fatal(err)

@@ -22,6 +22,7 @@ import (
 	application "github.com/tanzir71/beacon/internal/app"
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/discovery"
+	"github.com/tanzir71/beacon/internal/links/router"
 	"github.com/tanzir71/beacon/internal/platform/access"
 	"github.com/tanzir71/beacon/internal/platform/autostart"
 	"github.com/tanzir71/beacon/internal/platform/config"
@@ -356,6 +357,7 @@ func serveCommandContextWithReady(
 	ready func(string),
 	publicSharingChanged func(bool),
 	updateChanged func(dashboard.UpdateNotice),
+	routerFactories ...router.Factory,
 ) int {
 	ctx, cancelServe := context.WithCancel(ctx)
 	var background sync.WaitGroup
@@ -464,7 +466,7 @@ func serveCommandContextWithReady(
 	if probeErr != nil {
 		_, _ = commandPrintf(stderr, "cli.beaconCouldNotSelectALANAddressLoopbackRemains", probeErr)
 	}
-	peers, cleanupPeers, err := newPeerRuntime(stateDirectory, !listenerExcludesLAN(listener.Addr()), func() config.Config { return *liveConfiguration.Load() })
+	peers, cleanupPeers, err := newPeerRuntime(stateDirectory, !listenerExcludesLAN(listener.Addr()), func() config.Config { return *liveConfiguration.Load() }, routerFactories...)
 	if err != nil {
 		_, _ = commandPrintf(stderr, "cli.beaconCouldNotOpenItsInstallationIdentity", err)
 		return 1
@@ -666,6 +668,7 @@ func serveCommandContextWithReady(
 				Contacts:      dashboard.ContactActions{List: peers.contactSnapshot, Invite: peers.createInvite, SMSInvite: peers.createSMSInvite, Accept: peers.contacts.Accept, Confirm: peers.contacts.Confirm},
 				Seeds:         dashboard.SeedActions{List: peers.contacts.SeedBundles, Import: peers.contacts.ImportSeedBundle, Enabled: peers.contacts.SetSeedEnabled, Export: peers.contacts.ExportSeedBundle, Sign: peers.contacts.SignSeedBundle},
 				Lighthouse:    dashboard.LighthouseActions{Snapshot: peers.lighthouseSnapshot, Enable: peers.enableLighthouse, Disable: peers.disableLighthouse, DisableRole: peers.disableLighthouseRole},
+				Router:        dashboard.RouterActions{Snapshot: peers.routerSnapshot, Enable: peers.enableRouter, Disable: peers.disableRouter},
 				DeliveryPaths: peers.savedDeliveryPaths(*configPath), ChangeDeliveryMode: saveDeliveryMode, NetworkReach: peers.networkReach,
 				Title: live.Dashboard.Title, Theme: live.Dashboard.Theme, Language: live.People.Language, Warnings: warnings,
 				Discovery:            discoveryManager.Snapshot,

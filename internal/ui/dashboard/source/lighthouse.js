@@ -25,7 +25,20 @@
   const check = node('div', root, 'lighthouse-address-check', 'lighthouse-role');
   for (const key of ['checkTitle', 'checkExplanation', 'checkState', 'observed', 'verified', 'checked']) nodes[key] = node(key === 'checkTitle' ? 'h3' : 'p', check, key === 'checkState' ? 'lighthouse-check-state' : '');
   nodes.checkState.setAttribute('role', 'status');
-  let words, snapshot, controller, timer, version = 0, acting = false, note = '', detail = '', context = '';
+  const routerRoot = node('section', document.querySelector('#area-network'), 'network-router', 'surface lighthouse-card');
+  routerRoot.hidden = true; routerRoot.setAttribute('aria-labelledby', 'router-title');
+  const mapping = {};
+  mapping.title = node('h2', routerRoot, 'router-title'); mapping.scope = node('p', routerRoot, 'router-scope');
+  mapping.form = node('form', routerRoot, 'router-form');
+  const routerLabel = node('label', mapping.form, '', 'lighthouse-consent');
+  mapping.confirmation = node('input', routerLabel, 'router-confirm'); mapping.confirmation.type = 'checkbox'; mapping.confirmation.setAttribute('aria-describedby', 'router-scope');
+  mapping.consent = node('span', routerLabel); mapping.start = node('button', mapping.form, 'router-start', 'primary-button'); mapping.start.type = 'submit';
+  mapping.stop = node('button', routerRoot, 'router-stop', 'mini-button'); mapping.stop.type = 'button';
+  mapping.state = node('p', routerRoot, 'router-state'); mapping.state.setAttribute('role', 'status'); mapping.detail = node('p', routerRoot);
+  mapping.confirmation.addEventListener('change', render);
+  mapping.form.addEventListener('submit', event => { event.preventDefault(); if (!acting && operator() && routerSnapshot?.available && routerSnapshot.wan_allowed && !routerSnapshot.enabled && mapping.confirmation.checked) actRouter('start'); });
+  mapping.stop.addEventListener('click', () => { if (!acting && operator() && routerSnapshot?.enabled) actRouter('stop'); });
+  let words, snapshot, routerSnapshot, controller, timer, version = 0, acting = false, note = '', detail = '', routerNote = '', routerDetail = '', context = '';
   const operator = () => { try { return /^[a-f0-9]{64}$/i.test(sessionStorage.getItem('beacon.operator') || ''); } catch { return false; } };
   const say = (key, ...args) => (words?.[key] || key).replace(/\{(\d+)\}/g, (value, index) => index < args.length ? String(args[index]) : value);
   const set = (element, value) => { if (element.textContent !== String(value)) element.textContent = String(value); };
@@ -33,6 +46,13 @@
   const number = value => new Intl.NumberFormat(language === 'bn' ? 'bn-Latn' : 'en', {numberingSystem: 'latn'}).format(value);
   const roleSet = value => Array.isArray(value) && value.length <= 3 && value.every((role, index) => Object.hasOwn(roles, role) && (!index || role > value[index - 1]));
   const address = value => typeof value === 'string' && value.length <= 512 && /^\/ip[46]\/[^/]+\/(?:tcp\/\d+|udp\/\d+\/quic-v1)$/.test(value);
+  function validRouter(value) {
+    return value && ['available', 'enabled', 'wan_allowed', 'active'].every(key => typeof value[key] === 'boolean') &&
+      ['generation', 'active_generation', 'mappings', 'owned'].every(key => integer(value[key])) && value.mapping_limit === 4 && value.lease_seconds === 60 &&
+      value.mappings <= value.owned && value.owned <= 4 && value.active === (value.mappings > 0) &&
+      ['off', 'starting', 'searching', 'active', 'paused', 'unavailable', 'stopping'].includes(value.state) &&
+      (value.active ? value.available && value.enabled && value.wan_allowed && value.state === 'active' && value.generation > 0 && value.active_generation === value.generation : value.active_generation === 0 && value.state !== 'active');
+  }
   function valid(value) {
     if (!value || value.role !== 'rendezvous' || !roleSet(value.roles) || !roleSet(value.active_roles) || !['available', 'enabled', 'active', 'wan_allowed'].every(key => typeof value[key] === 'boolean') ||
       !['generation', 'active_generation', 'connection_limit', 'connections', 'wan_connections'].every(key => integer(value[key])) || ![32, 512].includes(value.connection_limit) || value.connections > 512 || value.wan_connections > value.connections ||
@@ -56,6 +76,16 @@
     if (!words) return; root.hidden = false;
     for (const key of ['title', 'intro', 'policy', 'otherRoles', 'invite', 'checkTitle', 'checkExplanation']) set(nodes[key], say(key));
     const own = operator();
+    routerRoot.hidden = false; routerRoot.setAttribute('aria-busy', String(acting));
+    for (const key of ['title', 'scope', 'consent', 'start', 'stop']) set(mapping[key], say('router' + key[0].toUpperCase() + key.slice(1)));
+    const routerEnabled = !!routerSnapshot?.enabled;
+    mapping.form.hidden = !own || !routerSnapshot?.available || routerEnabled;
+    mapping.confirmation.disabled = acting;
+    mapping.start.disabled = acting || !mapping.confirmation.checked || !own || !routerSnapshot?.available || !routerSnapshot.wan_allowed;
+    mapping.stop.hidden = !own || !routerEnabled; mapping.stop.disabled = acting;
+    const routerState = !own ? 'operatorOnly' : routerNote || (!routerSnapshot ? 'unknown' : routerSnapshot.state);
+    set(mapping.state, say('router' + routerState[0].toUpperCase() + routerState.slice(1), number(routerSnapshot?.mappings || 0)));
+    set(mapping.detail, routerDetail);
     for (const [id, row] of Object.entries(roles)) {
       const prefix = row.copyPrefix, enabled = !!snapshot?.roles.includes(id), active = !!snapshot?.active_roles.includes(id);
       for (const key of ['title', 'scope', 'consent', 'start', 'stop']) set(row[key], say(prefix ? prefix + key[0].toUpperCase() + key.slice(1) : key === 'title' ? 'rendezvousTitle' : key));
@@ -92,15 +122,18 @@
     try {
       if (!catalogs.has(locale)) {
         const copy = await json(await fetch(new URL('i18n/lighthouse/' + locale + '.json', assetBase), {signal: owned.signal, credentials: 'omit', redirect: 'error'}));
-        if (!copy?.title || !copy.observerConsent || !copy.relayConsent || !Object.values(copy).every(value => typeof value === 'string' && value)) throw new Error('unavailable'); catalogs.set(locale, copy);
+        if (!copy?.title || !copy.observerConsent || !copy.relayConsent || !copy.routerConsent || !Object.values(copy).every(value => typeof value === 'string' && value)) throw new Error('unavailable'); catalogs.set(locale, copy);
       }
       if (current !== version) return; words = catalogs.get(locale);
-      if (!operator()) { snapshot = null; note = ''; detail = ''; return; }
-      const value = await json(await apiFetch(endpoint, {cache: 'no-store', signal: owned.signal}));
-      if (!valid(value)) throw new Error(say('unavailable'));
-      if (current !== version) return; snapshot = value;
-      if (note === 'unavailable' || note === 'failed') { note = ''; detail = ''; }
-    } catch (error) { if (current === version) { snapshot = null; note = 'unavailable'; detail = !owned.signal.aborted && locale === language ? error.message : ''; } }
+      if (!operator()) { snapshot = routerSnapshot = null; note = detail = routerNote = routerDetail = ''; return; }
+      const read = async (path, validate) => { const value = await json(await apiFetch(path, {cache: 'no-store', signal: owned.signal})); if (!validate(value)) throw new Error(say('unavailable')); return value; };
+      const [roleResult, routerResult] = await Promise.allSettled([read(endpoint, valid), read('/_beacon/api/network/router', validRouter)]);
+      if (current !== version) return;
+      if (roleResult.status === 'fulfilled') { snapshot = roleResult.value; if (note === 'unavailable' || note === 'failed') { note = ''; detail = ''; } }
+      else { snapshot = null; note = 'unavailable'; detail = !owned.signal.aborted && locale === language ? roleResult.reason.message : ''; }
+      if (routerResult.status === 'fulfilled') { routerSnapshot = routerResult.value; if (routerNote === 'unknown' || routerNote === 'failed') { routerNote = ''; routerDetail = ''; } }
+      else { routerSnapshot = null; routerNote = 'unknown'; routerDetail = !owned.signal.aborted && locale === language ? routerResult.reason.message : ''; }
+    } catch (error) { if (current === version) { snapshot = routerSnapshot = null; note = 'unavailable'; routerNote = 'unknown'; detail = routerDetail = !owned.signal.aborted && locale === language ? error.message : ''; } }
     finally { clearTimeout(timeout); if (current === version) { render(); if (operator() && activeArea === 'network' && !document.hidden) timer = setTimeout(refresh, 2000); } }
   }
   async function act(action, id) {
@@ -115,9 +148,21 @@
     } catch (error) { note = 'failed'; detail = locale === language ? error.message : ''; }
     finally { acting = false; render(); }
   }
+  async function actRouter(action) {
+    const locale = language; acting = true; routerNote = routerDetail = ''; render();
+    try {
+      const status = await json(await apiFetch('/_beacon/api/status', {cache: 'no-store', signal: AbortSignal.timeout(5000)}));
+      if (typeof status.csrf_token !== 'string' || !status.csrf_token) throw new Error(say('routerUnknown'));
+      const response = await apiFetch('/_beacon/api/network/router/' + action, {method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(5000), headers: {'Content-Type': 'application/json', 'X-Beacon-CSRF': status.csrf_token}, body: JSON.stringify(action === 'start' ? {confirmed: true} : {})});
+      const accepted = await json(response);
+      if (response.status !== 202 || !validRouter(accepted) || accepted.enabled !== (action === 'start')) throw new Error(say('routerUnknown'));
+      mapping.confirmation.checked = false; routerSnapshot = accepted; await refresh();
+    } catch (error) { routerNote = 'failed'; routerDetail = locale === language ? error.message : ''; }
+    finally { acting = false; render(); }
+  }
   const update = () => {
     const next = [activeArea, language, document.hidden, operator()].join(':');
-    if (next !== context) { context = next; snapshot = null; note = ''; detail = ''; refresh(); }
+    if (next !== context) { context = next; snapshot = routerSnapshot = null; note = detail = routerNote = routerDetail = ''; mapping.confirmation.checked = false; refresh(); }
   };
   document.addEventListener('visibilitychange', update); window.beaconLighthouse = {refresh: update};
 })();

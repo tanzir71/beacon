@@ -59,6 +59,9 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 			if area == "network" && len(positional) > 0 && positional[0] == "lighthouse" {
 				help = "lighthouse.cliHelp"
 			}
+			if area == "network" && len(positional) > 0 && positional[0] == "router" {
+				help = "router.cliHelp"
+			}
 			_, err := io.WriteString(stdout, commandText(stdout, help))
 			if err != nil {
 				return fail(1, err)
@@ -103,6 +106,8 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 	allowed := map[string]bool{"--state": true, "--config": true}
 	wantArgs := 1
 	switch command {
+	case "network router":
+		return routerCommand(positional[1:], options, stdout, stderr)
 	case "network lighthouse":
 		return lighthouseCommand(positional[1:], options, stdout, stderr)
 	case "network drill":

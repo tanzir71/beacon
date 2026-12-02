@@ -32,11 +32,20 @@ func (runtime *peerRuntime) disableLighthouseRole(ctx context.Context, role stri
 // The existing Links worker joins its former transport before applying another
 // permission epoch. Contacts and Events keep their own independent lifetimes.
 func (runtime *peerRuntime) runLighthouseTransport(ctx context.Context) error {
-	if runtime.lighthouse == nil {
+	if runtime.lighthouse == nil && runtime.router == nil {
 		return runtime.links.Run(ctx)
 	}
 	for ctx.Err() == nil {
-		grant := runtime.lighthouse.Capture()
+		var lighthouseGeneration, routerGeneration uint64
+		var lighthouseChanged, routerChanged <-chan struct{}
+		if runtime.lighthouse != nil {
+			lighthouseGeneration = runtime.lighthouse.Capture().Generation
+			lighthouseChanged = runtime.lighthouse.Changed()
+		}
+		if runtime.router != nil {
+			routerGeneration = runtime.router.Capture().Generation
+			routerChanged = runtime.router.Changed()
+		}
 		owned, cancel := context.WithCancel(ctx)
 		done := make(chan error, 1)
 		go func() {
@@ -58,8 +67,17 @@ func (runtime *peerRuntime) runLighthouseTransport(ctx context.Context) error {
 			case <-ctx.Done():
 				cancel()
 				return <-done
-			case <-runtime.lighthouse.Changed():
-				if runtime.lighthouse.Capture().Generation == grant.Generation {
+			case <-lighthouseChanged:
+				if runtime.lighthouse.Capture().Generation == lighthouseGeneration {
+					continue
+				}
+				cancel()
+				if err := <-done; err != nil {
+					return err
+				}
+				restart = true
+			case <-routerChanged:
+				if runtime.router.Capture().Generation == routerGeneration {
 					continue
 				}
 				cancel()

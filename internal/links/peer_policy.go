@@ -21,6 +21,9 @@ func (s *Service) RefreshPolicy() {
 		default:
 		}
 	}
+	if r.routerMapping != nil {
+		r.routerMapping.signal()
+	}
 }
 
 func (s *Service) startPeerPolicy(r *serviceScope) {

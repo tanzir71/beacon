@@ -15,6 +15,7 @@ import (
 	"github.com/tanzir71/beacon/internal/links/internet"
 	"github.com/tanzir71/beacon/internal/links/lighthouse"
 	"github.com/tanzir71/beacon/internal/links/policy"
+	"github.com/tanzir71/beacon/internal/links/router"
 	"github.com/tanzir71/beacon/internal/platform/activity"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
@@ -27,13 +28,14 @@ type peerRuntime struct {
 	events      *events.Service
 	drill       *drill.Controller
 	lighthouse  *lighthouse.Session
+	router      *router.Session
 	config      func() config.Config
 	allowLAN    bool
 	connections *policy.ConnectionBudget
 	traffic     *policy.TrafficBudget
 }
 
-func newPeerRuntime(directory string, allowLAN bool, configuration func() config.Config) (*peerRuntime, func(), error) {
+func newPeerRuntime(directory string, allowLAN bool, configuration func() config.Config, routerFactories ...router.Factory) (*peerRuntime, func(), error) {
 	cleanup := func() {}
 	if directory == "" {
 		var err error
@@ -50,8 +52,13 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 	}
 	runtime := &peerRuntime{identity: key, config: configuration, allowLAN: allowLAN, connections: policy.NewConnectionBudget(), traffic: policy.NewTrafficBudget()}
 	runtime.lighthouse = lighthouse.NewSession()
+	runtime.router = router.NewSession()
 	previousCleanup := cleanup
-	cleanup = func() { runtime.lighthouse.Close(); previousCleanup() }
+	cleanup = func() { runtime.router.Close(); runtime.lighthouse.Close(); previousCleanup() }
+	var routerFactory router.Factory
+	if len(routerFactories) > 0 {
+		routerFactory = routerFactories[0]
+	}
 	runtime.contacts = peerlinks.NewContactsService(key, filepath.Join(directory, "contacts.db"))
 	peerAvailable := make(chan string, policy.MaxConnections)
 	runtime.events = events.NewService(events.Options{
@@ -73,6 +80,8 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		Traffic:       runtime.traffic,
 		PeerAvailable: peerAvailable,
 		Lighthouse:    runtime.lighthouse,
+		RouterMapping: runtime.router,
+		RouterFactory: routerFactory,
 	})
 	runtime.drill = drill.New(drill.Options{
 		ActiveInternet:      func() int { return runtime.events.InternetStatus().Active },

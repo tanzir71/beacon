@@ -4,6 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
+**Latest implementation checkpoint:** iteration 95, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -5584,6 +5585,36 @@ known failures are not promoted to complete by this policy change.
   handover work stay open. No full gate, race/fuzz/browser matrix, external lab,
   public endpoint, router change, PR, push, Actions, tag or release was used.
 
+### 95: Session-Controlled Router Mapping and Operator Controls (smoke checked)
+
+- Previous local main checkpoint is 926ef6b. Added independent in-memory router
+  permission and bounded UPnP/NAT-PMP backends. Fresh sessions remain off;
+  explicit confirmation, live native transport and wider-network policy are
+  required. No saved exposure choice, serving role or higher capacity grant.
+- The native Run owns at most four finite 60-second entries for current concrete
+  IPv4 TCP/QUIC listeners. Shorter router expiry is honored. Renewals and
+  publication stop on policy/session withdrawal. Old grants cannot borrow later
+  confirmation. Cleanup removes only this owner's entries, joins native work
+  and closes former listeners before replacement. No permanent entry fallback.
+- Kernel route/interface facts constrain the numeric local gateway. Bounded
+  standard SSDP, NAT-PMP and generated SDK SOAP clients share connection
+  accounting. HTTP cannot follow a foreign host, proxy or redirect. Parsing,
+  response counts and operation lifetimes are bounded. ADR-093 records details.
+- Root/API/CLI expose private no-store status and nonce-bound exact-confirmation
+  start/stop. The separate lazy Network card starts with unchecked consent and
+  distinguishes router acknowledgement from outside reachability. English and
+  bn-Latn copy, checked-in assets and the labelled demo were regenerated locally.
+- Controlled loopback maintained-client NAT-PMP/UPnP wire smokes passed in
+  0.053s. Native owner lifecycle passed in 0.127s, including in-flight renewal
+  cancellation on policy pause. Actual root/CLI passed in 0.425s and
+  strict mutation consent in 0.035s. Existing independent lighthouse roles passed
+  in 0.710s. One English/dark 320px browser flow passed with a simulated gateway;
+  the active card was visually inspected. No actual user router was changed.
+- Real device/SSDP interoperability, IPv6/platform and field/external reachability
+  remain unqualified. Mailbox, observation burst-budget repair and full B5/U1/
+  handover remain open. No full gate, broad race/fuzz/browser matrix, external
+  lab, PR, push, Actions, tag or release was used.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -5791,7 +5822,7 @@ known failures are not promoted to complete by this policy change.
 
 ## Dependencies
 
-- 20 direct module-graph entries including main; versions, floors and licenses are
+- 25 direct module-graph entries including main; versions, floors and licenses are
   recorded in ADR-019 to ADR-021, ADR-028 and ADR-074. ADR-028 originally promoted the
   existing x/net module for development DOM checks; ADR-059 now uses its pinned
   DNS message codec at the owned transport boundary, without a module/version
@@ -5806,6 +5837,9 @@ known failures are not promoted to complete by this policy change.
   ADR-092 promotes the already-pinned go-netroute/go-reuseport v0.4.0 helpers
   to direct use for native TCP source-port selection. Their Go 1.24/1.20 floors
   remain below the root floor; no module/version or checksum node is added.
+  ADR-093 promotes the already-pinned goupnp v1.3.1 (Go 1.14, BSD-3-Clause) and
+  go-nat-pmp v1.1.0 (Go 1.21, Apache-2.0) for bounded local gateway control,
+  without adding a module/version or checksum node.
 
 ## Next Target
 
@@ -5866,8 +5900,10 @@ network lighthouse API/CLI/UI and three-subnet production proof. Guarded
 observation, relay serving/client reservations, signed circuit routing, bounded
 fallback and standard direct-upgrade coordination now have native integration
 and focused smoke evidence. TCP listening-port reuse now has native Windows
-TCP/QUIC coordination and guarded wider-path proof. Continue NAT/transport
-qualification, router mapping with session consent, mailbox and the observation
+TCP/QUIC coordination and guarded wider-path proof. Separate session-controlled
+router mapping now has bounded backends, native owner lifecycle, real API/CLI
+and lazy UI with focused controlled-gateway smoke evidence. Continue NAT/transport
+and actual router/SSDP qualification, mailbox and the observation
 burst-budget issue before full B5 acceptance. The whole U1 CLI criterion is not
 promoted by these scoped checkpoints.
 Browser encrypted-file upload/import, ephemeral-session

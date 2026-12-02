@@ -163,11 +163,12 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		bundleAPI := request.URL.Path == "/_beacon/api/bundle" || strings.HasPrefix(request.URL.Path, "/_beacon/api/bundle/")
 		drillAPI := request.URL.Path == "/_beacon/api/drill" || strings.HasPrefix(request.URL.Path, "/_beacon/api/drill/")
 		lighthouseAPI := request.URL.Path == "/_beacon/api/network/lighthouse" || strings.HasPrefix(request.URL.Path, "/_beacon/api/network/lighthouse/")
+		routerAPI := request.URL.Path == "/_beacon/api/network/router" || strings.HasPrefix(request.URL.Path, "/_beacon/api/network/router/")
 		if seedAPI {
 			response.Header().Set("Cache-Control", "no-store")
 		}
 		switch {
-		case (bundleAPI || drillAPI || lighthouseAPI) && !runtime.operatorAuthorized(request):
+		case (bundleAPI || drillAPI || lighthouseAPI || routerAPI) && !runtime.operatorAuthorized(request):
 			response.Header().Set("Cache-Control", "no-store")
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)
 		case request.URL.Path == "/_beacon/api/bundle" || strings.HasPrefix(request.URL.Path, "/_beacon/api/bundle/jobs/"):
