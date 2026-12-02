@@ -94,7 +94,7 @@ func (x *recordExchangeScope) authenticated(conn network.Conn) (string, bool) {
 		return "", false
 	}
 	if !x.r.gater.permits(conn.RemoteMultiaddr()) {
-		return public, x.r.gater.publicLighthouse() || x.r.gater.rendezvousPeer(conn.RemotePeer()) || x.r.gater.observationPeer(conn.RemotePeer())
+		return public, x.r.gater.publicLighthouse() || x.r.gater.rendezvousPeer(conn.RemotePeer()) || x.r.gater.observationPeer(conn.RemotePeer()) || x.r.gater.relayPeer(conn.RemotePeer())
 	}
 	x.r.mu.Lock()
 	defer x.r.mu.Unlock()
@@ -379,7 +379,7 @@ func (x *recordExchangeScope) exchangeOnce(ctx context.Context, id peer.ID, curs
 	}
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	stream, err := x.r.h.NewStream(network.WithNoDial(ctx, "authenticated peer-record exchange"), id, recordExchangeProtocol)
+	stream, err := x.r.h.NewStream(network.WithNoDial(network.WithAllowLimitedConn(ctx, "introduced relay circuit"), "authenticated peer-record exchange"), id, recordExchangeProtocol)
 	if err != nil {
 		return cursor, err
 	}

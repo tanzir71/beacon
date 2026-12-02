@@ -65,6 +65,9 @@ func (g *lanGater) peerCapacity() int {
 
 // Permission to offer a public directory is not personal-message permission.
 func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr) bool {
+	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
+		return g.connectionAllowed(id, address)
+	}
 	if g.permits(address) {
 		return g.permitsRoute(address)
 	}
@@ -81,6 +84,19 @@ func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr) bo
 // reciprocal socket. That socket is not the operator's private-message choice.
 // Existing explicit seed approval and current contact/Send choices still apply.
 func (g *lanGater) privateReceptionAllowed(id peer.ID, address ma.Multiaddr) bool {
+	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
+		if !g.connectionAllowed(id, address) {
+			return false
+		}
+		g.mu.Lock()
+		incoming := g.incoming[id]
+		g.mu.Unlock()
+		if incoming != nil && incoming.ctx.Err() == nil {
+			return true
+		}
+		session := g.relayClient.Load().circuit(id, address)
+		return session != nil && !session.incoming && (session.proof.Source == dialApprovedSeed || g.incomingChoice != nil && g.incomingChoice(session.proof.PublicKey))
+	}
 	if g.permits(address) {
 		return g.permitsRoute(address)
 	}
@@ -118,6 +134,17 @@ func (g *lanGater) observationPeer(id peer.ID) bool {
 	return g.lighthousePeer(id, true)
 }
 
+func (g *lanGater) relayPeer(id peer.ID) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, session := range g.outgoing {
+		if session.id == id && session.lease.proof.Relay && session.established.Load() && session.source.Load() != nil && session.check() == nil {
+			return true
+		}
+	}
+	return false
+}
+
 func (g *lanGater) lighthousePeer(id peer.ID, observation bool) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -152,7 +179,13 @@ func (s *Service) LighthouseSnapshot() lighthouse.Snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r := s.scope
-	if r == nil || r.ctx.Err() != nil || r.exchange == nil || s.opts.Lighthouse == nil {
+	if r == nil || r.ctx.Err() != nil {
+		return result
+	}
+	if r.relayClient != nil {
+		result.RelayClient = r.relayClient.snapshot()
+	}
+	if r.exchange == nil || s.opts.Lighthouse == nil {
 		return result
 	}
 	result.Available = true

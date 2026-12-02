@@ -20,6 +20,7 @@ import (
 	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/libp2p/go-libp2p/core/protocol"
+	"github.com/libp2p/go-libp2p/core/transport"
 	"github.com/libp2p/go-libp2p/p2p/discovery/mdns"
 	"github.com/libp2p/go-libp2p/p2p/host/peerstore/pstoremem"
 	rcmgr "github.com/libp2p/go-libp2p/p2p/host/resource-manager"
@@ -33,6 +34,7 @@ import (
 	"github.com/tanzir71/beacon/internal/links/addressbook"
 	"github.com/tanzir71/beacon/internal/links/lighthouse"
 	"github.com/tanzir71/beacon/internal/links/policy"
+	"go.uber.org/fx"
 )
 
 const deliveryProtocol protocol.ID = "/beacon/lan-events/1.0.0"
@@ -71,7 +73,7 @@ type Options struct {
 	// AllowOutbound reads current Beacon-family delivery policy without I/O.
 	// LAN dial and incoming admission both honor it; nil keeps LAN enabled.
 	AllowOutbound func() bool
-	// AllowWAN is a live policy read for signed direct wider-network routes.
+	// AllowWAN is a live policy read for signed direct and relayed wider routes.
 	// nil keeps the standalone LAN boundary. Incoming WAN additionally requires
 	// explicit current-session permission from Records' incoming-source owner.
 	AllowWAN func() bool
@@ -131,6 +133,7 @@ type serviceScope struct {
 	exchange      *recordExchangeScope
 	observation   *observationScope
 	relay         *relayScope
+	relayClient   *relayClientScope
 	routingWake   chan struct{}
 	policyWake    chan struct{}
 	peerAvailable chan<- string
@@ -199,9 +202,9 @@ func (s *Service) Ready() bool {
 	return s.scope != nil && s.scope.ctx.Err() == nil
 }
 
-// Addresses returns up to four concrete local listener addresses carrying this
-// host's /p2p identity. It returns an empty slice unless the service is ready.
-// These are explicit LAN introductions, not evidence of remote reachability.
+// Addresses returns up to four owned listener, observed or live reserved relay
+// addresses carrying this host's /p2p identity. Advertisements alone do not
+// establish direct reachability or permission to contact their owner.
 func (s *Service) Addresses() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -229,6 +232,14 @@ func (s *Service) Addresses() []string {
 				}
 			}
 			local = chosen
+		}
+	}
+	if r.relayClient != nil {
+		if candidate := r.relayClient.publicationCandidate(); candidate != nil {
+			local = append([]ma.Multiaddr{candidate}, local...)
+			if len(local) > maxPublicAddresses {
+				local = local[:maxPublicAddresses]
+			}
 		}
 	}
 	addrs, err := peer.AddrInfoToP2pAddrs(&peer.AddrInfo{ID: r.localID, Addrs: local})
@@ -428,7 +439,7 @@ func (s *Service) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	rm = shareConnectionBudget(rm, s.opts.Connections, func(address ma.Multiaddr) bool { return !gater.permits(address) })
+	rm = shareConnectionBudget(rm, s.opts.Connections, func(address ma.Multiaddr) bool { return gater.connectionFamily(address) == "internet" })
 	ps, err := pstoremem.NewPeerstore(pstoremem.WithMaxAddresses(gater.peerCapacity()*maxAddresses),
 		pstoremem.WithMaxAddressesPerPeer(maxAddresses), pstoremem.WithMaxSignedPeerRecords(gater.peerCapacity()),
 		pstoremem.WithMaxProtocols(32))
@@ -437,7 +448,9 @@ func (s *Service) Run(ctx context.Context) error {
 		return err
 	}
 	defer func() { _ = ps.Close() }()
+	var commonUpgrader transport.Upgrader
 	h, err := libp2p.New(
+		libp2p.WithFxOption(fx.Populate(&commonUpgrader)),
 		libp2p.Identity(s.opts.Identity.Libp2pPrivateKey()),
 		libp2p.Peerstore(ps),
 		libp2p.NoTransports, libp2p.Transport(gater.quicTransport), libp2p.Transport(gater.tcpTransport),
@@ -446,7 +459,7 @@ func (s *Service) Run(ctx context.Context) error {
 		libp2p.ListenAddrs(listen...), libp2p.ConnectionGater(gater), libp2p.MultiaddrResolver(gater),
 		libp2p.ResourceManager(rm), libp2p.DisableRelay(), libp2p.DisableIdentifyAddressDiscovery(),
 		// Suppress AutoNAT v1 probes. Explicit scopes install AutoNAT v2 and
-		// relay serving; automatic relay routing, mapping and hole punching
+		// relay serving and guarded client routing; mapping and hole punching
 		// remain disabled until their guarded owners are implemented.
 		// This internal setting is NOT user-visible reachability evidence.
 		libp2p.ForceReachabilityPrivate(), libp2p.Ping(false), libp2p.DisableMetrics(),
@@ -487,6 +500,9 @@ func (s *Service) Run(ctx context.Context) error {
 		if r.relay != nil {
 			r.relay.close()
 		}
+		if r.relayClient != nil {
+			r.relayClient.close()
+		}
 		if r.datagrams != nil {
 			_ = r.datagrams.modern.Close()
 			_ = r.datagrams.legacy.Close()
@@ -497,6 +513,9 @@ func (s *Service) Run(ctx context.Context) error {
 		h.RemoveStreamHandler(deliveryProtocol)
 		h.RemoveStreamHandler(recordExchangeProtocol)
 		_ = h.Close()
+		if r.relayClient != nil {
+			_ = r.relayClient.sdk.Close()
+		}
 		r.wg.Wait()
 		_ = rm.Close()
 	}()
@@ -515,6 +534,9 @@ func (s *Service) Run(ctx context.Context) error {
 		return err
 	}
 	if err := s.prepareRelay(r); err != nil {
+		return err
+	}
+	if err := s.prepareRelayClient(r, commonUpgrader); err != nil {
 		return err
 	}
 	if !s.disableMDNSForTest {
@@ -541,7 +563,7 @@ func (s *Service) Run(ctx context.Context) error {
 				return
 			case <-refresh.C:
 				for _, id := range ps.Peers() {
-					if id != h.ID() && h.Network().Connectedness(id) != network.Connected {
+					if id != h.ID() && !peerConnected(h.Network(), id) {
 						ps.ClearAddrs(id)
 						ps.RemovePeer(id)
 					}
@@ -565,6 +587,9 @@ func (s *Service) Run(ctx context.Context) error {
 	s.startRecordRouting(r)
 	s.startSeedRouting(r)
 	s.startRecordExchange(r)
+	if r.relayClient != nil {
+		r.relayClient.start()
+	}
 	if r.observation != nil {
 		r.observation.start()
 	}
@@ -711,10 +736,10 @@ func (s *Service) introduceWithRecord(ctx context.Context, r *serviceScope, info
 	connectErr := r.h.Connect(dialContext, filtered)
 	r.h.Network().StopNotify(connected)
 	stopDial()
-	if connectErr != nil && (ctx.Err() != nil || r.h.Network().Connectedness(info.ID) != network.Connected) {
+	if connectErr != nil && (ctx.Err() != nil || !peerConnected(r.h.Network(), info.ID)) {
 		return connectErr
 	}
-	stream, err := r.h.NewStream(network.WithNoDial(ctx, "authenticated LAN introduction"), info.ID, deliveryProtocol)
+	stream, err := r.h.NewStream(network.WithNoDial(network.WithAllowLimitedConn(ctx, "introduced relay circuit"), "authenticated peer introduction"), info.ID, deliveryProtocol)
 	if err != nil {
 		return err
 	}

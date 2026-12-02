@@ -5,7 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/libp2p/go-libp2p/core/peer"
 	ma "github.com/multiformats/go-multiaddr"
 	"github.com/tanzir71/beacon/internal/i18n"
@@ -130,7 +129,7 @@ func (s *Service) startSeedRouting(r *serviceScope) {
 				return true
 			}
 			known, ok := r.peers[public]
-			return ok && time.Since(known.LastSeen) < peerFreshness && r.h.Network().Connectedness(id) == network.Connected
+			return ok && time.Since(known.LastSeen) < peerFreshness && peerConnected(r.h.Network(), id)
 		},
 		dial: func(ctx context.Context, route addressbook.SeedRoute, receipt *addressbook.DialReservation) error {
 			info, err := seedIntroduction(route)

@@ -20,6 +20,7 @@ type Snapshot struct {
 	Records          policy.RecordSnapshot `json:"records"`
 	Observation      AddressObservation    `json:"observation"`
 	Relay            RelaySnapshot         `json:"relay"`
+	RelayClient      RelayClientSnapshot   `json:"relay_client"`
 }
 
 // Valid checks the private API's bounded, internally consistent role evidence.
@@ -35,7 +36,7 @@ func (s Snapshot) Valid() bool {
 		}
 		return true
 	}
-	if s.Role != Rendezvous || !validRoles(s.Roles) || !validRoles(s.ActiveRoles) || !s.Relay.Valid() || s.Enabled != (len(s.Roles) > 0) || s.Active != (len(s.ActiveRoles) > 0) {
+	if s.Role != Rendezvous || !validRoles(s.Roles) || !validRoles(s.ActiveRoles) || !s.Relay.Valid() || !s.RelayClient.Valid() || s.Enabled != (len(s.Roles) > 0) || s.Active != (len(s.ActiveRoles) > 0) {
 		return false
 	}
 	if s.ConnectionLimit != policy.MaxConnections && s.ConnectionLimit != policy.LighthouseConnections || s.Connections < 0 || s.Connections > policy.LighthouseConnections || s.WANConnections < 0 || s.WANConnections > s.Connections {

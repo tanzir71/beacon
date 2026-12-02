@@ -56,13 +56,16 @@ func (s *Service) refreshIngress(ctx context.Context, scope *serviceScope, wires
 			continue
 		}
 		ips := make(map[netip.Addr]bool)
+		hasCircuit := false
 		for _, address := range info.Addrs {
+			_, _, circuit := policy.CircuitEndpoint(address)
+			hasCircuit = hasCircuit || circuit
 			endpoint, _, valid := policy.DirectEndpoint(address)
 			if valid && endpoint.Addr().IsGlobalUnicast() {
 				ips[endpoint.Addr()] = true
 			}
 		}
-		if len(ips) == 0 {
+		if len(ips) == 0 && !hasCircuit {
 			continue
 		}
 		lease, cancel, err := source.AuthorizePeerRecordFor(ctx, scope.ctx, wire, now)
@@ -119,6 +122,11 @@ func (g *lanGater) connectionFamily(address ma.Multiaddr) string {
 }
 
 func (g *lanGater) permitsRoute(address ma.Multiaddr) bool {
+	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
+		owner := g.relayClient.Load()
+		// A nearby first hop does not establish the relayed peer's topology.
+		return g.allowWAN != nil && g.allowWAN() && owner != nil && (owner.source(address, false) != nil || owner.source(address, true) != nil)
+	}
 	if g.permits(address) {
 		return g.allowOutbound == nil || g.allowOutbound()
 	}

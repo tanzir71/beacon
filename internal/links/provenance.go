@@ -34,6 +34,7 @@ type dialProvenance struct {
 	SeedListKey string
 	Rendezvous  bool
 	Observation bool
+	Relay       bool
 }
 
 type provenanceKey struct{}
@@ -75,7 +76,7 @@ func recordIntroduction(wire []byte, now time.Time) (peer.AddrInfo, dialProvenan
 		endpoint, _ := ma.SplitLast(addr)
 		info.Addrs = append(info.Addrs, endpoint)
 	}
-	return info, dialProvenance{Source: dialSignedRecord, RecordID: event.ID.Hex(), PublicKey: r.PublicKey, Rendezvous: slices.Contains(r.Roles, "rendezvous"), Observation: slices.Contains(r.Roles, "observation")}, time.Unix(r.ExpiresAt, 0), nil
+	return info, dialProvenance{Source: dialSignedRecord, RecordID: event.ID.Hex(), PublicKey: r.PublicKey, Rendezvous: slices.Contains(r.Roles, "rendezvous"), Observation: slices.Contains(r.Roles, "observation"), Relay: slices.Contains(r.Roles, "relay")}, time.Unix(r.ExpiresAt, 0), nil
 }
 
 // authorize creates a scoped, exact-peer/exact-address lease. No string tag can
@@ -111,7 +112,7 @@ func (g *lanGater) authorize(ctx context.Context, info peer.AddrInfo, source str
 			route, err = receipts[0].SeedAuthority(g.sourceNow())
 			if err == nil {
 				original, err = seedIntroduction(route)
-				verified = dialProvenance{Source: dialApprovedSeed, RecordID: route.Digest, PublicKey: route.Entry.PublicKey, SeedListKey: route.ListKey, Rendezvous: slices.Contains(route.Entry.Roles, "rendezvous"), Observation: slices.Contains(route.Entry.Roles, "observation")}
+				verified = dialProvenance{Source: dialApprovedSeed, RecordID: route.Digest, PublicKey: route.Entry.PublicKey, SeedListKey: route.ListKey, Rendezvous: slices.Contains(route.Entry.Roles, "rendezvous"), Observation: slices.Contains(route.Entry.Roles, "observation"), Relay: slices.Contains(route.Entry.Roles, "relay")}
 				until, approval = time.Unix(route.ExpiresAt, 0), receipts[0].SeedContext()
 			}
 		}
@@ -146,7 +147,7 @@ func (g *lanGater) authorize(ctx context.Context, info peer.AddrInfo, source str
 			if g.allowOutbound != nil && !g.allowOutbound() {
 				return nil, ErrDialPolicy
 			}
-		} else if (source != dialSignedRecord && source != dialApprovedSeed) || !g.permitsWAN(addr) {
+		} else if (source != dialSignedRecord && source != dialApprovedSeed) || !g.permitsRoute(addr) {
 			return nil, errLANOnly
 		}
 		addresses[addr.String()] = struct{}{}
@@ -192,7 +193,7 @@ func (g *lanGater) authorize(ctx context.Context, info peer.AddrInfo, source str
 }
 
 func (g *lanGater) authorization(id peer.ID, addr ma.Multiaddr) (*dialAuthorization, error) {
-	if g.permits(addr) && g.allowOutbound != nil && !g.allowOutbound() || !g.permits(addr) && !g.permitsWAN(addr) {
+	if !g.permitsRoute(addr) {
 		return nil, ErrDialPolicy
 	}
 	g.mu.Lock()

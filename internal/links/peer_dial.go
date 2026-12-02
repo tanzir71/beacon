@@ -155,6 +155,10 @@ func (g *lanGater) outgoingSession(address ma.Multiaddr) *peerDialSession {
 }
 
 func (g *lanGater) connectionAllowed(id peer.ID, address ma.Multiaddr) bool {
+	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
+		owner := g.relayClient.Load()
+		return g.permitsRoute(address) && owner != nil && owner.circuit(id, address) != nil
+	}
 	if g.permits(address) {
 		return g.permitsRoute(address)
 	}

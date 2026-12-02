@@ -25,6 +25,20 @@ type RelayLimits struct {
 	BufferBytes       int   `json:"buffer_bytes"`
 }
 
+// RelayClientSnapshot reports this node's own reserved path and owned circuits.
+// It does not imply permission to serve as a relay or geographic reachability.
+type RelayClientSnapshot struct {
+	Available bool  `json:"available"`
+	Reserved  bool  `json:"reserved"`
+	ExpiresAt int64 `json:"expires_at"`
+	Circuits  int   `json:"circuits"`
+}
+
+func (s RelayClientSnapshot) Valid() bool {
+	return s.Circuits >= 0 && s.Circuits <= policy.LighthouseConnections &&
+		(s.Reserved && s.Available && s.ExpiresAt > 0 || !s.Reserved && s.ExpiresAt == 0)
+}
+
 func (s RelaySnapshot) Valid() bool {
 	if s.Reservations < 0 || s.Reservations > policy.LighthouseConnections || s.Circuits < 0 || s.Circuits > policy.MaxStreams {
 		return false

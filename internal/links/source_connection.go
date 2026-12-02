@@ -73,3 +73,11 @@ func (c *sourceConnection) AcceptStream() (network.MuxedStream, error) {
 	}
 	return c.CapableConn.AcceptStream()
 }
+
+// Preserve optional SDK connection statistics, notably limited relay circuits.
+func (c *sourceConnection) Stat() network.ConnStats {
+	if connection, ok := c.CapableConn.(network.ConnStat); ok {
+		return connection.Stat()
+	}
+	return network.ConnStats{}
+}

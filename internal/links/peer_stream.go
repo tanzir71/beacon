@@ -11,7 +11,7 @@ import (
 
 func (r *serviceScope) openPeerStream(ctx context.Context, id peer.ID, family string) (network.Stream, error) {
 	if family == "" {
-		return r.h.NewStream(network.WithNoDial(ctx, "message requires a current introduced connection"), id, deliveryProtocol)
+		return r.h.NewStream(network.WithNoDial(network.WithAllowLimitedConn(ctx, "introduced relay circuit"), "message requires a current introduced connection"), id, deliveryProtocol)
 	}
 	for _, conn := range r.h.Network().ConnsToPeer(id) {
 		current := r.gater.connectionFamily(conn.RemoteMultiaddr())
@@ -35,4 +35,9 @@ func (r *serviceScope) openPeerStream(ctx context.Context, id peer.ID, family st
 		return stream, nil
 	}
 	return nil, ErrPeerUnavailable
+}
+
+func peerConnected(n network.Network, id peer.ID) bool {
+	state := n.Connectedness(id)
+	return state == network.Connected || state == network.Limited
 }

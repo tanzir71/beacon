@@ -5445,6 +5445,48 @@ known failures are not promoted to complete by this policy change.
   also remains open. Local commits directly to main; no PR, push, Actions, tag,
   release, publication or remote configuration change.
 
+### 91: Guarded Relay Reservations and Signed Circuit Routing (smoke checked)
+
+- Previous local main checkpoint is 22109d6. Kept the default relay transport
+  disabled and explicitly installed the maintained SDK client with the existing
+  native upgrader, Noise/Yamux, resource manager, connection gater and budgets.
+- Relays must be independently introduced over an existing authorized direct
+  connection. Actual key/peer ID and exact numeric endpoint must match a current
+  signed relay-role record. One worker checks four new candidates per tick; it
+  never dials a relay or scans the whole record directory. Approved relay seeds
+  can obtain the signed self-record through existing guarded record exchange.
+- Added one owned standard voucher reservation, bounded renewal/retry/expiry,
+  exact existing-connection HOP streams and signed publication of its actual
+  reserved route within the unchanged four-address cap. Remote returned
+  addresses grant no additional route. Source withdrawal retires the route.
+- Circuit startup requires the destination's exact consumed durable receipt,
+  its current signed address, a separately authorized relay and shared native
+  limits. No second physical WAN destination is charged for a logical circuit.
+  Incoming STOP additionally needs this node's live own reservation. Noise
+  authenticates the final peer; current accepted-contact/public-serving source
+  permission is separately bound. Public serving never grants private reception.
+- Both source lifetimes remain revocable through native cleanup. Preserved SDK
+  limited-connection statistics and enabled existing NoDial application streams
+  to use authorized limited circuits. Circuits require WAN policy even when
+  the relay's first hop is nearby; relay proximity does not prove topology.
+- Added passive aggregate relay_client status, independently of serving roles,
+  and updated both help catalogs and the generated demo. No saved choice or
+  new external endpoint was added. ADR-089 records the source/lifetime model.
+- Focused native client+server smokes passed together in 2.519s (CGO disabled,
+  no race/full gate): real Beacon clients automatically reserve, use an actual
+  limited TCP circuit for Beacon payload/ACK, reject an unintroduced relay and
+  close after relay or destination record replacement. Shutdown joins native
+  owners. The original server interoperability smoke remains included.
+- The actual three-role root API/CLI consent/independent-withdrawal smoke passed
+  in 0.715s with the new client installed. Asset/demo generation succeeded and
+  git diff --check is clean. No browser run or broader gate was necessary.
+- WAN/QUIC forwarding, real-time renewal, NAT/hole punching, router mapping,
+  mailbox, client status presentation, direct-to-circuit fallback qualification,
+  observation burst-budget repair and field/release acceptance remain open.
+  Earlier whole-milestone and gate checkboxes remain unchanged. Minimal smoke
+  policy applies; no PR, push, Actions, tag, release, publication or remote
+  configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and

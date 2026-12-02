@@ -58,6 +58,7 @@ type lanGater struct {
 	publicContext       context.Context
 	observationReady    atomic.Bool
 	relayReady          atomic.Bool
+	relayClient         atomic.Pointer[relayClientScope]
 	observationCallback *observationCallback
 	connectionLimit     int
 	prefixes            []netip.Prefix
@@ -204,7 +205,7 @@ func (g *lanGater) permits(addr ma.Multiaddr) bool {
 func (g *lanGater) InterceptPeerDial(peer.ID) bool { return true }
 func (g *lanGater) InterceptAddrDial(id peer.ID, addr ma.Multiaddr) bool {
 	permitted := g.permits(addr)
-	if !permitted && g.permitsWAN(addr) {
+	if !permitted && g.permitsRoute(addr) {
 		_, err := g.authorization(id, addr)
 		permitted = err == nil
 	}
@@ -223,11 +224,11 @@ func (g *lanGater) InterceptAddrDial(id peer.ID, addr ma.Multiaddr) bool {
 // the actual dial budget. Waiting consumes the existing dial context, not a
 // retry or an unowned goroutine.
 func (g *lanGater) reserveDial(ctx context.Context, addr ma.Multiaddr) error {
-	if !g.permits(addr) && !g.permitsWAN(addr) {
+	if !g.permitsRoute(addr) {
 		return errLANOnly
 	}
 	for {
-		if g.permits(addr) && g.allowOutbound != nil && !g.allowOutbound() || !g.permits(addr) && !g.permitsWAN(addr) {
+		if !g.permitsRoute(addr) {
 			return ErrDialPolicy
 		}
 		if err := ctx.Err(); err != nil {
@@ -256,13 +257,21 @@ func (g *lanGater) reserveDial(ctx context.Context, addr ma.Multiaddr) error {
 	}
 }
 func (g *lanGater) InterceptAccept(c network.ConnMultiaddrs) bool {
+	if circuit, ok := c.(interface{ allowCircuitAccept() bool }); ok {
+		return circuit.allowCircuitAccept() && g.permitsRoute(c.RemoteMultiaddr())
+	}
 	if g.permits(c.RemoteMultiaddr()) {
 		return g.permitsRoute(c.RemoteMultiaddr())
 	}
 	endpoint, _, valid := policy.DirectEndpoint(c.RemoteMultiaddr())
 	return valid && g.incomingIP(endpoint.Addr())
 }
-func (g *lanGater) InterceptSecured(_ network.Direction, id peer.ID, c network.ConnMultiaddrs) bool {
+func (g *lanGater) InterceptSecured(direction network.Direction, id peer.ID, c network.ConnMultiaddrs) bool {
+	if circuit, ok := c.(interface {
+		allowCircuitPeer(network.Direction, peer.ID) bool
+	}); ok {
+		return circuit.allowCircuitPeer(direction, id)
+	}
 	return g.connectionAllowed(id, c.RemoteMultiaddr())
 }
 func (g *lanGater) InterceptUpgraded(c network.Conn) (bool, control.DisconnectReason) {

@@ -193,6 +193,9 @@ func rankLANAddresses(addrs []ma.Multiaddr) []network.AddrDelay {
 		first, _ := ma.SplitFirst(addr)
 		ip, _ := netip.ParseAddr(first.Value())
 		n := 0
+		if _, err := addr.ValueForProtocol(ma.P_CIRCUIT); err == nil {
+			n += 16
+		}
 		if !ip.IsLoopback() {
 			n += 4
 		}

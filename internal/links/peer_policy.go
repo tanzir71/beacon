@@ -86,4 +86,7 @@ func (g *lanGater) retireWAN() {
 	for _, stop := range cancel {
 		stop()
 	}
+	if relay := g.relayClient.Load(); relay != nil {
+		relay.retireCircuits()
+	}
 }
