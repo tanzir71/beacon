@@ -12,6 +12,7 @@ import (
 	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/libp2p/go-libp2p/core/protocol"
 	"github.com/libp2p/go-libp2p/p2p/protocol/autonatv2"
+	"github.com/libp2p/go-libp2p/p2p/protocol/identify"
 	ma "github.com/multiformats/go-multiaddr"
 	"github.com/tanzir71/beacon/internal/links/addressbook"
 	"github.com/tanzir71/beacon/internal/links/lighthouse"
@@ -83,6 +84,14 @@ func TestStandardAutoNATCallbackUsesOnlyCurrentSignedAddressAndSharedNativeGuard
 					t.Fatal(err)
 				}
 				t.Cleanup(func() { _ = dialer.Close() })
+				if len(dialer.Host.Network().ListenAddresses()) != 0 {
+					t.Fatal("callback-only host started a listener")
+				}
+				for _, advertised := range dialer.Host.Mux().Protocols() {
+					if advertised == identify.ID || advertised == identify.IDPush {
+						t.Fatal("callback-only host started redundant Identify work", advertised)
+					}
+				}
 				if dialer.Network().CanDial(a.opts.Identity.PeerID(), ma.StringCast(aAddress)) || dialer.Connect(t.Context(), peer.AddrInfo{ID: a.opts.Identity.PeerID()}) == nil {
 					t.Fatal("callback host dialled without an admitted signed request")
 				}

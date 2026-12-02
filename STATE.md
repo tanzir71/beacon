@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 95, focused smoke checks only
+**Latest implementation checkpoint:** iteration 96, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -5615,6 +5615,35 @@ known failures are not promoted to complete by this policy change.
   handover remain open. No full gate, broad race/fuzz/browser matrix, external
   lab, PR, push, Actions, tag or release was used.
 
+### 96: Reduce Address-Check Callback Setup Traffic (smoke checked)
+
+- Previous local main checkpoint is d3db59f. Re-read the retained observation6
+  failure: second callback Identify timed out with 58,978/59,000 shared bytes.
+  A fresh unchanged native Contacts two-client flow used 57,973 bytes. Preserved
+  that original routed failure; no paced recovery is treated as a repair.
+- Replaced the callback's generic BasicHost with the pinned SDK's minimal
+  BlankHost/Swarm. Only the main app host runs Identify. The no-listen child
+  needs a genuine authenticated dial and the standard callback protocol, not
+  separate protocol/address discovery on each short-lived connection.
+- Native Noise/Yamux TCP and TLS/QUIC, exact current signed-source admission,
+  captured session lifetime, shared connection/resource/byte accounting and
+  existing retries/throttle remain intact. The callback's standard multistream
+  negotiation is watched by both SDK and source-request contexts. Child network,
+  transports, QUIC manager and peerstore have explicit failure/close ownership.
+  The borrowed main resource manager stays usable. ADR-094 records the boundary.
+- Existing focused native standard TCP/QUIC signed/unsigned callbacks, old-host
+  refusal and real Contacts two-client checks passed together in 0.840s. Added
+  no-listener/no-Identify assertions; preserved every existing budget, scenario,
+  deadline and provenance assertion. Final two-client observer usage was 50,393
+  bytes, versus the one baseline's 57,973. Individual native observations do not
+  qualify the earlier routed failure or external wire behavior.
+- Promoted already-pinned quic-go v0.64.1 to direct use for native key types.
+  Its Go 1.26.0 floor matches the unchanged root; no version/checksum node was
+  added. No protocol/crypto fork or timing/traffic limit increase was made.
+- Mailbox and remaining B5/U1/handover work continue. Routed burst, actual NAT,
+  router/SSDP/platform and field proof stay open. No extensive check, external
+  lab/endpoint, PR, push, Actions, tag or release was used.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -5822,7 +5851,7 @@ known failures are not promoted to complete by this policy change.
 
 ## Dependencies
 
-- 25 direct module-graph entries including main; versions, floors and licenses are
+- 26 direct module-graph entries including main; versions, floors and licenses are
   recorded in ADR-019 to ADR-021, ADR-028 and ADR-074. ADR-028 originally promoted the
   existing x/net module for development DOM checks; ADR-059 now uses its pinned
   DNS message codec at the owned transport boundary, without a module/version
@@ -5840,6 +5869,8 @@ known failures are not promoted to complete by this policy change.
   ADR-093 promotes the already-pinned goupnp v1.3.1 (Go 1.14, BSD-3-Clause) and
   go-nat-pmp v1.1.0 (Go 1.21, Apache-2.0) for bounded local gateway control,
   without adding a module/version or checksum node.
+  ADR-094 promotes already-pinned quic-go v0.64.1 (Go 1.26.0, MIT) for native
+  callback-host key types, without changing a version or checksum node.
 
 ## Next Target
 
@@ -5903,8 +5934,10 @@ and focused smoke evidence. TCP listening-port reuse now has native Windows
 TCP/QUIC coordination and guarded wider-path proof. Separate session-controlled
 router mapping now has bounded backends, native owner lifecycle, real API/CLI
 and lazy UI with focused controlled-gateway smoke evidence. Continue NAT/transport
-and actual router/SSDP qualification, mailbox and the observation
-burst-budget issue before full B5 acceptance. The whole U1 CLI criterion is not
+and actual router/SSDP qualification, mailbox and routed observation burst
+qualification before full B5 acceptance. The callback now uses the SDK's minimal
+host rather than redundant Identify work, with lower observed native byte use;
+the original routed failure remains unqualified. The whole U1 CLI criterion is not
 promoted by these scoped checkpoints.
 Browser encrypted-file upload/import, ephemeral-session
 enabling, saved-copy/shelf work and physical/field qualification remain pending.

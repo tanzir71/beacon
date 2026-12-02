@@ -501,7 +501,7 @@ func (s *Service) Run(ctx context.Context) error {
 		libp2p.ResourceManager(rm), libp2p.DisableRelay(), libp2p.DisableIdentifyAddressDiscovery(),
 		// Suppress AutoNAT v1 probes. Explicit owners install AutoNAT v2, relay
 		// serving, guarded circuit routing and signed direct upgrades. Router
-		// mapping remains disabled until its consent-bound owner is implemented.
+		// mapping is installed separately by its explicit session owner.
 		// This internal setting is NOT user-visible reachability evidence.
 		libp2p.ForceReachabilityPrivate(), libp2p.Ping(false), libp2p.DisableMetrics(),
 		libp2p.WithDialTimeout(connectionDialTimeout), libp2p.SwarmOpts(swarm.WithDialRanker(gater.rankAddresses)),

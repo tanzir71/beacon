@@ -7,17 +7,15 @@ import (
 	"sync/atomic"
 	"time"
 
-	libp2p "github.com/libp2p/go-libp2p"
 	"github.com/libp2p/go-libp2p/core/host"
 	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/libp2p/go-libp2p/core/peerstore"
 	"github.com/libp2p/go-libp2p/core/protocol"
 	"github.com/libp2p/go-libp2p/p2p/host/peerstore/pstoremem"
-	"github.com/libp2p/go-libp2p/p2p/net/swarm"
 	"github.com/libp2p/go-libp2p/p2p/protocol/autonatv2"
-	"github.com/libp2p/go-libp2p/p2p/transport/quicreuse"
 	ma "github.com/multiformats/go-multiaddr"
+	msmux "github.com/multiformats/go-multistream"
 	"github.com/tanzir71/beacon/internal/links/addressbook"
 	"github.com/tanzir71/beacon/internal/links/lighthouse"
 	"github.com/tanzir71/beacon/internal/links/policy"
@@ -80,17 +78,7 @@ func newObservationDialer(s *Service, r *serviceScope) (*observationDialer, erro
 	if err != nil {
 		return nil, err
 	}
-	child, err := libp2p.New(
-		libp2p.Identity(s.opts.Identity.Libp2pPrivateKey()), libp2p.NoListenAddrs,
-		libp2p.Peerstore(peers),
-		libp2p.NoTransports, libp2p.Transport(g.quicTransport), libp2p.Transport(g.tcpTransport),
-		libp2p.QUICReuse(quicreuse.NewConnManager, quicreuse.OverrideListenUDP(g.listenQUICUDP)),
-		libp2p.ConnectionGater(g), libp2p.MultiaddrResolver(g),
-		libp2p.ResourceManager(borrowedResourceManager{r.h.Network().ResourceManager()}),
-		libp2p.DisableRelay(), libp2p.DisableIdentifyAddressDiscovery(),
-		libp2p.ForceReachabilityPrivate(), libp2p.Ping(false), libp2p.DisableMetrics(),
-		libp2p.WithDialTimeout(connectionDialTimeout), libp2p.SwarmOpts(swarm.WithDialRanker(g.rankAddresses)),
-	)
+	child, err := newObservationCallbackHost(s, r, g, peers)
 	if err != nil {
 		_ = peers.Close()
 		return nil, err
@@ -243,17 +231,37 @@ func (d *observationDialer) NewStream(ctx context.Context, id peer.ID, protocols
 	if !allowed {
 		return nil, ErrNoIntroduction
 	}
-	stream, err := d.Host.NewStream(network.WithNoDial(ctx, "signed AutoNAT callback"), id, protocols...)
+	owned, cancel := context.WithCancel(ctx)
+	stopOperation := context.AfterFunc(op.ctx, cancel)
+	stream, err := d.Host.Network().NewStream(network.WithNoDial(owned, "signed AutoNAT callback"), id)
 	if err != nil {
+		stopOperation()
+		cancel()
 		return nil, err
 	}
-	return &observationACKStream{Stream: stream, operation: op}, nil
+	watch := watchStream(owned, stream)
+	stop := func() { watch(); stopOperation(); cancel() }
+	_, err = msmux.SelectOneOf(protocols, stream)
+	if err == nil {
+		err = stream.SetProtocol(autonatv2.DialBackProtocol)
+	}
+	if err != nil {
+		stop()
+		_ = stream.Reset()
+		return nil, err
+	}
+	return &observationACKStream{Stream: stream, operation: op, stop: stop}, nil
 }
 
 type observationACKStream struct {
 	network.Stream
 	operation *observationDialback
+	stop      func()
+	once      sync.Once
 }
+
+func (s *observationACKStream) Close() error { s.once.Do(s.stop); return s.Stream.Close() }
+func (s *observationACKStream) Reset() error { s.once.Do(s.stop); return s.Stream.Reset() }
 
 func (s *observationACKStream) Read(data []byte) (int, error) {
 	n, err := s.Stream.Read(data)

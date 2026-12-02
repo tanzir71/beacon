@@ -227,6 +227,7 @@ func TestObservationContactsOwnerChecksTwoClientsWithBothTransports(t *testing.T
 		}
 		startTestService(t, service)
 		wait("actual Contacts owner address check failed", func() bool { return service.ObservationSnapshot().State == "reachable" })
+		t.Logf("client %d checked; observer traffic: %+v", index+1, b.opts.Traffic.Snapshot())
 		if got := service.RecordSnapshot().Completed; got != 1 {
 			t.Fatal("unchanged self record was registered repeatedly before one address check", got)
 		}
