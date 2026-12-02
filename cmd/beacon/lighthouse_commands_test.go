@@ -113,7 +113,7 @@ func TestLighthouseCommandUsesActualSessionOwnerWithoutSavingExposure(t *testing
 }
 
 func TestLighthouseCommandRefusesAmbiguousConsentBeforeReadingState(t *testing.T) {
-	for _, args := range [][]string{{"start"}, {"start", "--role", "rendezvous"}, {"start", "--role", "relay", "--confirm", "relay"}, {"start", "--role", "rendezvous", "--confirm", "true"}, {"stop", "--role", "relay"}, {"status", "--confirm", "rendezvous"}, {"unknown"}} {
+	for _, args := range [][]string{{"start"}, {"start", "--role", "rendezvous"}, {"start", "--role", "mailbox", "--confirm", "mailbox"}, {"start", "--role", "rendezvous", "--confirm", "true"}, {"stop", "--role", "mailbox"}, {"status", "--confirm", "rendezvous"}, {"unknown"}} {
 		var out, diagnostic bytes.Buffer
 		args = append(append([]string{"lighthouse"}, args...), "--state", filepath.Join(t.TempDir(), "missing.json"))
 		if code := areaCommand("network", args, &out, &diagnostic); code != 2 || out.Len() != 0 {
@@ -159,7 +159,11 @@ func TestLighthouseCommandControlsActualRolesSeparatelyInOneAppSession(t *testin
 	wait("observation")
 	call("start", "--role", "rendezvous", "--confirm", "rendezvous")
 	wait("observation", "rendezvous")
+	call("start", "--role", "relay", "--confirm", "relay")
+	wait("observation", "relay", "rendezvous")
 	call("stop", "--role", "observation")
+	wait("relay", "rendezvous")
+	call("stop", "--role", "relay")
 	wait("rendezvous")
 	call("stop")
 	wait()

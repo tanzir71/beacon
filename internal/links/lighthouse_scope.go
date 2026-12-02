@@ -17,12 +17,21 @@ func (g *lanGater) publicObservation() bool {
 	return g.lighthouse.Has(lighthouse.Observation) && g.observationReady.Load() && g.publicContext != nil && g.publicContext.Err() == nil
 }
 
-func (g *lanGater) publicLighthouse() bool { return g.publicRendezvous() || g.publicObservation() }
+func (g *lanGater) publicRelay() bool {
+	return g.lighthouse.Has(lighthouse.Relay) && g.relayReady.Load() && g.publicContext != nil && g.publicContext.Err() == nil
+}
+
+func (g *lanGater) publicLighthouse() bool {
+	return g.publicRendezvous() || g.publicObservation() || g.publicRelay()
+}
 
 func (g *lanGater) publishedRoles() []string {
 	var roles []string
 	if g.publicObservation() {
 		roles = append(roles, lighthouse.Observation)
+	}
+	if g.publicRelay() {
+		roles = append(roles, lighthouse.Relay)
 	}
 	if g.publicRendezvous() {
 		roles = append(roles, lighthouse.Rendezvous)
@@ -149,6 +158,9 @@ func (s *Service) LighthouseSnapshot() lighthouse.Snapshot {
 	result.Available = true
 	if r.observation != nil {
 		result.Observation = r.observation.snapshot()
+	}
+	if r.relay != nil {
+		result.Relay = r.relay.snapshot()
 	}
 	result.Records = r.exchange.snapshot()
 	if r.gater.publicLighthouse() && wanted.Generation == r.gater.lighthouse.Generation && result.Records.Available {

@@ -261,7 +261,7 @@ func (x *recordExchangeScope) handle(ctx context.Context, stream network.Stream,
 		return err
 	}
 	if !x.r.gater.permits(stream.Conn().RemoteMultiaddr()) && !x.r.gater.publicRendezvous() {
-		request.Cursor, request.Want = 0, 1 // Observation registers subjects; it offers no directory.
+		request.Cursor, request.Want = 0, 1 // Non-directory roles serve only their signed self record.
 	}
 	response, err := x.response(ctx, request, remote)
 	if err != nil {

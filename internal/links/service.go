@@ -130,6 +130,7 @@ type serviceScope struct {
 	introductions map[peer.ID]*pendingIntroduction
 	exchange      *recordExchangeScope
 	observation   *observationScope
+	relay         *relayScope
 	routingWake   chan struct{}
 	policyWake    chan struct{}
 	peerAvailable chan<- string
@@ -444,8 +445,9 @@ func (s *Service) Run(ctx context.Context) error {
 		libp2p.Security(noise.ID, noise.New), libp2p.Muxer(yamux.ID, yamux.DefaultTransport),
 		libp2p.ListenAddrs(listen...), libp2p.ConnectionGater(gater), libp2p.MultiaddrResolver(gater),
 		libp2p.ResourceManager(rm), libp2p.DisableRelay(), libp2p.DisableIdentifyAddressDiscovery(),
-		// Suppress AutoNAT v1 probes. AutoNAT v2, NAT mapping, relay service,
-		// autorelay and hole punching remain disabled (not opted into).
+		// Suppress AutoNAT v1 probes. Explicit scopes install AutoNAT v2 and
+		// relay serving; automatic relay routing, mapping and hole punching
+		// remain disabled until their guarded owners are implemented.
 		// This internal setting is NOT user-visible reachability evidence.
 		libp2p.ForceReachabilityPrivate(), libp2p.Ping(false), libp2p.DisableMetrics(),
 		libp2p.WithDialTimeout(connectionDialTimeout), libp2p.SwarmOpts(swarm.WithDialRanker(rankLANAddresses)),
@@ -482,6 +484,9 @@ func (s *Service) Run(ctx context.Context) error {
 		if r.observation != nil {
 			r.observation.close()
 		}
+		if r.relay != nil {
+			r.relay.close()
+		}
 		if r.datagrams != nil {
 			_ = r.datagrams.modern.Close()
 			_ = r.datagrams.legacy.Close()
@@ -507,6 +512,9 @@ func (s *Service) Run(ctx context.Context) error {
 		return err
 	}
 	if err := s.prepareObservation(r); err != nil {
+		return err
+	}
+	if err := s.prepareRelay(r); err != nil {
 		return err
 	}
 	if !s.disableMDNSForTest {

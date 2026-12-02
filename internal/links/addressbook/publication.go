@@ -84,11 +84,11 @@ func (b *Book) PublishLocalRoles(ctx context.Context, addresses, roles []string,
 }
 
 func validPublishedRoles(roles []string) bool {
-	if len(roles) > 2 {
+	if len(roles) > 3 {
 		return false
 	}
 	for i, role := range roles {
-		if role != "rendezvous" && role != "observation" || i > 0 && role <= roles[i-1] {
+		if role != "rendezvous" && role != "observation" && role != "relay" || i > 0 && role <= roles[i-1] {
 			return false
 		}
 	}

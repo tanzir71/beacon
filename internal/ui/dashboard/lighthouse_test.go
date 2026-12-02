@@ -53,19 +53,20 @@ func TestLighthouseMutationValidatesSpecificConsentBeforeCallingOwner(t *testing
 		csrf                 bool
 		want                 int
 	}{
-		{`{"role":"relay","confirmed":true}`, "/start", "", true, 400},
+		{`{"role":"mailbox","confirmed":true}`, "/start", "", true, 400},
 		{`{"role":"rendezvous"}`, "/start", "", true, 400},
 		{`{"role":"rendezvous","confirmed":false}`, "/start", "", true, 400},
 		{`{"role":"rendezvous","role":"relay","confirmed":true}`, "/start", "", true, 400},
 		{`{"Role":"rendezvous","confirmed":true}`, "/start", "", true, 400},
 		{`{"role":"rendezvous","confirmed":"true"}`, "/start", "", true, 400},
 		{`{"role":"observation","confirmed":false}`, "/start", "", true, 400},
+		{`{"role":"relay","confirmed":false}`, "/start", "", true, 400},
 		{`{"role":null,"confirmed":true}`, "/start", "", true, 400},
 		{`{"role":123,"confirmed":true}`, "/start", "", true, 400},
 		{`{"role":null}`, "/stop", "", true, 400},
 		{`{"role":""}`, "/stop", "", true, 400},
 		{`{"role":[]}`, "/stop", "", true, 400},
-		{`{"role":"relay"}`, "/stop", "", true, 400},
+		{`{"role":"mailbox"}`, "/stop", "", true, 400},
 		{`{"confirmed":true}`, "/stop", "", true, 400},
 		{`{"role":"rendezvous","confirmed":true}`, "/start", "", false, 403},
 		{`{"role":"rendezvous","confirmed":true}`, "/start", "http://attacker.example", true, 403},

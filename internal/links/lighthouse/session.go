@@ -16,8 +16,13 @@ const Rendezvous = "rendezvous"
 // Observation identifies the permission to offer standard address observation.
 const Observation = "observation"
 
+// Relay is permission to forward standard encrypted circuit-relay connections.
+const Relay = "relay"
+
 // SupportedRole identifies the explicitly implemented lighthouse services.
-func SupportedRole(role string) bool { return role == Rendezvous || role == Observation }
+func SupportedRole(role string) bool {
+	return role == Rendezvous || role == Observation || role == Relay
+}
 
 var (
 	// ErrConsent refuses exposure without specific confirmation in this session.

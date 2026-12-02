@@ -57,6 +57,7 @@ type lanGater struct {
 	lighthouse          lighthouse.Grant
 	publicContext       context.Context
 	observationReady    atomic.Bool
+	relayReady          atomic.Bool
 	observationCallback *observationCallback
 	connectionLimit     int
 	prefixes            []netip.Prefix

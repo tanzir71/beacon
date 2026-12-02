@@ -16,7 +16,7 @@ func TestRendezvousRequiresSpecificConsentInThisAppSession(t *testing.T) {
 		role      string
 		confirmed bool
 		want      error
-	}{{Rendezvous, false, ErrConsent}, {"relay", true, ErrRole}, {"mailbox", true, ErrRole}, {"observation", false, ErrConsent}, {"", true, ErrRole}} {
+	}{{Rendezvous, false, ErrConsent}, {Relay, false, ErrConsent}, {"router-mapping", true, ErrRole}, {"mailbox", true, ErrRole}, {"observation", false, ErrConsent}, {"", true, ErrRole}} {
 		if err := session.Enable(t.Context(), action.role, action.confirmed); !errors.Is(err, action.want) {
 			t.Fatal("invalid role action accepted", action, err)
 		}
@@ -99,7 +99,7 @@ func TestRolesNeedSeparateConsentAndOldEpochsCannotRegainAuthority(t *testing.T)
 	if !after.Has(Rendezvous) || after.Has(Observation) || before.Context.Err() == nil || rendezvous.Enabled() || before.Enabled() {
 		t.Fatal("withdrawing one role lost another choice or revived old authority")
 	}
-	if err := session.DisableRole(t.Context(), "relay"); !errors.Is(err, ErrRole) {
+	if err := session.DisableRole(t.Context(), "router-mapping"); !errors.Is(err, ErrRole) {
 		t.Fatal("unknown role action accepted", err)
 	}
 	if err := session.Disable(t.Context()); err != nil || session.Capture().Enabled() || after.Context.Err() == nil {

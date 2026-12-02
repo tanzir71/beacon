@@ -19,6 +19,8 @@
   }
   role('rendezvous', 'lighthouse', '');
   role('observation', 'lighthouse-observation', 'observer');
+  role('relay', 'lighthouse-relay', 'relay');
+  nodes.relayLimits = node('p', roles.relay.group, 'lighthouse-relay-limits');
   for (const key of ['detail', 'counts', 'otherRoles', 'invite']) nodes[key] = node('p', root);
   const check = node('div', root, 'lighthouse-address-check', 'lighthouse-role');
   for (const key of ['checkTitle', 'checkExplanation', 'checkState', 'observed', 'verified', 'checked']) nodes[key] = node(key === 'checkTitle' ? 'h3' : 'p', check, key === 'checkState' ? 'lighthouse-check-state' : '');
@@ -29,7 +31,7 @@
   const set = (element, value) => { if (element.textContent !== String(value)) element.textContent = String(value); };
   const integer = value => Number.isSafeInteger(value) && value >= 0;
   const number = value => new Intl.NumberFormat(language === 'bn' ? 'bn-Latn' : 'en', {numberingSystem: 'latn'}).format(value);
-  const roleSet = value => Array.isArray(value) && value.length <= 2 && value.every((role, index) => Object.hasOwn(roles, role) && (!index || role > value[index - 1]));
+  const roleSet = value => Array.isArray(value) && value.length <= 3 && value.every((role, index) => Object.hasOwn(roles, role) && (!index || role > value[index - 1]));
   const address = value => typeof value === 'string' && value.length <= 512 && /^\/ip[46]\/[^/]+\/(?:tcp\/\d+|udp\/\d+\/quic-v1)$/.test(value);
   function valid(value) {
     if (!value || value.role !== 'rendezvous' || !roleSet(value.roles) || !roleSet(value.active_roles) || !['available', 'enabled', 'active', 'wan_allowed'].every(key => typeof value[key] === 'boolean') ||
@@ -40,7 +42,11 @@
     if (!observation || typeof observation.available !== 'boolean' || !['unknown', 'checking', 'blocked', 'refused', 'reachable', 'unreachable'].includes(observation.state) ||
       !['observed_at', 'checked_at', 'valid_until'].every(key => observation[key] === undefined || integer(observation[key])) ||
       observation.observed_address !== undefined && !address(observation.observed_address) || observation.address !== undefined && !address(observation.address)) return false;
-    return !['reachable', 'unreachable', 'refused'].includes(observation.state) || observation.available && /^[a-f0-9]{64}$/.test(observation.observer || '') && observation.checked_at > 0 && observation.valid_until > observation.checked_at && (observation.state === 'refused' || address(observation.address));
+    if (['reachable', 'unreachable', 'refused'].includes(observation.state) && !(observation.available && /^[a-f0-9]{64}$/.test(observation.observer || '') && observation.checked_at > 0 && observation.valid_until > observation.checked_at && (observation.state === 'refused' || address(observation.address)))) return false;
+    const relay = value.relay, limits = relay?.limits;
+    return relay && typeof relay.available === 'boolean' && ['reservations', 'circuits', 'refused', 'bytes'].every(key => integer(relay[key])) && relay.reservations <= 512 && relay.circuits <= 64 &&
+      (!relay.available || limits && ['reservations', 'reservations_per_ip', 'reservations_per_asn', 'reservation_seconds', 'circuits_per_peer', 'circuit_seconds', 'bytes_per_direction', 'buffer_bytes'].every(key => integer(limits[key]) && limits[key] > 0) &&
+        limits.reservations <= 512 && relay.reservations <= limits.reservations && limits.reservations_per_ip <= 8 && limits.reservations_per_asn <= 32 && limits.reservation_seconds <= 3600 && limits.circuits_per_peer <= 16 && limits.circuit_seconds <= 120 && limits.bytes_per_direction <= 131072 && limits.buffer_bytes <= 2048);
   }
   function displayAddress(value) {
     const parts = value.split('/'), host = parts[1] === 'ip6' ? '[' + parts[2] + ']' : parts[2];
@@ -58,11 +64,17 @@
       row.stop.hidden = !own || !enabled; row.stop.disabled = acting;
       let key = !own ? 'operatorOnly' : !snapshot ? 'unavailable' : !enabled ? !snapshot.enabled && snapshot.connection_limit === 512 ? 'stopping' : 'off' : active ? snapshot.wan_allowed ? 'active' : 'activeLAN' : !snapshot.wan_allowed ? 'paused' : 'starting';
       if (id === 'observation' && ['off', 'active', 'activeLAN'].includes(key)) key = 'observer' + key[0].toUpperCase() + key.slice(1);
+      if (id === 'relay' && ['off', 'active', 'activeLAN'].includes(key)) key = 'relay' + key[0].toUpperCase() + key.slice(1);
       set(row.state, say(note || key));
     }
     root.setAttribute('aria-busy', String(acting)); set(nodes.detail, detail);
     nodes.counts.hidden = !own || !snapshot; if (snapshot) set(nodes.counts, say('counts', number(snapshot.connections), number(snapshot.connection_limit)));
     nodes.invite.hidden = !snapshot?.active || !own;
+    nodes.relayLimits.hidden = !own || !snapshot?.relay?.available;
+    if (!nodes.relayLimits.hidden) {
+      const relay = snapshot.relay;
+      set(nodes.relayLimits, say('relayLimits', number(relay.reservations), number(relay.limits.reservations), number(relay.circuits), number(relay.limits.circuit_seconds), number(relay.limits.bytes_per_direction / 1024)));
+    }
     const evidence = own && snapshot?.observation?.available ? snapshot.observation : null;
     set(nodes.checkState, say('check' + (evidence?.state || 'unknown')[0].toUpperCase() + (evidence?.state || 'unknown').slice(1)));
     for (const key of ['observed', 'verified', 'checked']) nodes[key].hidden = true;
@@ -80,7 +92,7 @@
     try {
       if (!catalogs.has(locale)) {
         const copy = await json(await fetch(new URL('i18n/lighthouse/' + locale + '.json', assetBase), {signal: owned.signal, credentials: 'omit', redirect: 'error'}));
-        if (!copy?.title || !copy.observerConsent || !Object.values(copy).every(value => typeof value === 'string' && value)) throw new Error('unavailable'); catalogs.set(locale, copy);
+        if (!copy?.title || !copy.observerConsent || !copy.relayConsent || !Object.values(copy).every(value => typeof value === 'string' && value)) throw new Error('unavailable'); catalogs.set(locale, copy);
       }
       if (current !== version) return; words = catalogs.get(locale);
       if (!operator()) { snapshot = null; note = ''; detail = ''; return; }

@@ -5401,6 +5401,50 @@ known failures are not promoted to complete by this policy change.
   physical/NAT/field acceptance remain unverified. Local main only; no remote
   action, PR, push, Actions, tag, release or publication.
 
+### 90: Session-Enabled Circuit Relay Serving (smoke checked)
+
+- Previous implementation checkpoint is local main c93cd40. Read the pinned
+  circuit-relay v2 server, resource, ACL, proxy, reservation and metric APIs.
+  The actual SDK opens STOP only with WithNoDial, and its proxy workers outlive
+  the synchronous HOP handler. Those lifetimes are handled separately.
+- Run now installs the standard relay server only for captured, specifically
+  confirmed relay permission. Ordinary Runs install no HOP handler. A readiness
+  flag controls publication/admission; old native hosts cannot borrow a new
+  session grant. Relay, observation and rendezvous can be enabled/withdrawn
+  independently, with canonical three-role publications and the shared profile.
+- The server adds no listener or dialer. Existing native connections, current
+  path policy and the exact epoch gate reservations and forwarding. STOP opens
+  only on existing authorized connections; stream I/O rechecks policy. Owned
+  proxy streams survive the short control context but reset on withdrawal, and
+  shutdown retires them before releasing the main host/resource manager.
+- Explicit SDK limits are 512 reservations, 8/IP, SDK 32/ASN, one-hour expiry,
+  four circuits/peer, two minutes and 128 KiB per direction per circuit, with
+  2 KiB buffers. Existing shared streams/requests/memory/socket-byte/destination
+  limits are unchanged. Aggregate private snapshots report installed readiness,
+  reservation/circuit counts, SDK payload counters and limits, not message
+  delivery or geography. SDK ASN lookup is local embedded data, not an online
+  service. Non-directory roles still serve only self over WAN.
+- Native forwarding smoke passed after the final cleanup changes in 0.195s
+  (beacon-relay90-native-final.log): real maintained clients, signed reservation
+  voucher and limits, an actual limited relayed connection, payload round trip,
+  no contact/private receive, withdrawal reset without a timeout false-positive,
+  and refusal to borrow a later epoch. This is TCP/loopback evidence only.
+- Actual three-role CLI/root smoke passed in 0.923s; API consent validation in
+  0.048s; session consent smoke in 0.030s (beacon-relay90-actions-smoke.log).
+  Unsupported-role cases now use still-unimplemented roles instead of relay;
+  signature, duplicate/aliased field and consent assertions remain intact.
+- Added the relay section and live limits to the lazy Network card, both
+  catalogs and CLI help; regenerated UI/demo assets. The dedicated single-flow
+  lighthouse.smoke.browser.cjs passed fresh consent, service activation, stated
+  limits, 320px layout, stop/32-slot restoration and unchanged saved config
+  (beacon-relay90-ui-smoke.log). Its English/dark image was inspected.
+- ADR-088 records the scope. No full gate, broad race/fuzz run, browser matrix
+  or external lab was launched. Automatic Beacon client relay reservation/
+  routing, signed circuit-address routing, hole punching, WAN/QUIC forwarding
+  qualification and full B5 remain open. The address-check burst-budget issue
+  also remains open. Local commits directly to main; no PR, push, Actions, tag,
+  release, publication or remote configuration change.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
