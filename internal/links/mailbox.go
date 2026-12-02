@@ -159,8 +159,9 @@ func (s *Service) prepareMailbox(r *serviceScope) {
 	r.gater.mailboxReady.Store(&mailboxReadiness{ready: s.opts.Mailbox.Ready})
 }
 
-// mailboxConnection requires a current signed mailbox record and an exact,
-// authenticated direct connection. Selection and every RPC repeat this check.
+// mailboxConnection requires a current signed mailbox record and authenticated
+// direct connection: ordinary LAN admission or an exact wider destination and
+// source lease. Selection and every RPC repeat this check.
 func (s *Service) mailboxConnection(ctx context.Context, r *serviceScope, public string) (network.Conn, dialProvenance, error) {
 	var empty dialProvenance
 	if err := ctx.Err(); err != nil {
@@ -188,6 +189,15 @@ func (s *Service) mailboxConnection(ctx context.Context, r *serviceScope, public
 		key, err := transportNostrKey(candidate.RemotePublicKey())
 		if err != nil || key != public {
 			continue
+		}
+		// A secured incoming LAN connection uses the mailbox's ephemeral source
+		// port, not its advertised listener. Its authenticated identity/current
+		// signed role and ordinary LAN admission are sufficient authority here.
+		// Wider connections still require the exact advertised destination and
+		// typed live source lease below; no new dial or address authority is added.
+		if candidate.Stat().Direction == network.DirInbound && r.gater.permits(candidate.RemoteMultiaddr()) {
+			conn = candidate
+			break
 		}
 		for _, address := range info.Addrs {
 			if address.Equal(candidate.RemoteMultiaddr()) {
@@ -276,6 +286,12 @@ func (s *Service) mailboxRPC(ctx context.Context, public string, request mailbox
 		}
 		stopSource := context.AfterFunc(source.source.Load().ctx, cancel)
 		defer stopSource()
+	}
+	// Frames spend this service's shared allowance too. Reserve the outgoing
+	// request just as record exchange does, so a mailbox RPC owns its current
+	// window rather than borrowing a stale allowance from a prior introduction.
+	if !s.exchangeBudget.request(conn.RemotePeer(), time.Now()) {
+		return response, ErrExchangeQuota
 	}
 	stream, err := conn.NewStream(network.WithNoDial(op, "current signed mailbox"))
 	if err != nil {

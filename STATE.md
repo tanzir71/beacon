@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 99, focused smoke checks only
+**Latest implementation checkpoint:** iteration 100, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -5738,6 +5738,46 @@ known failures are not promoted to complete by this policy change.
   qualification remain open. No extensive tests, external lab, PR, push,
   Actions, tag, release or publication.
 
+### 100: Automatic Mailbox Recovery and Durable Receipt Returns (smoke checked)
+
+- Previous local main checkpoint is 7e44b3f. Events now owns a joined,
+  invocation-bound recovery worker for at most four introduced, already
+  connected mailboxes. Per-source 20-second fetch/delete scheduling and
+  two-second operation contexts preserve all existing shared request, byte,
+  connection and retry limits. Source policy and authority are rechecked at I/O.
+- Whole pages are bounded and verified against the exact secured mailbox,
+  recipient and signed outer packet before consumption/cursor adoption. Local
+  message/control and canonical receipt commit before an exact deletion is
+  queued. Busy local admission, bad proof and failed remote deletion retain the
+  mailbox copy. Page continuation wraps to revisit deferred/lower IDs; a crash
+  re-fetches through the existing idempotent durable receive boundary.
+- Canonical receipt outboxes retain at most four signed mailbox facts across
+  their return lanes, within the original encrypted record bound. Live retention
+  suppresses duplicate stores while the receipt stays pending for authenticated
+  consumption. Restart preserves evidence; original replay invalidates prior
+  suppression, and late results cannot revive consumed/superseded work.
+- Native selection now accepts a secured incoming LAN mailbox connection with
+  its ephemeral source port and current signed role. Exact wider endpoint/source
+  authority remains required. Outgoing mailbox RPCs now reserve their own current
+  shared exchange request allowance before frame spending; they no longer borrow
+  an introduction's stale window. ADR-098 records both transport corrections.
+- Two focused Events smokes passed in 0.297s for commit-before-delete, bad-source
+  and busy-recipient nondeletion, failed deletion, automatic recovery, retained
+  receipt restart/suppression and terminal retirement. Catalog parity passed in
+  0.025s. English/Banglish operator copy and the labelled demo were regenerated.
+- Production three-app smoke passed in 124.34s: offline In-mailbox state,
+  explicit signed mailbox-arrival proof, authenticated receipt retirement and
+  retained copies falling from two to zero, with unchanged configuration.
+  The original fixture incorrectly ran the recipient before offline retention;
+  later cleanup exposed stale client request allowance. The earlier 85-second
+  cleanup expectation did not complete; this smoke allows multiple unchanged
+  shared quota windows and does not claim that timing bound repaired. Ordinary
+  LAN paths can coexist; it is not isolated cautious or cross-NAT acceptance.
+- Next: cautious/mailbox-only native permission routing and circuit mailbox
+  clients, then remaining B2/B5 field/platform acceptance. Earlier native startup
+  timing failures remain unqualified. No broad matrix, external lab, PR, push,
+  Actions, tag, release or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -5968,11 +6008,13 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue Events-owned mailbox recovery and receipt return routing from ADR-097.
-Introduced, connected mailbox sending and durable named sender evidence are now
-implemented (iteration 99). Preserve queued retry/offline ownership and signed
-recipient-proof priority. Cautious/mailbox-only native routing, circuit mailbox
-clients, bounded polling/continuation and field/native startup qualification
+Continue cautious/mailbox-only native permission routing and circuit mailbox
+clients from ADR-098. Connected mailbox sending, durable named sender evidence,
+automatic recovery and receipt return retention are implemented (iteration 100).
+Keep personal-contact dialing disabled in cautious mode; introduce typed mailbox
+source permission rather than broadening ordinary outbound/WAN admission.
+Preserve queued retry/offline ownership, recipient-proof priority and all shared
+resource/traffic limits. Broader capacity, field and native startup qualification
 remain open. Use minimal smoke checks only; keep the publication hold intact.
 The older context below records earlier checkpoints and does not supersede this
 current target or claim their remaining criteria are complete.

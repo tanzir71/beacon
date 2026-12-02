@@ -66,6 +66,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		Paths:         runtime.messagePaths,
 		Policy:        runtime.deliveryPolicy,
 		PeerAvailable: peerAvailable,
+		Mailboxes:     runtime.mailboxSources,
 		Internet:      &events.InternetOptions{Sources: runtime.contacts, Transport: internet.New(runtime.contacts, runtime.connections, runtime.traffic, runtime.internetPathsAllowed), Activity: activity.NewMonitor()},
 	})
 	runtime.links = peerlinks.NewService(peerlinks.Options{

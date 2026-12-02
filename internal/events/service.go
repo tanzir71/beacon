@@ -75,13 +75,16 @@ type Options struct {
 	// Deliver must honor ctx and return nil ONLY after recipient Receive commits.
 	// A socket write or relay acceptance is not a device acknowledgement.
 	Deliver func(context.Context, string, []byte) error
-	// Paths snapshots a bounded set of logical delivery lanes, without I/O.
+	// Paths snapshots a bounded set of logical delivery lanes, without network I/O.
 	// Each callback must honor ctx; only Acknowledged proves recipient persistence.
 	Paths  func(context.Context, string) ([]DeliveryPath, error)
 	Policy func() delivery.Policy
 	// PeerAvailable carries bounded local hints after a transport authenticates
 	// a new connection. Hints confer no dial, source or delivery authority.
 	PeerAvailable <-chan string
+	// Mailboxes returns only currently introduced/authorized sources. Each RPC
+	// rechecks its live policy and source; recovery belongs to this Events Run.
+	Mailboxes func(context.Context) ([]MailboxSource, error)
 	// Internet installs an optional, explicitly approved direct delivery lane.
 	Internet *InternetOptions
 }
@@ -108,6 +111,7 @@ type invocation struct {
 	admissionChanged chan struct{}
 	offline          chan struct{} // One joined manual import/proof operation per Run.
 	mailboxSweep     time.Time
+	mailboxWake      chan struct{}
 }
 
 // NewService does no I/O. Configuration errors are returned by Run.
@@ -158,7 +162,7 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 	if err := s.initialize(ctx, db); err != nil {
 		return err
 	}
-	a := &invocation{ctx: ctx, db: db, slots: make(chan struct{}, 32), wake: make(chan struct{}, 1), admissionChanged: make(chan struct{}), offline: make(chan struct{}, 1)}
+	a := &invocation{ctx: ctx, db: db, slots: make(chan struct{}, 32), wake: make(chan struct{}, 1), admissionChanged: make(chan struct{}), offline: make(chan struct{}, 1), mailboxWake: make(chan struct{}, 1)}
 	a.relay = s.newRelay(a)
 	s.mu.Lock()
 	s.active = a
@@ -191,6 +195,21 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 			cancel()
 			runErr = i18n.Join(runErr, <-finished)
 		}()
+	}
+	if s.options.Mailboxes != nil {
+		finished := make(chan error, 1)
+		go func() {
+			var err error
+			defer func() {
+				if recover() != nil || ctx.Err() == nil && err == nil {
+					err = ErrUnavailable
+				}
+				finished <- err
+				cancel()
+			}()
+			err = s.recoverMailboxes(ctx, a)
+		}()
+		defer func() { cancel(); runErr = i18n.Join(runErr, <-finished) }()
 	}
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
@@ -245,6 +264,10 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 					return nil
 				}
 				return err
+			}
+			select {
+			case a.mailboxWake <- struct{}{}:
+			default:
 			}
 		}
 	}

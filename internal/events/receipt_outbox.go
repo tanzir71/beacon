@@ -35,14 +35,15 @@ type ReceiptOffer struct {
 }
 
 type receiptReturn struct {
-	Kind         PathKind `json:"kind"`
-	Packet       []byte   `json:"packet"`
-	Generation   int64    `json:"generation"`
-	Pending      bool     `json:"pending"`
-	Next         int64    `json:"next"`
-	ReceiptID    string   `json:"receipt_id,omitempty"`
-	Consumed     bool     `json:"consumed,omitempty"`
-	OfflineProof []byte   `json:"offline_proof,omitempty"`
+	Kind         PathKind      `json:"kind"`
+	Packet       []byte        `json:"packet"`
+	Generation   int64         `json:"generation"`
+	Pending      bool          `json:"pending"`
+	Next         int64         `json:"next"`
+	ReceiptID    string        `json:"receipt_id,omitempty"`
+	Consumed     bool          `json:"consumed,omitempty"`
+	OfflineProof []byte        `json:"offline_proof,omitempty"`
+	Mailboxes    []MailboxFact `json:"mailboxes,omitempty"`
 }
 
 type receiptOutbox struct {
@@ -85,6 +86,7 @@ func (s *Service) decryptControlOutboxWith(ctx context.Context, id, encrypted st
 	if err != nil || pub.Hex() != value.Recipient {
 		return receiptOutbox{}, ErrStore
 	}
+	mailboxFacts := 0
 	for index, item := range value.Returns {
 		if completion && (!canonicalEventID(item.ReceiptID) || item.Consumed) || !completion && item.ReceiptID != "" || item.Consumed && item.Pending {
 			return receiptOutbox{}, ErrStore
@@ -93,6 +95,16 @@ func (s *Service) decryptControlOutboxWith(ctx context.Context, id, encrypted st
 		var wrap nostr.Event
 		if family == "" || index > 0 && item.Kind <= value.Returns[index-1].Kind || item.Generation <= 0 || item.Pending && item.Next <= 0 || !item.Pending && item.Next != 0 || len(item.Packet) == 0 || len(item.Packet) > maxReceiptPacketBytes || json.Unmarshal(item.Packet, &wrap) != nil || !s.validOuterWith(wrap, false, signature) || !hasRecipient(wrap.Tags, pub) {
 			return receiptOutbox{}, ErrStore
+		}
+		mailboxFacts += len(item.Mailboxes)
+		if mailboxFacts > MaxMailboxFacts {
+			return receiptOutbox{}, ErrStore
+		}
+		for i, fact := range item.Mailboxes {
+			_, mailbox := fact.Kind.policy()
+			if !mailbox || i > 0 && mailboxFactOrder(item.Mailboxes[i-1], fact) >= 0 || !validMailboxAcceptance(fact.Acceptance, fact.Acceptance.Mailbox, value.Recipient, wrap.ID.Hex(), time.Unix(fact.Acceptance.StoredAt, 0), false, signature) {
+				return receiptOutbox{}, ErrStore
+			}
 		}
 		if len(item.OfflineProof) > 0 {
 			proof, err := parseOfflineProof(item.OfflineProof, signature)
@@ -202,6 +214,7 @@ func (s *Service) queueReceipt(ctx context.Context, tx *sql.Tx, m Message, rumor
 		return nil, ErrStore
 	}
 	item.Generation++
+	item.Mailboxes = nil // An original replay explicitly requests another return.
 	item.Pending, item.Next = true, max(time.Now().UnixMilli(), int64(1))
 	packet := bytes.Clone(item.Packet)
 	slices.SortFunc(value.Returns, func(a, b receiptReturn) int { return strings.Compare(string(a.Kind), string(b.Kind)) })
@@ -430,9 +443,11 @@ func (s *Service) retryControl(ctx context.Context, a *invocation, completion bo
 		return err
 	}
 	var offer ReceiptOffer
+	var held []MailboxFact
 	for _, item := range value.Returns {
 		if item.Pending && item.Next == next {
 			offer = ReceiptOffer{Recipient: value.Recipient, Payload: bytes.Clone(item.Packet), Kind: item.Kind, NextAttemptAt: item.Next, id: id, kind: item.Kind, generation: item.Generation, scope: a, completion: completion, parent: item.ReceiptID}
+			held = item.Mailboxes
 			break
 		}
 	}
@@ -456,11 +471,23 @@ func (s *Service) retryControl(ctx context.Context, a *invocation, completion bo
 	if err != nil {
 		return err
 	}
+	paths = slices.DeleteFunc(paths, func(path DeliveryPath) bool { return hasLiveMailbox(Message{Mailboxes: held}, path.Kind, time.Now()) })
 	results, join := startPathOffers(attemptCtx, paths, offer.Recipient, offer.Payload)
 	defer join()
 	var saveErr error
 	for range paths {
 		result := <-results
+		if ctx.Err() == nil && saveErr == nil && result.err == nil && result.result.Retained != nil {
+			fact, err := s.mailboxOfferFact(result.kind, offer.Recipient, offer.Payload, *result.result.Retained, result.at)
+			if err != nil {
+				result.err = err
+			} else {
+				result.result.Accepted = true
+				if !completion {
+					saveErr = s.retainControlMailbox(ctx, a, offer, fact)
+				}
+			}
+		}
 		if ctx.Err() == nil && saveErr == nil && result.err == nil && (result.result.Acknowledged || completion && result.result.Accepted) {
 			_, saveErr = s.updateControlOffer(ctx, a, offer, true, completion)
 			if saveErr != nil {
@@ -469,4 +496,71 @@ func (s *Service) retryControl(ctx context.Context, a *invocation, completion bo
 		}
 	}
 	return i18n.Join(ctx.Err(), saveErr)
+}
+
+// A retained receipt remains pending until authenticated consumption. This
+// private proof suppresses duplicate mailbox stores without clearing the outbox.
+func (s *Service) retainControlMailbox(ctx context.Context, a *invocation, offer ReceiptOffer, fact MailboxFact) error {
+	tx, err := a.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	value, err := s.readReceiptOutbox(ctx, tx, offer.id)
+	if err != nil {
+		return err
+	}
+	index := slices.IndexFunc(value.Returns, func(item receiptReturn) bool { return item.Kind == offer.kind })
+	if index < 0 || value.Recipient != offer.Recipient {
+		return ErrStore
+	}
+	item := &value.Returns[index]
+	if !item.Pending || item.Generation != offer.generation {
+		return nil
+	}
+	item.Mailboxes = mergeMailboxFacts(item.Mailboxes, []MailboxFact{fact})
+	limitControlMailboxFacts(&value)
+	if err := s.writeReceiptOutbox(ctx, tx, value); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// The cap applies across the whole control outbox, keeping four maximum-sized
+// returns plus retention evidence within the original encrypted record bound.
+func limitControlMailboxFacts(value *receiptOutbox) {
+	type held struct {
+		index int
+		fact  MailboxFact
+	}
+	var all []held
+	for index, item := range value.Returns {
+		for _, fact := range item.Mailboxes {
+			all = append(all, held{index, fact})
+		}
+	}
+	if len(all) <= MaxMailboxFacts {
+		return
+	}
+	slices.SortFunc(all, func(a, b held) int {
+		if a.fact.Acceptance.ExpiresAt > b.fact.Acceptance.ExpiresAt {
+			return -1
+		}
+		if a.fact.Acceptance.ExpiresAt < b.fact.Acceptance.ExpiresAt {
+			return 1
+		}
+		if a.index < b.index {
+			return -1
+		}
+		if a.index > b.index {
+			return 1
+		}
+		return mailboxFactOrder(a.fact, b.fact)
+	})
+	for index := range value.Returns {
+		value.Returns[index].Mailboxes = nil
+	}
+	for _, item := range all[:MaxMailboxFacts] {
+		value.Returns[item.index].Mailboxes = mergeMailboxFacts(value.Returns[item.index].Mailboxes, []MailboxFact{item.fact})
+	}
 }

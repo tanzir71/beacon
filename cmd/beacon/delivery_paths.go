@@ -14,6 +14,7 @@ import (
 	"github.com/tanzir71/beacon/internal/events"
 	"github.com/tanzir71/beacon/internal/i18n"
 	peerlinks "github.com/tanzir71/beacon/internal/links"
+	"github.com/tanzir71/beacon/internal/links/policy"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
@@ -75,6 +76,34 @@ func (runtime *peerRuntime) deliverToMailbox(ctx context.Context, recipient stri
 		return events.DeliveryResult{Accepted: true, Retained: &value}, nil
 	}
 	return events.DeliveryResult{}, events.ErrNoPath
+}
+
+func (runtime *peerRuntime) mailboxSources(ctx context.Context) ([]events.MailboxSource, error) {
+	if !runtime.allowLAN || !runtime.deliveryPolicy().Allows("beacon", true) {
+		return nil, nil
+	}
+	targets, err := runtime.links.MailboxTargets(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sources := make([]events.MailboxSource, 0, len(targets))
+	for _, mailbox := range targets {
+		sources = append(sources, events.MailboxSource{Kind: events.PathBeaconMailbox, PublicKey: mailbox,
+			Fetch: func(ctx context.Context, after string) (policy.MailboxPage, error) {
+				if !runtime.allowLAN || !runtime.deliveryPolicy().Allows("beacon", true) {
+					return policy.MailboxPage{}, events.ErrNoPath
+				}
+				return runtime.links.FetchMailbox(ctx, mailbox, after)
+			},
+			Remove: func(ctx context.Context, id string) error {
+				if !runtime.allowLAN || !runtime.deliveryPolicy().Allows("beacon", true) {
+					return events.ErrNoPath
+				}
+				return runtime.links.RemoveFromMailbox(ctx, mailbox, id)
+			},
+		})
+	}
+	return sources, nil
 }
 
 func (runtime *peerRuntime) deliveryPolicy() delivery.Policy {

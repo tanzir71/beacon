@@ -21,7 +21,11 @@ type pathApplication struct{ URL, State, Config, Token string }
 // watcher and Links restart path; there are no replacement product callbacks.
 func startPathApplication(t *testing.T, routerFactories ...router.Factory) pathApplication {
 	t.Helper()
-	directory := t.TempDir()
+	return startPathApplicationIn(t, t.TempDir(), routerFactories...)
+}
+
+func startPathApplicationIn(t *testing.T, directory string, routerFactories ...router.Factory) pathApplication {
+	t.Helper()
 	configuration := config.Default()
 	configuration.People.DisplayName = "Network fixture"
 	configuration.Discovery.Tailscale = false
