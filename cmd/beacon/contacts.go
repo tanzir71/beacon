@@ -26,6 +26,13 @@ func (runtime *peerRuntime) contactSnapshot(ctx context.Context) ([]dashboard.Co
 }
 
 func (runtime *peerRuntime) createInvite(ctx context.Context) (invite.Invitation, error) {
+	if runtime.links.LighthouseSnapshot().Active {
+		wire, err := runtime.links.LocalRecord(ctx)
+		if err != nil {
+			return invite.Invitation{}, err
+		}
+		return runtime.contacts.CreateInviteRecord(ctx, wire)
+	}
 	return runtime.contacts.CreateInvite(ctx, runtime.links.Addresses())
 }
 

@@ -8,8 +8,27 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tanzir71/beacon/internal/links/policy"
 	"github.com/tanzir71/beacon/internal/links/reach"
 )
+
+func TestDrillUsesTheOwnedLighthouseCeilingWithoutIncreasingWSSCapacity(t *testing.T) {
+	for _, test := range []struct {
+		ceiling, wss, direct int
+		valid                bool
+	}{
+		{policy.MaxConnections, 4, 33, false},
+		{policy.LighthouseConnections, 4, 512, true},
+		{policy.LighthouseConnections, 5, 1, false},
+		{policy.LighthouseConnections, 4, 513, false},
+		{1024, 0, 1, false},
+	} {
+		c := New(Options{ActiveInternet: func() int { return test.wss }, ActivePeerInternet: func() int { return test.direct }, PeerConnectionLimit: func() int { return test.ceiling }})
+		if count, valid := c.activeInternet(); valid != test.valid || count != test.wss+test.direct {
+			t.Fatal("drill lost the current native owner's ceiling", test, count, valid)
+		}
+	}
+}
 
 func TestDrillWaitsForBothWSSAndDirectInternetOwners(t *testing.T) {
 	var direct atomic.Int32

@@ -2,8 +2,8 @@
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-12-02
-**Gate status:** iteration 86 complete isolated gate green; native stability remains open
-**Iterations completed:** 86
+**Gate status:** iteration 87 complete isolated gate green; native stability remains open
+**Iterations completed:** 87
 
 ## Milestone Progress
 
@@ -5107,6 +5107,111 @@
   Docker was found stopped, restarted, and verified available; the owned
   `beacon-wan85-lan` network is empty. No validation container remains running.
 
+### 87: Session-Enabled Rendezvous Lighthouse
+
+- The clean local main 4d9f23f baseline passed the complete isolated gate on
+  2026-12-02, 12:18:44Z-12:26:27Z, exit 0/no OOM. Its helper joined, terminal
+  inspection/log/source archives remain under beacon-wan87-baseline, and its
+  container was removed. The owned beacon-wan87-lan internal network is empty.
+- New failing-first consent/capacity tests preceded the session owner and shared
+  policy changes. Only specifically confirmed rendezvous permission is accepted;
+  other roles remain unavailable. The permission is independent of a command's
+  short context, is not restored in a new app, and its exact epoch is revoked on
+  stop/close. Coalesced notifications perform no transport work. The actual Run
+  owns the 512-slot profile through cleanup, inside the same pool as WSS's four
+  slots. Revocation prevents new admission above the ordinary 32 even while old
+  native ownership is draining. Native session and policy races pass.
+- A new local-publication regression preceded the role-aware publisher. The
+  current rendezvous role produces a signed newer self record; normal publication
+  after reopening withdraws the role without restoring permission. Unsupported
+  local roles are refused. Existing signature, encryption, issue high-water and
+  publication timing semantics remain. Focused native races passed in 1.714s.
+- Uncommitted transport/exchange code now admits explicitly enabled public
+  rendezvous TCP/QUIC ingress with the existing shared byte, startup, request,
+  peer and connection guards. Personal-message reception still requires its
+  separate source/session authority. Ordinary nodes serve no WAN directory;
+  clients query only a current authentic rendezvous introduction. Native role
+  ownership revokes accepted and pending work, and its resource profile is held
+  until actual Run cleanup. There is no new cryptography, fifth service, default
+  public endpoint, port mapping, AutoNAT, relay or mailbox implementation.
+- The new actual three-node WAN test initially exposed the old second listener
+  filter excluding owned WAN publication; the same session-checked owned-address
+  predicate now controls both publication boundaries. Its next registration
+  failure was fixture ordering: direct Book.Import after the first empty router
+  tick has no Contacts update channel. Importing the signed introduction before
+  the client Run exercises the real initial automatic scheduler without changing
+  deadlines. The completed native TCP/QUIC check passed in 3.208s: registration,
+  discovery of the first client's authentic record by a second client, no human
+  trust or implicit private-message reception, revoked native WAN sockets and
+  role withdrawal, and joined capacity restoration. Full affected native races
+  passed: Links 128.352s, book 66.689s, policy 1.133s and session 1.156s. Their
+  helper joined; output remains in beacon-lighthouse87-native1.log.
+- Root/API/CLI now own the role epoch and joined Links transport restart without
+  adding a service or saving exposure configuration. The strict private API
+  requires exact role and confirmation, origin/CSRF and operator capability;
+  GET/HEAD metadata stays private. Actual CLI start/stop and the live signed QR
+  role publication pass. The drill observes only the held 32/512 profile while
+  retaining WSS's four-slot ceiling.
+- The lazy Network card now exposes specific session consent, actual readiness,
+  WAN policy and draining/ordinary capacity in English/Banglish and both themes.
+  Actual browser/CLI verification passed with eight axe scans, 320px layout,
+  draft/focus retention, no guest metadata fetch, unchanged saved role config,
+  Internet-only LAN refusal with WAN host retained, cautious mode and outage.
+  Evidence: beacon-lighthouse87-network-final.log and eight captured screenshots;
+  all four lighthouse language/theme captures were visually inspected. The earlier
+  stale mode wait now waits for actual WAN readiness
+  inside its original ten-second bound, rather than observing restart mid-state.
+- Anonymous public TCP pressure shares the two startup slots left by two WSS
+  owners. Permission revocation interrupts real pending native reads before Run
+  stops, settles byte tickets, and never revives the old scope on re-enable.
+  Native SDK scopes exercise four WSS plus 508 direct slots, refuse a 513th and
+  retain the original 64-stream/32MiB ceilings. Focused native race check passed
+  in 1.576s (beacon-lighthouse87-pressure1.log).
+- The first three-subnet production lab proved A's registration and C's new
+  record import through B. Its stop check incorrectly required all WAN sockets
+  to remain zero after the old role host joined; ordinary signed-record routes
+  had already reconnected under the restored 32-slot profile. Exit/OOM inspection
+  and exact cleanup completed; failure evidence remains in
+  beacon-wan87-rendezvous1. The corrected lab checks joined profile restoration
+  plus an authentic role withdrawal verified by both clients.
+- That reciprocal-connection observation prompted a new actual TCP/QUIC security
+  regression. Both initially accepted private payloads on an automatically
+  opened signed-record socket without a contact choice. Receiving now requires
+  current-session contact/Send authority, or the existing explicit seed approval;
+  source-bound directory connectivity alone is insufficient. The same live
+  connection accepts a payload after the current choice is granted. Red evidence
+  is beacon-lighthouse87-reception-red.log; the combined native regression,
+  original approved-seed/direct WAN and role/pressure checks passed in 9.185s
+  (beacon-lighthouse87-reception-green1.log).
+- The second lab run failed a fixture shape check: People returns a snapshot
+  with an empty contacts array, not an array at the root. The assertion now
+  checks that field. Failed endpoint states were inspected/no OOM, stopped and
+  removed; beacon-wan87-rendezvous2 retains the failure/cleanup evidence.
+- Frozen source a87260d4dfce6ea754a19c358b6418190bf87479 passed both production
+  routed scenarios. beacon-wan87-rendezvous3 proves actual role publication,
+  registration/discovery, no client-to-client route, no private message or saved
+  contact on B, joined 512-to-32 restoration and authentic withdrawal accepted
+  by both clients. B imported two records and C imported A's record through B.
+  beacon-wan87-direct1 preserves the original two-app encrypted delivery, unknown
+  geography, Internet drill, automatic recovery, exact IDs/deduplication and
+  durable plaintext absence. All nine builder/router/endpoint containers exited
+  0/no OOM, were inspected and removed; the sequential helper joined.
+- Regenerated the labelled static demo with current lazy assets and scoped copy.
+  Full native lint passed with zero issues after renaming one test-local builtin
+  alias (beacon-lighthouse87-final-lint2.log). No lint rule/exclusion was changed.
+- The complete unchanged isolated gate passed against that frozen source on
+  2026-12-02, 13:55:39Z-14:09:30Z, exit 0/no OOM: formatting, zero lint issues,
+  default go test -race ./..., injection, Windows/Linux/macOS zero-CGO builds,
+  tray and shipped scan. Command passed in 278.409s, app 312.348s, Events 300.758s,
+  Links 140.710s, book 47.355s, Internet 446.951s, drill 16.298s and dashboard
+  2.629s; unchanged packages reused their passing cache. Original four-CPU/six-GiB,
+  init/reaping, counts, deadlines and scheduling were preserved. The helper
+  joined, terminal inspection was retained, the container was removed and its
+  verified-empty internal network removed. Artifacts retain the
+  beacon-wan87-candidate prefix. ADR-086 records actual scope/remaining roles;
+  only STATE/ADR edits followed the source freeze. This is one scoped local-main
+  checkpoint, not a full milestone, native whole-suite or later-role acceptance.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -5148,6 +5253,9 @@
 - Direct WAN TCP/QUIC shares destination, byte and ordinary connection admission
   with WSS, binds incoming exposure to a current-session action and authentic
   source, and retains actual delivery-family evidence (ADR-085).
+- The existing Links owner offers specifically confirmed session rendezvous;
+  actual native ownership holds the 512-slot profile through joined cleanup,
+  while signed directory knowledge never grants private reception (ADR-086).
 - File/inspection causes retain owned language bindings through one live Notice
   carrier; serialized warnings keep their fallback without storing error graphs
   or changing files during presentation (ADR-039).
@@ -5326,8 +5434,10 @@
 
 Continue U1/B1 application acceptance with the remaining CLI/service integration.
 QUIC packet admission now applies before stateless responses, with native and
-Linux socket-path proof. Wider-network dial permits/byte accounting and explicit
-session lighthouse roles still need real transport, API and CLI integration.
+Linux socket-path proof. Direct WAN admission/byte accounting and explicit-session
+rendezvous now have real transport, API and CLI integration and complete isolated
+gate acceptance. Native whole-suite stability and other lighthouse roles remain
+pending.
 The Events-owned WSS client now uses existing SDK protocol/crypto through the
 concrete guarded transport, with bounded readers/queues/publications, exact signed
 URLs, current-attempt handshake success and source-owned cancellation/join.
@@ -5374,13 +5484,15 @@ exclusive root-owned destination publication and complete local file exchanges.
 Private browser export now has selection, progress/recovery, cancellation and
 bounded encrypted download with actual owner/recipient proof. The expiring
 Internet-path drill now has a real root owner/API/CLI/UI, automatic expiry and
-bounded actual reach evidence. Next implement guarded lighthouse roles and their
-real network lighthouse API/CLI; those still block the whole U1 CLI criterion.
+bounded actual reach evidence. The guarded rendezvous role now has the real
+network lighthouse API/CLI/UI and three-subnet production proof. Observation,
+NAT traversal, mapping, relay and mailbox services remain open before full B5
+acceptance; the whole U1 CLI criterion is not promoted by this scoped checkpoint.
 Browser encrypted-file upload/import, ephemeral-session
 enabling, saved-copy/shelf work and physical/field qualification remain pending.
 Do not substitute the 200-item UI query for a complete queue snapshot
 or skip application work because the archive cache already exists. Contact
-merging must preserve local trust/preferences. Explicit lighthouse roles,
+merging must preserve local trust/preferences. Other lighthouse roles,
 broader drill coverage, saved-copy serving, installer shelves and field proof
 remain required. Verified
 byte waits and catalog pages retain two-second started-body/operation bounds.
@@ -5434,9 +5546,9 @@ recipient-commit ACK semantics and raw legacy descriptors. The application insta
 the concrete guarded direct Internet backend; retention-qualified mailbox
 protocols and approved defaults remain open. Continue remaining message/
 network integration: S7's signed internet-list and production delivery contract,
-explicit-session lighthouse/mapping controls, spoken formats, WAN
-exchange/provenance/destination budgets/backoff. Network lighthouse still needs
-real services and end-to-end proof before the whole CLI criterion can be ticked.
+other explicit-session lighthouse/mapping roles, spoken formats and broader WAN
+qualification. Network now offers actual rendezvous services and end-to-end
+proof; the other roles remain unfinished before full lighthouse acceptance.
 Full Internet
 multipath qualification remains open. Preserve UI-invocation CSRF ownership, fresh client
 status reads and lazy People assets under the original initial-load bounds.
@@ -5477,8 +5589,8 @@ S4 has actual-binary size/residency evidence and its scoped ADR;
 later Windows/macOS/load acceptance remains separate. Home uses
 fresh real LAN evidence within the core UI budget. The labelled demo and honest
 status ledger are ready locally; main /docs deployment and the live-demo URL
-must be verified after the owner permits publication. The lighthouse CLI still
-needs its guarded network roles; spoken invites and broader WAN qualification remain open
+must be verified after the owner permits publication. The lighthouse CLI offers
+rendezvous; other guarded roles, spoken invites and broader WAN qualification remain open
 before the whole CLI criterion can be ticked. Keep shipped IDs empty until the required milestone evidence exists.
 Installer shelves and real signing/install/publication proofs remain release
 gaps. Preserve the hold on Actions, pushes, product tags and releases. Then finish

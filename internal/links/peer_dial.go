@@ -164,5 +164,5 @@ func (g *lanGater) connectionAllowed(id peer.ID, address ma.Multiaddr) bool {
 	if session := g.outgoingSession(address); session != nil && session.id == id && session.source.Load() != nil && session.check() == nil {
 		return true
 	}
-	return g.incomingPeer(id, address) != nil
+	return g.incomingConnectionContext(id, address) != nil
 }

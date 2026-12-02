@@ -31,6 +31,7 @@ import (
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
 	"github.com/tanzir71/beacon/internal/links/addressbook"
+	"github.com/tanzir71/beacon/internal/links/lighthouse"
 	"github.com/tanzir71/beacon/internal/links/policy"
 )
 
@@ -79,6 +80,8 @@ type Options struct {
 	Connections *policy.ConnectionBudget
 	// Traffic is shared with the other WAN socket owners across Run restarts.
 	Traffic *policy.TrafficBudget
+	// Lighthouse is explicit permission in this app session, never a saved setting.
+	Lighthouse *lighthouse.Session
 }
 
 // Peer is fresh evidence of an authenticated stream, not human verification.
@@ -206,7 +209,7 @@ func (s *Service) Addresses() []string {
 	}
 	var local []ma.Multiaddr
 	for _, addr := range r.h.Addrs() {
-		if r.gater.permits(addr) {
+		if r.gater.advertiseOwned(addr) {
 			local = append(local, addr)
 		}
 	}
@@ -328,8 +331,19 @@ func (s *Service) peersLocked(now time.Time) []Peer {
 }
 
 func newResourceManager(extra ...rcmgr.Option) (network.ResourceManager, error) {
-	limit := rcmgr.ResourceLimits{Conns: MaxConnections, ConnsInbound: MaxConnections, ConnsOutbound: MaxConnections,
-		Streams: maxStreams, StreamsInbound: maxStreams, StreamsOutbound: maxStreams, FD: 64, Memory: 32 << 20}
+	return newResourceManagerForConnections(MaxConnections, extra...)
+}
+
+func newResourceManagerForConnections(capacity int, extra ...rcmgr.Option) (network.ResourceManager, error) {
+	fd := 64
+	if capacity != policy.LighthouseConnections {
+		capacity = MaxConnections
+	} else {
+		fd = 2 * capacity
+	}
+	connections := rcmgr.LimitVal(capacity) // Fixed profiles above are 32 or 512.
+	limit := rcmgr.ResourceLimits{Conns: connections, ConnsInbound: connections, ConnsOutbound: connections,
+		Streams: maxStreams, StreamsInbound: maxStreams, StreamsOutbound: maxStreams, FD: rcmgr.LimitVal(fd), Memory: 32 << 20}
 	limits := rcmgr.PartialLimitConfig{
 		System: limit, Transient: limit,
 		PeerDefault:     rcmgr.ResourceLimits{Conns: 2, ConnsInbound: 2, ConnsOutbound: 2, Streams: 8, StreamsInbound: 8, StreamsOutbound: 8},
@@ -362,8 +376,27 @@ func (s *Service) Run(ctx context.Context) error {
 	}
 	gater.allowOutbound = s.opts.AllowOutbound
 	gater.allowWAN = s.opts.AllowWAN
+	if choices, ok := s.opts.Records.(interface{ IncomingAllowed(string) bool }); ok {
+		gater.incomingChoice = choices.IncomingAllowed
+	}
 	gater.traffic = s.opts.Traffic
 	gater.lifetime = ctx
+	gater.lighthouse = s.captureLighthouse()
+	if gater.lighthouse.Enabled() {
+		if _, ok := s.opts.Records.(roleExchangeStore); !ok {
+			return i18n.Errorf("lighthouse.errorUnavailable")
+		}
+		owned, cancelPublic := context.WithCancel(ctx)
+		stop := context.AfterFunc(gater.lighthouse.Context, cancelPublic)
+		defer func() { stop(); cancelPublic() }()
+		gater.publicContext = owned
+		retire, ok := s.opts.Connections.AcquireLighthouse(owned)
+		if !ok {
+			return ErrBusy
+		}
+		defer retire()
+		gater.connectionLimit = policy.LighthouseConnections
+	}
 	if s.listenForTest != nil {
 		listen = s.listenForTest
 		gater.prefixes = nil
@@ -373,13 +406,13 @@ func (s *Service) Run(ctx context.Context) error {
 	if s.resourceTraceForTest != nil {
 		resourceOptions = append(resourceOptions, rcmgr.WithTraceReporter(s.resourceTraceForTest))
 	}
-	rm, err := newResourceManager(resourceOptions...)
+	rm, err := newResourceManagerForConnections(gater.connectionCapacity(), resourceOptions...)
 	if err != nil {
 		return err
 	}
 	rm = shareConnectionBudget(rm, s.opts.Connections, func(address ma.Multiaddr) bool { return !gater.permits(address) })
-	ps, err := pstoremem.NewPeerstore(pstoremem.WithMaxAddresses(maxPeers*maxAddresses),
-		pstoremem.WithMaxAddressesPerPeer(maxAddresses), pstoremem.WithMaxSignedPeerRecords(maxPeers),
+	ps, err := pstoremem.NewPeerstore(pstoremem.WithMaxAddresses(gater.peerCapacity()*maxAddresses),
+		pstoremem.WithMaxAddressesPerPeer(maxAddresses), pstoremem.WithMaxSignedPeerRecords(gater.peerCapacity()),
 		pstoremem.WithMaxProtocols(32))
 	if err != nil {
 		_ = rm.Close()
@@ -402,7 +435,7 @@ func (s *Service) Run(ctx context.Context) error {
 		libp2p.AddrsFactory(func(addrs []ma.Multiaddr) []ma.Multiaddr {
 			filtered := make([]ma.Multiaddr, 0, len(addrs))
 			for _, a := range addrs {
-				if gater.permits(a) {
+				if gater.advertiseOwned(a) {
 					filtered = append(filtered, a)
 				}
 			}
@@ -751,7 +784,7 @@ func (s *Service) SendVia(ctx context.Context, family, recipientNostrHex string,
 	stop := watchStream(ctx, stream)
 	defer stop()
 	key, err := transportNostrKey(stream.Conn().RemotePublicKey())
-	if err != nil || key != recipientNostrHex || stream.Conn().RemotePeer() != id {
+	if err != nil || key != recipientNostrHex || stream.Conn().RemotePeer() != id || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr()) {
 		_ = stream.Reset()
 		return ErrPeerUnavailable
 	}
@@ -788,6 +821,10 @@ func (s *Service) receive(r *serviceScope, stream network.Stream) {
 	}
 	if header[0] == 0 {
 		_, _ = stream.Write([]byte{1})
+		return
+	}
+	if !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) {
+		_ = stream.Reset()
 		return
 	}
 	if err := stream.Scope().ReserveMemory(int(length), network.ReservationPriorityAlways); err != nil {
@@ -848,13 +885,13 @@ func (r *serviceScope) remember(conn network.Conn) (string, error) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, exists := r.peers[key]; !exists && len(r.peers) >= maxPeers {
+	if _, exists := r.peers[key]; !exists && len(r.peers) >= r.gater.peerCapacity() {
 		for k, p := range r.peers {
 			if time.Since(p.LastSeen) > peerFreshness {
 				delete(r.peers, k)
 			}
 		}
-		if len(r.peers) >= maxPeers {
+		if len(r.peers) >= r.gater.peerCapacity() {
 			return "", ErrBusy
 		}
 	}
@@ -869,7 +906,7 @@ func (r *serviceScope) remember(conn network.Conn) (string, error) {
 	if r.observed == nil {
 		r.observed = make(map[string]Peer)
 	}
-	if len(r.observed) >= MaxConnections+maxRequests {
+	if len(r.observed) >= r.gater.connectionCapacity()+maxRequests {
 		active := make(map[string]bool)
 		for _, current := range r.h.Network().Conns() {
 			active[current.ID()] = !current.IsClosed()
@@ -879,7 +916,7 @@ func (r *serviceScope) remember(conn network.Conn) (string, error) {
 				delete(r.observed, connection)
 			}
 		}
-		if len(r.observed) >= MaxConnections+maxRequests {
+		if len(r.observed) >= r.gater.connectionCapacity()+maxRequests {
 			return "", ErrBusy
 		}
 	}

@@ -3,6 +3,21 @@
 	let seedsLoading;
 	let bundlesLoading;
 	let drillsLoading;
+	let lighthouseLoading;
+	function refreshLighthouse() {
+		if (activeArea !== 'network' && !window.beaconLighthouse) return;
+		if (!lighthouseLoading) lighthouseLoading = new Promise((resolve, reject) => {
+			const script = document.createElement('script'); script.src = new URL('lighthouse.js', assetBase);
+			script.onload = () => { document.querySelector('#lighthouse-load-error')?.remove(); window.beaconLighthouse ? resolve() : reject(new Error('unavailable')); };
+			script.onerror = () => { script.remove(); lighthouseLoading = null; reject(new Error('unavailable')); };
+			document.head.append(script);
+		});
+		lighthouseLoading.then(() => window.beaconLighthouse.refresh()).catch(() => {
+			let state = document.querySelector('#lighthouse-load-error');
+			if (!state) { state = document.createElement('p'); state.id = 'lighthouse-load-error'; state.setAttribute('role', 'status'); document.querySelector('#network-paths').append(state); }
+			state.textContent = text('unavailable');
+		});
+	}
 	function refreshDrills() {
 		if (activeArea !== 'network' && !window.beaconDrills) return;
 		if (!drillsLoading) drillsLoading = new Promise((resolve, reject) => {
@@ -262,6 +277,7 @@
 	refreshSeeds();
 	refreshBundles();
 	refreshDrills();
+	refreshLighthouse();
     clearTimeout(timer);
     controller?.abort();
     const current = ++version;

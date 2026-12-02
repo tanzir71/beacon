@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory=$true)][string]$GitArchive,
     [Parameter(Mandatory=$true)][string]$ModulesArchive,
     [Parameter(Mandatory=$true)][string]$ArtifactRoot,
-    [Parameter(Mandatory=$true)][ValidatePattern('^beacon-wan[0-9a-z-]+$')][string]$RunId
+    [Parameter(Mandatory=$true)][ValidatePattern('^beacon-wan[0-9a-z-]+$')][string]$RunId,
+    [ValidateSet('direct','rendezvous')][string]$Scenario = 'direct'
 )
 $ErrorActionPreference = 'Stop'
 $taskImage = 'beacon-integration-check:20261125'
@@ -17,8 +18,10 @@ $taskBuilder = "$RunId-build"
 $taskRouter = "$RunId-router"
 $taskA = "$RunId-a"
 $taskB = "$RunId-b"
+$taskC = "$RunId-c"
 $taskNetA = "$RunId-net-a"
 $taskNetB = "$RunId-net-b"
+$taskNetC = "$RunId-net-c"
 $taskBinary = "$RunId-bin"
 $taskControl = "$RunId-control"
 $taskContainers = @()
@@ -29,7 +32,9 @@ function Invoke-LabDocker {
     & docker @DockerArguments
     if ($LASTEXITCODE -ne 0) { throw "Docker fixture command failed: $($DockerArguments[0])" }
 }
-foreach ($taskName in @($taskBuilder, $taskRouter, $taskA, $taskB, $taskNetA, $taskNetB, $taskBinary, $taskControl)) {
+$taskNames = @($taskBuilder, $taskRouter, $taskA, $taskB, $taskNetA, $taskNetB, $taskBinary, $taskControl)
+if ($Scenario -eq 'rendezvous') { $taskNames += @($taskC, $taskNetC) }
+foreach ($taskName in $taskNames) {
     foreach ($taskKind in @('container','network','volume')) {
         & docker $taskKind inspect $taskName 2>$null | Out-Null
         if ($LASTEXITCODE -eq 0) { throw "Refusing to reuse an existing Docker object: $taskName" }
@@ -54,18 +59,35 @@ try {
     $taskNetworks += $taskNetA
     Invoke-LabDocker @('network','create','--subnet','10.86.2.0/24','--opt','com.docker.network.bridge.enable_ip_masquerade=false',$taskNetB)
     $taskNetworks += $taskNetB
+    if ($Scenario -eq 'rendezvous') {
+        Invoke-LabDocker @('network','create','--subnet','10.86.3.0/24','--opt','com.docker.network.bridge.enable_ip_masquerade=false',$taskNetC)
+        $taskNetworks += $taskNetC
+    }
     Invoke-LabDocker @('create','--name',$taskRouter,'--init','--cpus','0.25','--memory','128m','--network',$taskNetA,'--ip','10.86.1.254',
         '--sysctl','net.ipv4.ip_forward=1','--cap-add','NET_ADMIN','-v',"${taskBinary}:/lab-bin:ro",'--entrypoint','node',$taskImage,'/lab-bin/wan-endpoint.cjs','router')
     $taskContainers += $taskRouter
     Invoke-LabDocker @('network','connect','--ip','10.86.2.254',$taskNetB,$taskRouter)
-    foreach ($taskPeer in @(@($taskA,$taskNetA,'10.86.1.2','a','10.86.2.0/24','10.86.1.254'), @($taskB,$taskNetB,'10.86.2.2','b','10.86.1.0/24','10.86.2.254'))) {
-        Invoke-LabDocker @('create','--name',$taskPeer[0],'--init','--cpus','1.5','--memory','2560m','--network',$taskPeer[1],'--ip',$taskPeer[2],
+    $taskEntry = '/lab-bin/wan-endpoint.cjs'
+    $taskCPU = '1.5'
+    $taskMemory = '2560m'
+    $taskPeers = @(@($taskA,$taskNetA,'10.86.1.2','a','10.86.2.0/24','10.86.1.254'), @($taskB,$taskNetB,'10.86.2.2','b','10.86.1.0/24','10.86.2.254'))
+    if ($Scenario -eq 'rendezvous') {
+        Invoke-LabDocker @('network','connect','--ip','10.86.3.254',$taskNetC,$taskRouter)
+        $taskEntry = '/lab-bin/rendezvous-endpoint.cjs'
+        $taskCPU = '1'
+        $taskMemory = '1700m'
+        $taskPeers += ,@($taskC,$taskNetC,'10.86.3.2','c','10.86.2.0/24','10.86.3.254')
+    }
+    foreach ($taskPeer in $taskPeers) {
+        Invoke-LabDocker @('create','--name',$taskPeer[0],'--init','--cpus',$taskCPU,'--memory',$taskMemory,'--network',$taskPeer[1],'--ip',$taskPeer[2],
             '--cap-add','NET_ADMIN','--tmpfs','/tmp:exec','-v',"${taskBinary}:/lab-bin:ro",'-v',"${taskControl}:/lab-control",'--entrypoint','node',$taskImage,
-            '/lab-bin/wan-endpoint.cjs',$taskPeer[3],$taskPeer[4],$taskPeer[5])
+            $taskEntry,$taskPeer[3],$taskPeer[4],$taskPeer[5])
         $taskContainers += $taskPeer[0]
     }
-    Invoke-LabDocker @('start',$taskRouter,$taskA,$taskB)
-    foreach ($taskPeerName in @($taskA,$taskB)) {
+    $taskPeerNames = @($taskA,$taskB)
+    if ($Scenario -eq 'rendezvous') { $taskPeerNames += $taskC }
+    Invoke-LabDocker (@('start',$taskRouter) + $taskPeerNames)
+    foreach ($taskPeerName in $taskPeerNames) {
         $taskExit = & docker wait $taskPeerName
         if ($LASTEXITCODE -ne 0 -or $taskExit -ne '0') { throw "Production endpoint failed: $taskPeerName (exit $taskExit)" }
     }
@@ -73,7 +95,13 @@ try {
     $taskResultA = Get-Content -LiteralPath (Join-Path $taskOut 'control/a-result.json') -Raw | ConvertFrom-Json
     $taskResultB = Get-Content -LiteralPath (Join-Path $taskOut 'control/b-result.json') -Raw | ConvertFrom-Json
     if (!$taskResultA.passed -or !$taskResultB.passed -or ($taskResultA.dial_source_counts.signed_record + $taskResultB.dial_source_counts.signed_record) -lt 1) { throw 'Missing endpoint or actual signed-dial evidence.' }
-    @($taskResultA,$taskResultB) | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $taskOut 'result.json') -Encoding utf8
+    $taskResults = @($taskResultA,$taskResultB)
+    if ($Scenario -eq 'rendezvous') {
+        $taskResultC = Get-Content -LiteralPath (Join-Path $taskOut 'control/c-result.json') -Raw | ConvertFrom-Json
+        if (!$taskResultC.passed -or !$taskResultC.learned_another_client -or $taskResultB.restored_limit -ne 32) { throw 'Missing rendezvous registration/discovery or revocation evidence.' }
+        $taskResults += $taskResultC
+    }
+    $taskResults | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $taskOut 'result.json') -Encoding utf8
     Write-Output "Production routed-subnet check passed: $taskOut"
 } finally {
     $taskCleanupFailures = @()

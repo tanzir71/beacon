@@ -13,6 +13,7 @@ import (
 	"github.com/tanzir71/beacon/internal/identity"
 	peerlinks "github.com/tanzir71/beacon/internal/links"
 	"github.com/tanzir71/beacon/internal/links/internet"
+	"github.com/tanzir71/beacon/internal/links/lighthouse"
 	"github.com/tanzir71/beacon/internal/links/policy"
 	"github.com/tanzir71/beacon/internal/platform/activity"
 	"github.com/tanzir71/beacon/internal/platform/config"
@@ -25,6 +26,7 @@ type peerRuntime struct {
 	contacts    *peerlinks.ContactsService
 	events      *events.Service
 	drill       *drill.Controller
+	lighthouse  *lighthouse.Session
 	config      func() config.Config
 	allowLAN    bool
 	connections *policy.ConnectionBudget
@@ -47,6 +49,9 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		return nil, func() {}, i18n.Errorf("cli.openInstallationIdentity", err)
 	}
 	runtime := &peerRuntime{identity: key, config: configuration, allowLAN: allowLAN, connections: policy.NewConnectionBudget(), traffic: policy.NewTrafficBudget()}
+	runtime.lighthouse = lighthouse.NewSession()
+	previousCleanup := cleanup
+	cleanup = func() { runtime.lighthouse.Close(); previousCleanup() }
 	runtime.contacts = peerlinks.NewContactsService(key, filepath.Join(directory, "contacts.db"))
 	peerAvailable := make(chan string, policy.MaxConnections)
 	runtime.events = events.NewService(events.Options{
@@ -67,12 +72,14 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		Connections:   runtime.connections,
 		Traffic:       runtime.traffic,
 		PeerAvailable: peerAvailable,
+		Lighthouse:    runtime.lighthouse,
 	})
 	runtime.drill = drill.New(drill.Options{
-		ActiveInternet:     func() int { return runtime.events.InternetStatus().Active },
-		ActivePeerInternet: func() int { return runtime.connections.Snapshot().PeerInternet },
-		Reach:              runtime.networkReach,
-		Refresh:            func() { runtime.events.RefreshInternet(); runtime.links.RefreshPolicy() },
+		ActiveInternet:      func() int { return runtime.events.InternetStatus().Active },
+		ActivePeerInternet:  func() int { return runtime.connections.Snapshot().PeerInternet },
+		PeerConnectionLimit: runtime.connections.Limit,
+		Reach:               runtime.networkReach,
+		Refresh:             func() { runtime.events.RefreshInternet(); runtime.links.RefreshPolicy() },
 	})
 	return runtime, cleanup, nil
 }
@@ -98,7 +105,7 @@ func (runtime *peerRuntime) runTransport(ctx context.Context) error {
 		<-ctx.Done()
 		return nil
 	}
-	return runtime.links.Run(ctx)
+	return runtime.runLighthouseTransport(ctx)
 }
 
 func (runtime *peerRuntime) people(context.Context) (dashboard.PeopleSnapshot, error) {

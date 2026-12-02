@@ -36,7 +36,7 @@ func (l *peerQUICListener) Accept() (transport.CapableConn, error) {
 		if err != nil || l.g.permits(conn.RemoteMultiaddr()) {
 			return conn, err
 		}
-		allowed := l.g.incomingPeer(conn.RemotePeer(), conn.RemoteMultiaddr())
+		allowed := l.g.incomingConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr())
 		if allowed == nil {
 			_ = conn.Close()
 			continue
@@ -46,13 +46,13 @@ func (l *peerQUICListener) Accept() (transport.CapableConn, error) {
 			_ = conn.Close()
 			continue
 		}
-		owned, cancel := context.WithCancel(allowed.ctx)
+		owned, cancel := context.WithCancel(allowed)
 		session := &incomingPeerQUIC{source: peerSocketSource{ctx: owned, cancel: cancel}, key: peerSocketKey{endpoint, ma.P_QUIC_V1}, g: l.g}
 		l.g.mu.Lock()
 		if l.g.incomingQUIC == nil {
 			l.g.incomingQUIC = make(map[peerSocketKey]*incomingPeerQUIC)
 		}
-		if l.g.incomingQUIC[session.key] != nil || len(l.g.incomingQUIC) >= MaxConnections {
+		if l.g.incomingQUIC[session.key] != nil || len(l.g.incomingQUIC) >= l.g.connectionCapacity() {
 			l.g.mu.Unlock()
 			cancel()
 			_ = conn.Close()
@@ -95,6 +95,9 @@ func (g *lanGater) quicPacketSource(address *net.UDPAddr, write bool) (*peerSock
 	}
 	if incoming != nil {
 		return &incoming.source, incoming.source.ctx.Err() == nil
+	}
+	if g.publicRendezvous() {
+		return &peerSocketSource{ctx: g.publicContext}, true
 	}
 	// Before TLS identifies the peer, only an explicitly permitted signed IP
 	// can elicit a packet. Identity is checked again by the secured gater.

@@ -3,6 +3,7 @@ package links
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"fiatjaf.com/nostr"
@@ -31,6 +32,7 @@ type dialProvenance struct {
 	RecordID    string
 	PublicKey   string
 	SeedListKey string
+	Rendezvous  bool
 }
 
 type provenanceKey struct{}
@@ -72,7 +74,7 @@ func recordIntroduction(wire []byte, now time.Time) (peer.AddrInfo, dialProvenan
 		endpoint, _ := ma.SplitLast(addr)
 		info.Addrs = append(info.Addrs, endpoint)
 	}
-	return info, dialProvenance{Source: dialSignedRecord, RecordID: event.ID.Hex(), PublicKey: r.PublicKey}, time.Unix(r.ExpiresAt, 0), nil
+	return info, dialProvenance{Source: dialSignedRecord, RecordID: event.ID.Hex(), PublicKey: r.PublicKey, Rendezvous: slices.Contains(r.Roles, "rendezvous")}, time.Unix(r.ExpiresAt, 0), nil
 }
 
 // authorize creates a scoped, exact-peer/exact-address lease. No string tag can
@@ -108,7 +110,7 @@ func (g *lanGater) authorize(ctx context.Context, info peer.AddrInfo, source str
 			route, err = receipts[0].SeedAuthority(g.sourceNow())
 			if err == nil {
 				original, err = seedIntroduction(route)
-				verified = dialProvenance{Source: dialApprovedSeed, RecordID: route.Digest, PublicKey: route.Entry.PublicKey, SeedListKey: route.ListKey}
+				verified = dialProvenance{Source: dialApprovedSeed, RecordID: route.Digest, PublicKey: route.Entry.PublicKey, SeedListKey: route.ListKey, Rendezvous: slices.Contains(route.Entry.Roles, "rendezvous")}
 				until, approval = time.Unix(route.ExpiresAt, 0), receipts[0].SeedContext()
 			}
 		}
@@ -214,6 +216,9 @@ func (s *Service) DialSnapshot() policy.Snapshot {
 		return snapshot
 	}
 	snapshot.Available = true
+	if s.scope.gater.connectionCapacity() == policy.LighthouseConnections {
+		snapshot.Limits = policy.Lighthouse()
+	}
 	peers := s.peersLocked(time.Now())
 	snapshot.ConnectedPeers = len(peers)
 	for _, peer := range peers {

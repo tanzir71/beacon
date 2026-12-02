@@ -103,3 +103,53 @@ func TestLocalPublicationRefusesMissingAddressesAndCorruptStoredOwner(t *testing
 		t.Fatal("corrupt publication accepted", err)
 	}
 }
+
+func TestLocalRendezvousRolePublishesAndWithdrawsWithoutRestoringConsent(t *testing.T) {
+	id := testIdentity(t)
+	path := filepath.Join(t.TempDir(), "book.db")
+	book, err := Open(t.Context(), path, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = book.Close() })
+	addresses := []string{"/ip4/192.168.1.8/tcp/4001/p2p/" + id.PeerID().String()}
+	ordinary, _, err := book.PublishLocal(t.Context(), addresses, recordTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := Verify(ordinary, recordTime)
+	if err != nil || len(before.Roles) != 0 {
+		t.Fatal("ordinary publication exposed a role", err)
+	}
+	wire, changed, err := book.PublishLocalRoles(t.Context(), addresses, []string{"rendezvous"}, recordTime)
+	if err != nil || !changed {
+		t.Fatal("explicit active role was not advertised", err)
+	}
+	active, err := Verify(wire, recordTime)
+	if err != nil || len(active.Roles) != 1 || active.Roles[0] != "rendezvous" || active.IssuedAt <= before.IssuedAt {
+		t.Fatal("role update lost signature or monotonic replacement", err)
+	}
+	if repeated, changed, err := book.PublishLocalRoles(t.Context(), addresses, []string{"rendezvous"}, recordTime); err != nil || changed || !bytes.Equal(repeated, wire) {
+		t.Fatal("unchanged role republished early", err)
+	}
+	for _, roles := range [][]string{{"relay"}, {"mailbox"}, {"observation"}, {"rendezvous", "rendezvous"}} {
+		if _, _, err := book.PublishLocalRoles(t.Context(), addresses, roles, recordTime); !errors.Is(err, ErrRecord) {
+			t.Fatal("unimplemented or ambiguous local role was advertised", roles, err)
+		}
+	}
+	if err := book.Close(); err != nil {
+		t.Fatal(err)
+	}
+	book, err = Open(t.Context(), path, id)
+	if err != nil {
+		t.Fatal("valid former role made the store unreadable", err)
+	}
+	withdrawn, changed, err := book.PublishLocal(t.Context(), addresses, recordTime)
+	if err != nil || !changed {
+		t.Fatal("new ordinary session restored old role publication", err)
+	}
+	after, err := Verify(withdrawn, recordTime)
+	if err != nil || len(after.Roles) != 0 || after.IssuedAt <= active.IssuedAt {
+		t.Fatal("withdrawal was not a signed newer replacement", err)
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/libp2p/go-libp2p/core/peer"
 	ma "github.com/multiformats/go-multiaddr"
 	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/links/lighthouse"
 	"github.com/tanzir71/beacon/internal/links/policy"
 )
 
@@ -50,7 +51,11 @@ type lanGater struct {
 	sourceNowForTest  func() time.Time
 	allowOutbound     func() bool
 	allowWAN          func() bool
+	incomingChoice    func(string) bool
 	traffic           *policy.TrafficBudget
+	lighthouse        lighthouse.Grant
+	publicContext     context.Context
+	connectionLimit   int
 	prefixes          []netip.Prefix
 	broadcastPrefixes []netip.Prefix
 	mu                sync.Mutex

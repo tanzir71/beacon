@@ -26,6 +26,11 @@ type recordExchangeStore interface {
 	ExchangePage(context.Context, int, int) ([][]byte, int, error)
 }
 
+type roleExchangeStore interface {
+	recordExchangeStore
+	PublishLocalRoles(context.Context, []string, []string, time.Time) ([]byte, bool, error)
+}
+
 type recordExchangeScope struct {
 	s                            *Service
 	r                            *serviceScope
@@ -33,6 +38,7 @@ type recordExchangeScope struct {
 	mu                           sync.Mutex
 	wire                         []byte
 	addresses                    []string
+	roles                        []string
 	revision                     uint64
 	issued, expires              int64
 	completed, imported, refused uint64
@@ -42,7 +48,7 @@ type recordExchangeScope struct {
 }
 
 func (x *recordExchangeScope) allowed() bool {
-	return x.r.ctx.Err() == nil && (x.s.opts.AllowOutbound == nil || x.s.opts.AllowOutbound())
+	return x.r.ctx.Err() == nil && (x.s.opts.AllowOutbound == nil || x.s.opts.AllowOutbound() || x.s.opts.AllowWAN != nil && x.s.opts.AllowWAN())
 }
 func (x *recordExchangeScope) signal() {
 	select {
@@ -55,7 +61,7 @@ func (x *recordExchangeScope) close()  { x.closeOnce.Do(func() { _ = x.subscript
 func (x *recordExchangeScope) current() ([]byte, uint64) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	if time.Now().Unix() >= x.expires || time.Now().Unix() < x.issued-int64(addressbook.FutureSkew/time.Second) {
+	if time.Now().Unix() >= x.expires || time.Now().Unix() < x.issued-int64(addressbook.FutureSkew/time.Second) || (len(x.roles) > 0) != x.r.gater.publicRendezvous() {
 		return nil, x.revision
 	}
 	return bytes.Clone(x.wire), x.revision
@@ -63,7 +69,7 @@ func (x *recordExchangeScope) current() ([]byte, uint64) {
 func (x *recordExchangeScope) snapshot() policy.RecordSnapshot {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	current := time.Now().Unix() < x.expires && time.Now().Unix() >= x.issued-int64(addressbook.FutureSkew/time.Second)
+	current := time.Now().Unix() < x.expires && time.Now().Unix() >= x.issued-int64(addressbook.FutureSkew/time.Second) && (len(x.roles) > 0) == x.r.gater.publicRendezvous()
 	return policy.RecordSnapshot{Available: x.allowed() && len(x.wire) > 0 && current, IssuedAt: x.issued, ExpiresAt: x.expires, Completed: x.completed, Imported: x.imported, Refused: x.refused, Limits: policy.Exchange()}
 }
 
@@ -78,12 +84,15 @@ func (s *Service) RecordSnapshot() policy.RecordSnapshot {
 }
 
 func (x *recordExchangeScope) authenticated(conn network.Conn) (string, bool) {
-	if !x.allowed() || !x.r.gater.permits(conn.RemoteMultiaddr()) {
+	if !x.allowed() || !x.r.gater.permitsRoute(conn.RemoteMultiaddr()) || !x.r.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr()) {
 		return "", false
 	}
 	public, err := transportNostrKey(conn.RemotePublicKey())
 	if err != nil {
 		return "", false
+	}
+	if !x.r.gater.permits(conn.RemoteMultiaddr()) {
+		return public, x.r.gater.publicRendezvous() || x.r.gater.rendezvousPeer(conn.RemotePeer())
 	}
 	x.r.mu.Lock()
 	defer x.r.mu.Unlock()
@@ -207,6 +216,11 @@ func (x *recordExchangeScope) response(ctx context.Context, request exchangeRequ
 }
 
 func (x *recordExchangeScope) serve(stream network.Stream) {
+	if !x.r.gater.permits(stream.Conn().RemoteMultiaddr()) && !x.r.gater.publicRendezvous() {
+		x.refuse()
+		_ = stream.Reset()
+		return
+	}
 	remote, ok := x.authenticated(stream.Conn())
 	if !ok || !x.s.exchangeBudget.request(stream.Conn().RemotePeer(), time.Now()) || !x.r.admit() {
 		x.refuse()

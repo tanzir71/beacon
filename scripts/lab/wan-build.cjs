@@ -12,5 +12,5 @@ const modules = cp.execFileSync('go', ['env', 'GOMODCACHE'], { encoding: 'utf8' 
 fs.mkdirSync(modules, { recursive: true });
 cp.execFileSync('tar', ['-xf', '/opt/new-modules.tar', '-C', modules]);
 cp.execFileSync('go', ['build', '-o', '/lab-bin/beacon', './cmd/beacon'], { env: { ...process.env, CGO_ENABLED: '0' }, stdio: 'inherit' });
-for (const name of ['wan-route.py', 'wan-endpoint.cjs']) fs.copyFileSync('/workspace/scripts/lab/' + name, '/lab-bin/' + name);
+for (const name of ['wan-route.py', 'wan-endpoint.cjs', 'rendezvous-endpoint.cjs']) fs.copyFileSync('/workspace/scripts/lab/' + name, '/lab-bin/' + name);
 console.log('Built production Beacon and copied the namespace fixture.');

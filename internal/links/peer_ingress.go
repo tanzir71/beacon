@@ -129,6 +129,9 @@ func (g *lanGater) incomingIP(ip netip.Addr) bool {
 	if g.allowWAN == nil || !g.allowWAN() {
 		return false
 	}
+	if ip.IsGlobalUnicast() && g.publicRendezvous() {
+		return true
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, source := range g.incomingByIP[ip] {

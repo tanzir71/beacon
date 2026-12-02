@@ -22,12 +22,17 @@ func (s *ContactsService) Import(ctx context.Context, wire []byte, now time.Time
 
 // PublishLocal owns persisted monotonic self-publication without network I/O.
 func (s *ContactsService) PublishLocal(ctx context.Context, addresses []string, now time.Time) ([]byte, bool, error) {
+	return s.PublishLocalRoles(ctx, addresses, nil, now)
+}
+
+// PublishLocalRoles binds role publication to the current Contacts invocation.
+func (s *ContactsService) PublishLocalRoles(ctx context.Context, addresses, roles []string, now time.Time) ([]byte, bool, error) {
 	book, ctx, release, err := s.acquire(ctx)
 	if err != nil {
 		return nil, false, err
 	}
 	defer release()
-	return book.PublishLocal(ctx, addresses, now)
+	return book.PublishLocalRoles(ctx, addresses, roles, now)
 }
 
 // ExchangePage supplies signed public records only, bounded before decryption.

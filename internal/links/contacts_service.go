@@ -169,6 +169,31 @@ func (s *ContactsService) CreateInvite(ctx context.Context, addresses []string) 
 	if err != nil {
 		return invite.Invitation{}, err
 	}
+	return s.qrInviteForRecord(wire, now)
+}
+
+// CreateInviteRecord encodes this Run owner's actual signed self publication;
+// it neither restores a stored role nor signs an independent competing record.
+func (s *ContactsService) CreateInviteRecord(ctx context.Context, wire []byte) (invite.Invitation, error) {
+	_, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return invite.Invitation{}, err
+	}
+	defer release()
+	if err := ctx.Err(); err != nil {
+		return invite.Invitation{}, err
+	}
+	return s.qrInviteForRecord(wire, time.Now())
+}
+
+func (s *ContactsService) qrInviteForRecord(wire []byte, now time.Time) (invite.Invitation, error) {
+	r, err := addressbook.Verify(wire, now)
+	if err != nil {
+		return invite.Invitation{}, err
+	}
+	if r.PublicKey != s.id.NostrPublicKey().Hex() || r.PeerID != s.id.PeerID().String() {
+		return invite.Invitation{}, addressbook.ErrRecord
+	}
 	text, err := invite.EncodeQR(wire, now)
 	if err != nil {
 		return invite.Invitation{}, err

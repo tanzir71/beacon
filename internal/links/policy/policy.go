@@ -37,6 +37,15 @@ func LAN() Limits {
 		RetrySeconds: [4]int64{30, 120, 600, 3600}, RetryJitterPercent: 20}
 }
 
+// Lighthouse is the fixed profile owned only by an explicitly enabled Run.
+// Byte, destination, retry, stream and request ceilings remain shared/unchanged.
+func Lighthouse() Limits {
+	limits := LAN()
+	limits.Connections = LighthouseConnections
+	limits.Peers = LighthouseConnections
+	return limits
+}
+
 // RetryDelay draws bounded non-secret jitter, with millisecond precision.
 func RetryDelay(step int) time.Duration {
 	limits := LAN()

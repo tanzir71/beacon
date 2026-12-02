@@ -168,7 +168,11 @@ func (l *peerTCPGatedListener) Accept() (manet.Conn, network.ConnManagementScope
 			}
 			l.g.mu.Unlock()
 		}
-		guard, err := newPeerTCPConn(l.g.lifetime, conn, l.g.traffic, accepted.established.Load, check, closed)
+		lifetime := l.g.lifetime
+		if l.g.publicRendezvous() {
+			lifetime = l.g.publicContext
+		}
+		guard, err := newPeerTCPConn(lifetime, conn, l.g.traffic, accepted.established.Load, check, closed)
 		if err != nil {
 			accepted.finishStartup()
 			resources.Done()
@@ -179,7 +183,7 @@ func (l *peerTCPGatedListener) Accept() (manet.Conn, network.ConnManagementScope
 		if l.g.acceptedTCP == nil {
 			l.g.acceptedTCP = make(map[string]*acceptedPeerTCP)
 		}
-		if guard.ctx.Err() != nil || len(l.g.acceptedTCP) >= MaxConnections+maxRequests {
+		if guard.ctx.Err() != nil || len(l.g.acceptedTCP) >= l.g.connectionCapacity()+maxRequests {
 			l.g.mu.Unlock()
 			_ = guard.Close()
 			resources.Done()
@@ -206,12 +210,12 @@ func (l *peerTCPListener) Accept() (transport.CapableConn, error) {
 		l.g.mu.Lock()
 		accepted := l.g.acceptedTCP[key]
 		l.g.mu.Unlock()
-		source := l.g.incomingPeer(conn.RemotePeer(), conn.RemoteMultiaddr())
+		source := l.g.incomingConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr())
 		if accepted == nil || source == nil {
 			_ = conn.Close()
 			continue
 		}
-		owned, cancel := context.WithCancel(source.ctx)
+		owned, cancel := context.WithCancel(source)
 		accepted.source.Store(&peerSocketSource{ctx: owned, cancel: cancel})
 		accepted.established.Store(true)
 		accepted.finishStartup()

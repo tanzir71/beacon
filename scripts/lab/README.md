@@ -43,3 +43,25 @@ container logs/inspection and public results, removes the exact owned objects,
 and refuses to delete a nonempty network. Archives, logs, public artifacts and
 the build cache remain available for review. No publication, release, Git push
 or host networking configuration is performed.
+
+Pass `-Scenario rendezvous` for three production apps on three separate /24s.
+Clients A and C have routes only to B's network and a TCP preflight verifies they
+cannot reach each other. B starts with the ordinary 32-slot profile, enables the
+specifically confirmed session rendezvous role, and shares its actual signed
+role-bearing invitation. A registers first; C then accepts only B's invitation
+and learns A's signed record through B. Native TCP/QUIC tests additionally check
+the exact discovered subject and signature, rather than only aggregate counts.
+
+The scenario verifies that directory registration creates no human contact or
+personal-message reception. B stops the role, joins its old host, returns to the
+32-slot profile and shares a signed role withdrawal that both clients verify with
+the real acceptance command. Ordinary source-authorized connections may reconnect
+after the role stops; their presence alone does not establish a public directory
+or personal-message permission. Exact permission cancellation and retirement of
+old native sockets are covered by the native transport tests.
+
+The three endpoints plus router use at most 3.25 CPUs and 5,228 MiB. All default
+routes are removed, there is no NAT or masquerading, and private identity/store
+files stay inside their endpoint containers. This proves the rendezvous directory
+across routed networks; NAT traversal, observation, relay and mailbox roles remain
+separate work.

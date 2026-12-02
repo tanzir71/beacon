@@ -47,24 +47,42 @@ func (x *recordExchangeScope) storeFailure(ctx context.Context, err error) error
 
 func (x *recordExchangeScope) refreshPublication(now time.Time) error {
 	addresses := x.s.Addresses()
+	var roles []string
+	if x.r.gater.publicRendezvous() {
+		roles = []string{"rendezvous"}
+	}
 	x.mu.Lock()
-	if !slices.Equal(addresses, x.addresses) {
+	if !slices.Equal(addresses, x.addresses) || !slices.Equal(roles, x.roles) {
 		x.wire = nil
 		x.issued = 0
 		x.expires = 0
 		x.addresses = slices.Clone(addresses)
+		x.roles = slices.Clone(roles)
 	}
 	x.mu.Unlock()
 	if !x.allowed() || len(addresses) == 0 {
 		return nil
 	}
-	wire, _, err := x.store.PublishLocal(x.r.ctx, addresses, now)
+	var wire []byte
+	var err error
+	if len(roles) > 0 {
+		store, ok := x.store.(roleExchangeStore)
+		if !ok {
+			return ErrRecordExchange
+		}
+		wire, _, err = store.PublishLocalRoles(x.r.ctx, addresses, roles, now)
+	} else {
+		wire, _, err = x.store.PublishLocal(x.r.ctx, addresses, now)
+	}
 	if err != nil {
 		return err
 	}
 	record, err := addressbook.Verify(wire, now)
 	if err != nil {
 		return err
+	}
+	if !slices.Equal(record.Roles, roles) {
+		return ErrRecordExchange
 	}
 	x.mu.Lock()
 	changed := !bytes.Equal(wire, x.wire)
@@ -170,6 +188,9 @@ func (x *recordExchangeScope) runExchange() {
 			index := (cursor + offset) % len(peers)
 			id, err := peer.Decode(peers[index].PeerID)
 			if err != nil {
+				continue
+			}
+			if peers[index].Family == "internet" && !x.r.gater.rendezvousPeer(id) {
 				continue
 			}
 			state := states[id]

@@ -41,6 +41,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.goto(`${session.url}/?lang=en#operator=${session.token}`);
     await page.locator('nav a[href="#home"][aria-current]').waitFor();
     assert.equal(scripts.includes('/_beacon/network.js'), false, 'Home must not load Network');
+    assert.equal(scripts.includes('/_beacon/lighthouse.js'), false, 'Home must not load lighthouse controls');
     await page.locator('nav a[href="#network"]').click();
     await page.locator('#delivery-mode').waitFor();
     const waitMode = async (mode, running) => {
@@ -48,7 +49,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       for (;;) {
         const response = await page.request.get(`${session.url}/_beacon/api/network/paths`);
         const facts = await response.json();
-        if (facts.policy.mode === mode && facts.lan.running === running) return facts;
+        if (facts.policy.mode === mode && facts.lan.running === running && (mode !== 'internet' || facts.dialing?.available === true)) return facts;
         assert.ok(Date.now() < limit, 'saved mode did not reach the real transport');
         await delay(50);
       }
@@ -73,6 +74,47 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.locator('details').filter({has:page.locator('#record-state')}).locator('summary').click();
     await page.waitForFunction(()=>document.querySelector('#record-state').textContent.startsWith('This computer'));
     await page.waitForFunction(() => !document.querySelector('#delivery-mode').disabled);
+    await page.locator('#lighthouse-confirm').waitFor();
+    await page.waitForFunction(()=>document.querySelector('#lighthouse-state').textContent==='Lighthouse role is off.');
+    const roleConfig=await fs.readFile(session.config);
+    assert.equal(await page.locator('#lighthouse-start').isDisabled(),true,'opening Network cannot grant exposure');
+    await page.locator('#lighthouse-confirm').check();
+    await page.locator('#lighthouse-confirm').focus();
+    await page.waitForResponse(response=>response.url().endsWith('/_beacon/api/network/lighthouse')&&response.request().method()==='GET');
+    assert.equal(await page.locator('#lighthouse-confirm').isChecked(),true);
+    assert.equal(await page.locator('#lighthouse-confirm').evaluate(node=>node===document.activeElement),true,'role polling must preserve the consent draft and focus');
+    await page.locator('#lighthouse-start').click();
+    await page.waitForFunction(()=>document.querySelector('#lighthouse-state').textContent==='Sharing introductions with other networks.');
+    const activeRole=cli('network','lighthouse','status');
+    assert.equal(activeRole.enabled,true);assert.equal(activeRole.active,true);assert.equal(activeRole.connection_limit,512);assert.equal(activeRole.records.available,true);
+    for(const theme of ['dark','light']){
+      await page.emulateMedia({colorScheme:theme});
+      for(const language of ['en','bn']){
+        if(await page.locator('html').getAttribute('lang')!==(language==='en'?'en':'bn-Latn'))await page.locator('#language-toggle').click();
+        await page.waitForFunction(lang=>document.querySelector('#lighthouse-state').textContent===(lang==='en'?'Sharing introductions with other networks.':'Onno network-er shathe porichoy share hocche.'),language);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${language}/${theme} lighthouse overflow`);
+        await page.evaluate(await fs.readFile(process.env.BEACON_AXE,'utf8'));
+        assert.deepEqual((await page.evaluate(async()=>(await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations)).map(value=>value.id),[],`${language}/${theme} lighthouse accessibility`);
+        await page.evaluate(()=>document.activeElement?.blur());
+        if(process.env.BEACON_SCREENSHOTS)await page.locator('#network-lighthouse').screenshot({path:path.join(process.env.BEACON_SCREENSHOTS,`lighthouse-${language}-${theme}.png`),animations:'disabled'});
+      }
+    }
+    if(await page.locator('html').getAttribute('lang')!=='en')await page.locator('#language-toggle').click();
+    await page.waitForFunction(()=>document.querySelector('#lighthouse-title').textContent==='Be a lighthouse');
+    await page.locator('#lighthouse-stop').click();
+    await page.waitForFunction(()=>document.querySelector('#lighthouse-state').textContent==='Lighthouse role is off.'&&!document.querySelector('#lighthouse-form').hidden);
+    assert.equal(cli('network','lighthouse','status').connection_limit,32);
+    assert.equal(await page.locator('#lighthouse-confirm').isChecked(),false);
+    assert.equal(await page.locator('#lighthouse-start').isDisabled(),true);
+    assert.deepEqual(await fs.readFile(session.config),roleConfig,'session permission must not be written to saved config');
+    const guest=await browser.newContext(),guestPage=await guest.newPage(),guestRoleRequests=[];
+    guestPage.on('request',request=>{if(new URL(request.url()).pathname.startsWith('/_beacon/api/network/lighthouse'))guestRoleRequests.push(request.url());});
+    await guestPage.goto(session.url+'/#network');
+    await guestPage.waitForFunction(()=>document.querySelector('#lighthouse-state')?.textContent.includes('launcher'));
+    assert.equal(await guestPage.locator('#lighthouse-form').isVisible(),false);
+    assert.deepEqual(guestRoleRequests,[],'guest view fetched private role state');
+    for(const method of ['get','head'])assert.equal((await guestPage.request[method](session.url+'/_beacon/api/network/lighthouse')).status(),403);
+    await guest.close();
     let messageSent = false;
     for (const theme of ['dark', 'light']) {
       await page.emulateMedia({ colorScheme: theme });
@@ -89,13 +131,13 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
         await page.locator('#paths-body button[type=submit]').click();
         const blocked = await waitMode('internet', false);
         assert.equal(blocked.lan.allowed, false);
-        assert.equal(blocked.internet.supported, false);
-        assert.equal(blocked.dialing.available,false);
+        assert.equal(blocked.internet.supported, true);
+        assert.equal(blocked.dialing.available,true);
         const command = cli('network', 'paths');
         assert.equal(command.policy.mode, 'internet');
         assert.equal(command.lan.running, false);
         if (!messageSent) {
-          const message = cli('messages', 'send', '--to', session.recipient, '--body', 'Queued with Internet only and no internet backend');
+          const message = cli('messages', 'send', '--to', session.recipient, '--body', 'Queued with Internet only and no introduced route');
           assert.equal(message.status, 'queued');
           assert.equal(message.path, '');
           messageSent = true;
@@ -134,7 +176,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(await done, 0, output);
     await page.waitForFunction(() => document.querySelector('#paths-state').textContent.includes('Delivery pother obostha'));
     assert.equal(await page.locator('#paths-body div').isVisible(), false, 'an outage must hide previous live path facts');
-    console.log('PASS actual serve/CLI Network: both languages/themes, lazy loading, 320px, axe AA, draft/focus, mode persistence/reload, LAN blocked/restarted, queued ciphertext message, cautious guard and real outage');
+    console.log('PASS actual serve/CLI Network: explicit session lighthouse start/stop and 512/32 ownership, private guest boundary, eight language/theme axe scans, 320px, lazy loading, draft/focus, unchanged role config, mode reload, LAN blocked with Internet host retained, queued message, cautious guard and real outage');
   } finally {
     if (browser) await browser.close();
     await fs.writeFile(path.join(directory, 'stop'), 'stop');

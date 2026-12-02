@@ -1,0 +1,142 @@
+package links
+
+import (
+	"context"
+
+	"github.com/libp2p/go-libp2p/core/peer"
+	ma "github.com/multiformats/go-multiaddr"
+	"github.com/tanzir71/beacon/internal/links/lighthouse"
+	"github.com/tanzir71/beacon/internal/links/policy"
+)
+
+func (g *lanGater) publicRendezvous() bool {
+	return g.lighthouse.Enabled() && g.publicContext != nil && g.publicContext.Err() == nil
+}
+
+// Called only with the host's own listener/advertisement snapshot, never with a
+// network-supplied candidate. Wider listener publication needs this session role.
+func (g *lanGater) advertiseOwned(address ma.Multiaddr) bool {
+	if g.permits(address) {
+		return true
+	}
+	endpoint, _, direct := policy.DirectEndpoint(address)
+	return g.publicRendezvous() && direct && endpoint.Addr().IsGlobalUnicast()
+}
+
+func (g *lanGater) connectionCapacity() int {
+	if g.connectionLimit == policy.LighthouseConnections {
+		return policy.LighthouseConnections
+	}
+	return MaxConnections
+}
+
+func (g *lanGater) peerCapacity() int {
+	if g.connectionLimit == policy.LighthouseConnections {
+		return policy.LighthouseConnections
+	}
+	return maxPeers
+}
+
+// Permission to offer a public directory is not personal-message permission.
+func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr) bool {
+	if g.permits(address) {
+		return g.permitsRoute(address)
+	}
+	if !g.permitsWAN(address) {
+		return false
+	}
+	if session := g.outgoingSession(address); session != nil && session.id == id && session.source.Load() != nil && session.check() == nil {
+		return true
+	}
+	return g.incomingPeer(id, address) != nil
+}
+
+// Automatic signed-record routing may discover a directory client and open a
+// reciprocal socket. That socket is not the operator's private-message choice.
+// Existing explicit seed approval and current contact/Send choices still apply.
+func (g *lanGater) privateReceptionAllowed(id peer.ID, address ma.Multiaddr) bool {
+	if g.permits(address) {
+		return g.permitsRoute(address)
+	}
+	if !g.permitsWAN(address) {
+		return false
+	}
+	if g.incomingPeer(id, address) != nil {
+		return true
+	}
+	if session := g.outgoingSession(address); session != nil && session.id == id && session.source.Load() != nil && session.check() == nil {
+		proof := session.lease.proof
+		return proof.Source == dialApprovedSeed || g.incomingChoice != nil && g.incomingChoice(proof.PublicKey)
+	}
+	return false
+}
+
+func (g *lanGater) incomingConnectionContext(id peer.ID, address ma.Multiaddr) context.Context {
+	if source := g.incomingPeer(id, address); source != nil {
+		return source.ctx
+	}
+	if g.permitsWAN(address) && g.publicRendezvous() && g.outgoingSession(address) == nil {
+		return g.publicContext
+	}
+	return nil
+}
+
+func (g *lanGater) rendezvousPeer(id peer.ID) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, session := range g.outgoing {
+		if session.id == id && session.lease.proof.Rendezvous && session.source.Load() != nil && session.check() == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) captureLighthouse() lighthouse.Grant {
+	if s.opts.Lighthouse == nil {
+		return lighthouse.Grant{}
+	}
+	return s.opts.Lighthouse.Capture()
+}
+
+// LighthouseSnapshot reads only session and Run-owned facts, without store or
+// network I/O. An accepted choice alone cannot report an active public service.
+func (s *Service) LighthouseSnapshot() lighthouse.Snapshot {
+	wanted := s.captureLighthouse()
+	counts := s.opts.Connections.Snapshot()
+	result := lighthouse.Snapshot{Role: lighthouse.Rendezvous, Enabled: wanted.Enabled(), Generation: wanted.Generation,
+		ConnectionLimit: s.opts.Connections.Limit(), Connections: counts.Total, WANConnections: counts.PeerInternet}
+	result.WANAllowed = s.opts.AllowWAN != nil && s.opts.AllowWAN()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.scope
+	if r == nil || r.ctx.Err() != nil || r.exchange == nil || s.opts.Lighthouse == nil {
+		return result
+	}
+	result.Available = true
+	result.Records = r.exchange.snapshot()
+	if r.gater.publicRendezvous() && wanted.Generation == r.gater.lighthouse.Generation && result.Records.Available {
+		result.Active = true
+		result.ActiveGeneration = r.gater.lighthouse.Generation
+	}
+	return result
+}
+
+// LocalRecord returns the exact live self publication. A stopped permission
+// epoch cannot turn its old signed role claim into a new invitation.
+func (s *Service) LocalRecord(ctx context.Context) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.scope
+	if r == nil || r.ctx.Err() != nil || r.exchange == nil {
+		return nil, ErrContactsUnavailable
+	}
+	wire, _ := r.exchange.current()
+	if len(wire) == 0 {
+		return nil, ErrContactsUnavailable
+	}
+	return wire, nil
+}
