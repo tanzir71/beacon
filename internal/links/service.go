@@ -111,6 +111,8 @@ type Service struct {
 	datagramsForTest          *datagramSettings
 	resourceTraceForTest      rcmgr.TraceReporter
 	observationPrivateForTest bool
+	holePunchPrivateForTest   bool
+	holePunchImmediateForTest bool
 	lastBroadcast             time.Time
 	exchangeBudget            exchangeBudget
 }
@@ -134,6 +136,7 @@ type serviceScope struct {
 	observation   *observationScope
 	relay         *relayScope
 	relayClient   *relayClientScope
+	holePunch     *holePunchScope
 	routingWake   chan struct{}
 	policyWake    chan struct{}
 	peerAvailable chan<- string
@@ -458,9 +461,9 @@ func (s *Service) Run(ctx context.Context) error {
 		libp2p.Security(noise.ID, noise.New), libp2p.Muxer(yamux.ID, yamux.DefaultTransport),
 		libp2p.ListenAddrs(listen...), libp2p.ConnectionGater(gater), libp2p.MultiaddrResolver(gater),
 		libp2p.ResourceManager(rm), libp2p.DisableRelay(), libp2p.DisableIdentifyAddressDiscovery(),
-		// Suppress AutoNAT v1 probes. Explicit scopes install AutoNAT v2 and
-		// relay serving and guarded client routing; mapping and hole punching
-		// remain disabled until their guarded owners are implemented.
+		// Suppress AutoNAT v1 probes. Explicit owners install AutoNAT v2, relay
+		// serving, guarded circuit routing and signed direct upgrades. Router
+		// mapping remains disabled until its consent-bound owner is implemented.
 		// This internal setting is NOT user-visible reachability evidence.
 		libp2p.ForceReachabilityPrivate(), libp2p.Ping(false), libp2p.DisableMetrics(),
 		libp2p.WithDialTimeout(connectionDialTimeout), libp2p.SwarmOpts(swarm.WithDialRanker(gater.rankAddresses)),
@@ -490,6 +493,9 @@ func (s *Service) Run(ctx context.Context) error {
 		r.mu.Unlock()
 		s.mu.Unlock()
 		cancel()
+		if r.holePunch != nil {
+			r.holePunch.close()
+		}
 		r.gater.closeIngress()
 		if r.exchange != nil {
 			r.exchange.close()
@@ -537,6 +543,9 @@ func (s *Service) Run(ctx context.Context) error {
 		return err
 	}
 	if err := s.prepareRelayClient(r, commonUpgrader); err != nil {
+		return err
+	}
+	if err := s.prepareHolePunch(r); err != nil {
 		return err
 	}
 	if !s.disableMDNSForTest {
@@ -589,6 +598,9 @@ func (s *Service) Run(ctx context.Context) error {
 	s.startRecordExchange(r)
 	if r.relayClient != nil {
 		r.relayClient.start()
+	}
+	if r.holePunch != nil {
+		r.holePunch.start()
 	}
 	if r.observation != nil {
 		r.observation.start()

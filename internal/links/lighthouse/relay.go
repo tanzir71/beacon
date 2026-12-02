@@ -34,6 +34,20 @@ type RelayClientSnapshot struct {
 	Circuits  int   `json:"circuits"`
 }
 
+// ConnectionUpgradeSnapshot reports standard transport coordination outcomes,
+// not geographic reach, private-message permission or recipient commits.
+type ConnectionUpgradeSnapshot struct {
+	Available  bool   `json:"available"`
+	Active     int    `json:"active"`
+	Attempts   uint64 `json:"attempts"`
+	Successful uint64 `json:"successful"`
+	Refused    uint64 `json:"refused"`
+}
+
+func (s ConnectionUpgradeSnapshot) Valid() bool {
+	return s.Active >= 0 && s.Active <= policy.MaxRequests && s.Successful <= s.Attempts
+}
+
 func (s RelayClientSnapshot) Valid() bool {
 	return s.Circuits >= 0 && s.Circuits <= policy.LighthouseConnections &&
 		(s.Reserved && s.Available && s.ExpiresAt > 0 || !s.Reserved && s.ExpiresAt == 0)

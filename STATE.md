@@ -5510,6 +5510,48 @@ known failures are not promoted to complete by this policy change.
   mailbox and other remaining milestone requirements are still open. No full
   gate, race/fuzz run, browser matrix, external lab or remote action was used.
 
+### 93: Guarded Standard Direct Connection Upgrades (smoke checked)
+
+- Previous local main checkpoint is 9312a04. Added an owned maintained SDK
+  DCUtR service on the existing host/Identify service, with no new listener,
+  resolver, discovery, crypto or independently authorized connection path.
+- One bounded owner dispatches upgrades over existing inbound limited circuits
+  after Identify and durable retry admission. Suppressed the SDK's immediate
+  notification workers and arbitrary peerstore direct-dial shortcut. Initial
+  cooldown covers the first retry's maximum jitter; later wakes never move
+  persisted retries forward. A receiver separately obtains its own due receipt.
+  Optimization may wait for backoff while ordinary relay delivery continues.
+- Local addresses must be both currently owned and currently signed. Remote
+  SDK observations are intersected with the authenticated peer's latest exact
+  signed record. At most the preferred QUIC/TCP candidates receive the existing
+  source authorization; all native connection, byte, dial, request, identity and
+  durable WAN-destination guards still apply. No unsigned observation grants I/O.
+- Source/circuit/record/policy cancellation stops control and dial work at the
+  existing ten-second setup boundary. Operation registrations remain owned until
+  SDK callers return, preventing old callbacks borrowing/releasing a new attempt.
+  Graceful stream close retains its setup watch until native completion. Joined
+  shutdown resets streams before closing the SDK. Direct handoff retains its
+  independent signed-record lifetime.
+- Application streams prefer a direct connection within the requested family,
+  retaining NoDial/no cross-family substitution. The normal Beacon greeting/ACK
+  remains distinct from SDK native success. Added private aggregate
+  connection_upgrades status and regenerated both help catalogs/demo; public
+  serving permission remains an independent session choice.
+- Native QUIC interoperability smoke passed in 2.190s: real guarded node,
+  maintained SDK peer and Beacon relay; actual limited circuit to DCUtR/direct
+  QUIC transition, application payload/ACK, zero packets to an unsigned offered
+  endpoint, DNS candidate rejection, genuine persisted retry refusal and joined
+  cleanup. Fixture-only private-candidate/initial-delay seams do not bypass the
+  production source, native socket or encrypted retry boundary. ADR-091 records
+  what this proves and what remains unqualified.
+- Companion direct-upgrade/guarded-relay checks passed together in 11.733s,
+  including source withdrawal and genuinely stalled direct sockets. Actual root
+  three-role API/CLI smoke passed in 0.763s. Asset/demo generation succeeded.
+- TCP source-port reuse and real NAT behavior, production cooldown timing,
+  router mapping, mailbox, observation burst-budget repair, browser status
+  presentation and field/release acceptance remain open. No full gate, broad
+  race/fuzz/browser run, external lab or remote operation was performed.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -5785,9 +5827,13 @@ Private browser export now has selection, progress/recovery, cancellation and
 bounded encrypted download with actual owner/recipient proof. The expiring
 Internet-path drill now has a real root owner/API/CLI/UI, automatic expiry and
 bounded actual reach evidence. The guarded rendezvous role now has the real
-network lighthouse API/CLI/UI and three-subnet production proof. Observation,
-NAT traversal, mapping, relay and mailbox services remain open before full B5
-acceptance; the whole U1 CLI criterion is not promoted by this scoped checkpoint.
+network lighthouse API/CLI/UI and three-subnet production proof. Guarded
+observation, relay serving/client reservations, signed circuit routing, bounded
+fallback and standard direct-upgrade coordination now have native integration
+and focused smoke evidence. Continue TCP source-port reuse, NAT/transport
+qualification, router mapping with session consent, mailbox and the observation
+burst-budget issue before full B5 acceptance. The whole U1 CLI criterion is not
+promoted by these scoped checkpoints.
 Browser encrypted-file upload/import, ephemeral-session
 enabling, saved-copy/shelf work and physical/field qualification remain pending.
 Do not substitute the 200-item UI query for a complete queue snapshot

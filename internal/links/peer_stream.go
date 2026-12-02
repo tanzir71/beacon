@@ -13,26 +13,29 @@ func (r *serviceScope) openPeerStream(ctx context.Context, id peer.ID, family st
 	if family == "" {
 		return r.h.NewStream(network.WithNoDial(network.WithAllowLimitedConn(ctx, "introduced relay circuit"), "message requires a current introduced connection"), id, deliveryProtocol)
 	}
-	for _, conn := range r.h.Network().ConnsToPeer(id) {
-		current := r.gater.connectionFamily(conn.RemoteMultiaddr())
-		if current != family || conn.IsClosed() || !r.gater.permitsRoute(conn.RemoteMultiaddr()) {
-			continue
+	connections := r.h.Network().ConnsToPeer(id)
+	for _, limited := range []bool{false, true} {
+		for _, conn := range connections {
+			current := r.gater.connectionFamily(conn.RemoteMultiaddr())
+			if conn.Stat().Limited != limited || current != family || conn.IsClosed() || !r.gater.permitsRoute(conn.RemoteMultiaddr()) {
+				continue
+			}
+			stream, err := conn.NewStream(ctx)
+			if err != nil {
+				continue
+			}
+			stop := watchStream(ctx, stream)
+			selected, err := msmux.SelectOneOf([]protocol.ID{deliveryProtocol}, stream)
+			stop()
+			if err == nil {
+				err = stream.SetProtocol(selected)
+			}
+			if err != nil {
+				_ = stream.ResetWithError(network.StreamProtocolNegotiationFailed)
+				continue
+			}
+			return stream, nil
 		}
-		stream, err := conn.NewStream(ctx)
-		if err != nil {
-			continue
-		}
-		stop := watchStream(ctx, stream)
-		selected, err := msmux.SelectOneOf([]protocol.ID{deliveryProtocol}, stream)
-		stop()
-		if err == nil {
-			err = stream.SetProtocol(selected)
-		}
-		if err != nil {
-			_ = stream.ResetWithError(network.StreamProtocolNegotiationFailed)
-			continue
-		}
-		return stream, nil
 	}
 	return nil, ErrPeerUnavailable
 }

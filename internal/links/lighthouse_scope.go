@@ -185,6 +185,9 @@ func (s *Service) LighthouseSnapshot() lighthouse.Snapshot {
 	if r.relayClient != nil {
 		result.RelayClient = r.relayClient.snapshot()
 	}
+	if r.holePunch != nil {
+		result.ConnectionUpgrades = r.holePunch.snapshot()
+	}
 	if r.exchange == nil || s.opts.Lighthouse == nil {
 		return result
 	}
