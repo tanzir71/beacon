@@ -463,7 +463,7 @@ func (s *Service) Run(ctx context.Context) error {
 		// remain disabled until their guarded owners are implemented.
 		// This internal setting is NOT user-visible reachability evidence.
 		libp2p.ForceReachabilityPrivate(), libp2p.Ping(false), libp2p.DisableMetrics(),
-		libp2p.WithDialTimeout(connectionDialTimeout), libp2p.SwarmOpts(swarm.WithDialRanker(rankLANAddresses)),
+		libp2p.WithDialTimeout(connectionDialTimeout), libp2p.SwarmOpts(swarm.WithDialRanker(gater.rankAddresses)),
 		libp2p.AddrsFactory(func(addrs []ma.Multiaddr) []ma.Multiaddr {
 			filtered := make([]ma.Multiaddr, 0, len(addrs))
 			for _, a := range addrs {

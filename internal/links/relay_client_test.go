@@ -3,8 +3,11 @@ package links
 import (
 	"bytes"
 	"context"
+	"net"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,9 +27,9 @@ func (*relaySmokeBook) ReserveDial(context.Context, []byte, time.Time) (*address
 func (*relaySmokeBook) IncomingAllowed(string) bool { return true }
 
 func TestGuardedRelayClientSmoke(t *testing.T) {
-	for _, withdrawal := range []string{"relay", "destination"} {
+	for _, withdrawal := range []string{"relay", "destination", "stalled-fallback"} {
 		t.Run(withdrawal, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+			ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
 			defer cancel()
 			payload := []byte("opaque signed-event fixture through a guarded circuit")
 			received := make(chan []byte, 1)
@@ -106,7 +109,29 @@ func TestGuardedRelayClientSmoke(t *testing.T) {
 			}
 			now := time.Now()
 			aWire := sign(a, []string{a.scope.relayClient.publicationCandidate().String() + "/p2p/" + a.scope.localID.String()}, now)
-			bWire := sign(b, []string{b.scope.relayClient.publicationCandidate().String() + "/p2p/" + b.scope.localID.String()}, now)
+			bAddresses := []string{b.scope.relayClient.publicationCandidate().String() + "/p2p/" + b.scope.localID.String()}
+			var stalled atomic.Int32
+			if withdrawal == "stalled-fallback" {
+				for range 3 {
+					listener, err := net.Listen("tcp4", "127.0.0.1:0")
+					if err != nil {
+						t.Fatal(err)
+					}
+					done := make(chan struct{})
+					go func() {
+						defer close(done)
+						conn, err := listener.Accept()
+						if err == nil {
+							stalled.Add(1)
+							<-ctx.Done() // Accept TCP but never answer Noise negotiation.
+							_ = conn.Close()
+						}
+					}()
+					t.Cleanup(func() { _ = listener.Close(); <-done })
+					bAddresses = append(bAddresses, "/ip4/127.0.0.1/tcp/"+strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)+"/p2p/"+b.scope.localID.String())
+				}
+			}
+			bWire := sign(b, bAddresses, now)
 			if _, err := books[b].Import(ctx, aWire, now); err != nil {
 				t.Fatal(err)
 			}
@@ -124,8 +149,12 @@ func TestGuardedRelayClientSmoke(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			started := time.Now()
 			if err := a.introduceWithRecord(ctx, a.scope, info, false, bWire, receipt); err != nil {
 				t.Fatal("guarded circuit greeting", err)
+			}
+			if withdrawal == "stalled-fallback" && (stalled.Load() != 2 || time.Since(started) >= requestTimeout) {
+				t.Fatal("stalled direct addresses displaced the circuit from its admission window", stalled.Load(), time.Since(started))
 			}
 			conns := a.scope.h.Network().ConnsToPeer(b.scope.localID)
 			if len(conns) != 1 || !conns[0].Stat().Limited || !strings.Contains(conns[0].RemoteMultiaddr().String(), "/p2p-circuit") || a.scope.h.Network().Connectedness(b.scope.localID) != network.Limited {

@@ -570,13 +570,32 @@ func TestLANDialRankingBoundsMultihomedFallback(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		addrs = append(addrs, ma.StringCast(fmt.Sprintf("/ip4/10.42.7.8/tcp/%d", i+2)))
 	}
-	ranked := rankLANAddresses(addrs)
+	ranked := (&lanGater{}).rankAddresses(addrs)
 	if len(ranked) != maxAddresses || ranked[0].Addr.String() != "/ip4/127.0.0.1/udp/1/quic-v1" || ranked[1].Addr.String() != "/ip4/127.0.0.1/tcp/1" {
 		t.Fatal("unbounded/incorrect local QUIC-to-TCP fallback ordering", ranked)
 	}
 	for i := 1; i < len(ranked); i++ {
 		if ranked[i].Delay-ranked[i-1].Delay <= connectionDialTimeout {
 			t.Fatal("multihomed candidates can exhaust peer resource cap in parallel")
+		}
+	}
+}
+
+func TestIntroducedRelayRankingPreservesFallbackWindow(t *testing.T) {
+	relay := ma.StringCast("/ip4/203.0.113.8/tcp/4001/p2p/" + testIdentity(t).PeerID().String() + "/p2p-circuit")
+	ipv6 := ma.StringCast("/ip6/2001:db8::1/udp/4001/quic-v1")
+	addrs := []ma.Multiaddr{relay, ipv6}
+	for i := range maxAddresses {
+		addrs = append(addrs, ma.StringCast(fmt.Sprintf("/ip4/10.42.7.8/tcp/%d", i+1)))
+	}
+	g := &lanGater{prefixes: []netip.Prefix{netip.MustParsePrefix("10.42.7.0/24")}}
+	ranked := g.rankAddresses(addrs)
+	if len(ranked) != maxAddresses || !g.permits(ranked[0].Addr) || !ranked[1].Addr.Equal(ipv6) || !ranked[2].Addr.Equal(relay) || ranked[2].Delay+connectionDialTimeout >= requestTimeout {
+		t.Fatal("LAN/IPv6/circuit priority or bounded fallback lost", ranked)
+	}
+	for i := 1; i < len(ranked); i++ {
+		if ranked[i].Delay-ranked[i-1].Delay <= connectionDialTimeout {
+			t.Fatal("fallback introduced overlapping peer startup slots", ranked)
 		}
 	}
 }

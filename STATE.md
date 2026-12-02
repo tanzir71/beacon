@@ -1,7 +1,7 @@
 # Build State
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
 
@@ -5486,6 +5486,29 @@ known failures are not promoted to complete by this policy change.
   Earlier whole-milestone and gate checkboxes remain unchanged. Minimal smoke
   policy applies; no PR, push, Actions, tag, release, publication or remote
   configuration change.
+
+### 92: Keep Circuit Fallback Inside Signed Admission (smoke checked)
+
+- Previous local main checkpoint is d0fe581. Found that a multihomed signed
+  record could schedule its known circuit after seven direct attempts, outside
+  the existing ten-second receipt/operation window. Extended timeouts were not
+  needed; the candidate schedule now reserves a bounded fallback position.
+- Main host and observation child rank against their actual interface policy.
+  LAN and direct IPv6 candidates precede wider IPv4; QUIC precedes TCP within
+  scope. Preserve the first circuit before truncating to eight candidates, with
+  at most two direct attempts before it. If both LAN and wider IPv6 exist, give
+  each a pre-circuit slot. Other direct candidates remain available afterward.
+- Existing sequential spacing and all source, DNS, socket, byte and per-peer
+  caps remain in force. A known circuit is scheduled by 6.002 seconds, leaving
+  its unchanged three-second dial bound inside ten-second signed admission.
+- Focused CGO-disabled native checks passed in 9.594s: guarded client source
+  lifetimes plus three genuinely stalled Noise endpoints, actual limited-circuit
+  Beacon payload/ACK, no third direct attempt before fallback, withdrawal and
+  joined cleanup. The small ranking check also retains a circuit beyond the
+  multihomed input cap and preserves LAN/IPv6 priority. ADR-090 records scope.
+- Full NAT/transport matrix, symmetric-NAT field ratio, hole punching, mapping,
+  mailbox and other remaining milestone requirements are still open. No full
+  gate, race/fuzz run, browser matrix, external lab or remote action was used.
 
 ## Decisions Made This Build
 

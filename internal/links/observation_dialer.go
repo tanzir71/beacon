@@ -89,7 +89,7 @@ func newObservationDialer(s *Service, r *serviceScope) (*observationDialer, erro
 		libp2p.ResourceManager(borrowedResourceManager{r.h.Network().ResourceManager()}),
 		libp2p.DisableRelay(), libp2p.DisableIdentifyAddressDiscovery(),
 		libp2p.ForceReachabilityPrivate(), libp2p.Ping(false), libp2p.DisableMetrics(),
-		libp2p.WithDialTimeout(connectionDialTimeout), libp2p.SwarmOpts(swarm.WithDialRanker(rankLANAddresses)),
+		libp2p.WithDialTimeout(connectionDialTimeout), libp2p.SwarmOpts(swarm.WithDialRanker(g.rankAddresses)),
 	)
 	if err != nil {
 		_ = peers.Close()

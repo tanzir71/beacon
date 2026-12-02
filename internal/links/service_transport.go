@@ -188,21 +188,36 @@ func (g *lanGater) quicTransport(key crypto.PrivKey, reuse *quicreuse.ConnManage
 	return &dialLimitedTransport{Transport: t, gater: g}, nil
 }
 
-func rankLANAddresses(addrs []ma.Multiaddr) []network.AddrDelay {
+func (g *lanGater) rankAddresses(addrs []ma.Multiaddr) []network.AddrDelay {
+	return rankIntroducedAddresses(addrs, g.permits)
+}
+
+func rankIntroducedAddresses(addrs []ma.Multiaddr, onLink func(ma.Multiaddr) bool) []network.AddrDelay {
+	category := func(addr ma.Multiaddr) int {
+		if _, err := addr.ValueForProtocol(ma.P_CIRCUIT); err == nil {
+			return 3
+		}
+		if onLink(addr) {
+			return 0
+		}
+		first, _ := ma.SplitFirst(addr)
+		ip, _ := netip.ParseAddr(first.Value())
+		if ip.Is6() {
+			return 1
+		}
+		return 2
+	}
 	score := func(addr ma.Multiaddr) int {
 		first, _ := ma.SplitFirst(addr)
 		ip, _ := netip.ParseAddr(first.Value())
-		n := 0
-		if _, err := addr.ValueForProtocol(ma.P_CIRCUIT); err == nil {
-			n += 16
-		}
+		n := category(addr) * 16
 		if !ip.IsLoopback() {
 			n += 4
 		}
 		if _, err := addr.ValueForProtocol(ma.P_QUIC_V1); err != nil {
 			n += 2
 		}
-		if !ip.Is4() {
+		if ip.Is4() {
 			n++
 		}
 		return n
@@ -214,6 +229,30 @@ func rankLANAddresses(addrs []ma.Multiaddr) []network.AddrDelay {
 		}
 		return addrs[i].String() < addrs[j].String()
 	})
+	// A third stalled direct address otherwise pushes the first circuit beyond
+	// the ten-second signed admission window. Reserve its place before trimming
+	// the bounded address set, with at most two direct attempts before it.
+	for i, address := range addrs {
+		if category(address) != 3 {
+			continue
+		}
+		if i > 2 {
+			if category(addrs[0]) == 0 {
+				// Preserve a direct IPv6 attempt even on a multihomed LAN host.
+				for j := 1; j < i; j++ {
+					if category(addrs[j]) == 1 {
+						preferred := addrs[j]
+						copy(addrs[2:j+1], addrs[1:j])
+						addrs[1] = preferred
+						break
+					}
+				}
+			}
+			copy(addrs[3:i+1], addrs[2:i])
+			addrs[2] = address
+		}
+		break
+	}
 	if len(addrs) > maxAddresses {
 		addrs = addrs[:maxAddresses]
 	}
@@ -222,7 +261,9 @@ func rankLANAddresses(addrs []ma.Multiaddr) []network.AddrDelay {
 		// The default ranker races many interfaces at 30ms intervals, which
 		// exhausts our unchanged two-connection per-peer cap before fallback.
 		// Swarm advances immediately when a candidate fails early; a stalled
-		// candidate gets only the existing three-second dial timeout.
+		// candidate gets only the existing three-second dial timeout. A known
+		// circuit starts by 6.002 seconds, leaving its own unchanged dial timeout
+		// inside the existing ten-second admission/operation window.
 		ranked[i] = network.AddrDelay{Addr: addr, Delay: time.Duration(i) * (connectionDialTimeout + time.Millisecond)}
 	}
 	return ranked
