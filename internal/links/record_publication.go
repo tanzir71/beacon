@@ -24,8 +24,36 @@ func (s *Service) prepareRecordExchange(r *serviceScope) error {
 	if err != nil {
 		return err
 	}
-	r.exchange = &recordExchangeScope{s: s, r: r, store: store, wake: make(chan struct{}, 1), subscription: subscription}
+	r.exchange = &recordExchangeScope{s: s, r: r, store: store, wake: make(chan struct{}, 1), subscription: subscription, addressChanges: make(chan struct{}, 1)}
 	r.h.SetStreamHandler(recordExchangeProtocol, r.exchange.serve)
+	// SDK address notifications are synchronous. Drain as soon as subscribed:
+	// adding the circuit listener below can emit before publication starts.
+	// Coalesce hints only; publication reads the actual latest host addresses.
+	x := r.exchange
+	r.wg.Add(1)
+	go func() {
+		defer r.wg.Done()
+		defer x.close()
+		defer func() {
+			if recover() != nil {
+				x.failure(i18n.Errorf("transport.errorRecordExchangeWorkerPanicked"))
+			}
+		}()
+		for {
+			select {
+			case <-r.ctx.Done():
+				return
+			case _, open := <-subscription.Out():
+				if !open {
+					return
+				}
+				select {
+				case x.addressChanges <- struct{}{}:
+				default:
+				}
+			}
+		}
+	}()
 	return nil
 }
 
@@ -115,18 +143,13 @@ func (s *Service) startRecordExchange(r *serviceScope) {
 	}
 	launch(func() {
 		defer x.close()
-		events := x.subscription.Out()
 		timer := time.NewTimer(0)
 		defer timer.Stop()
 		for {
 			select {
 			case <-r.ctx.Done():
 				return
-			case _, open := <-events:
-				if !open {
-					events = nil
-					continue
-				}
+			case <-x.addressChanges:
 			case <-timer.C:
 			}
 			delay := time.Duration(policy.Exchange().AddressCheckSeconds) * time.Second

@@ -256,6 +256,12 @@ not reach or delivery evidence. Role stop revokes access without deleting live
 retained ciphertext. The shared 512/32 connection ceiling remains separately
 owned by session roles. See ADR-096 and ADR-099.
 
+Mailbox targets can use an existing direct connection or an authenticated limited
+circuit. Forwarding requires an independently introduced relay and the mailbox's
+current signed record/key; the relay's identity or acceptance cannot substitute
+for mailbox retention or recipient delivery. RPCs create no fallback connection.
+Private-message permission stays separate. See ADR-100.
+
 ## Private lighthouse lists
 
 Every method below, including GET/HEAD and unknown subpaths, requires the local

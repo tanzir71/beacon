@@ -23,6 +23,9 @@ type incomingAuthorization struct {
 	cancel   context.CancelFunc
 	ips      map[netip.Addr]bool
 	mailbox  bool
+	relay    bool
+	personal bool
+	public   string
 }
 
 // Only the existing record-router owner refreshes this bounded snapshot.
@@ -49,10 +52,14 @@ func (s *Service) refreshIngress(ctx context.Context, scope *serviceScope, wires
 	next := make(map[peer.ID]*incomingAuthorization)
 	for _, wire := range wires {
 		info, proof, _, err := recordIntroduction(wire, now)
-		if err != nil || info.ID == scope.localID || !(scope.gater.ordinaryWANAllowed() && source.IncomingAllowed(proof.PublicKey) || proof.Mailbox && scope.gater.mailboxAllowed()) {
+		if err != nil || info.ID == scope.localID {
 			continue
 		}
-		if old := previous[info.ID]; old != nil && old.recordID == proof.RecordID && old.ctx.Err() == nil {
+		personal := scope.gater.ordinaryWANAllowed() && source.IncomingAllowed(proof.PublicKey)
+		if !(personal || restrictedRole(proof) && scope.gater.mailboxAllowed()) {
+			continue
+		}
+		if old := previous[info.ID]; old != nil && old.recordID == proof.RecordID && old.personal == personal && old.ctx.Err() == nil {
 			next[info.ID] = old
 			continue
 		}
@@ -62,7 +69,7 @@ func (s *Service) refreshIngress(ctx context.Context, scope *serviceScope, wires
 			_, _, circuit := policy.CircuitEndpoint(address)
 			hasCircuit = hasCircuit || circuit
 			endpoint, _, valid := policy.DirectEndpoint(address)
-			if valid && (endpoint.Addr().IsGlobalUnicast() || proof.Mailbox && g.mailboxAllowed() && g.permits(address)) {
+			if valid && (endpoint.Addr().IsGlobalUnicast() || restrictedRole(proof) && g.mailboxAllowed() && g.permits(address)) {
 				ips[endpoint.Addr()] = true
 			}
 		}
@@ -81,7 +88,7 @@ func (s *Service) refreshIngress(ctx context.Context, scope *serviceScope, wires
 			}
 			return err
 		}
-		next[info.ID] = &incomingAuthorization{recordID: proof.RecordID, ctx: lease, cancel: cancel, ips: ips, mailbox: proof.Mailbox}
+		next[info.ID] = &incomingAuthorization{recordID: proof.RecordID, ctx: lease, cancel: cancel, ips: ips, mailbox: proof.Mailbox, relay: proof.Relay, personal: personal, public: proof.PublicKey}
 	}
 	g.mu.Lock()
 	g.incoming = next
@@ -126,7 +133,7 @@ func (g *lanGater) permitsRoute(address ma.Multiaddr) bool {
 	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
 		owner := g.relayClient.Load()
 		// A nearby first hop does not establish the relayed peer's topology.
-		return g.allowWAN != nil && g.allowWAN() && owner != nil && (owner.source(address, false) != nil || owner.source(address, true) != nil)
+		return g.anyWANAllowed() && owner != nil && (owner.source(address, false) != nil || owner.source(address, true) != nil)
 	}
 	if g.permits(address) {
 		return g.ordinaryLANAllowed() || g.mailboxRoute(address)
@@ -165,7 +172,7 @@ func (g *lanGater) incomingPeer(id peer.ID, address ma.Multiaddr) *incomingAutho
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	source := g.incoming[id]
-	if source != nil && source.ctx.Err() == nil && source.ips[endpoint.Addr()] && (g.ordinaryWANAllowed() || source.mailbox && g.mailboxAllowed()) {
+	if source != nil && source.ctx.Err() == nil && source.ips[endpoint.Addr()] && (g.ordinaryWANAllowed() || (source.mailbox || source.relay) && g.mailboxAllowed()) {
 		return source
 	}
 	return nil

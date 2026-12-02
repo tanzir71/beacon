@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 101, focused smoke checks only
+**Latest implementation checkpoint:** iteration 102, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -5821,6 +5821,51 @@ known failures are not promoted to complete by this policy change.
   full gate, broad matrix, external lab, PR, push, Actions, tag, release or
   publication was used.
 
+### 102: Forwarded Mailboxes and Early Startup Notification Ownership (smoke checked)
+
+- Previous local main checkpoint is 3d0aaf5. Mailbox-only permission now admits
+  separately introduced Relay infrastructure; circuit destinations still require
+  their own current Mailbox role and secured end key. Embedded forwarding
+  addresses cannot introduce the relay. Public roles and private-message
+  permission remain separate; role-only incoming authority is no longer treated
+  as personal reception permission in ordinary WAN mode.
+- Existing direct relay connections can be outgoing or independently authorized
+  incoming connections, with canonical signed listener address separate from an
+  ephemeral source port. Reservations/circuits retain both source lifetimes.
+  Mailbox selection includes limited circuits, prefers direct connections and
+  rechecks current mailbox record/approval, end identity, signed canonical hop
+  and live relay authority. RPCs use that exact connection, NoDial and explicit
+  limited-connection permission; a forwarding node never supplies mailbox proof.
+- Native TCP forwarding smoke passed in 1.33s (package 1.374s): ordinary paths off,
+  genuine incoming relay hop, limited mailbox only, relay identity exclusion,
+  no implicit relay introduction or contact-circuit dialing, no private delivery,
+  signed packet-bound retention, authenticated fetch, actual recipient receipt,
+  commit/delete, source withdrawal and shared encrypted-byte bounds. The fixture
+  holds an independently signed introduction newer than initial publication;
+  initial startup/reservation failures are not erased or unchanged retries
+  counted as their repair. Reconnect/renewal and field qualification remain open.
+- Captured a concrete native startup deadlock: the record address subscription
+  filled before its publication consumer started, while /p2p-circuit Listen and
+  the SDK address manager waited synchronously on each other. An immediately
+  started, joined, panic-contained drain now coalesces a bounded hint for later
+  publication. SDK subscription capacity remains one and all original timing
+  limits remain unchanged. Temporary stack logging was removed. ADR-100 records
+  the cause, ownership and qualification limits.
+- Real SDK event-bus reproduction passed in 0.05s. After the causative change,
+  combined mailbox-only TCP/QUIC smoke passed (TCP 0.35s, QUIC 6.56s; package with
+  reproduction 7.030s), including unchanged readiness/join assertions. This fixes
+  the captured failure mode; it does not qualify the original full native gate
+  or unrelated folder-burst/default-scheduling timing failures.
+- Catalog parity passed in 0.024s. English/Banglish operator copy, generated demo
+  catalogs, API/README and one inspected English/dark 320px cautious mailbox-role
+  browser flow are current. Fresh consent, actual readiness, stop/32-slot
+  restoration, unchanged config and no overflow/page errors passed. No new Home
+  asset, service, crypto implementation or dependency was introduced.
+- Next: remaining spoken invitation formats and B2/B5 integration/acceptance,
+  followed by the full handover ladder. Shared connection, retry, signature,
+  byte and relay circuit limits are intact. No full gate, broad matrix, external
+  lab, public relay, PR, push, Actions, tag, release or publication was used.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6051,15 +6096,16 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue mailbox-only circuit clients from ADR-099, with independently
-introduced relay infrastructure and exact mailbox authority over limited native
-connections. Direct cautious/mailbox-only routing now has typed source permission,
-no automatic LAN discovery, disabled personal-contact paths and real recovery/
-receipt/cleanup smoke evidence (iteration 101). Preserve source revocation,
-queued retry/offline ownership, recipient-proof priority and all shared resource,
-byte, signature and retry limits. Spoken invitations and remaining B2/B5 capacity,
-field/platform and native startup acceptance stay open. Use minimal smoke checks
-only; keep the publication hold intact.
+Continue remaining spoken invitation formats and B2/B5 integration from
+ADR-100. Direct and forwarded mailbox-only/cautious transport now retain distinct
+mailbox/relay authority, disabled private-contact paths and scoped native smoke
+proof (iteration 102). The captured address-event startup deadlock has a concrete
+fix and reproduction; broader native/default-scheduling acceptance remains open.
+Preserve source revocation, queue/offline ownership, recipient-proof priority and
+all resource/byte/signature/retry/circuit limits. Reconnect/renewal, capacity,
+NAT/platform and field acceptance remain unqualified. Guest joining, peer sites,
+saved copies/shelves and later handover milestones are still unfinished. Use
+minimal smoke checks only and preserve the publication hold.
 The older context below records earlier checkpoints and does not supersede this
 current target or claim their remaining criteria are complete.
 

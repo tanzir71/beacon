@@ -47,7 +47,7 @@ func (l *peerQUICListener) Accept() (transport.CapableConn, error) {
 			continue
 		}
 		owned, cancel := context.WithCancel(allowed)
-		session := &incomingPeerQUIC{source: peerSocketSource{ctx: owned, cancel: cancel, mailbox: l.g.mailboxConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr()) != nil || l.g.publicMailbox()}, key: peerSocketKey{endpoint, ma.P_QUIC_V1}, g: l.g}
+		session := &incomingPeerQUIC{source: peerSocketSource{ctx: owned, cancel: cancel, restricted: l.g.restrictedConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr()) != nil || l.g.publicMailbox()}, key: peerSocketKey{endpoint, ma.P_QUIC_V1}, g: l.g}
 		l.g.mu.Lock()
 		if l.g.incomingQUIC == nil {
 			l.g.incomingQUIC = make(map[peerSocketKey]*incomingPeerQUIC)
@@ -97,7 +97,7 @@ func (g *lanGater) quicPacketSource(address *net.UDPAddr, write bool) (*peerSock
 		return &incoming.source, g.packetSourceAllowed(&incoming.source)
 	}
 	if g.publicWANAllowed() {
-		return &peerSocketSource{ctx: g.publicContext, mailbox: g.publicMailbox()}, true
+		return &peerSocketSource{ctx: g.publicContext, restricted: g.publicMailbox()}, true
 	}
 	if callback := g.callbackForIP(endpoint.Addr()); callback != nil {
 		return &peerSocketSource{ctx: callback.ctx}, true
@@ -107,8 +107,8 @@ func (g *lanGater) quicPacketSource(address *net.UDPAddr, write bool) (*peerSock
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, source := range g.incomingByIP[endpoint.Addr()] {
-		if source.ctx.Err() == nil && (g.ordinaryWANAllowed() || source.mailbox && g.mailboxAllowed()) {
-			return &peerSocketSource{ctx: source.ctx, mailbox: source.mailbox}, true
+		if source.ctx.Err() == nil && (g.ordinaryWANAllowed() || (source.mailbox || source.relay) && g.mailboxAllowed()) {
+			return &peerSocketSource{ctx: source.ctx, restricted: source.mailbox || source.relay}, true
 		}
 	}
 	return nil, false

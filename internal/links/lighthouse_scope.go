@@ -92,7 +92,8 @@ func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr) bo
 	if session := g.outgoingSession(address); session != nil && session.id == id && session.source.Load() != nil && session.check() == nil {
 		return true
 	}
-	return g.incomingPeer(id, address) != nil
+	source := g.incomingPeer(id, address)
+	return source != nil && source.personal
 }
 
 // Automatic signed-record routing may discover a directory client and open a
@@ -113,7 +114,7 @@ func (g *lanGater) privateReceptionAllowed(id peer.ID, address ma.Multiaddr) boo
 		g.mu.Lock()
 		incoming := g.incoming[id]
 		g.mu.Unlock()
-		if incoming != nil && incoming.ctx.Err() == nil {
+		if incoming != nil && incoming.personal && incoming.ctx.Err() == nil {
 			return true
 		}
 		session := g.relayClient.Load().circuit(id, address)
@@ -125,7 +126,7 @@ func (g *lanGater) privateReceptionAllowed(id peer.ID, address ma.Multiaddr) boo
 	if !g.permitsWAN(address) {
 		return false
 	}
-	if g.incomingPeer(id, address) != nil {
+	if source := g.incomingPeer(id, address); source != nil && source.personal {
 		return true
 	}
 	if session := g.outgoingSession(address); session != nil && session.id == id && session.source.Load() != nil && session.check() == nil {

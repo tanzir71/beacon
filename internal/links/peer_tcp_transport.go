@@ -220,7 +220,7 @@ func (l *peerTCPListener) Accept() (transport.CapableConn, error) {
 			continue
 		}
 		owned, cancel := context.WithCancel(source)
-		accepted.source.Store(&peerSocketSource{ctx: owned, cancel: cancel, mailbox: l.g.mailboxConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr()) != nil || l.g.publicMailbox()})
+		accepted.source.Store(&peerSocketSource{ctx: owned, cancel: cancel, restricted: l.g.restrictedConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr()) != nil || l.g.publicMailbox()})
 		accepted.established.Store(true)
 		accepted.finishStartup()
 		bound, err := bindSourceConnection(owned, conn, func() { cancel(); accepted.guard.cancel() })

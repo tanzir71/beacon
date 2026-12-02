@@ -41,7 +41,7 @@ func (s *relaySource) allowed() bool {
 }
 
 func (s *relayClientScope) allowed() bool {
-	return s.r.ctx.Err() == nil && s.r.gater.allowWAN != nil && s.r.gater.allowWAN()
+	return s.r.ctx.Err() == nil && s.r.gater.anyWANAllowed()
 }
 
 type relayReservation struct {
@@ -206,7 +206,7 @@ func (s *relayClientScope) refresh(now time.Time, next map[string]time.Time) {
 		if checked == 4 {
 			break
 		}
-		if conn.Stat().Direction != network.DirOutbound || conn.IsClosed() || !s.r.gater.permitsRoute(conn.RemoteMultiaddr()) {
+		if conn.IsClosed() || !s.r.gater.permitsRoute(conn.RemoteMultiaddr()) {
 			continue
 		}
 		if _, _, valid := policy.DirectEndpoint(conn.RemoteMultiaddr()); !valid || now.Before(next[conn.ID()]) {
@@ -229,14 +229,22 @@ func (s *relayClientScope) refresh(now time.Time, next map[string]time.Time) {
 		wire, err := s.store.Record(op, public, lookupTime)
 		if err == nil {
 			info, proof, _, verifyErr := recordIntroduction(wire, time.Now())
-			matched := false
+			var matched ma.Multiaddr
+			actual, actualProtocol, direct := policy.DirectEndpoint(conn.RemoteMultiaddr())
 			for _, address := range info.Addrs {
-				matched = matched || address.Equal(conn.RemoteMultiaddr())
+				if address.Equal(conn.RemoteMultiaddr()) {
+					matched = address
+					break
+				}
+				endpoint, protocol, valid := policy.DirectEndpoint(address)
+				if conn.Stat().Direction == network.DirInbound && direct && valid && protocol == actualProtocol && endpoint.Addr() == actual.Addr() && s.r.gater.restrictedConnectionContext(info.ID, conn.RemoteMultiaddr()) != nil {
+					matched = address
+				}
 			}
-			if verifyErr == nil && proof.Relay && info.ID == conn.RemotePeer() && matched && s.r.gater.connectionAllowed(info.ID, conn.RemoteMultiaddr()) {
+			if verifyErr == nil && proof.Relay && info.ID == conn.RemotePeer() && matched != nil && s.r.gater.connectionAllowed(info.ID, conn.RemoteMultiaddr()) {
 				ctx, cancel, authErr := s.store.AuthorizePeerRecordFor(op, s.r.ctx, wire, time.Now())
 				if authErr == nil {
-					source := &relaySource{owner: s, conn: conn, ctx: ctx, cancel: cancel, address: conn.RemoteMultiaddr()}
+					source := &relaySource{owner: s, conn: conn, ctx: ctx, cancel: cancel, address: matched}
 					s.mu.Lock()
 					if !s.closed && len(s.sources) < s.r.gater.connectionCapacity() && source.allowed() {
 						s.sources[conn.ID()] = source

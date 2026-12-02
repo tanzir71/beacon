@@ -21,11 +21,13 @@ func (g *lanGater) ordinaryConnectionPolicy(address ma.Multiaddr) bool {
 	return g.ordinaryWANAllowed()
 }
 
+func restrictedRole(proof dialProvenance) bool { return proof.Mailbox || proof.Relay }
+
 // This predicate is used only with independently authenticated record/seed
 // proofs. It grants no socket authority; the exact lease is checked at I/O.
 func (g *lanGater) introducedRoute(proof dialProvenance, address ma.Multiaddr) bool {
 	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
-		return g.permitsRoute(address) && g.ordinaryWANAllowed()
+		return g.permitsRoute(address) && (g.ordinaryWANAllowed() || g.mailboxAllowed() && proof.Mailbox && (proof.Source == dialSignedRecord || proof.Source == dialApprovedSeed))
 	}
 	endpoint, _, valid := policy.DirectEndpoint(address)
 	if !valid {
@@ -35,7 +37,7 @@ func (g *lanGater) introducedRoute(proof dialProvenance, address ma.Multiaddr) b
 	if g.permits(address) {
 		ordinary = g.ordinaryLANAllowed()
 	}
-	return ordinary || proof.Mailbox && (proof.Source == dialSignedRecord || proof.Source == dialApprovedSeed) && g.mailboxAllowed() && (g.permits(address) || endpoint.Addr().IsGlobalUnicast())
+	return ordinary || restrictedRole(proof) && (proof.Source == dialSignedRecord || proof.Source == dialApprovedSeed) && g.mailboxAllowed() && (g.permits(address) || endpoint.Addr().IsGlobalUnicast())
 }
 
 func (g *lanGater) publicWANAllowed() bool {
@@ -54,7 +56,7 @@ func (g *lanGater) mailboxIPAllowed(ip netip.Addr) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, source := range g.incomingByIP[ip] {
-		if source.mailbox && source.ctx.Err() == nil && source.ips[ip] {
+		if (source.mailbox || source.relay) && source.ctx.Err() == nil && source.ips[ip] {
 			return true
 		}
 	}
@@ -74,13 +76,13 @@ func (g *lanGater) mailboxRoute(address ma.Multiaddr) bool {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if session := g.outgoing[peerSocketKey{endpoint, protocol}]; session != nil && session.lease.proof.Mailbox && session.ctx.Err() == nil {
+	if session := g.outgoing[peerSocketKey{endpoint, protocol}]; session != nil && restrictedRole(session.lease.proof) && session.ctx.Err() == nil {
 		if source := session.source.Load(); source != nil && source.ctx.Err() == nil {
 			return true
 		}
 	}
 	for _, lease := range g.authorizations {
-		if lease.proof.Mailbox && lease.ctx.Err() == nil && (lease.approval == nil || lease.approval.Err() == nil) && (lease.expires.IsZero() || g.sourceNow().Before(lease.expires)) {
+		if restrictedRole(lease.proof) && lease.ctx.Err() == nil && (lease.approval == nil || lease.approval.Err() == nil) && (lease.expires.IsZero() || g.sourceNow().Before(lease.expires)) {
 			if _, ok := lease.addresses[address.String()]; ok {
 				return true
 			}
@@ -90,10 +92,19 @@ func (g *lanGater) mailboxRoute(address ma.Multiaddr) bool {
 }
 
 func (g *lanGater) mailboxConnectionContext(id peer.ID, address ma.Multiaddr) context.Context {
+	return g.restrictedContext(id, address, true)
+}
+
+// Relay infrastructure is transport authority, never a mailbox storage fact.
+func (g *lanGater) restrictedConnectionContext(id peer.ID, address ma.Multiaddr) context.Context {
+	return g.restrictedContext(id, address, false)
+}
+
+func (g *lanGater) restrictedContext(id peer.ID, address ma.Multiaddr, mailboxOnly bool) context.Context {
 	if !g.mailboxAllowed() {
 		return nil
 	}
-	if session := g.outgoingSession(address); session != nil && session.id == id && session.lease.proof.Mailbox && session.check() == nil {
+	if session := g.outgoingSession(address); session != nil && session.id == id && (session.lease.proof.Mailbox || !mailboxOnly && session.lease.proof.Relay) && session.check() == nil {
 		if source := session.source.Load(); source != nil && source.ctx.Err() == nil {
 			return source.ctx
 		}
@@ -104,14 +115,14 @@ func (g *lanGater) mailboxConnectionContext(id peer.ID, address ma.Multiaddr) co
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if source := g.incoming[id]; source != nil && source.mailbox && source.ctx.Err() == nil && source.ips[endpoint.Addr()] {
+	if source := g.incoming[id]; source != nil && (source.mailbox || !mailboxOnly && source.relay) && source.ctx.Err() == nil && source.ips[endpoint.Addr()] {
 		return source.ctx
 	}
 	return nil
 }
 
 func (g *lanGater) packetSourceAllowed(source *peerSocketSource) bool {
-	return source != nil && source.ctx.Err() == nil && (g.ordinaryWANAllowed() || source.mailbox && g.mailboxAllowed())
+	return source != nil && source.ctx.Err() == nil && (g.ordinaryWANAllowed() || source.restricted && g.mailboxAllowed())
 }
 
 func (g *lanGater) mailboxLANPacket(endpoint netip.AddrPort) bool {
@@ -124,5 +135,5 @@ func (g *lanGater) mailboxLANPacket(endpoint netip.AddrPort) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	session := g.outgoing[peerSocketKey{endpoint, ma.P_QUIC_V1}]
-	return session != nil && session.lease.proof.Mailbox && session.ctx.Err() == nil && session.source.Load() != nil && session.source.Load().ctx.Err() == nil
+	return session != nil && restrictedRole(session.lease.proof) && session.ctx.Err() == nil && session.source.Load() != nil && session.source.Load().ctx.Err() == nil
 }

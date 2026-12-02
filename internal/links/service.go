@@ -80,8 +80,8 @@ type Options struct {
 	// nil keeps the standalone LAN boundary. Incoming WAN additionally requires
 	// explicit current-session permission from Records' incoming-source owner.
 	AllowWAN func() bool
-	// AllowMailbox permits only current signed/approved mailbox sources. It is
-	// independent of personal-message permission and never authorizes discovery.
+	// AllowMailbox permits current signed/approved mailbox sources and separately
+	// introduced relay infrastructure. It grants neither private delivery nor discovery.
 	AllowMailbox func() bool
 	// Connections shares the ordinary cap with other connection families and
 	// survives Run restarts. nil creates a standalone budget without I/O.
@@ -738,7 +738,7 @@ func (s *Service) introduceWithRecord(ctx context.Context, r *serviceScope, info
 			_, proof, _, _ = recordIntroduction(wire, time.Now())
 		} else if receipt != nil {
 			if route, err := receipt.SeedAuthority(time.Now()); err == nil {
-				proof = dialProvenance{Source: dialApprovedSeed, Mailbox: slices.Contains(route.Entry.Roles, lighthouse.Mailbox)}
+				proof = dialProvenance{Source: dialApprovedSeed, Mailbox: slices.Contains(route.Entry.Roles, lighthouse.Mailbox), Relay: slices.Contains(route.Entry.Roles, lighthouse.Relay)}
 			}
 		}
 		for _, address := range info.Addrs {

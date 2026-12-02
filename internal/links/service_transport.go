@@ -88,7 +88,7 @@ func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Mult
 		stopSession := context.AfterFunc(session.ctx, cancel)
 		defer stopSession()
 	} else if lease.receipt != nil {
-		if lease.proof.Mailbox {
+		if restrictedRole(lease.proof) {
 			session, err = t.gater.registerPeerDial(ctx, id, addr, lease)
 			if err != nil {
 				return nil, err
@@ -108,7 +108,7 @@ func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Mult
 			return nil, err
 		}
 		if session != nil {
-			session.source.Store(&peerSocketSource{ctx: source, cancel: cancelSource, mailbox: true})
+			session.source.Store(&peerSocketSource{ctx: source, cancel: cancelSource, restricted: true})
 		}
 		stopSource := context.AfterFunc(source, cancel)
 		defer stopSource()

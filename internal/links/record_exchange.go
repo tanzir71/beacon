@@ -45,6 +45,7 @@ type recordExchangeScope struct {
 	completed, imported, refused uint64
 	wake                         chan struct{}
 	subscription                 event.Subscription
+	addressChanges               chan struct{}
 	closeOnce                    sync.Once
 	outbound                     map[peer.ID]*recordExchangeOperation
 }

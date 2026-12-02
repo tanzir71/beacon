@@ -11,6 +11,7 @@ import (
 	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/libp2p/go-libp2p/core/protocol"
+	ma "github.com/multiformats/go-multiaddr"
 	msmux "github.com/multiformats/go-multistream"
 	"github.com/tanzir71/beacon/internal/links/lighthouse"
 	"github.com/tanzir71/beacon/internal/links/policy"
@@ -160,8 +161,8 @@ func (s *Service) prepareMailbox(r *serviceScope) {
 }
 
 // mailboxConnection requires a current signed mailbox record and authenticated
-// direct connection: ordinary LAN admission or an exact wider destination and
-// source lease. Selection and every RPC repeat this check.
+// direct or limited connection. A circuit retains independent relay/destination
+// authority. Selection and every RPC repeat this check, preferring direct paths.
 func (s *Service) mailboxConnection(ctx context.Context, r *serviceScope, public string) (network.Conn, dialProvenance, error) {
 	var empty dialProvenance
 	if err := ctx.Err(); err != nil {
@@ -182,26 +183,38 @@ func (s *Service) mailboxConnection(ctx context.Context, r *serviceScope, public
 		return nil, empty, ErrNoIntroduction
 	}
 	var conn network.Conn
-	for _, candidate := range r.h.Network().ConnsToPeer(info.ID) {
-		if candidate.IsClosed() || candidate.Stat().Limited || !r.gater.connectionAllowed(info.ID, candidate.RemoteMultiaddr()) {
-			continue
-		}
-		key, err := transportNostrKey(candidate.RemotePublicKey())
-		if err != nil || key != public {
-			continue
-		}
-		// A secured incoming LAN connection uses the mailbox's ephemeral source
-		// port, not its advertised listener. Its authenticated identity/current
-		// signed role and ordinary LAN admission are sufficient authority here.
-		// Wider connections still require the exact advertised destination and
-		// typed live source lease below; no new dial or address authority is added.
-		if candidate.Stat().Direction == network.DirInbound && r.gater.permits(candidate.RemoteMultiaddr()) {
-			conn = candidate
-			break
-		}
-		for _, address := range info.Addrs {
-			if address.Equal(candidate.RemoteMultiaddr()) {
+	for _, limited := range []bool{false, true} {
+		for _, candidate := range r.h.Network().ConnsToPeer(info.ID) {
+			if candidate.IsClosed() || candidate.Stat().Limited != limited || !r.gater.connectionAllowed(info.ID, candidate.RemoteMultiaddr()) {
+				continue
+			}
+			key, err := transportNostrKey(candidate.RemotePublicKey())
+			if err != nil || key != public {
+				continue
+			}
+			if candidate.Stat().Limited {
+				if s.mailboxCircuit(r, candidate, proof, info.Addrs) != nil {
+					conn = candidate
+					break
+				}
+				continue
+			}
+			// A secured incoming LAN connection uses the mailbox's ephemeral source
+			// port, not its advertised listener. Its authenticated identity/current
+			// signed role and ordinary LAN admission are sufficient authority here.
+			// Wider connections still require the exact advertised destination and
+			// typed live source lease below; no new dial or address authority is added.
+			if candidate.Stat().Direction == network.DirInbound && r.gater.permits(candidate.RemoteMultiaddr()) {
 				conn = candidate
+				break
+			}
+			for _, address := range info.Addrs {
+				if address.Equal(candidate.RemoteMultiaddr()) {
+					conn = candidate
+					break
+				}
+			}
+			if conn != nil {
 				break
 			}
 		}
@@ -213,6 +226,32 @@ func (s *Service) mailboxConnection(ctx context.Context, r *serviceScope, public
 		return nil, empty, ErrPeerUnavailable
 	}
 	return conn, proof, nil
+}
+
+// A circuit's destination and first hop have independent live authorities. The
+// relay's key/acceptance cannot replace the mailbox's secured key or record.
+func (s *Service) mailboxCircuit(r *serviceScope, conn network.Conn, proof dialProvenance, addresses []ma.Multiaddr) *circuitSession {
+	if r.relayClient == nil {
+		return nil
+	}
+	session := r.relayClient.circuit(conn.RemotePeer(), conn.RemoteMultiaddr())
+	if session == nil || !session.proof.Mailbox || session.proof.PublicKey != proof.PublicKey {
+		return nil
+	}
+	if session.proof.Source == dialSignedRecord {
+		if session.proof.RecordID != proof.RecordID {
+			return nil
+		}
+	} else if session.proof.Source != dialApprovedSeed {
+		return nil
+	}
+	canonical := session.source.address.Encapsulate(ma.StringCast("/p2p/" + session.source.conn.RemotePeer().String() + "/p2p-circuit"))
+	for _, address := range addresses {
+		if address.Equal(canonical) {
+			return session
+		}
+	}
+	return nil
 }
 
 // MailboxTargets returns at most four currently connected, introduced mailboxes.
@@ -230,7 +269,7 @@ func (s *Service) MailboxTargets(ctx context.Context) ([]string, error) {
 		if index >= policy.LighthouseConnections {
 			break
 		}
-		if conn.IsClosed() || conn.Stat().Limited {
+		if conn.IsClosed() {
 			continue
 		}
 		key, err := transportNostrKey(conn.RemotePublicKey())
@@ -284,7 +323,14 @@ func (s *Service) mailboxRPC(ctx context.Context, public string, request mailbox
 		stopSource := context.AfterFunc(source, cancel)
 		defer stopSource()
 	}
-	if !r.gater.permits(conn.RemoteMultiaddr()) {
+	if conn.Stat().Limited {
+		session := r.relayClient.circuit(conn.RemotePeer(), conn.RemoteMultiaddr())
+		if session == nil {
+			return response, ErrNoIntroduction
+		}
+		stopSource := context.AfterFunc(session.ctx, cancel)
+		defer stopSource()
+	} else if !r.gater.permits(conn.RemoteMultiaddr()) {
 		source := r.gater.outgoingSession(conn.RemoteMultiaddr())
 		if source == nil || !source.lease.proof.Mailbox || source.lease.proof.PublicKey != public || source.check() != nil || source.source.Load() == nil {
 			return response, ErrNoIntroduction
@@ -301,7 +347,7 @@ func (s *Service) mailboxRPC(ctx context.Context, public string, request mailbox
 	if !s.exchangeBudget.request(conn.RemotePeer(), time.Now()) {
 		return response, ErrExchangeQuota
 	}
-	stream, err := conn.NewStream(network.WithNoDial(op, "current signed mailbox"))
+	stream, err := conn.NewStream(network.WithNoDial(network.WithAllowLimitedConn(op, "introduced mailbox circuit"), "current signed mailbox"))
 	if err != nil {
 		return response, err
 	}
@@ -381,10 +427,20 @@ func (s *Service) RemoveFromMailbox(ctx context.Context, mailbox, id string) err
 // mailboxPeer identifies only current native source leases for a signed role.
 func (g *lanGater) mailboxPeer(id peer.ID) bool {
 	g.mu.Lock()
-	defer g.mu.Unlock()
 	for _, session := range g.outgoing {
 		if session.id == id && session.lease.proof.Mailbox && session.established.Load() && session.source.Load() != nil && session.check() == nil {
+			g.mu.Unlock()
 			return true
+		}
+	}
+	g.mu.Unlock()
+	if owner := g.relayClient.Load(); owner != nil {
+		owner.mu.Lock()
+		defer owner.mu.Unlock()
+		for session := range owner.circuits {
+			if session.id == id && session.proof.Mailbox && session.ctx.Err() == nil && session.policyAllowed() && session.source.allowed() {
+				return true
+			}
 		}
 	}
 	return false

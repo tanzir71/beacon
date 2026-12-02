@@ -56,6 +56,7 @@ func (t *circuitTransport) Dial(ctx context.Context, address ma.Multiaddr, id pe
 		return nil, err
 	}
 	session.id, session.proof = id, lease.proof
+	session.mailboxPeer.Store(lease.proof.Mailbox)
 	op, cancelOp := context.WithCancel(ctx)
 	stop := context.AfterFunc(session.ctx, cancelOp)
 	defer func() { stop(); cancelOp() }()
@@ -89,25 +90,34 @@ func (t *circuitTransport) Dial(ctx context.Context, address ma.Multiaddr, id pe
 }
 
 type circuitSession struct {
-	owner     *relayClientScope
-	source    *relaySource
-	ctx       context.Context
-	cancel    context.CancelFunc
-	stop      func() bool
-	stopPeer  atomic.Pointer[circuitWatch]
-	timer     *time.Timer
-	startup   func()
-	startOne  sync.Once
-	once      sync.Once
-	id        peer.ID
-	address   ma.Multiaddr
-	proof     dialProvenance
-	incoming  bool
-	hop       *relayClientStream
-	operation context.Context
+	owner       *relayClientScope
+	source      *relaySource
+	ctx         context.Context
+	cancel      context.CancelFunc
+	stop        func() bool
+	stopPeer    atomic.Pointer[circuitWatch]
+	timer       *time.Timer
+	startup     func()
+	startOne    sync.Once
+	once        sync.Once
+	id          peer.ID
+	address     ma.Multiaddr
+	proof       dialProvenance
+	incoming    bool
+	hop         *relayClientStream
+	operation   context.Context
+	secured     atomic.Bool
+	mailboxPeer atomic.Bool
 }
 
 type circuitWatch struct{ stop func() bool }
+
+// Before secured identity, an incoming reservation admits only the bounded
+// Noise handshake. secure binds an allowed destination/source before app data.
+func (s *circuitSession) policyAllowed() bool {
+	g := s.owner.r.gater
+	return g.ordinaryWANAllowed() || g.mailboxAllowed() && (s.mailboxPeer.Load() || s.incoming && (!s.secured.Load() || g.publicMailbox()))
+}
 
 func (s *relayClientScope) newCircuit(source *relaySource, parent context.Context, cancelParent context.CancelFunc) (*circuitSession, error) {
 	finish, ok := s.r.gater.traffic.BeginHandshake()
@@ -148,7 +158,7 @@ func (s *circuitSession) secure(direction network.Direction, id peer.ID, address
 		return false
 	}
 	if direction == network.DirOutbound {
-		if s.incoming || s.id != id {
+		if s.incoming || s.id != id || !s.owner.r.gater.introducedRoute(s.proof, address) {
 			return false
 		}
 	} else {
@@ -160,15 +170,17 @@ func (s *circuitSession) secure(direction network.Direction, id peer.ID, address
 		incoming := g.incoming[id]
 		g.mu.Unlock()
 		var parent context.Context
-		if incoming != nil && incoming.ctx.Err() == nil {
+		if incoming != nil && incoming.ctx.Err() == nil && (g.ordinaryWANAllowed() || g.mailboxAllowed() && incoming.mailbox) {
 			parent = incoming.ctx
-		} else if g.publicLighthouse() {
+			s.proof = dialProvenance{Source: dialSignedRecord, RecordID: incoming.recordID, PublicKey: incoming.public, Mailbox: incoming.mailbox, Relay: incoming.relay}
+		} else if g.ordinaryWANAllowed() && g.publicLighthouse() || g.mailboxAllowed() && g.publicMailbox() {
 			parent = g.publicContext
 		}
 		if parent == nil || parent.Err() != nil {
 			return false
 		}
 		s.id = id
+		s.mailboxPeer.Store(s.proof.Mailbox)
 		watch := &circuitWatch{stop: context.AfterFunc(parent, s.cancel)}
 		s.stopPeer.Store(watch)
 		if s.ctx.Err() != nil {
@@ -176,6 +188,7 @@ func (s *circuitSession) secure(direction network.Direction, id peer.ID, address
 			return false
 		}
 	}
+	s.secured.Store(true)
 	s.address = address
 	s.owner.mu.Lock()
 	defer s.owner.mu.Unlock()
@@ -195,7 +208,7 @@ func (s *relayClientScope) circuit(id peer.ID, address ma.Multiaddr) *circuitSes
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for session := range s.circuits {
-		if session.id == id && session.address.Equal(address) && session.ctx.Err() == nil && session.source.allowed() {
+		if session.id == id && session.address.Equal(address) && session.ctx.Err() == nil && session.policyAllowed() && session.source.allowed() {
 			return session
 		}
 	}
@@ -300,13 +313,13 @@ func (c *circuitRaw) Stat() network.ConnStats {
 	return network.ConnStats{}
 }
 func (c *circuitRaw) Read(data []byte) (int, error) {
-	if !c.session.owner.allowed() || c.session.ctx.Err() != nil || !c.session.source.allowed() {
+	if !c.session.owner.allowed() || !c.session.policyAllowed() || c.session.ctx.Err() != nil || !c.session.source.allowed() {
 		return 0, ErrNoIntroduction
 	}
 	return c.Conn.Read(data)
 }
 func (c *circuitRaw) Write(data []byte) (int, error) {
-	if !c.session.owner.allowed() || c.session.ctx.Err() != nil || !c.session.source.allowed() {
+	if !c.session.owner.allowed() || !c.session.policyAllowed() || c.session.ctx.Err() != nil || !c.session.source.allowed() {
 		return 0, ErrNoIntroduction
 	}
 	return c.Conn.Write(data)

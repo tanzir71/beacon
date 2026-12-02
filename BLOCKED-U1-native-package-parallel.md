@@ -2,6 +2,13 @@
 
 Date: 2026-11-25. Status: open acceptance limitation, not whole-goal completion.
 
+Scoped update, 2026-12-03: iteration 102 traced and fixed a separate Links startup
+deadlock involving an undrained address-event subscription and synchronous
+circuit-listener setup (ADR-100). A deterministic SDK event-bus reproduction and
+focused combined TCP/QUIC mailbox smoke passed with unchanged timing bounds.
+This is not evidence that the folder-burst/default-scheduling failures below are
+resolved. Full native acceptance stays open under the owner's smoke-only policy.
+
 Three default-scheduled full-gate validation attempts failed intermittently on
 Windows, despite independent focused tests and one traced package run passing.
 Do not accept a cached run or an unchanged retry as proof this is resolved.
