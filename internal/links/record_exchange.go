@@ -50,7 +50,7 @@ type recordExchangeScope struct {
 }
 
 func (x *recordExchangeScope) allowed() bool {
-	return x.r.ctx.Err() == nil && (x.s.opts.AllowOutbound == nil || x.s.opts.AllowOutbound() || x.s.opts.AllowWAN != nil && x.s.opts.AllowWAN())
+	return x.r.ctx.Err() == nil && (x.r.gater.ordinaryLANAllowed() || x.r.gater.ordinaryWANAllowed() || x.r.gater.mailboxAllowed())
 }
 func (x *recordExchangeScope) signal() {
 	select {
@@ -185,6 +185,9 @@ func (x *recordExchangeScope) response(ctx context.Context, request exchangeRequ
 		return exchangeResponse{}, ErrContactsUnavailable
 	}
 	response := exchangeResponse{Records: []json.RawMessage{own}, Next: request.Cursor}
+	if !x.r.gater.ordinaryLANAllowed() && !x.r.gater.ordinaryWANAllowed() {
+		return response, nil
+	}
 	page, next, err := x.store.ExchangePage(ctx, request.Cursor, request.Want-1)
 	if err != nil {
 		return exchangeResponse{}, x.storeFailure(ctx, err)
@@ -260,7 +263,7 @@ func (x *recordExchangeScope) handle(ctx context.Context, stream network.Stream,
 	if err := x.importRecords(ctx, []json.RawMessage{request.Self}); err != nil {
 		return err
 	}
-	if !x.r.gater.permits(stream.Conn().RemoteMultiaddr()) && !x.r.gater.publicRendezvous() {
+	if !x.r.gater.ordinaryConnectionPolicy(stream.Conn().RemoteMultiaddr()) || !x.r.gater.permits(stream.Conn().RemoteMultiaddr()) && !x.r.gater.publicRendezvous() {
 		request.Cursor, request.Want = 0, 1 // Non-directory roles serve only their signed self record.
 	}
 	response, err := x.response(ctx, request, remote)

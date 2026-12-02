@@ -3,6 +3,7 @@ package links
 import (
 	"io"
 	"net"
+	"net/netip"
 	"sync/atomic"
 	"syscall"
 
@@ -36,7 +37,7 @@ func (g *lanGater) listenQUICUDP(network string, address *net.UDPAddr) (net.Pack
 }
 
 func (c *admittedQUICPackets) permits(address *net.UDPAddr) bool {
-	return address != nil && address.Port > 0 && address.Port <= 65535 && address.Zone == "" && c.gater.onLinkIP(address.AddrPort().Addr().Unmap())
+	return address != nil && address.Port > 0 && address.Port <= 65535 && address.Zone == "" && c.gater.onLinkIP(address.AddrPort().Addr().Unmap()) && (c.gater.ordinaryLANAllowed() || c.gater.mailboxLANPacket(netip.AddrPortFrom(address.AddrPort().Addr().Unmap(), uint16(address.Port))))
 }
 
 func (c *admittedQUICPackets) ReadFrom(buffer []byte) (int, net.Addr, error) {
@@ -66,7 +67,7 @@ func (c *admittedQUICPackets) WriteTo(buffer []byte, address net.Addr) (int, err
 	source, admitted := c.gater.quicPacketSource(remote, true)
 	if !admitted || source.ctx.Err() != nil {
 		c.gater.packets.refusedWrite.Add(1)
-		if c.gater.allowWAN == nil || !c.gater.allowWAN() {
+		if !c.gater.anyWANAllowed() {
 			return 0, errLANOnly
 		}
 		return 0, ErrNoIntroduction
@@ -77,7 +78,7 @@ func (c *admittedQUICPackets) WriteTo(buffer []byte, address net.Addr) (int, err
 		// retransmission; accepting a packet here is not device delivery.
 		return len(buffer), nil
 	}
-	if source.ctx.Err() != nil || c.gater.allowWAN == nil || !c.gater.allowWAN() {
+	if !c.gater.packetSourceAllowed(source) {
 		finish(len(buffer))
 		return 0, ErrDialPolicy
 	}
@@ -97,7 +98,7 @@ func (c *admittedQUICPackets) WriteMsgUDP(buffer, oob []byte, address *net.UDPAd
 	source, admitted := c.gater.quicPacketSource(address, true)
 	if !admitted || source.ctx.Err() != nil {
 		c.gater.packets.refusedWrite.Add(1)
-		if c.gater.allowWAN == nil || !c.gater.allowWAN() {
+		if !c.gater.anyWANAllowed() {
 			return 0, 0, errLANOnly
 		}
 		return 0, 0, ErrNoIntroduction
@@ -109,7 +110,7 @@ func (c *admittedQUICPackets) WriteMsgUDP(buffer, oob []byte, address *net.UDPAd
 		}
 		return len(buffer), len(oob), nil
 	}
-	if source.ctx.Err() != nil || c.gater.allowWAN == nil || !c.gater.allowWAN() {
+	if !c.gater.packetSourceAllowed(source) {
 		finish(len(buffer))
 		return 0, 0, ErrDialPolicy
 	}
@@ -121,13 +122,13 @@ func (c *admittedQUICPackets) WriteMsgUDP(buffer, oob []byte, address *net.UDPAd
 func (c *admittedQUICPackets) writeWANQUICSegments(buffer, oob []byte, address *net.UDPAddr, source *peerSocketSource, segment int) (int, int, error) {
 	consumed := 0
 	for len(buffer) > 0 {
-		if source.ctx.Err() != nil || c.gater.allowWAN == nil || !c.gater.allowWAN() {
+		if !c.gater.packetSourceAllowed(source) {
 			return consumed, 0, ErrDialPolicy
 		}
 		size := min(segment, len(buffer))
 		finish, available := c.gater.traffic.Reserve(size)
 		if available {
-			if source.ctx.Err() != nil || c.gater.allowWAN == nil || !c.gater.allowWAN() {
+			if !c.gater.packetSourceAllowed(source) {
 				finish(size)
 				return consumed, 0, ErrDialPolicy
 			}
@@ -163,7 +164,7 @@ func (c *admittedQUICPackets) admitRead(address *net.UDPAddr, size int) bool {
 	// The datagram has completed native receive, but cannot reach the SDK
 	// unless its exact live source and shared ingress allowance admit it.
 	finish(0)
-	return source.ctx.Err() == nil && c.gater.allowWAN != nil && c.gater.allowWAN()
+	return c.gater.packetSourceAllowed(source)
 }
 
 // ReadBatch must be implemented explicitly. Otherwise quic-go's OOB adapter

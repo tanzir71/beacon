@@ -88,6 +88,17 @@ func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Mult
 		stopSession := context.AfterFunc(session.ctx, cancel)
 		defer stopSession()
 	} else if lease.receipt != nil {
+		if lease.proof.Mailbox {
+			session, err = t.gater.registerPeerDial(ctx, id, addr, lease)
+			if err != nil {
+				return nil, err
+			}
+			defer func() {
+				if !handedOff {
+					session.release()
+				}
+			}()
+		}
 		lifetime := t.gater.lifetime
 		if lifetime == nil {
 			lifetime = lease.ctx
@@ -95,6 +106,9 @@ func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Mult
 		source, cancelSource, err = lease.receipt.AuthorizeAddressFor(ctx, lifetime, addr.String(), t.gater.sourceNow())
 		if err != nil {
 			return nil, err
+		}
+		if session != nil {
+			session.source.Store(&peerSocketSource{ctx: source, cancel: cancelSource, mailbox: true})
 		}
 		stopSource := context.AfterFunc(source, cancel)
 		defer stopSource()
@@ -158,7 +172,7 @@ func (t *dialLimitedTransport) Close() error {
 
 func (t *dialLimitedTransport) Listen(address ma.Multiaddr) (transport.Listener, error) {
 	listener, err := t.Transport.Listen(address)
-	if err != nil || t.gater.allowWAN == nil {
+	if err != nil || t.gater.allowWAN == nil && t.gater.allowMailbox == nil {
 		return listener, err
 	}
 	if _, err := address.ValueForProtocol(ma.P_QUIC_V1); err == nil {
@@ -169,7 +183,7 @@ func (t *dialLimitedTransport) Listen(address ma.Multiaddr) (transport.Listener,
 
 func (g *lanGater) tcpTransport(upgrader transport.Upgrader, rm network.ResourceManager, shared *tcpreuse.ConnMgr) (transport.Transport, error) {
 	var options []tcp.Option
-	if g.allowWAN != nil {
+	if g.allowWAN != nil || g.allowMailbox != nil {
 		upgrader = &peerTCPUpgrader{Upgrader: upgrader, g: g}
 		options = append(options, tcp.WithDialerForAddr(g.tcpDialerForAddress))
 	}

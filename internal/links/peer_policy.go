@@ -27,7 +27,7 @@ func (s *Service) RefreshPolicy() {
 }
 
 func (s *Service) startPeerPolicy(r *serviceScope) {
-	if r.gater.allowWAN == nil {
+	if r.gater.allowWAN == nil && r.gater.allowMailbox == nil && r.gater.allowOutbound == nil {
 		return
 	}
 	r.wg.Add(1)
@@ -52,12 +52,11 @@ func (s *Service) startPeerPolicy(r *serviceScope) {
 			case <-r.policyWake:
 			case <-tick.C:
 			}
-			if r.gater.allowWAN == nil || r.gater.allowWAN() {
-				continue
+			if !r.gater.anyWANAllowed() && !r.gater.ordinaryLANAllowed() {
+				r.gater.retireWAN()
 			}
-			r.gater.retireWAN()
 			for _, conn := range r.h.Network().Conns() {
-				if !r.gater.permits(conn.RemoteMultiaddr()) {
+				if !r.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr()) {
 					_ = conn.Close()
 				}
 			}

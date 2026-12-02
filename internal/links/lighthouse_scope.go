@@ -10,15 +10,15 @@ import (
 )
 
 func (g *lanGater) publicRendezvous() bool {
-	return g.lighthouse.Has(lighthouse.Rendezvous) && g.publicContext != nil && g.publicContext.Err() == nil
+	return (g.ordinaryLANAllowed() || g.ordinaryWANAllowed()) && g.lighthouse.Has(lighthouse.Rendezvous) && g.publicContext != nil && g.publicContext.Err() == nil
 }
 
 func (g *lanGater) publicObservation() bool {
-	return g.lighthouse.Has(lighthouse.Observation) && g.observationReady.Load() && g.publicContext != nil && g.publicContext.Err() == nil
+	return (g.ordinaryLANAllowed() || g.ordinaryWANAllowed()) && g.lighthouse.Has(lighthouse.Observation) && g.observationReady.Load() && g.publicContext != nil && g.publicContext.Err() == nil
 }
 
 func (g *lanGater) publicRelay() bool {
-	return g.lighthouse.Has(lighthouse.Relay) && g.relayReady.Load() && g.publicContext != nil && g.publicContext.Err() == nil
+	return (g.ordinaryLANAllowed() || g.ordinaryWANAllowed()) && g.lighthouse.Has(lighthouse.Relay) && g.relayReady.Load() && g.publicContext != nil && g.publicContext.Err() == nil
 }
 
 func (g *lanGater) publicLighthouse() bool {
@@ -27,7 +27,7 @@ func (g *lanGater) publicLighthouse() bool {
 
 func (g *lanGater) publicMailbox() bool {
 	ready := g.mailboxReady.Load()
-	return g.lighthouse.Has(lighthouse.Mailbox) && ready != nil && ready.ready() && g.publicContext != nil && g.publicContext.Err() == nil
+	return (g.ordinaryLANAllowed() || g.ordinaryWANAllowed() || g.mailboxAllowed()) && g.lighthouse.Has(lighthouse.Mailbox) && ready != nil && ready.ready() && g.publicContext != nil && g.publicContext.Err() == nil
 }
 
 func (g *lanGater) publishedRoles() []string {
@@ -73,6 +73,13 @@ func (g *lanGater) peerCapacity() int {
 
 // Permission to offer a public directory is not personal-message permission.
 func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr) bool {
+	if g.permits(address) {
+		if !g.ordinaryLANAllowed() {
+			return false
+		}
+	} else if !g.ordinaryWANAllowed() {
+		return false
+	}
 	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
 		return g.connectionAllowed(id, address)
 	}
@@ -92,6 +99,13 @@ func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr) bo
 // reciprocal socket. That socket is not the operator's private-message choice.
 // Existing explicit seed approval and current contact/Send choices still apply.
 func (g *lanGater) privateReceptionAllowed(id peer.ID, address ma.Multiaddr) bool {
+	if g.permits(address) {
+		if !g.ordinaryLANAllowed() {
+			return false
+		}
+	} else if !g.ordinaryWANAllowed() {
+		return false
+	}
 	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
 		if !g.connectionAllowed(id, address) {
 			return false
@@ -128,7 +142,8 @@ func (g *lanGater) incomingConnectionContext(id peer.ID, address ma.Multiaddr) c
 	if source := g.observationIncoming(id, address); source != nil {
 		return source
 	}
-	if g.permitsWAN(address) && g.publicLighthouse() && g.outgoingSession(address) == nil {
+	endpoint, _, direct := policy.DirectEndpoint(address)
+	if direct && endpoint.Addr().IsGlobalUnicast() && g.publicWANAllowed() && g.outgoingSession(address) == nil {
 		return g.publicContext
 	}
 	return nil
@@ -184,6 +199,7 @@ func (s *Service) LighthouseSnapshot() lighthouse.Snapshot {
 		ConnectionLimit: s.opts.Connections.Limit(), Connections: counts.Total, WANConnections: counts.PeerInternet}
 	result.Roles = append(result.Roles, wanted.Roles...)
 	result.WANAllowed = s.opts.AllowWAN != nil && s.opts.AllowWAN()
+	result.MailboxWANAllowed = result.WANAllowed || s.opts.AllowMailbox != nil && s.opts.AllowMailbox()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r := s.scope

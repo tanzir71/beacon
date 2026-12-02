@@ -294,6 +294,9 @@ func listenDatagram(ctx context.Context, address string) (*net.UDPConn, error) {
 }
 
 func (s *Service) startDatagrams(r *serviceScope) error {
+	if !r.gater.ordinaryLANAllowed() {
+		return nil
+	}
 	settings := datagramSettings{modern: net.JoinHostPort("", strconv.Itoa(discoveryPort)), legacy: net.JoinHostPort("", strconv.Itoa(legacyDiscoveryPort)), targets: broadcastTargets(r.gater.broadcastPrefixes)}
 	if s.datagramsForTest != nil {
 		settings = *s.datagramsForTest
@@ -393,6 +396,9 @@ func announcementAddresses(candidates []ma.Multiaddr, prefix netip.Prefix, gater
 }
 
 func (g *lanGater) sendAnnouncement(ctx context.Context, source netip.Addr, target discoveryTarget, packet []byte) error {
+	if !g.ordinaryLANAllowed() {
+		return ErrDialPolicy
+	}
 	if !g.onLinkIP(source) || !g.onLinkIP(target.address.Addr()) || !source.Is4() || !target.prefix.Contains(source) || !target.prefix.Contains(target.address.Addr()) || len(packet) > maxDiscoveryPacket {
 		return errLANOnly
 	}

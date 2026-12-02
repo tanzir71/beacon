@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 100, focused smoke checks only
+**Latest implementation checkpoint:** iteration 101, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -5778,6 +5778,49 @@ known failures are not promoted to complete by this policy change.
   timing failures remain unqualified. No broad matrix, external lab, PR, push,
   Actions, tag, release or publication.
 
+### 101: Mailbox-Only and Cautious Native Source Permissions (smoke checked)
+
+- Previous local main checkpoint is 57a30b1. Native Links now runs with a
+  separate Beacon mailbox permission while direct private paths are disabled.
+  Signed/approved mailbox roles are checked before reserving a dial attempt,
+  then exact source/key/address, current policy and existing resource/byte
+  ownership are rechecked at native I/O. Other contacts cannot borrow it.
+- TCP/QUIC packet admission and revocable LAN/WAN source lifetimes distinguish
+  mailbox access from ordinary WAN. Incoming mailbox IP admission is checked
+  again by secured identity; public ingress needs this Run's explicit mailbox
+  role. Personal send/receive stay disabled. Policy withdrawal retires disallowed
+  connections while preserving still-authorized mailbox paths. Directory,
+  observation and relay protocols retain their ordinary policy boundaries.
+- Cautious mode starts no automatic mDNS/signed/legacy UDP discovery and queued
+  discoveries cannot dial. Record exchange can supply the signed self record
+  without enabling directory access. Mailbox WAN permission is a separate private
+  status field; the lazy Network card no longer reports it as blocked merely
+  because private Internet delivery is off. API/README, English/Banglish copy,
+  generated assets/demo and ADR-099 are current.
+- Focused TCP smoke passed (subtest 0.29s, package 0.351s), including mailbox
+  store/fetch/recipient commit/delete, private-send rejection, contact rejection
+  before native dialing, live permission withdrawal and connection retirement,
+  old server-epoch withdrawal and shared byte bounds. Isolated QUIC passed
+  (subtest 0.53s, package 0.581s) before the added client-withdrawal assertion.
+  The preceding combined run passed TCP but QUIC missed existing five-second
+  readiness and cancellation-join bounds. Its isolated pass is not that failure's
+  repair; native combined startup/qualification stays open.
+- A real three-app cautious flow passed in 186.40s: offline In mailbox,
+  automatic recovery, signed recipient/terminal confirmation, pending returns
+  retired and retained copies reaching zero. Only beacon-mailbox was selected;
+  neither client connected to its contact or used discovery/explicit raw dials.
+  This local native proof does not establish NAT/outage/regional field acceptance.
+- One real English/dark 320px cautious mailbox-role browser flow passed and its
+  active card was inspected: private WAN off, mailbox WAN on, fresh role consent,
+  actual readiness, stop/32-slot restoration, unchanged config and no overflow/
+  page errors. Brand lint had no errors and seven existing uppercase-key
+  construction warnings. Catalog parity passed in 0.035s.
+- Next: typed relay infrastructure permission for mailbox-only circuit clients,
+  exact mailbox authority over limited connections and remaining B2/B5 acceptance.
+  Original resource, byte, signature, retry and timing limits remain intact. No
+  full gate, broad matrix, external lab, PR, push, Actions, tag, release or
+  publication was used.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6008,14 +6051,15 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue cautious/mailbox-only native permission routing and circuit mailbox
-clients from ADR-098. Connected mailbox sending, durable named sender evidence,
-automatic recovery and receipt return retention are implemented (iteration 100).
-Keep personal-contact dialing disabled in cautious mode; introduce typed mailbox
-source permission rather than broadening ordinary outbound/WAN admission.
-Preserve queued retry/offline ownership, recipient-proof priority and all shared
-resource/traffic limits. Broader capacity, field and native startup qualification
-remain open. Use minimal smoke checks only; keep the publication hold intact.
+Continue mailbox-only circuit clients from ADR-099, with independently
+introduced relay infrastructure and exact mailbox authority over limited native
+connections. Direct cautious/mailbox-only routing now has typed source permission,
+no automatic LAN discovery, disabled personal-contact paths and real recovery/
+receipt/cleanup smoke evidence (iteration 101). Preserve source revocation,
+queued retry/offline ownership, recipient-proof priority and all shared resource,
+byte, signature and retry limits. Spoken invitations and remaining B2/B5 capacity,
+field/platform and native startup acceptance stay open. Use minimal smoke checks
+only; keep the publication hold intact.
 The older context below records earlier checkpoints and does not supersede this
 current target or claim their remaining criteria are complete.
 

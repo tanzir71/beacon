@@ -52,6 +52,7 @@ type lanGater struct {
 	sourceNowForTest    func() time.Time
 	allowOutbound       func() bool
 	allowWAN            func() bool
+	allowMailbox        func() bool
 	incomingChoice      func(string) bool
 	traffic             *policy.TrafficBudget
 	lighthouse          lighthouse.Grant
@@ -206,8 +207,8 @@ func (g *lanGater) permits(addr ma.Multiaddr) bool {
 
 func (g *lanGater) InterceptPeerDial(peer.ID) bool { return true }
 func (g *lanGater) InterceptAddrDial(id peer.ID, addr ma.Multiaddr) bool {
-	permitted := g.permits(addr)
-	if !permitted && g.permitsRoute(addr) {
+	permitted := g.permits(addr) && g.ordinaryLANAllowed()
+	if !permitted {
 		_, err := g.authorization(id, addr)
 		permitted = err == nil
 	}

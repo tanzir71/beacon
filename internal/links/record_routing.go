@@ -20,14 +20,15 @@ type RecordSource interface {
 }
 
 type recordRouter struct {
-	source    RecordSource
-	localID   peer.ID
-	permits   func(ma.Multiaddr) bool
-	connected func(peer.ID, string) bool
-	dial      func(context.Context, []byte, *addressbook.DialReservation) error
-	refresh   func(context.Context, [][]byte, time.Time) error
-	cursor    int
-	nextCheck time.Time
+	source            RecordSource
+	localID           peer.ID
+	permits           func(ma.Multiaddr) bool
+	permitsIntroduced func(dialProvenance, ma.Multiaddr) bool
+	connected         func(peer.ID, string) bool
+	dial              func(context.Context, []byte, *addressbook.DialReservation) error
+	refresh           func(context.Context, [][]byte, time.Time) error
+	cursor            int
+	nextCheck         time.Time
 }
 
 // One bounded group per tick. Advance fairly past a failing peer; per-peer
@@ -64,7 +65,11 @@ func (r *recordRouter) tick(ctx context.Context, now time.Time) error {
 		}
 		permitted := false
 		for _, addr := range info.Addrs {
-			if r.permits(addr) {
+			allowed := r.permits(addr)
+			if r.permitsIntroduced != nil {
+				allowed = r.permitsIntroduced(proof, addr)
+			}
+			if allowed {
 				permitted = true
 				break
 			}
@@ -107,6 +112,7 @@ func (s *Service) startRecordRouting(r *serviceScope) {
 		return
 	}
 	router := recordRouter{source: s.opts.Records, localID: r.localID, permits: r.gater.permitsRoute,
+		permitsIntroduced: r.gater.introducedRoute,
 		refresh: func(ctx context.Context, wires [][]byte, now time.Time) error {
 			return s.refreshIngress(ctx, r, wires, now)
 		},

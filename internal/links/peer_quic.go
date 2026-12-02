@@ -47,7 +47,7 @@ func (l *peerQUICListener) Accept() (transport.CapableConn, error) {
 			continue
 		}
 		owned, cancel := context.WithCancel(allowed)
-		session := &incomingPeerQUIC{source: peerSocketSource{ctx: owned, cancel: cancel}, key: peerSocketKey{endpoint, ma.P_QUIC_V1}, g: l.g}
+		session := &incomingPeerQUIC{source: peerSocketSource{ctx: owned, cancel: cancel, mailbox: l.g.mailboxConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr()) != nil || l.g.publicMailbox()}, key: peerSocketKey{endpoint, ma.P_QUIC_V1}, g: l.g}
 		l.g.mu.Lock()
 		if l.g.incomingQUIC == nil {
 			l.g.incomingQUIC = make(map[peerSocketKey]*incomingPeerQUIC)
@@ -75,7 +75,7 @@ func (g *lanGater) quicPacketSource(address *net.UDPAddr, write bool) (*peerSock
 	if endpoint.Addr().Is4In6() {
 		endpoint = netip.AddrPortFrom(endpoint.Addr().Unmap(), endpoint.Port())
 	}
-	if !endpoint.Addr().IsGlobalUnicast() || g.allowWAN == nil || !g.allowWAN() {
+	if !endpoint.Addr().IsGlobalUnicast() || !g.anyWANAllowed() {
 		return nil, false
 	}
 	key := peerSocketKey{endpoint, ma.P_QUIC_V1}
@@ -94,10 +94,10 @@ func (g *lanGater) quicPacketSource(address *net.UDPAddr, write bool) (*peerSock
 		return source, source != nil && source.ctx.Err() == nil
 	}
 	if incoming != nil {
-		return &incoming.source, incoming.source.ctx.Err() == nil
+		return &incoming.source, g.packetSourceAllowed(&incoming.source)
 	}
-	if g.publicLighthouse() {
-		return &peerSocketSource{ctx: g.publicContext}, true
+	if g.publicWANAllowed() {
+		return &peerSocketSource{ctx: g.publicContext, mailbox: g.publicMailbox()}, true
 	}
 	if callback := g.callbackForIP(endpoint.Addr()); callback != nil {
 		return &peerSocketSource{ctx: callback.ctx}, true
@@ -107,8 +107,8 @@ func (g *lanGater) quicPacketSource(address *net.UDPAddr, write bool) (*peerSock
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, source := range g.incomingByIP[endpoint.Addr()] {
-		if source.ctx.Err() == nil {
-			return &peerSocketSource{ctx: source.ctx}, true
+		if source.ctx.Err() == nil && (g.ordinaryWANAllowed() || source.mailbox && g.mailboxAllowed()) {
+			return &peerSocketSource{ctx: source.ctx, mailbox: source.mailbox}, true
 		}
 	}
 	return nil, false

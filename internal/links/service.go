@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"io"
 	"net/netip"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -79,6 +80,9 @@ type Options struct {
 	// nil keeps the standalone LAN boundary. Incoming WAN additionally requires
 	// explicit current-session permission from Records' incoming-source owner.
 	AllowWAN func() bool
+	// AllowMailbox permits only current signed/approved mailbox sources. It is
+	// independent of personal-message permission and never authorizes discovery.
+	AllowMailbox func() bool
 	// Connections shares the ordinary cap with other connection families and
 	// survives Run restarts. nil creates a standalone budget without I/O.
 	Connections *policy.ConnectionBudget
@@ -447,6 +451,7 @@ func (s *Service) Run(ctx context.Context) error {
 	}
 	gater.allowOutbound = s.opts.AllowOutbound
 	gater.allowWAN = s.opts.AllowWAN
+	gater.allowMailbox = s.opts.AllowMailbox
 	if choices, ok := s.opts.Records.(interface{ IncomingAllowed(string) bool }); ok {
 		gater.incomingChoice = choices.IncomingAllowed
 	}
@@ -599,7 +604,7 @@ func (s *Service) Run(ctx context.Context) error {
 		return err
 	}
 	s.prepareRouterMapping(r)
-	if !s.disableMDNSForTest {
+	if !s.disableMDNSForTest && gater.ordinaryLANAllowed() {
 		serviceName := "_beacon._udp"
 		if s.mdnsServiceForTest != "" {
 			serviceName = s.mdnsServiceForTest
@@ -686,7 +691,7 @@ func (r *serviceScope) release() { <-r.requests; r.wg.Done() }
 // HandlePeerFound queues untrusted mDNS introductions without dialing. Only
 // local direct IPs are retained; the worker authenticates the advertised ID.
 func (r *serviceScope) HandlePeerFound(info peer.AddrInfo) {
-	if info.ID == r.localID || r.ctx.Err() != nil {
+	if info.ID == r.localID || r.ctx.Err() != nil || !r.gater.ordinaryLANAllowed() {
 		return
 	}
 	filtered := r.localIntroduction(info)
@@ -728,8 +733,16 @@ func (s *Service) introduceWithRecord(ctx context.Context, r *serviceScope, info
 	filtered := r.localIntroduction(info)
 	if wire != nil || receipt != nil {
 		filtered = peer.AddrInfo{ID: info.ID}
+		proof := dialProvenance{}
+		if wire != nil {
+			_, proof, _, _ = recordIntroduction(wire, time.Now())
+		} else if receipt != nil {
+			if route, err := receipt.SeedAuthority(time.Now()); err == nil {
+				proof = dialProvenance{Source: dialApprovedSeed, Mailbox: slices.Contains(route.Entry.Roles, lighthouse.Mailbox)}
+			}
+		}
 		for _, address := range info.Addrs {
-			if r.gater.permitsRoute(address) && len(filtered.Addrs) < maxAddresses {
+			if r.gater.introducedRoute(proof, address) && len(filtered.Addrs) < maxAddresses {
 				filtered.Addrs = append(filtered.Addrs, address)
 			}
 		}

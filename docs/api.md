@@ -209,8 +209,17 @@ Only a recipient-persistence acknowledgement sets Delivered. `accepted` means
 forwarding acceptance, without recipient or mailbox-retention proof. First
 confirmation can become visible while another offered path is still attempting;
 later outcomes update the details. All available allowed logical lanes are
-offered together under the same policy. Current production wiring supplies only
-the Beacon lane; Internet support remains unavailable. See ADR-054.
+offered together under the same policy. Production wiring supplies direct Beacon,
+approved Internet and introduced Beacon mailbox paths. Internet defaults remain
+empty; an allowed path does not imply an endpoint or a retained copy. See ADR-054
+and ADR-097 through ADR-099.
+
+`status:"in_mailbox"` is a live projection of a verified, named signed storage
+commitment. `mailbox` is its public key and `mailbox_expires_at` its signed Unix
+seconds deadline; `path` records the family. Canonical work stays queued for
+retry/offline ownership until recipient confirmation. Retention alone creates no
+`first_path`, `confirmed_at` or device receipt. Expiry restores Queued presentation.
+Raw retention proofs are private Events records and are not exported here.
 
 `confirmed_at` optionally records the first local confirmation time in Unix
 milliseconds. `receipts` contains at most four sorted `{kind,id,received_at}`
@@ -227,6 +236,25 @@ through existing admitted paths and retains them until actual sender consumption
 ordinary forwarding acceptance does not retire pending work. The production
 Internet completion/replay client remains required. The internal queue/lease
 methods add no HTTP route or public discovery metadata. See ADR-055 and ADR-056.
+
+## Private lighthouse roles
+
+`GET/HEAD /_beacon/api/network/lighthouse` reads current session choices and actual
+installed services. `POST` to `/start` takes `{role,confirmed:true}` and `/stop`
+takes `{role}` or `{}` to stop all roles. Supported roles are `mailbox`,
+`observation`, `relay` and `rendezvous`. Each start requires its own exact role and
+fresh session confirmation; it never saves permission. These endpoints use the
+same local operator, Origin/CSRF, strict object parsing and no-store boundaries as
+the private lists below.
+
+`roles` are requested grants; `active_roles` are installed/published services.
+`mailbox_available` reports the actual captured handler/backend. Ordinary
+`wan_allowed` stays separate from `mailbox_wan_allowed`, which includes the
+restricted permission for current introduced mailboxes. Cautious mode can keep
+the latter true while ordinary/private paths are false. This is permission,
+not reach or delivery evidence. Role stop revokes access without deleting live
+retained ciphertext. The shared 512/32 connection ceiling remains separately
+owned by session roles. See ADR-096 and ADR-099.
 
 ## Private lighthouse lists
 

@@ -148,11 +148,14 @@ func (l *peerTCPGatedListener) Accept() (manet.Conn, network.ConnManagementScope
 		accepted := &acceptedPeerTCP{startup: finish}
 		key := tcpConnectionKey(conn)
 		check := func() error {
-			if l.g.allowWAN == nil || !l.g.allowWAN() {
+			if !l.g.anyWANAllowed() {
 				return ErrDialPolicy
 			}
 			if source := accepted.source.Load(); source != nil {
-				return source.ctx.Err()
+				if !l.g.packetSourceAllowed(source) {
+					return ErrDialPolicy
+				}
+				return nil
 			}
 			if !l.g.incomingIP(endpoint.Addr()) {
 				return ErrNoIntroduction
@@ -217,7 +220,7 @@ func (l *peerTCPListener) Accept() (transport.CapableConn, error) {
 			continue
 		}
 		owned, cancel := context.WithCancel(source)
-		accepted.source.Store(&peerSocketSource{ctx: owned, cancel: cancel})
+		accepted.source.Store(&peerSocketSource{ctx: owned, cancel: cancel, mailbox: l.g.mailboxConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr()) != nil || l.g.publicMailbox()})
 		accepted.established.Store(true)
 		accepted.finishStartup()
 		bound, err := bindSourceConnection(owned, conn, func() { cancel(); accepted.guard.cancel() })

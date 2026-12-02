@@ -1,0 +1,128 @@
+package links
+
+import (
+	"context"
+	"net/netip"
+
+	"github.com/libp2p/go-libp2p/core/peer"
+	ma "github.com/multiformats/go-multiaddr"
+	"github.com/tanzir71/beacon/internal/links/policy"
+)
+
+func (g *lanGater) mailboxAllowed() bool     { return g.allowMailbox != nil && g.allowMailbox() }
+func (g *lanGater) ordinaryLANAllowed() bool { return g.allowOutbound == nil || g.allowOutbound() }
+func (g *lanGater) ordinaryWANAllowed() bool { return g.allowWAN != nil && g.allowWAN() }
+func (g *lanGater) anyWANAllowed() bool      { return g.ordinaryWANAllowed() || g.mailboxAllowed() }
+
+func (g *lanGater) ordinaryConnectionPolicy(address ma.Multiaddr) bool {
+	if g.permits(address) {
+		return g.ordinaryLANAllowed()
+	}
+	return g.ordinaryWANAllowed()
+}
+
+// This predicate is used only with independently authenticated record/seed
+// proofs. It grants no socket authority; the exact lease is checked at I/O.
+func (g *lanGater) introducedRoute(proof dialProvenance, address ma.Multiaddr) bool {
+	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
+		return g.permitsRoute(address) && g.ordinaryWANAllowed()
+	}
+	endpoint, _, valid := policy.DirectEndpoint(address)
+	if !valid {
+		return false
+	}
+	ordinary := g.ordinaryWANAllowed() && endpoint.Addr().IsGlobalUnicast()
+	if g.permits(address) {
+		ordinary = g.ordinaryLANAllowed()
+	}
+	return ordinary || proof.Mailbox && (proof.Source == dialSignedRecord || proof.Source == dialApprovedSeed) && g.mailboxAllowed() && (g.permits(address) || endpoint.Addr().IsGlobalUnicast())
+}
+
+func (g *lanGater) publicWANAllowed() bool {
+	return g.ordinaryWANAllowed() && g.publicLighthouse() || g.mailboxAllowed() && g.publicMailbox()
+}
+
+// Before identity is known, only a current introduced mailbox's signed IP (or
+// this Run's explicit mailbox-serving permission) can admit a mailbox packet.
+func (g *lanGater) mailboxIPAllowed(ip netip.Addr) bool {
+	if !g.mailboxAllowed() {
+		return false
+	}
+	if g.publicMailbox() && ip.IsGlobalUnicast() {
+		return true
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, source := range g.incomingByIP[ip] {
+		if source.mailbox && source.ctx.Err() == nil && source.ips[ip] {
+			return true
+		}
+	}
+	return false
+}
+
+func (g *lanGater) mailboxRoute(address ma.Multiaddr) bool {
+	if !g.mailboxAllowed() {
+		return false
+	}
+	endpoint, protocol, valid := policy.DirectEndpoint(address)
+	if !valid || !endpoint.Addr().IsGlobalUnicast() && !g.permits(address) {
+		return false
+	}
+	if g.mailboxIPAllowed(endpoint.Addr()) {
+		return true
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if session := g.outgoing[peerSocketKey{endpoint, protocol}]; session != nil && session.lease.proof.Mailbox && session.ctx.Err() == nil {
+		if source := session.source.Load(); source != nil && source.ctx.Err() == nil {
+			return true
+		}
+	}
+	for _, lease := range g.authorizations {
+		if lease.proof.Mailbox && lease.ctx.Err() == nil && (lease.approval == nil || lease.approval.Err() == nil) && (lease.expires.IsZero() || g.sourceNow().Before(lease.expires)) {
+			if _, ok := lease.addresses[address.String()]; ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (g *lanGater) mailboxConnectionContext(id peer.ID, address ma.Multiaddr) context.Context {
+	if !g.mailboxAllowed() {
+		return nil
+	}
+	if session := g.outgoingSession(address); session != nil && session.id == id && session.lease.proof.Mailbox && session.check() == nil {
+		if source := session.source.Load(); source != nil && source.ctx.Err() == nil {
+			return source.ctx
+		}
+	}
+	endpoint, _, valid := policy.DirectEndpoint(address)
+	if !valid {
+		return nil
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if source := g.incoming[id]; source != nil && source.mailbox && source.ctx.Err() == nil && source.ips[endpoint.Addr()] {
+		return source.ctx
+	}
+	return nil
+}
+
+func (g *lanGater) packetSourceAllowed(source *peerSocketSource) bool {
+	return source != nil && source.ctx.Err() == nil && (g.ordinaryWANAllowed() || source.mailbox && g.mailboxAllowed())
+}
+
+func (g *lanGater) mailboxLANPacket(endpoint netip.AddrPort) bool {
+	if !g.mailboxAllowed() {
+		return false
+	}
+	if g.mailboxIPAllowed(endpoint.Addr()) {
+		return true
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	session := g.outgoing[peerSocketKey{endpoint, ma.P_QUIC_V1}]
+	return session != nil && session.lease.proof.Mailbox && session.ctx.Err() == nil && session.source.Load() != nil && session.source.Load().ctx.Err() == nil
+}

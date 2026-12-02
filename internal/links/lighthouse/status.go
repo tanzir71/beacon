@@ -13,6 +13,7 @@ type Snapshot struct {
 	Active             bool                      `json:"active"`
 	WANAllowed         bool                      `json:"wan_allowed"`
 	MailboxAvailable   bool                      `json:"mailbox_available"`
+	MailboxWANAllowed  bool                      `json:"mailbox_wan_allowed"`
 	Generation         uint64                    `json:"generation"`
 	ActiveGeneration   uint64                    `json:"active_generation"`
 	ConnectionLimit    int                       `json:"connection_limit"`

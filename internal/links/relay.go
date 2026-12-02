@@ -54,7 +54,7 @@ func (s *Service) prepareRelay(r *serviceScope) error {
 }
 
 func (s *relayScope) accepts(id peer.ID, address ma.Multiaddr) bool {
-	return s.r.ctx.Err() == nil && s.r.gater.publicRelay() && s.r.gater.permitsRoute(address) && s.r.gater.connectionAllowed(id, address)
+	return s.r.ctx.Err() == nil && s.r.gater.publicRelay() && s.r.gater.ordinaryConnectionPolicy(address) && s.r.gater.permitsRoute(address) && s.r.gater.connectionAllowed(id, address)
 }
 
 func (s *relayScope) AllowReserve(id peer.ID, address ma.Multiaddr) bool {

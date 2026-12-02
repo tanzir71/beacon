@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -49,6 +50,14 @@ func startMailboxEventStore(t *testing.T, id *identity.Identity) *events.Service
 }
 
 func TestMailboxNativeSessionSmoke(t *testing.T) {
+	mailboxNativeSessionSmoke(t, false)
+}
+
+func TestMailboxOnlyNativeSessionSmoke(t *testing.T) {
+	mailboxNativeSessionSmoke(t, true)
+}
+
+func mailboxNativeSessionSmoke(t *testing.T, mailboxOnly bool) {
 	ip := localOffLinkIPv4(t).String()
 	for _, kind := range []string{"tcp", "quic-v1"} {
 		t.Run(kind, func(t *testing.T) {
@@ -62,6 +71,8 @@ func TestMailboxNativeSessionSmoke(t *testing.T) {
 			}
 			a, b, c := loopbackService(t, kind, nil), loopbackService(t, kind, nil), loopbackService(t, kind, nil)
 			all := []*Service{a, b, c}
+			var allowA atomic.Bool
+			allowA.Store(true)
 			books := make([]*addressbook.Book, 3)
 			stores := make([]*events.Service, 3)
 			for index, service := range all {
@@ -76,6 +87,13 @@ func TestMailboxNativeSessionSmoke(t *testing.T) {
 				service.opts.Records = book
 				service.opts.AllowWAN = func() bool { return true }
 				service.opts.AllowOutbound = func() bool { return false }
+				if mailboxOnly && index != 1 {
+					service.opts.AllowWAN = func() bool { return false }
+					service.opts.AllowMailbox = func() bool { return true }
+					if index == 0 {
+						service.opts.AllowMailbox = allowA.Load
+					}
+				}
 				listen := fmt.Sprintf("/ip4/%s/tcp/0", ip)
 				if kind == "quic-v1" {
 					listen = fmt.Sprintf("/ip4/%s/udp/0/quic-v1", ip)
@@ -118,6 +136,34 @@ func TestMailboxNativeSessionSmoke(t *testing.T) {
 			}
 			mailbox := b.opts.Identity.NostrPublicKey().Hex()
 			recipient := c.opts.Identity.NostrPublicKey().Hex()
+			if mailboxOnly {
+				if err := a.Send(t.Context(), mailbox, []byte("private delivery must remain disabled")); err == nil {
+					t.Fatal("mailbox permission enabled private delivery")
+				}
+				var contactAddresses []string
+				for _, address := range c.scope.h.Addrs() {
+					contactAddresses = append(contactAddresses, address.String()+"/p2p/"+c.scope.localID.String())
+				}
+				contactWire := routeRecord(t, c, contactAddresses, time.Now())
+				info, _, _, err := recordIntroduction(contactWire, time.Now())
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := books[0].Import(t.Context(), contactWire, time.Now()); err != nil {
+					t.Fatal(err)
+				}
+				receipt, err := books[0].ReserveDial(t.Context(), contactWire, time.Now())
+				if err != nil || !receipt.Granted() {
+					t.Fatal(err)
+				}
+				before := a.DialSnapshot().Counts
+				if err := a.introduceWithRecord(t.Context(), a.scope, info, false, contactWire, receipt); err == nil {
+					t.Fatal("mailbox permission dialed a contact")
+				}
+				if after := a.DialSnapshot().Counts; before != after {
+					t.Fatal("rejected contact reached native dial", before, after)
+				}
+			}
 			if _, err := stores[0].Send(t.Context(), recipient, "native encrypted mailbox packet"); err != nil {
 				t.Fatal(err)
 			}
@@ -157,6 +203,20 @@ func TestMailboxNativeSessionSmoke(t *testing.T) {
 				t.Fatal("request-selected recipient was accepted")
 			}
 			_ = stream.Reset()
+			if mailboxOnly {
+				allowA.Store(false)
+				a.RefreshPolicy()
+				if _, err := a.StoreInMailbox(t.Context(), mailbox, packets[0]); err == nil {
+					t.Fatal("withdrawn mailbox policy accepted another store")
+				}
+				deadline := time.Now().Add(5 * time.Second)
+				for len(a.scope.h.Network().ConnsToPeer(b.scope.localID)) > 0 {
+					if time.Now().After(deadline) {
+						t.Fatal("withdrawn mailbox connection did not retire")
+					}
+					time.Sleep(time.Millisecond)
+				}
+			}
 			old := permission.Capture()
 			if err := permission.Disable(t.Context()); err != nil {
 				t.Fatal(err)

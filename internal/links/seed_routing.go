@@ -3,6 +3,7 @@ package links
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/libp2p/go-libp2p/core/peer"
@@ -43,13 +44,14 @@ func seedIntroduction(route addressbook.SeedRoute) (peer.AddrInfo, error) {
 }
 
 type seedRouter struct {
-	source    SeedSource
-	localID   peer.ID
-	permits   func(ma.Multiaddr) bool
-	connected func(peer.ID, string) bool
-	dial      func(context.Context, addressbook.SeedRoute, *addressbook.DialReservation) error
-	cursor    int
-	nextCheck time.Time
+	source            SeedSource
+	localID           peer.ID
+	permits           func(ma.Multiaddr) bool
+	permitsIntroduced func(dialProvenance, ma.Multiaddr) bool
+	connected         func(peer.ID, string) bool
+	dial              func(context.Context, addressbook.SeedRoute, *addressbook.DialReservation) error
+	cursor            int
+	nextCheck         time.Time
 }
 
 func (r *seedRouter) tick(ctx context.Context, now time.Time) error {
@@ -79,7 +81,11 @@ func (r *seedRouter) tick(ctx context.Context, now time.Time) error {
 		}
 		permitted := false
 		for _, addr := range info.Addrs {
-			if r.permits(addr) {
+			allowed := r.permits(addr)
+			if r.permitsIntroduced != nil {
+				allowed = r.permitsIntroduced(dialProvenance{Source: dialApprovedSeed, Mailbox: slices.Contains(route.Entry.Roles, "mailbox")}, addr)
+			}
+			if allowed {
 				permitted = true
 				break
 			}
@@ -122,6 +128,7 @@ func (s *Service) startSeedRouting(r *serviceScope) {
 		return
 	}
 	router := seedRouter{source: source, localID: r.localID, permits: r.gater.permitsRoute,
+		permitsIntroduced: r.gater.introducedRoute,
 		connected: func(id peer.ID, public string) bool {
 			r.mu.Lock()
 			defer r.mu.Unlock()

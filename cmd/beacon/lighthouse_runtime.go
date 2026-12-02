@@ -18,7 +18,7 @@ func (runtime *peerRuntime) enableLighthouse(ctx context.Context, role string, c
 	if role == lighthouse.Mailbox && (runtime.events == nil || !runtime.events.Ready()) {
 		return i18n.Errorf("lighthouse.errorUnavailable")
 	}
-	if !runtime.allowLAN || !runtime.links.Ready() || (!runtime.peerPathsAllowed() && !runtime.peerInternetPathsAllowed()) {
+	if !runtime.allowLAN || !runtime.links.Ready() || (!runtime.peerPathsAllowed() && !runtime.peerInternetPathsAllowed() && (role != lighthouse.Mailbox || !runtime.peerMailboxPathsAllowed())) {
 		return i18n.Errorf("lighthouse.errorUnavailable")
 	}
 	return runtime.lighthouse.Enable(ctx, role, confirmed)

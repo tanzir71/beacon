@@ -144,11 +144,13 @@ func (g *lanGater) authorize(ctx context.Context, info peer.AddrInfo, source str
 		if addr == nil || len(addr.String()) > maxAddressLength {
 			return nil, errLANOnly
 		}
-		if g.permits(addr) {
-			if g.allowOutbound != nil && !g.allowOutbound() {
+		if !g.permits(addr) && source != dialSignedRecord && source != dialApprovedSeed {
+			return nil, errLANOnly
+		}
+		if !g.introducedRoute(proof, addr) {
+			if g.permits(addr) {
 				return nil, ErrDialPolicy
 			}
-		} else if (source != dialSignedRecord && source != dialApprovedSeed) || !g.permitsRoute(addr) {
 			return nil, errLANOnly
 		}
 		addresses[addr.String()] = struct{}{}
@@ -194,12 +196,17 @@ func (g *lanGater) authorize(ctx context.Context, info peer.AddrInfo, source str
 }
 
 func (g *lanGater) authorization(id peer.ID, addr ma.Multiaddr) (*dialAuthorization, error) {
-	if !g.permitsRoute(addr) {
+	g.mu.Lock()
+	lease := g.authorizations[id]
+	g.mu.Unlock()
+	if lease != nil && !g.introducedRoute(lease.proof, addr) {
 		return nil, ErrDialPolicy
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	lease := g.authorizations[id]
+	if g.authorizations[id] != lease {
+		lease = nil
+	}
 	if lease != nil && lease.ctx.Err() == nil && (lease.approval == nil || lease.approval.Err() == nil) && (lease.expires.IsZero() || g.sourceNow().Before(lease.expires)) {
 		if _, ok := lease.addresses[addr.String()]; ok {
 			return lease, nil

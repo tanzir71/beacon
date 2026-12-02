@@ -77,6 +77,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		},
 		AllowOutbound: runtime.peerPathsAllowed,
 		AllowWAN:      runtime.peerInternetPathsAllowed,
+		AllowMailbox:  runtime.peerMailboxPathsAllowed,
 		Connections:   runtime.connections,
 		Traffic:       runtime.traffic,
 		PeerAvailable: peerAvailable,
@@ -107,12 +108,16 @@ func (runtime *peerRuntime) peerInternetPathsAllowed() bool {
 	return runtime.allowLAN && runtime.internetPathsAllowed()
 }
 
+func (runtime *peerRuntime) peerMailboxPathsAllowed() bool {
+	return runtime.allowLAN && runtime.deliveryPolicy().Allows("beacon", true)
+}
+
 func (runtime *peerRuntime) runLinks(ctx context.Context) error {
 	return runNetworkWorkers(ctx, runtime.contacts.Run, runtime.runTransport)
 }
 
 func (runtime *peerRuntime) runTransport(ctx context.Context) error {
-	if !runtime.peerPathsAllowed() && !runtime.peerInternetPathsAllowed() {
+	if !runtime.peerPathsAllowed() && !runtime.peerInternetPathsAllowed() && !runtime.peerMailboxPathsAllowed() {
 		<-ctx.Done()
 		return nil
 	}

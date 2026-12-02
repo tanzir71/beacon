@@ -56,7 +56,7 @@
   }
   function valid(value) {
     if (!value || value.role !== 'rendezvous' || !roleSet(value.roles) || !roleSet(value.active_roles) || !['available', 'enabled', 'active', 'wan_allowed'].every(key => typeof value[key] === 'boolean') ||
-      typeof value.mailbox_available !== 'boolean' || value.active_roles.includes('mailbox') && !value.mailbox_available ||
+      typeof value.mailbox_available !== 'boolean' || typeof value.mailbox_wan_allowed !== 'boolean' || value.active_roles.includes('mailbox') && !value.mailbox_available ||
       !['generation', 'active_generation', 'connection_limit', 'connections', 'wan_connections'].every(key => integer(value[key])) || ![32, 512].includes(value.connection_limit) || value.connections > 512 || value.wan_connections > value.connections ||
       value.enabled !== (value.roles.length > 0) || value.active !== (value.active_roles.length > 0) || value.active_roles.some(role => !value.roles.includes(role)) ||
       (value.active ? !value.available || value.generation === 0 || value.active_generation !== value.generation || value.connection_limit !== 512 || value.records?.available !== true : value.active_generation !== 0)) return false;
@@ -94,7 +94,8 @@
       row.form.hidden = !own || !snapshot?.available || enabled;
       row.confirmation.disabled = acting; row.start.disabled = acting || !row.confirmation.checked || !own || !snapshot?.available;
       row.stop.hidden = !own || !enabled; row.stop.disabled = acting;
-      let key = !own ? 'operatorOnly' : !snapshot ? 'unavailable' : !enabled ? !snapshot.enabled && snapshot.connection_limit === 512 ? 'stopping' : 'off' : active ? snapshot.wan_allowed ? 'active' : 'activeLAN' : !snapshot.wan_allowed ? 'paused' : 'starting';
+      const wider = id === 'mailbox' ? snapshot?.mailbox_wan_allowed : snapshot?.wan_allowed;
+      let key = !own ? 'operatorOnly' : !snapshot ? 'unavailable' : !enabled ? !snapshot.enabled && snapshot.connection_limit === 512 ? 'stopping' : 'off' : active ? wider ? 'active' : 'activeLAN' : !wider ? 'paused' : 'starting';
       if (id === 'observation' && ['off', 'active', 'activeLAN'].includes(key)) key = 'observer' + key[0].toUpperCase() + key.slice(1);
       if (id === 'relay' && ['off', 'active', 'activeLAN'].includes(key)) key = 'relay' + key[0].toUpperCase() + key.slice(1);
       if (id === 'mailbox' && ['off', 'active', 'activeLAN'].includes(key)) key = 'mailbox' + key[0].toUpperCase() + key.slice(1);

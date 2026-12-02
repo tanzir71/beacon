@@ -48,6 +48,10 @@ const delay = milliseconds => new Promise(resolve => setTimeout(resolve, millise
     assert.deepEqual(status.roles, ['mailbox']);
     assert.deepEqual(status.active_roles, ['mailbox']);
     assert.equal(status.mailbox_available, true);
+    if (process.env.BEACON_NETWORK_BROWSER_CAUTIOUS === '1') {
+      assert.equal(status.wan_allowed, false);
+      assert.equal(status.mailbox_wan_allowed, true);
+    }
     assert.equal(status.connection_limit, 512);
     assert.match(await page.locator('#lighthouse-mailbox-scope').textContent(), /shared 50 MB pool and 10,000-copy limit/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

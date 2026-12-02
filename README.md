@@ -194,9 +194,13 @@ saved preference. Neither a saved setting nor an allowed path proves delivery.
 the Network view shows the same reach evidence. Current live observations cover
 LAN contacts only. With the default empty internet list, internet-only delivery
 keeps messages queued locally. Direct internet delivery can use explicitly
-reviewed signed sources; approved defaults, retention-qualified mailboxes, wider
-reach measurements and remote site/file paths remain unfinished. Cautious mode requires Beacon/mailbox-only
-policy and rejects a conflicting mode. Delivery policy can apply while Sites is
+reviewed signed sources. Introduced direct mailboxes support signed retention,
+automatic retrieval and receipt return. Cautious mode uses Beacon/mailbox-only
+policy, suppresses automatic LAN discovery and connects only to introduced
+mailboxes; it rejects a conflicting mode. Forwarded mailbox connections,
+approved defaults, wider reach measurements and remote site/file paths remain
+unfinished. See [ADR-099](docs/adr/099-mailbox-only-source-permissions.md).
+Delivery policy can apply while Sites is
 stopped. No site files are changed. See
 [ADR-045](docs/adr/045-live-message-delivery-path-controls.md).
 

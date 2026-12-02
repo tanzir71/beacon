@@ -17,8 +17,9 @@ type peerSocketKey struct {
 }
 
 type peerSocketSource struct {
-	ctx    context.Context
-	cancel context.CancelFunc
+	ctx     context.Context
+	cancel  context.CancelFunc
+	mailbox bool
 }
 
 type peerDialSession struct {
@@ -42,7 +43,7 @@ type peerDialKey struct{}
 
 func (g *lanGater) registerPeerDial(ctx context.Context, id peer.ID, address ma.Multiaddr, lease *dialAuthorization) (*peerDialSession, error) {
 	endpoint, protocol, valid := policy.DirectEndpoint(address)
-	if !valid || !g.permitsWAN(address) || lease.receipt == nil || (lease.proof.Source != dialSignedRecord && lease.proof.Source != dialApprovedSeed) {
+	if !valid || !g.introducedRoute(lease.proof, address) || g.permits(address) && !lease.proof.Mailbox || lease.receipt == nil || (lease.proof.Source != dialSignedRecord && lease.proof.Source != dialApprovedSeed) {
 		return nil, ErrNoIntroduction
 	}
 	lifetime := g.lifetime
@@ -95,7 +96,7 @@ func (s *peerDialSession) authorize(ctx context.Context) (*peerSocketSource, err
 		s.startup = nil
 		return nil, err
 	}
-	source := &peerSocketSource{ctx: lease, cancel: cancel}
+	source := &peerSocketSource{ctx: lease, cancel: cancel, mailbox: s.lease.proof.Mailbox}
 	s.source.Store(source)
 	return source, s.check()
 }
@@ -104,7 +105,7 @@ func (s *peerDialSession) check() error {
 	if err := s.ctx.Err(); err != nil {
 		return err
 	}
-	if s.g.allowWAN == nil || !s.g.allowWAN() {
+	if !s.g.introducedRoute(s.lease.proof, s.address) {
 		return ErrDialPolicy
 	}
 	if source := s.source.Load(); source != nil {
@@ -160,9 +161,9 @@ func (g *lanGater) connectionAllowed(id peer.ID, address ma.Multiaddr) bool {
 		return g.permitsRoute(address) && owner != nil && owner.circuit(id, address) != nil
 	}
 	if g.permits(address) {
-		return g.permitsRoute(address)
+		return g.ordinaryLANAllowed() || g.mailboxConnectionContext(id, address) != nil || g.mailboxAllowed() && g.publicMailbox()
 	}
-	if !g.permitsWAN(address) {
+	if !g.permitsWAN(address) && g.mailboxConnectionContext(id, address) == nil && !(g.mailboxAllowed() && g.publicMailbox()) {
 		return false
 	}
 	if session := g.outgoingSession(address); session != nil && session.id == id && session.source.Load() != nil && session.check() == nil {

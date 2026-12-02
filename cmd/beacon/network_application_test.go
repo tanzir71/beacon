@@ -26,10 +26,18 @@ func startPathApplication(t *testing.T, routerFactories ...router.Factory) pathA
 
 func startPathApplicationIn(t *testing.T, directory string, routerFactories ...router.Factory) pathApplication {
 	t.Helper()
+	return startPathApplicationConfigured(t, directory, nil, routerFactories...)
+}
+
+func startPathApplicationConfigured(t *testing.T, directory string, configure func(*config.Config), routerFactories ...router.Factory) pathApplication {
+	t.Helper()
 	configuration := config.Default()
 	configuration.People.DisplayName = "Network fixture"
 	configuration.Discovery.Tailscale = false
 	configuration.Discovery.MDNS = false
+	if configure != nil {
+		configure(&configuration)
+	}
 	configPath, statePath := filepath.Join(directory, "config.toml"), filepath.Join(directory, "state.json")
 	if err := config.Save(configPath, configuration); err != nil {
 		t.Fatal(err)
@@ -140,7 +148,14 @@ func TestNetworkBrowserApplicationFixture(t *testing.T) {
 		track := &routerCommandSmokeTracker{}
 		routerFactories = append(routerFactories, track.discover)
 	}
-	application := startPathApplication(t, routerFactories...)
+	configure := func(value *config.Config) {
+		if os.Getenv("BEACON_NETWORK_BROWSER_CAUTIOUS") == "1" {
+			value.Messages.DeliveryMode = "beacon"
+			value.Safety.Cautious = true
+			value.Safety.MailboxOnly = true
+		}
+	}
+	application := startPathApplicationConfigured(t, t.TempDir(), configure, routerFactories...)
 	other, err := identity.Open(filepath.Join(t.TempDir(), "identity.key"))
 	if err != nil {
 		t.Fatal(err)

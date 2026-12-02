@@ -276,6 +276,14 @@ func (s *Service) mailboxRPC(ctx context.Context, public string, request mailbox
 	op, cancel := context.WithTimeout(ctx, requestTimeout)
 	stop := context.AfterFunc(r.ctx, cancel)
 	defer func() { stop(); cancel() }()
+	if r.gater.permits(conn.RemoteMultiaddr()) && !r.gater.ordinaryLANAllowed() {
+		source := r.gater.mailboxConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr())
+		if source == nil {
+			return response, ErrNoIntroduction
+		}
+		stopSource := context.AfterFunc(source, cancel)
+		defer stopSource()
+	}
 	if !r.gater.permits(conn.RemoteMultiaddr()) {
 		source := r.gater.outgoingSession(conn.RemoteMultiaddr())
 		if source == nil || !source.lease.proof.Mailbox || source.lease.proof.PublicKey != public || source.check() != nil || source.source.Load() == nil {

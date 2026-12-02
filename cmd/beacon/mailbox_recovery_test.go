@@ -11,12 +11,28 @@ import (
 	"time"
 
 	"github.com/tanzir71/beacon/internal/identity"
+	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
 
 // One full production flow; native request/traffic windows are not shortened.
 func TestAutomaticMailboxRecoveryApplicationSmoke(t *testing.T) {
-	a, b := startPathApplication(t), startPathApplication(t)
+	mailboxRecoveryApplicationSmoke(t, false)
+}
+
+func TestCautiousMailboxRecoveryApplicationSmoke(t *testing.T) {
+	mailboxRecoveryApplicationSmoke(t, true)
+}
+
+func mailboxRecoveryApplicationSmoke(t *testing.T, cautious bool) {
+	configure := func(value *config.Config) {
+		if cautious {
+			value.Messages.DeliveryMode = "beacon"
+			value.Safety.Cautious = true
+			value.Safety.MailboxOnly = true
+		}
+	}
+	a, b := startPathApplicationConfigured(t, t.TempDir(), configure), startPathApplication(t)
 	cDirectory := t.TempDir()
 	cIdentity, err := identity.Open(filepath.Join(cDirectory, "identity.key"))
 	if err != nil {
@@ -105,7 +121,7 @@ func TestAutomaticMailboxRecoveryApplicationSmoke(t *testing.T) {
 		messages := list(a, cKey)
 		return len(messages) == 1 && messages[0].Status == "in_mailbox" && messages[0].Mailbox == bKey
 	})
-	c := startPathApplicationIn(t, cDirectory)
+	c := startPathApplicationConfigured(t, cDirectory, configure)
 	connect(c)
 	wait(10*time.Second, func() bool {
 		messages := list(c, aKey)
@@ -117,6 +133,29 @@ func TestAutomaticMailboxRecoveryApplicationSmoke(t *testing.T) {
 		return len(messages) == 1 && messages[0].Status == "delivered" && slices.ContainsFunc(messages[0].Receipts, func(receipt dashboard.MessageReceipt) bool { return receipt.Kind == "beacon-mailbox" })
 	})
 	t.Log("sender verified the recipient's signed confirmation of mailbox arrival")
+	if cautious {
+		messages := list(a, cKey)
+		if messages[0].FirstPath != "beacon-mailbox" || len(messages[0].Paths) != 1 || messages[0].Paths[0].Kind != "beacon-mailbox" {
+			t.Fatal("cautious delivery used a private path", messages)
+		}
+		for _, pair := range []struct {
+			app     pathApplication
+			contact string
+		}{{a, cKey}, {c, aKey}} {
+			var people struct {
+				People []dashboard.Person `json:"people"`
+			}
+			_ = json.Unmarshal(cli(pair.app, "people", "list"), &people)
+			if slices.ContainsFunc(people.People, func(person dashboard.Person) bool { return person.ID == pair.contact && person.Reachable }) {
+				t.Fatal("cautious mode connected directly to a contact")
+			}
+			var paths dashboard.DeliveryPaths
+			_ = json.Unmarshal(cli(pair.app, "network", "paths"), &paths)
+			if paths.Dialing == nil || paths.Dialing.Counts.LANDiscovery != 0 || paths.Dialing.Counts.Explicit != 0 {
+				t.Fatal("cautious mode used unintroduced LAN dialing", paths)
+			}
+		}
+	}
 	open := func(app pathApplication) *sql.DB {
 		t.Helper()
 		db, err := sql.Open("sqlite", filepath.Join(filepath.Dir(app.State), "messages.db"))
