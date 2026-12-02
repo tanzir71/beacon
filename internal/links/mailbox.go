@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/libp2p/go-libp2p/core/network"
@@ -158,34 +159,34 @@ func (s *Service) prepareMailbox(r *serviceScope) {
 	r.gater.mailboxReady.Store(&mailboxReadiness{ready: s.opts.Mailbox.Ready})
 }
 
-// mailboxRPC uses a current signed mailbox record and an already authenticated
-// exact connection. This request cannot create a hidden connection or turn a
-// personal contact into a mailbox. Events validates the returned commit proof.
-func (s *Service) mailboxRPC(ctx context.Context, public string, request mailboxRequest) (mailboxResponse, error) {
-	var response mailboxResponse
-	s.mu.Lock()
-	r := s.scope
-	s.mu.Unlock()
-	if r == nil || r.ctx.Err() != nil || r.exchange == nil {
-		return response, ErrNotRunning
+// mailboxConnection requires a current signed mailbox record and an exact,
+// authenticated direct connection. Selection and every RPC repeat this check.
+func (s *Service) mailboxConnection(ctx context.Context, r *serviceScope, public string) (network.Conn, dialProvenance, error) {
+	var empty dialProvenance
+	if err := ctx.Err(); err != nil {
+		return nil, empty, err
 	}
 	store, ok := s.opts.Records.(interface {
 		Record(context.Context, string, time.Time) ([]byte, error)
 	})
 	if !ok {
-		return response, ErrNoIntroduction
+		return nil, empty, ErrNoIntroduction
 	}
 	wire, err := store.Record(ctx, public, time.Now())
 	if err != nil {
-		return response, err
+		return nil, empty, err
 	}
 	info, proof, _, err := recordIntroduction(wire, time.Now())
 	if err != nil || !proof.Mailbox || proof.PublicKey != public {
-		return response, ErrNoIntroduction
+		return nil, empty, ErrNoIntroduction
 	}
 	var conn network.Conn
 	for _, candidate := range r.h.Network().ConnsToPeer(info.ID) {
 		if candidate.IsClosed() || candidate.Stat().Limited || !r.gater.connectionAllowed(info.ID, candidate.RemoteMultiaddr()) {
+			continue
+		}
+		key, err := transportNostrKey(candidate.RemotePublicKey())
+		if err != nil || key != public {
 			continue
 		}
 		for _, address := range info.Addrs {
@@ -199,7 +200,64 @@ func (s *Service) mailboxRPC(ctx context.Context, public string, request mailbox
 		}
 	}
 	if conn == nil {
-		return response, ErrPeerUnavailable
+		return nil, empty, ErrPeerUnavailable
+	}
+	return conn, proof, nil
+}
+
+// MailboxTargets returns at most four currently connected, introduced mailboxes.
+// It performs bounded local record reads, never a dial or peerstore address scan.
+// The RPC revalidates the record/source, including revocation between calls.
+func (s *Service) MailboxTargets(ctx context.Context) ([]string, error) {
+	s.mu.Lock()
+	r := s.scope
+	s.mu.Unlock()
+	if r == nil || r.ctx.Err() != nil || r.exchange == nil {
+		return nil, ErrNotRunning
+	}
+	keys := make([]string, 0)
+	for index, conn := range r.h.Network().Conns() {
+		if index >= policy.LighthouseConnections {
+			break
+		}
+		if conn.IsClosed() || conn.Stat().Limited {
+			continue
+		}
+		key, err := transportNostrKey(conn.RemotePublicKey())
+		if err == nil {
+			keys = append(keys, key)
+		}
+	}
+	slices.Sort(keys)
+	keys = slices.Compact(keys)
+	var targets []string
+	for _, key := range keys {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if _, _, err := s.mailboxConnection(ctx, r, key); err == nil {
+			targets = append(targets, key)
+			if len(targets) == 4 {
+				break
+			}
+		}
+	}
+	return targets, nil
+}
+
+// mailboxRPC cannot create a connection or turn a contact into a mailbox.
+// Events validates the returned commitment against this selected mailbox key.
+func (s *Service) mailboxRPC(ctx context.Context, public string, request mailboxRequest) (mailboxResponse, error) {
+	var response mailboxResponse
+	s.mu.Lock()
+	r := s.scope
+	s.mu.Unlock()
+	if r == nil || r.ctx.Err() != nil || r.exchange == nil {
+		return response, ErrNotRunning
+	}
+	conn, proof, err := s.mailboxConnection(ctx, r, public)
+	if err != nil {
+		return response, err
 	}
 	if !r.admit() {
 		return response, ErrBusy

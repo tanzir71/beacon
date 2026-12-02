@@ -2,9 +2,13 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sync"
 	"sync/atomic"
+	"time"
+
+	"fiatjaf.com/nostr"
 
 	"github.com/tanzir71/beacon/internal/app/delivery"
 	"github.com/tanzir71/beacon/internal/events"
@@ -20,7 +24,7 @@ func (runtime *peerRuntime) messagePaths(ctx context.Context, _ string) ([]event
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	paths := make([]events.DeliveryPath, 0, 2)
+	paths := make([]events.DeliveryPath, 0, 3)
 	for _, kind := range []events.PathKind{events.PathBeacon, events.PathInternet} {
 		paths = append(paths, events.DeliveryPath{Kind: kind, Deliver: func(ctx context.Context, recipient string, payload []byte) (events.DeliveryResult, error) {
 			allowed := runtime.peerPathsAllowed()
@@ -37,7 +41,40 @@ func (runtime *peerRuntime) messagePaths(ctx context.Context, _ string) ([]event
 			return events.DeliveryResult{Acknowledged: err == nil}, err
 		}})
 	}
+	if runtime.allowLAN && runtime.deliveryPolicy().Allows("beacon", true) {
+		if targets, err := runtime.links.MailboxTargets(ctx); err == nil && len(targets) > 0 {
+			paths = append(paths, events.DeliveryPath{Kind: events.PathBeaconMailbox, Deliver: runtime.deliverToMailbox})
+		}
+	}
 	return paths, nil
+}
+
+func (runtime *peerRuntime) deliverToMailbox(ctx context.Context, recipient string, payload []byte) (events.DeliveryResult, error) {
+	if !runtime.allowLAN || !runtime.deliveryPolicy().Allows("beacon", true) {
+		return events.DeliveryResult{}, events.ErrNoPath
+	}
+	targets, err := runtime.links.MailboxTargets(ctx)
+	if err != nil || len(targets) == 0 {
+		return events.DeliveryResult{}, events.ErrNoPath
+	}
+	var outer nostr.Event
+	if json.Unmarshal(payload, &outer) != nil {
+		return events.DeliveryResult{}, events.ErrDeliveryPaths
+	}
+	for _, mailbox := range targets {
+		if ctx.Err() != nil || !runtime.deliveryPolicy().Allows("beacon", true) {
+			return events.DeliveryResult{}, events.ErrNoPath
+		}
+		value, err := runtime.links.StoreInMailbox(ctx, mailbox, payload)
+		if err != nil {
+			continue
+		}
+		if !events.VerifyMailboxAcceptance(value, mailbox, recipient, outer.ID.Hex(), time.Now()) {
+			return events.DeliveryResult{}, events.ErrDeliveryPaths
+		}
+		return events.DeliveryResult{Accepted: true, Retained: &value}, nil
+	}
+	return events.DeliveryResult{}, events.ErrNoPath
 }
 
 func (runtime *peerRuntime) deliveryPolicy() delivery.Policy {

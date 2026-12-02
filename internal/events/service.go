@@ -61,6 +61,11 @@ type Message struct {
 	Paths       []PathOutcome   `json:"paths,omitempty"`
 	ConfirmedAt int64           `json:"confirmed_at,omitempty"`
 	Receipts    []DeviceReceipt `json:"receipts,omitempty"`
+	Mailboxes   []MailboxFact   `json:"mailboxes,omitempty"`
+	// Mailbox/expiry are fresh presentation only. Canonical work stays queued
+	// until the existing recipient-commit receipt boundary proves delivery.
+	Mailbox          string `json:"mailbox,omitempty"`
+	MailboxExpiresAt int64  `json:"mailbox_expires_at,omitempty"`
 }
 
 // Options selects an installation, local store and optional acknowledged route.
@@ -281,7 +286,7 @@ func (s *Service) decrypt(ctx context.Context, id, encrypted string) (Message, e
 		return m, ErrStore
 	}
 	plain, err := s.options.Identity.Signer().Decrypt(ctx, encrypted, s.options.Identity.NostrPublicKey())
-	if err != nil || json.Unmarshal([]byte(plain), &m) != nil || m.ID != id || !validBody(m.Body) || (m.Status != "queued" && m.Status != "delivered" && m.Status != "failed") || !validPathEvidence(m) {
+	if err != nil || json.Unmarshal([]byte(plain), &m) != nil || m.ID != id || !validBody(m.Body) || (m.Status != "queued" && m.Status != "delivered" && m.Status != "failed") || !validPathEvidence(m) || !s.validMailboxFacts(m) {
 		return Message{}, ErrStore
 	}
 	return m, nil
@@ -818,7 +823,7 @@ func (s *Service) Messages(ctx context.Context, peerNostrHex string) ([]Message,
 		if err != nil {
 			return nil, err
 		}
-		result = append(result, m)
+		result = append(result, s.mailboxPresentation(m, time.Now()))
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

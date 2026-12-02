@@ -169,6 +169,7 @@ func dashboardMessage(message events.Message) dashboard.Message {
 		ID: message.ID, From: message.From, To: message.To, Body: message.Body,
 		CreatedAt: message.CreatedAt, Status: message.Status, Path: message.Path,
 		FirstPath: string(message.FirstPath), ConfirmedAt: message.ConfirmedAt,
+		Mailbox: message.Mailbox, MailboxExpiresAt: message.MailboxExpiresAt,
 	}
 	for _, receipt := range message.Receipts {
 		result.Receipts = append(result.Receipts, dashboard.MessageReceipt{Kind: string(receipt.Kind), ID: receipt.ID, ReceivedAt: receipt.ReceivedAt})

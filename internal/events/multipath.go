@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/links/policy"
 )
 
 // MaxDeliveryPaths bounds logical delivery lanes, not endpoints or connections.
@@ -52,7 +53,13 @@ func (kind PathKind) policy() (family string, mailbox bool) {
 // DeliveryResult distinguishes transport acceptance from recipient persistence.
 // Acknowledged may be true only after the recipient validates and commits the
 // event; Accepted alone never promotes a message to Delivered or In mailbox.
-type DeliveryResult struct{ Accepted, Acknowledged bool }
+type DeliveryResult struct {
+	Accepted, Acknowledged bool
+	// Retained must come from the exact currently authorized mailbox contacted
+	// by this callback. Events independently verifies its SDK-signed binding to
+	// this recipient/envelope before keeping a private storage commitment.
+	Retained *policy.MailboxAcceptance
+}
 
 // DeliveryPath must enforce its current policy, source and budgets at actual I/O.
 // The callback owns no caller bytes: each offer receives an independent copy.
@@ -279,6 +286,7 @@ func (s *Service) savePathEvidence(ctx context.Context, a *invocation, m Message
 		return err
 	}
 	m.Receipts = current.Receipts
+	m.Mailboxes = mergeMailboxFacts(current.Mailboxes, m.Mailboxes)
 	if current.Status == "delivered" && (m.Status != "delivered" || current.ConfirmedAt == 0 || m.ConfirmedAt == 0 || current.ConfirmedAt <= m.ConfirmedAt) {
 		m.Status, m.Path, m.FirstPath, m.ConfirmedAt = current.Status, current.Path, current.FirstPath, current.ConfirmedAt
 	}
@@ -332,6 +340,11 @@ func startPathOffers(ctx context.Context, paths []DeliveryPath, peer string, pay
 				})
 			}
 			value.result, value.err = path.Deliver(offerCtx, peer, bytes.Clone(payload))
+			if value.result.Retained != nil {
+				owned := *value.result.Retained
+				owned.Proof = bytes.Clone(owned.Proof)
+				value.result.Retained = &owned
+			}
 		}(path)
 	}
 	close(start)
@@ -350,6 +363,10 @@ func (s *Service) offerPaths(ctx context.Context, a *invocation, m Message, peer
 		return err
 	}
 	now := time.Now()
+	// An outstanding signed commitment has already funded this mailbox lane.
+	// Keep trying other lanes without reoffering the same retained copy every
+	// four seconds and exhausting the server's unchanged request allowance.
+	paths = slices.DeleteFunc(paths, func(path DeliveryPath) bool { return hasLiveMailbox(m, path.Kind, now) })
 	if len(paths) == 0 || attemptCtx.Err() != nil {
 		return s.savePathEvidence(ctx, a, m, attempts, now.Add(4*time.Second))
 	}
@@ -389,7 +406,7 @@ func (s *Service) offerPaths(ctx context.Context, a *invocation, m Message, peer
 	results, join := startPathOffers(attemptCtx, paths, peer, payload, true)
 	defer join()
 	var first time.Time
-	allHardFailures := true
+	allHardFailures := !hasLiveMailbox(m, "", now)
 	var saveErr error
 	completed := 0
 	confirmed := make(map[PathKind]bool, len(paths))
@@ -403,6 +420,16 @@ func (s *Service) offerPaths(ctx context.Context, a *invocation, m Message, peer
 		}
 		index := slices.IndexFunc(m.Paths, func(path PathOutcome) bool { return path.Kind == value.kind })
 		outcome := &m.Paths[index]
+		if value.err == nil && value.result.Retained != nil {
+			fact, err := s.mailboxOfferFact(value.kind, peer, payload, *value.result.Retained, value.at)
+			if err != nil {
+				value.err = err
+				value.result = DeliveryResult{}
+			} else {
+				m.Mailboxes = mergeMailboxFacts(m.Mailboxes, []MailboxFact{fact})
+				value.result.Accepted = true
+			}
+		}
 		var status string
 		switch {
 		case value.err == nil && value.result.Acknowledged:

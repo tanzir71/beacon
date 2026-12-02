@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 98, focused smoke checks only
+**Latest implementation checkpoint:** iteration 99, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -5709,6 +5709,35 @@ known failures are not promoted to complete by this policy change.
   startup, routed burst/NAT, full-capacity/hostile input and field/platform proof
   remain open. No public relay call, new lab, PR, push, Actions, tag or release.
 
+### 99: Named Mailbox Sending and Durable Sender Evidence (smoke checked)
+
+- Previous local main checkpoint is 6ffa9a1. The runtime now offers a Beacon
+  mailbox lane using at most four introduced, currently connected mailboxes.
+  Selection is bounded by the native connection ceiling and does not dial.
+  RPCs recheck signed role/address/secured identity and live source admission.
+  Exact selected mailbox, recipient and packet-ID bindings are verified before
+  the runtime returns a signed storage commitment. ADR-097 records the boundary.
+- Events independently checks the actual encrypted envelope and signed proof,
+  keeps at most four private encrypted mailbox facts, and projects In mailbox
+  only during their live retention. Canonical queued status preserves retry,
+  queue limits and offline export. A held copy suppresses repeated stores on its
+  lane while other paths keep trying. Expiry restores Queued presentation;
+  recipient-commit evidence supersedes storage, including late-result merges.
+- Private API/CLI and the lazy message view expose the named key and retention
+  deadline without inventing recipient confirmation/first path. English and
+  Banglish catalogs, generated assets and labelled demo were updated. One real
+  English/dark 320px mailbox delivery was rendered and inspected without page
+  errors or overflow; session controls left saved configuration unchanged.
+- Two focused Events smokes passed in 0.342s: actual storage/retry suppression,
+  expiry/restart, real recipient proof and late merge, and invalid recipient
+  commitment rejection. The real two-app native/CLI/browser smoke passed for an
+  offline recipient and qualified named retention. Catalog parity was checked.
+- Next: Events-owned recipient recovery and receipt returns, cautious/mailbox-
+  only native routing, circuit clients and remaining B2/B5 acceptance. Existing
+  WAN gating remains fail-closed; native startup and external/field/platform
+  qualification remain open. No extensive tests, external lab, PR, push,
+  Actions, tag, release or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -5938,6 +5967,15 @@ known failures are not promoted to complete by this policy change.
   callback-host key types, without changing a version or checksum node.
 
 ## Next Target
+
+Continue Events-owned mailbox recovery and receipt return routing from ADR-097.
+Introduced, connected mailbox sending and durable named sender evidence are now
+implemented (iteration 99). Preserve queued retry/offline ownership and signed
+recipient-proof priority. Cautious/mailbox-only native routing, circuit mailbox
+clients, bounded polling/continuation and field/native startup qualification
+remain open. Use minimal smoke checks only; keep the publication hold intact.
+The older context below records earlier checkpoints and does not supersede this
+current target or claim their remaining criteria are complete.
 
 Continue U1/B1 application acceptance with the remaining CLI/service integration.
 QUIC packet admission now applies before stateless responses, with native and
