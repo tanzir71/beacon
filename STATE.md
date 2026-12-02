@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 96, focused smoke checks only
+**Latest implementation checkpoint:** iteration 97, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -5644,6 +5644,37 @@ known failures are not promoted to complete by this policy change.
   router/SSDP/platform and field proof stay open. No extensive check, external
   lab/endpoint, PR, push, Actions, tag or release was used.
 
+### 97: Durable Encrypted Mailbox Storage Boundary (smoke checked)
+
+- Previous local main checkpoint is 263e6bf. Started the remaining mailbox work
+  from its required storage/acknowledgement contract. Events now owns a separate
+  mailbox table inside the existing installation-bound encrypted message store;
+  no listener, public role, saved exposure choice or new database/key is added.
+- Bounded SDK-signed recipient gift wraps retain ciphertext only. Stored records
+  are additionally NIP-44-encrypted to this installation. Canonical event IDs,
+  signatures, recipient/framing, encrypted indexed fields and original signed
+  acceptance are verified before readiness/retrieval. Existing message storage
+  and all current delivery claims remain independent.
+- Implemented the 50,000,000-byte recipient maximum, a shared 50,000,000-byte
+  mailbox pool and 10,000-envelope limit under the original SQLite/page/request
+  ceilings. Transactional admission refuses rather than evicts. Named SDK-signed
+  acceptances escape only after FULL-sync commit, and duplicate offers return
+  the same proof/expiry. No quota limit, SDK crypto or store ceiling was weakened.
+- At-most-14-day retention honors earlier NIP-40 expiration. Startup and the
+  existing Events loop remove expired rows; fetches hide them even before disk
+  cleanup. Recipient-bound pages retain stable IDs, four-entry/64-KiB bounds and
+  explicit separate deletion after consumption. ADR-095 records the boundary.
+- TestMailboxStoresOnlyCiphertext and TestMailboxExpiryAndInvalidPacketSmoke
+  passed together in 1.231s, using genuine encrypted payloads and durable stores:
+  restart, unchanged duplicate promise, recipient isolation, wrong owner refusal,
+  encrypted bytes, signed/oversized/expired invalid packets, earlier expiry and
+  real recipient consumption/receipt delivery. Storage acceptance alone leaves
+  the sender Queued. Full-capacity/hostile-load and network proof remain open.
+- Guarded mailbox transport, source/policy/session lifecycle, client recovery,
+  private named In-mailbox evidence and role/API/CLI/UI integration remain the
+  next work. The mailbox role still refuses activation. No full gate, extensive
+  testing, public relay call, lab, PR, push, Actions, tag or release was used.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -5934,11 +5965,15 @@ and focused smoke evidence. TCP listening-port reuse now has native Windows
 TCP/QUIC coordination and guarded wider-path proof. Separate session-controlled
 router mapping now has bounded backends, native owner lifecycle, real API/CLI
 and lazy UI with focused controlled-gateway smoke evidence. Continue NAT/transport
-and actual router/SSDP qualification, mailbox and routed observation burst
+and actual router/SSDP qualification, mailbox integration and routed observation burst
 qualification before full B5 acceptance. The callback now uses the SDK's minimal
 host rather than redundant Identify work, with lower observed native byte use;
 the original routed failure remains unqualified. The whole U1 CLI criterion is not
 promoted by these scoped checkpoints.
+Mailbox storage now has bounded encrypted persistence, signed named commit facts,
+expiry, paging/retirement and focused native smoke evidence. Continue with the
+guarded transport, session role, client recovery and actual sender state before
+advertising mailbox availability or changing Queued to In mailbox.
 Browser encrypted-file upload/import, ephemeral-session
 enabling, saved-copy/shelf work and physical/field qualification remain pending.
 Do not substitute the 200-item UI query for a complete queue snapshot

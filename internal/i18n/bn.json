@@ -1,4 +1,6 @@
 {
+  "mailbox.errorPacket": "Mailbox-er jonno grohitar thikanay pathano valid encrypted event dorkar, jar meyad shesh hoyni.",
+  "mailbox.errorFull": "Ei mailbox-er storage shima purno hoyeche. Ager message-gulo rakha ache.",
   "router.errorConsent": "Ei app session-er jonno router access confirm korun.",
   "router.errorClosed": "Ei router-access session bondho hoyeche.",
   "router.errorUnavailable": "Router access-er jonno chalu peer transport ar onno network byabohar-er onumoti dorkar.",

@@ -102,6 +102,7 @@ type invocation struct {
 	admissionMu      sync.Mutex
 	admissionChanged chan struct{}
 	offline          chan struct{} // One joined manual import/proof operation per Run.
+	mailboxSweep     time.Time
 }
 
 // NewService does no I/O. Configuration errors are returned by Run.
@@ -190,6 +191,22 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 	defer ticker.Stop()
 	peerAvailable := s.options.PeerAvailable
 	for {
+		if now := time.Now(); !now.Before(a.mailboxSweep) {
+			prune, stop := context.WithTimeout(ctx, 2*time.Second)
+			_, err := a.db.ExecContext(prune, "DELETE FROM mailbox_events WHERE expires<=?", now.Unix())
+			timedOut := errors.Is(prune.Err(), context.DeadlineExceeded)
+			stop()
+			if err != nil && ctx.Err() == nil {
+				if !timedOut && !errors.Is(err, context.DeadlineExceeded) {
+					return err
+				}
+				// A busy store can retry housekeeping; expired rows are already
+				// excluded from fetches and fresh storage removes them atomically.
+				a.mailboxSweep = now.Add(5 * time.Second)
+			} else {
+				a.mailboxSweep = now.Add(time.Minute)
+			}
+		}
 		if err := s.retry(ctx, a); err != nil {
 			if ctx.Err() != nil {
 				return nil
@@ -294,7 +311,10 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		CREATE TABLE IF NOT EXISTS internet_seen (id TEXT NOT NULL, source TEXT NOT NULL,
 		record TEXT NOT NULL, PRIMARY KEY(id,source));
 		CREATE INDEX IF NOT EXISTS internet_seen_source ON internet_seen(source,id);
-		CREATE TABLE IF NOT EXISTS offline_imports (id TEXT PRIMARY KEY, record TEXT NOT NULL);`)
+		CREATE TABLE IF NOT EXISTS offline_imports (id TEXT PRIMARY KEY, record TEXT NOT NULL);
+		CREATE TABLE IF NOT EXISTS mailbox_events(id TEXT PRIMARY KEY,recipient TEXT NOT NULL,size INTEGER NOT NULL,expires INTEGER NOT NULL,record TEXT NOT NULL);
+		CREATE INDEX IF NOT EXISTS mailbox_recipient ON mailbox_events(recipient,id);
+		CREATE INDEX IF NOT EXISTS mailbox_expiry ON mailbox_events(expires);`)
 	if err != nil {
 		return i18n.Errorf("message.errorInitializeMessageStore", err)
 	}
@@ -307,7 +327,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	err = tx.QueryRowContext(ctx, "SELECT proof FROM owner WHERE singleton=1").Scan(&proof)
 	if errors.Is(err, sql.ErrNoRows) {
 		var count int
-		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)+(SELECT count(*) FROM receipt_completions)+(SELECT count(*) FROM internet_sources)+(SELECT count(*) FROM internet_seen)+(SELECT count(*) FROM offline_imports)").Scan(&count); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)+(SELECT count(*) FROM receipt_completions)+(SELECT count(*) FROM internet_sources)+(SELECT count(*) FROM internet_seen)+(SELECT count(*) FROM offline_imports)+(SELECT count(*) FROM mailbox_events)").Scan(&count); err != nil {
 			return err
 		}
 		if count != 0 {
@@ -408,6 +428,9 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 	if err := s.validateOfflineProgress(ctx, tx); err != nil {
+		return err
+	}
+	if err := s.validateMailbox(ctx, tx, verifier.verify); err != nil {
 		return err
 	}
 	if err := verifier.finish(); err != nil {

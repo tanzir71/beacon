@@ -1,4 +1,6 @@
 {
+  "mailbox.errorPacket": "The mailbox needs a valid recipient-addressed encrypted event that has not expired.",
+  "mailbox.errorFull": "This mailbox has reached its storage limit. Existing messages were kept.",
   "router.errorConsent": "Confirm router access for the current app session.",
   "router.errorClosed": "This router-access session has stopped.",
   "router.errorUnavailable": "Router access needs an active peer transport and permission to use other networks.",
