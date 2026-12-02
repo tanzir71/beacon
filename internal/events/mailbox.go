@@ -267,7 +267,7 @@ func (s *Service) MailboxPage(ctx context.Context, recipient, after string) (pol
 		if err != nil {
 			return page, err
 		}
-		if len(page.Events) >= policy.MailboxPageEvents || len(encoded) > policy.ExchangeFrameBytes-4 {
+		if len(page.Events) >= policy.MailboxPageEvents || len(encoded) > policy.MailboxPageBytes {
 			page.More = true
 			break
 		}

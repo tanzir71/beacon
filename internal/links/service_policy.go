@@ -58,6 +58,7 @@ type lanGater struct {
 	publicContext       context.Context
 	observationReady    atomic.Bool
 	relayReady          atomic.Bool
+	mailboxReady        atomic.Pointer[mailboxReadiness]
 	relayClient         atomic.Pointer[relayClientScope]
 	tcpListeners        atomic.Pointer[tcpListenerSource]
 	observationCallback *observationCallback

@@ -16,7 +16,7 @@ func TestRendezvousRequiresSpecificConsentInThisAppSession(t *testing.T) {
 		role      string
 		confirmed bool
 		want      error
-	}{{Rendezvous, false, ErrConsent}, {Relay, false, ErrConsent}, {"router-mapping", true, ErrRole}, {"mailbox", true, ErrRole}, {"observation", false, ErrConsent}, {"", true, ErrRole}} {
+	}{{Rendezvous, false, ErrConsent}, {Relay, false, ErrConsent}, {"router-mapping", true, ErrRole}, {Mailbox, false, ErrConsent}, {"observation", false, ErrConsent}, {"", true, ErrRole}} {
 		if err := session.Enable(t.Context(), action.role, action.confirmed); !errors.Is(err, action.want) {
 			t.Fatal("invalid role action accepted", action, err)
 		}

@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 97, focused smoke checks only
+**Latest implementation checkpoint:** iteration 98, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -5675,6 +5675,40 @@ known failures are not promoted to complete by this policy change.
   next work. The mailbox role still refuses activation. No full gate, extensive
   testing, public relay call, lab, PR, push, Actions, tag or release was used.
 
+### 98: Session-Enabled Mailbox Serving and Explicit RPCs (smoke checked)
+
+- Previous local main checkpoint is 5825e98. Connected Events' real encrypted
+  mailbox backend to a separately confirmed lighthouse role and the captured
+  native Run. Store/page/delete streams share existing connection, request,
+  memory and encrypted byte ownership. No new socket, service or crypto stack.
+- Strict operation fields refuse duplicate/mixed/unknown requests. A secured
+  remote key supplies fetch/delete recipients; caller-selected recipients never
+  reach storage. Old captured grants cannot borrow a later confirmation. Stop
+  closes access while original retained ciphertext/expiry survives in Events.
+- Added explicit RPCs for current signed mailboxes over matching existing
+  authenticated connections, with exact wider signed/approved source contexts,
+  standard multistream negotiation and no fallback dial. Events still must
+  verify/store named commitments before a future In-mailbox claim. Pages cap at
+  36 KiB/four entries within the original 64 KiB frame and continue by cursor.
+- Actual mailbox readiness joins the sorted four-role publication/status. The
+  root/API/CLI and lazy Network card offer specific fresh consent, retention and
+  shared storage limits, independent role withdrawal and honest development
+  status for automatic mailbox delivery/recovery. Both languages, assets and
+  labelled demo were updated. ADR-096 records the protocol/ownership boundary.
+- Focused real native TCP/QUIC mailbox store, recipient-only fetch/consume/delete,
+  forged-recipient refusal, old-epoch isolation and shared byte smoke passed in
+  0.846s. Earlier QUIC startup/readiness/join failure remains recorded and
+  unqualified; later diagnostic passes are not its repair. No original startup,
+  cancellation, retry or traffic limit was increased.
+- Exact consent smokes passed; actual root/CLI four-role lifecycle passed in
+  0.832s. One English/dark 320px real browser flow passed with no overflow/page
+  errors, fresh consent, actual readiness, stop/32-slot restoration and unchanged
+  config. Its active card was inspected. No extensive test matrix was added.
+- Next: automatic Events-owned mailbox sending/recovery, durable private named
+  acceptance state, mailbox-only/cautious routing and relayed clients. Native
+  startup, routed burst/NAT, full-capacity/hostile input and field/platform proof
+  remain open. No public relay call, new lab, PR, push, Actions, tag or release.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -5971,9 +6005,13 @@ host rather than redundant Identify work, with lower observed native byte use;
 the original routed failure remains unqualified. The whole U1 CLI criterion is not
 promoted by these scoped checkpoints.
 Mailbox storage now has bounded encrypted persistence, signed named commit facts,
-expiry, paging/retirement and focused native smoke evidence. Continue with the
-guarded transport, session role, client recovery and actual sender state before
-advertising mailbox availability or changing Queued to In mailbox.
+expiry and paging/retirement. Session-enabled guarded TCP/QUIC serving, explicit
+recipient-authenticated RPCs and private role/API/CLI/UI controls now have focused
+native/browser smoke evidence. Continue automatic Events-owned sending/recovery,
+durable named sender state, mailbox-only/cautious routing and relayed client
+connections before promoting full mailbox delivery or changing Queued to In mailbox.
+Preserve the initial native QUIC startup/readiness/join failure as unqualified;
+later diagnostic passes do not establish its repair.
 Browser encrypted-file upload/import, ephemeral-session
 enabling, saved-copy/shelf work and physical/field qualification remain pending.
 Do not substitute the 200-item UI query for a complete queue snapshot

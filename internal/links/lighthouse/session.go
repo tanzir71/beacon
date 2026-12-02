@@ -19,9 +19,11 @@ const Observation = "observation"
 // Relay is permission to forward standard encrypted circuit-relay connections.
 const Relay = "relay"
 
+const Mailbox = "mailbox"
+
 // SupportedRole identifies the explicitly implemented lighthouse services.
 func SupportedRole(role string) bool {
-	return role == Rendezvous || role == Observation || role == Relay
+	return role == Rendezvous || role == Observation || role == Relay || role == Mailbox
 }
 
 var (

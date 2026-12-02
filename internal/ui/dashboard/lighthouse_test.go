@@ -53,7 +53,7 @@ func TestLighthouseMutationValidatesSpecificConsentBeforeCallingOwner(t *testing
 		csrf                 bool
 		want                 int
 	}{
-		{`{"role":"mailbox","confirmed":true}`, "/start", "", true, 400},
+		{`{"role":"unknown","confirmed":true}`, "/start", "", true, 400},
 		{`{"role":"rendezvous"}`, "/start", "", true, 400},
 		{`{"role":"rendezvous","confirmed":false}`, "/start", "", true, 400},
 		{`{"role":"rendezvous","role":"relay","confirmed":true}`, "/start", "", true, 400},
@@ -66,7 +66,7 @@ func TestLighthouseMutationValidatesSpecificConsentBeforeCallingOwner(t *testing
 		{`{"role":null}`, "/stop", "", true, 400},
 		{`{"role":""}`, "/stop", "", true, 400},
 		{`{"role":[]}`, "/stop", "", true, 400},
-		{`{"role":"mailbox"}`, "/stop", "", true, 400},
+		{`{"role":"unknown"}`, "/stop", "", true, 400},
 		{`{"confirmed":true}`, "/stop", "", true, 400},
 		{`{"role":"rendezvous","confirmed":true}`, "/start", "", false, 403},
 		{`{"role":"rendezvous","confirmed":true}`, "/start", "http://attacker.example", true, 403},

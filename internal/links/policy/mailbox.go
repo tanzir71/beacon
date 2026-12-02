@@ -8,6 +8,8 @@ const (
 	MailboxEvents                 = 10_000
 	MailboxRetentionSeconds int64 = 14 * 24 * 60 * 60
 	MailboxPageEvents             = 4
+	MailboxPayloadBytes           = 32768
+	MailboxPageBytes              = MailboxPayloadBytes + 4096
 )
 
 // Acceptance is a durable named storage fact, never recipient delivery.

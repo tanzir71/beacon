@@ -94,7 +94,7 @@ func (x *recordExchangeScope) authenticated(conn network.Conn) (string, bool) {
 		return "", false
 	}
 	if !x.r.gater.permits(conn.RemoteMultiaddr()) {
-		return public, x.r.gater.publicLighthouse() || x.r.gater.rendezvousPeer(conn.RemotePeer()) || x.r.gater.observationPeer(conn.RemotePeer()) || x.r.gater.relayPeer(conn.RemotePeer())
+		return public, x.r.gater.publicLighthouse() || x.r.gater.rendezvousPeer(conn.RemotePeer()) || x.r.gater.observationPeer(conn.RemotePeer()) || x.r.gater.relayPeer(conn.RemotePeer()) || x.r.gater.mailboxPeer(conn.RemotePeer())
 	}
 	x.r.mu.Lock()
 	defer x.r.mu.Unlock()

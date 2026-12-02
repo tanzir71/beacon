@@ -82,6 +82,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		Lighthouse:    runtime.lighthouse,
 		RouterMapping: runtime.router,
 		RouterFactory: routerFactory,
+		Mailbox:       runtime.events,
 	})
 	runtime.drill = drill.New(drill.Options{
 		ActiveInternet:      func() int { return runtime.events.InternetStatus().Active },

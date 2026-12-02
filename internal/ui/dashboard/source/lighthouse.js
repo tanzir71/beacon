@@ -20,6 +20,7 @@
   role('rendezvous', 'lighthouse', '');
   role('observation', 'lighthouse-observation', 'observer');
   role('relay', 'lighthouse-relay', 'relay');
+  role('mailbox', 'lighthouse-mailbox', 'mailbox');
   nodes.relayLimits = node('p', roles.relay.group, 'lighthouse-relay-limits');
   for (const key of ['detail', 'counts', 'otherRoles', 'invite']) nodes[key] = node('p', root);
   const check = node('div', root, 'lighthouse-address-check', 'lighthouse-role');
@@ -44,7 +45,7 @@
   const set = (element, value) => { if (element.textContent !== String(value)) element.textContent = String(value); };
   const integer = value => Number.isSafeInteger(value) && value >= 0;
   const number = value => new Intl.NumberFormat(language === 'bn' ? 'bn-Latn' : 'en', {numberingSystem: 'latn'}).format(value);
-  const roleSet = value => Array.isArray(value) && value.length <= 3 && value.every((role, index) => Object.hasOwn(roles, role) && (!index || role > value[index - 1]));
+  const roleSet = value => Array.isArray(value) && value.length <= 4 && value.every((role, index) => Object.hasOwn(roles, role) && (!index || role > value[index - 1]));
   const address = value => typeof value === 'string' && value.length <= 512 && /^\/ip[46]\/[^/]+\/(?:tcp\/\d+|udp\/\d+\/quic-v1)$/.test(value);
   function validRouter(value) {
     return value && ['available', 'enabled', 'wan_allowed', 'active'].every(key => typeof value[key] === 'boolean') &&
@@ -55,6 +56,7 @@
   }
   function valid(value) {
     if (!value || value.role !== 'rendezvous' || !roleSet(value.roles) || !roleSet(value.active_roles) || !['available', 'enabled', 'active', 'wan_allowed'].every(key => typeof value[key] === 'boolean') ||
+      typeof value.mailbox_available !== 'boolean' || value.active_roles.includes('mailbox') && !value.mailbox_available ||
       !['generation', 'active_generation', 'connection_limit', 'connections', 'wan_connections'].every(key => integer(value[key])) || ![32, 512].includes(value.connection_limit) || value.connections > 512 || value.wan_connections > value.connections ||
       value.enabled !== (value.roles.length > 0) || value.active !== (value.active_roles.length > 0) || value.active_roles.some(role => !value.roles.includes(role)) ||
       (value.active ? !value.available || value.generation === 0 || value.active_generation !== value.generation || value.connection_limit !== 512 || value.records?.available !== true : value.active_generation !== 0)) return false;
@@ -95,6 +97,7 @@
       let key = !own ? 'operatorOnly' : !snapshot ? 'unavailable' : !enabled ? !snapshot.enabled && snapshot.connection_limit === 512 ? 'stopping' : 'off' : active ? snapshot.wan_allowed ? 'active' : 'activeLAN' : !snapshot.wan_allowed ? 'paused' : 'starting';
       if (id === 'observation' && ['off', 'active', 'activeLAN'].includes(key)) key = 'observer' + key[0].toUpperCase() + key.slice(1);
       if (id === 'relay' && ['off', 'active', 'activeLAN'].includes(key)) key = 'relay' + key[0].toUpperCase() + key.slice(1);
+      if (id === 'mailbox' && ['off', 'active', 'activeLAN'].includes(key)) key = 'mailbox' + key[0].toUpperCase() + key.slice(1);
       set(row.state, say(note || key));
     }
     root.setAttribute('aria-busy', String(acting)); set(nodes.detail, detail);
@@ -122,7 +125,7 @@
     try {
       if (!catalogs.has(locale)) {
         const copy = await json(await fetch(new URL('i18n/lighthouse/' + locale + '.json', assetBase), {signal: owned.signal, credentials: 'omit', redirect: 'error'}));
-        if (!copy?.title || !copy.observerConsent || !copy.relayConsent || !copy.routerConsent || !Object.values(copy).every(value => typeof value === 'string' && value)) throw new Error('unavailable'); catalogs.set(locale, copy);
+        if (!copy?.title || !copy.observerConsent || !copy.relayConsent || !copy.routerConsent || !copy.mailboxConsent || !Object.values(copy).every(value => typeof value === 'string' && value)) throw new Error('unavailable'); catalogs.set(locale, copy);
       }
       if (current !== version) return; words = catalogs.get(locale);
       if (!operator()) { snapshot = routerSnapshot = null; note = detail = routerNote = routerDetail = ''; return; }

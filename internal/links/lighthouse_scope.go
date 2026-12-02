@@ -22,11 +22,19 @@ func (g *lanGater) publicRelay() bool {
 }
 
 func (g *lanGater) publicLighthouse() bool {
-	return g.publicRendezvous() || g.publicObservation() || g.publicRelay()
+	return g.publicRendezvous() || g.publicObservation() || g.publicRelay() || g.publicMailbox()
+}
+
+func (g *lanGater) publicMailbox() bool {
+	ready := g.mailboxReady.Load()
+	return g.lighthouse.Has(lighthouse.Mailbox) && ready != nil && ready.ready() && g.publicContext != nil && g.publicContext.Err() == nil
 }
 
 func (g *lanGater) publishedRoles() []string {
 	var roles []string
+	if g.publicMailbox() {
+		roles = append(roles, lighthouse.Mailbox)
+	}
 	if g.publicObservation() {
 		roles = append(roles, lighthouse.Observation)
 	}
@@ -182,6 +190,7 @@ func (s *Service) LighthouseSnapshot() lighthouse.Snapshot {
 	if r == nil || r.ctx.Err() != nil {
 		return result
 	}
+	result.MailboxAvailable = r.gater.publicMailbox()
 	if r.relayClient != nil {
 		result.RelayClient = r.relayClient.snapshot()
 	}

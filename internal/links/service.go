@@ -90,6 +90,7 @@ type Options struct {
 	// lighthouse capacity or authorizes arbitrary local/router destinations.
 	RouterMapping *router.Session
 	RouterFactory router.Factory
+	Mailbox       MailboxBackend
 }
 
 // Peer is fresh evidence of an authenticated stream, not human verification.
@@ -584,6 +585,7 @@ func (s *Service) Run(ctx context.Context) error {
 	if err := s.prepareRecordExchange(r); err != nil {
 		return err
 	}
+	s.prepareMailbox(r)
 	if err := s.prepareObservation(r); err != nil {
 		return err
 	}

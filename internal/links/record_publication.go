@@ -187,7 +187,7 @@ func (x *recordExchangeScope) runExchange() {
 			if err != nil {
 				continue
 			}
-			if peers[index].Family == "internet" && !x.r.gater.rendezvousPeer(id) && !x.r.gater.observationPeer(id) && !x.r.gater.relayPeer(id) {
+			if peers[index].Family == "internet" && !x.r.gater.rendezvousPeer(id) && !x.r.gater.observationPeer(id) && !x.r.gater.relayPeer(id) && !x.r.gater.mailboxPeer(id) {
 				continue
 			}
 			state := states[id]

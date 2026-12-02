@@ -12,6 +12,7 @@ type Snapshot struct {
 	Enabled            bool                      `json:"enabled"`
 	Active             bool                      `json:"active"`
 	WANAllowed         bool                      `json:"wan_allowed"`
+	MailboxAvailable   bool                      `json:"mailbox_available"`
 	Generation         uint64                    `json:"generation"`
 	ActiveGeneration   uint64                    `json:"active_generation"`
 	ConnectionLimit    int                       `json:"connection_limit"`
@@ -27,7 +28,7 @@ type Snapshot struct {
 // Valid checks the private API's bounded, internally consistent role evidence.
 func (s Snapshot) Valid() bool {
 	validRoles := func(roles []string) bool {
-		if len(roles) > 3 {
+		if len(roles) > 4 {
 			return false
 		}
 		for i, role := range roles {
@@ -44,6 +45,9 @@ func (s Snapshot) Valid() bool {
 		return false
 	}
 	for _, active := range s.ActiveRoles {
+		if active == Mailbox && !s.MailboxAvailable {
+			return false
+		}
 		found := false
 		for _, wanted := range s.Roles {
 			found = found || wanted == active
