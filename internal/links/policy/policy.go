@@ -60,6 +60,8 @@ type Counts struct {
 type Snapshot struct {
 	Available      bool            `json:"available"`
 	ConnectedPeers int             `json:"connected_peers"`
+	LANPeers       int             `json:"lan_peers"`
+	InternetPeers  int             `json:"internet_peers"`
 	Limits         Limits          `json:"limits"`
 	Counts         Counts          `json:"counts"`
 	Records        *RecordSnapshot `json:"records,omitempty"`

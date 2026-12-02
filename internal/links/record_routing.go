@@ -26,6 +26,7 @@ type recordRouter struct {
 	permits   func(ma.Multiaddr) bool
 	connected func(peer.ID, string) bool
 	dial      func(context.Context, []byte, *addressbook.DialReservation) error
+	refresh   func(context.Context, [][]byte, time.Time) error
 	cursor    int
 	nextCheck time.Time
 }
@@ -45,6 +46,11 @@ func (r *recordRouter) tick(ctx context.Context, now time.Time) error {
 	}
 	if len(wires) > addressbook.MaxRecords {
 		return addressbook.ErrRecord
+	}
+	if r.refresh != nil {
+		if err := r.refresh(ctx, wires, now); err != nil {
+			return err
+		}
 	}
 	r.nextCheck = now.Add(time.Minute)
 	for offset := 0; offset < len(wires); offset++ {
@@ -101,7 +107,10 @@ func (s *Service) startRecordRouting(r *serviceScope) {
 	if s.opts.Records == nil {
 		return
 	}
-	router := recordRouter{source: s.opts.Records, localID: r.localID, permits: r.gater.permits,
+	router := recordRouter{source: s.opts.Records, localID: r.localID, permits: r.gater.permitsRoute,
+		refresh: func(ctx context.Context, wires [][]byte, now time.Time) error {
+			return s.refreshIngress(ctx, r, wires, now)
+		},
 		connected: func(id peer.ID, public string) bool {
 			r.mu.Lock()
 			defer r.mu.Unlock()

@@ -93,12 +93,15 @@ const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
       for(const language of ['en','bn']){
         if(await a.locator('html').getAttribute('lang')!==(language==='en'?'en':'bn-Latn'))await a.locator('#language-toggle').click();
         await a.waitForFunction(lang=>document.querySelector('#contacts-title').textContent===(lang==='en'?'Saved contacts':'Save kora contacts'),language);
+        assert.match(await a.locator('#contact-session-permission').innerText(),language==='en'?/^Accepting/:/^Invite accept/);
+        assert.equal(await a.locator('#contact-accept-form button[type=submit]').getAttribute('aria-describedby'),'contact-session-permission');
         assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
         assert.equal(await a.locator('#contacts-list h3').textContent(),'Private friend <literal>');
         assert.equal(await a.locator('#contacts-list h3 literal').count(),0);
         await a.evaluate(await fs.readFile(process.env.BEACON_AXE,'utf8'));
         const violations=await a.evaluate(async()=>(await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations);
         assert.deepEqual(violations.map(v=>v.id),[],`${language}/${scheme} accessibility`);
+        await a.evaluate(()=>document.activeElement?.blur());
         if(process.env.BEACON_SCREENSHOTS)await a.screenshot({path:path.join(process.env.BEACON_SCREENSHOTS,`contacts-${language}-${scheme}.png`),fullPage:true});
       }
     }
@@ -126,6 +129,19 @@ const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
     const saved=cli(session.a,'people','list').contacts[0];
     await a.locator('#contacts-list [data-action=message-saved-contact]').click();
     await a.waitForFunction(peer=>document.querySelector('#message-peer').value===peer,saved.public_key);
+    assert.ok((await a.locator('#message-body').getAttribute('aria-describedby')).split(' ').includes('message-connection'));
+    for(const scheme of ['dark','light']){
+      await a.emulateMedia({colorScheme:scheme});
+      for(const language of ['en','bn']){
+        if(await a.locator('html').getAttribute('lang')!==(language==='en'?'en':'bn-Latn'))await a.locator('#language-toggle').click();
+        await a.waitForFunction(lang=>document.querySelector('#message-connection').textContent.startsWith(lang==='en'?'Sending':'Message pathale'),language);
+        assert.equal(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+        await a.evaluate(await fs.readFile(process.env.BEACON_AXE,'utf8'));
+        assert.deepEqual((await a.evaluate(async()=>(await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations)).map(v=>v.id),[],`${language}/${scheme} composer permission accessibility`);
+        await a.evaluate(()=>document.activeElement?.blur());
+        if(process.env.BEACON_SCREENSHOTS)await a.screenshot({path:path.join(process.env.BEACON_SCREENSHOTS,`contacts-composer-${language}-${scheme}.png`),fullPage:true});
+      }
+    }
     await a.locator('#message-body').fill('Message to a saved contact while transport is off');
     const beforeSend=requests.length;
     const acceptance=a.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname==='/_beacon/api/messages');

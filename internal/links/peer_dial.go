@@ -1,0 +1,168 @@
+package links
+
+import (
+	"context"
+	"net/netip"
+	"sync"
+	"sync/atomic"
+
+	"github.com/libp2p/go-libp2p/core/peer"
+	ma "github.com/multiformats/go-multiaddr"
+	"github.com/tanzir71/beacon/internal/links/policy"
+)
+
+type peerSocketKey struct {
+	endpoint netip.AddrPort
+	protocol int
+}
+
+type peerSocketSource struct {
+	ctx    context.Context
+	cancel context.CancelFunc
+}
+
+type peerDialSession struct {
+	g           *lanGater
+	id          peer.ID
+	key         peerSocketKey
+	address     ma.Multiaddr
+	lease       *dialAuthorization
+	dialCtx     context.Context
+	ctx         context.Context
+	cancelRoot  context.CancelFunc
+	source      atomic.Pointer[peerSocketSource]
+	established atomic.Bool
+	authMu      sync.Mutex
+	authErr     error
+	startup     func()
+	releaseOnce sync.Once
+}
+
+type peerDialKey struct{}
+
+func (g *lanGater) registerPeerDial(ctx context.Context, id peer.ID, address ma.Multiaddr, lease *dialAuthorization) (*peerDialSession, error) {
+	endpoint, protocol, valid := policy.DirectEndpoint(address)
+	if !valid || !g.permitsWAN(address) || lease.receipt == nil || (lease.proof.Source != dialSignedRecord && lease.proof.Source != dialApprovedSeed) {
+		return nil, ErrNoIntroduction
+	}
+	lifetime := g.lifetime
+	if lifetime == nil {
+		lifetime = lease.ctx
+	}
+	owned, cancel := context.WithCancel(lifetime)
+	session := &peerDialSession{g: g, id: id, key: peerSocketKey{endpoint, protocol}, address: address, lease: lease,
+		dialCtx: ctx, ctx: owned, cancelRoot: cancel}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.outgoing == nil {
+		g.outgoing = make(map[peerSocketKey]*peerDialSession)
+	}
+	if g.outgoing[session.key] != nil || len(g.outgoing) >= MaxConnections+maxRequests {
+		cancel()
+		return nil, ErrBusy
+	}
+	g.outgoing[session.key] = session
+	return session, nil
+}
+
+// The maintained transport has already acquired its connection/peer scope when
+// this is called by the raw TCP dialer or the first QUIC packet write.
+func (s *peerDialSession) authorize(ctx context.Context) (*peerSocketSource, error) {
+	if err := s.check(); err != nil {
+		return nil, err
+	}
+	if source := s.source.Load(); source != nil {
+		return source, nil
+	}
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	if s.authErr != nil {
+		return nil, s.authErr
+	}
+	if source := s.source.Load(); source != nil {
+		return source, s.check()
+	}
+	finish, ok := s.g.traffic.BeginHandshake()
+	if !ok {
+		s.authErr = ErrBusy
+		return nil, s.authErr
+	}
+	s.startup = finish
+	lease, cancel, err := s.lease.receipt.AuthorizeWANAddressFor(ctx, s.ctx, s.address.String(), s.g.sourceNow())
+	if err != nil {
+		s.authErr = err
+		finish()
+		s.startup = nil
+		return nil, err
+	}
+	source := &peerSocketSource{ctx: lease, cancel: cancel}
+	s.source.Store(source)
+	return source, s.check()
+}
+
+func (s *peerDialSession) check() error {
+	if err := s.ctx.Err(); err != nil {
+		return err
+	}
+	if s.g.allowWAN == nil || !s.g.allowWAN() {
+		return ErrDialPolicy
+	}
+	if source := s.source.Load(); source != nil {
+		return source.ctx.Err()
+	}
+	return nil
+}
+
+func (s *peerDialSession) finishStartup() {
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	if s.startup != nil {
+		s.startup()
+		s.startup = nil
+	}
+}
+
+func (s *peerDialSession) cancel() {
+	s.cancelRoot()
+	if source := s.source.Load(); source != nil {
+		source.cancel()
+	}
+}
+
+// Release only after the native dial/connection has actually retired. Leaving
+// the cancelled endpoint registered prevents stale queued packets borrowing a
+// replacement source lease for the same socket address.
+func (s *peerDialSession) release() {
+	s.releaseOnce.Do(func() {
+		s.cancel()
+		s.finishStartup()
+		s.g.mu.Lock()
+		if s.g.outgoing[s.key] == s {
+			delete(s.g.outgoing, s.key)
+		}
+		s.g.mu.Unlock()
+	})
+}
+
+func (g *lanGater) outgoingSession(address ma.Multiaddr) *peerDialSession {
+	endpoint, protocol, valid := policy.DirectEndpoint(address)
+	if !valid {
+		return nil
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.outgoing[peerSocketKey{endpoint, protocol}]
+}
+
+func (g *lanGater) connectionAllowed(id peer.ID, address ma.Multiaddr) bool {
+	if g.permits(address) {
+		return g.permitsRoute(address)
+	}
+	if !g.permitsWAN(address) {
+		return false
+	}
+	if session := g.outgoingSession(address); session != nil && session.id == id && session.source.Load() != nil && session.check() == nil {
+		return true
+	}
+	return g.incomingPeer(id, address) != nil
+}

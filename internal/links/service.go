@@ -1,4 +1,5 @@
-// Package links provides authenticated, bounded LAN-only peer delivery.
+// Package links provides authenticated, bounded peer delivery with a LAN-only
+// default and explicitly admitted signed wider-network routes.
 package links
 
 import (
@@ -59,17 +60,28 @@ type Options struct {
 	// sender is derived from the authenticated transport key, not necessarily
 	// the author of an enclosed gift-wrapped event.
 	Receive func(ctx context.Context, sender string, payload []byte) error
+	// ReceiveVia adds the authenticated connection family at the same boundary.
+	ReceiveVia func(ctx context.Context, family, sender string, payload []byte) error
+	// PeerAvailable receives a best-effort local hint once per newly observed
+	// authenticated connection. A full/unread channel never blocks Links.
+	PeerAvailable chan<- string
 	// Records is the owned local address book; no network query is made to load it.
 	Records RecordSource
-	// AllowOutbound is a fast, side-effect-free read of current delivery policy.
-	// nil retains the LAN-only standalone default. It is checked at actual I/O.
+	// AllowOutbound reads current Beacon-family delivery policy without I/O.
+	// LAN dial and incoming admission both honor it; nil keeps LAN enabled.
 	AllowOutbound func() bool
+	// AllowWAN is a live policy read for signed direct wider-network routes.
+	// nil keeps the standalone LAN boundary. Incoming WAN additionally requires
+	// explicit current-session permission from Records' incoming-source owner.
+	AllowWAN func() bool
 	// Connections shares the ordinary cap with other connection families and
 	// survives Run restarts. nil creates a standalone budget without I/O.
 	Connections *policy.ConnectionBudget
+	// Traffic is shared with the other WAN socket owners across Run restarts.
+	Traffic *policy.TrafficBudget
 }
 
-// Peer is fresh evidence of an authenticated LAN stream, not human verification.
+// Peer is fresh evidence of an authenticated stream, not human verification.
 type Peer struct {
 	PeerID         string    `json:"peerID"`
 	NostrPublicKey string    `json:"nostrPublicKey"`
@@ -77,9 +89,11 @@ type Peer struct {
 	Addresses      []string  `json:"addresses"`
 	LastSeen       time.Time `json:"lastSeen"`
 	Evidence       string    `json:"evidence"`
+	Family         string    `json:"family,omitempty"`
+	Families       []string  `json:"families,omitempty"`
 }
 
-// Service owns one independently restartable LAN transport scope.
+// Service owns one independently restartable peer transport scope.
 type Service struct {
 	opts    Options
 	mu      sync.Mutex
@@ -106,11 +120,14 @@ type serviceScope struct {
 	requests      chan struct{}
 	found         chan peer.AddrInfo
 	peers         map[string]Peer
+	observed      map[string]Peer // fresh stream evidence per live connection
 	datagrams     *datagramScope
 	failures      chan error
 	introductions map[peer.ID]*pendingIntroduction
 	exchange      *recordExchangeScope
 	routingWake   chan struct{}
+	policyWake    chan struct{}
+	peerAvailable chan<- string
 }
 
 type pendingIntroduction struct {
@@ -162,6 +179,9 @@ func (r *serviceScope) beginIntroduction(ctx context.Context, id peer.ID, explic
 func NewService(opts Options) *Service {
 	if opts.Connections == nil {
 		opts.Connections = policy.NewConnectionBudget()
+	}
+	if opts.Traffic == nil {
+		opts.Traffic = policy.NewTrafficBudget()
 	}
 	return &Service{opts: opts}
 }
@@ -271,13 +291,37 @@ func (s *Service) peersLocked(now time.Time) []Peer {
 	}
 	s.scope.mu.Lock()
 	defer s.scope.mu.Unlock()
-	for _, p := range s.scope.peers {
-		id, err := peer.Decode(p.PeerID)
-		if err != nil || now.Sub(p.LastSeen) > peerFreshness || s.scope.h.Network().Connectedness(id) != network.Connected {
+	active := make(map[string]bool)
+	for _, conn := range s.scope.h.Network().Conns() {
+		if !conn.IsClosed() {
+			active[conn.ID()] = true
+		}
+	}
+	byPeer := make(map[string]Peer)
+	for id, observed := range s.scope.observed {
+		if !active[id] || now.Sub(observed.LastSeen) > peerFreshness {
+			delete(s.scope.observed, id)
 			continue
 		}
-		p.Addresses = append([]string(nil), p.Addresses...)
-		result = append(result, p)
+		current, known := byPeer[observed.NostrPublicKey]
+		families := current.Families
+		found := false
+		for _, family := range families {
+			found = found || family == observed.Family
+		}
+		if !found {
+			families = append(families, observed.Family)
+		}
+		if !known || observed.LastSeen.After(current.LastSeen) {
+			current = observed
+		}
+		current.Families = families
+		byPeer[observed.NostrPublicKey] = current
+	}
+	for _, current := range byPeer {
+		current.Addresses = append([]string(nil), current.Addresses...)
+		sort.Strings(current.Families)
+		result = append(result, current)
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].PeerID < result[j].PeerID })
 	return result
@@ -317,6 +361,8 @@ func (s *Service) Run(ctx context.Context) error {
 		return err
 	}
 	gater.allowOutbound = s.opts.AllowOutbound
+	gater.allowWAN = s.opts.AllowWAN
+	gater.traffic = s.opts.Traffic
 	gater.lifetime = ctx
 	if s.listenForTest != nil {
 		listen = s.listenForTest
@@ -331,7 +377,7 @@ func (s *Service) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	rm = shareConnectionBudget(rm, s.opts.Connections)
+	rm = shareConnectionBudget(rm, s.opts.Connections, func(address ma.Multiaddr) bool { return !gater.permits(address) })
 	ps, err := pstoremem.NewPeerstore(pstoremem.WithMaxAddresses(maxPeers*maxAddresses),
 		pstoremem.WithMaxAddressesPerPeer(maxAddresses), pstoremem.WithMaxSignedPeerRecords(maxPeers),
 		pstoremem.WithMaxProtocols(32))
@@ -369,7 +415,7 @@ func (s *Service) Run(ctx context.Context) error {
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	r := &serviceScope{ctx: runCtx, localID: h.ID(), h: h, gater: gater,
-		requests: make(chan struct{}, maxRequests), found: make(chan peer.AddrInfo, discoveryQueue), peers: make(map[string]Peer), failures: make(chan error, 3), routingWake: make(chan struct{}, 1)}
+		requests: make(chan struct{}, maxRequests), found: make(chan peer.AddrInfo, discoveryQueue), peers: make(map[string]Peer), failures: make(chan error, 3), routingWake: make(chan struct{}, 1), policyWake: make(chan struct{}, 1), peerAvailable: s.opts.PeerAvailable}
 	var discovery mdns.Service
 	defer func() {
 		s.mu.Lock()
@@ -379,6 +425,7 @@ func (s *Service) Run(ctx context.Context) error {
 		r.mu.Unlock()
 		s.mu.Unlock()
 		cancel()
+		r.gater.closeIngress()
 		if r.exchange != nil {
 			r.exchange.close()
 		}
@@ -440,8 +487,7 @@ func (s *Service) Run(ctx context.Context) error {
 						return
 					}
 					// Refresh only connected peers, never scan stale addresses.
-					_ = s.introduce(network.WithNoDial(runCtx, "LAN evidence refresh"), r,
-						peer.AddrInfo{ID: conn.RemotePeer(), Addrs: []ma.Multiaddr{conn.RemoteMultiaddr()}}, false)
+					_ = s.refreshPeerEvidence(runCtx, r, conn)
 				}
 			case info := <-r.found:
 				_ = s.introduce(runCtx, r, info, false)
@@ -451,6 +497,7 @@ func (s *Service) Run(ctx context.Context) error {
 	s.mu.Lock()
 	s.scope = r
 	s.mu.Unlock()
+	s.startPeerPolicy(r)
 	s.startRecordRouting(r)
 	s.startSeedRouting(r)
 	s.startRecordExchange(r)
@@ -521,6 +568,14 @@ func (s *Service) introduceWithRecord(ctx context.Context, r *serviceScope, info
 	}
 	defer r.release()
 	filtered := r.localIntroduction(info)
+	if wire != nil || receipt != nil {
+		filtered = peer.AddrInfo{ID: info.ID}
+		for _, address := range info.Addrs {
+			if r.gater.permitsRoute(address) && len(filtered.Addrs) < maxAddresses {
+				filtered.Addrs = append(filtered.Addrs, address)
+			}
+		}
+	}
 	if len(filtered.Addrs) == 0 {
 		return errLANOnly
 	}
@@ -613,6 +668,51 @@ func (s *Service) introduceWithRecord(ctx context.Context, r *serviceScope, info
 // nil means the recipient's Receive returned nil and its ACK arrived. Errors
 // after transmission are ambiguous: the recipient may already have persisted.
 func (s *Service) Send(ctx context.Context, recipientNostrHex string, payload []byte) error {
+	return s.SendVia(ctx, "", recipientNostrHex, payload)
+}
+
+// Refresh only an existing authenticated connection. This does not authorize a
+// candidate, dial, spend another destination, or extend its source lease.
+func (s *Service) refreshPeerEvidence(ctx context.Context, r *serviceScope, conn network.Conn) error {
+	if !r.admit() {
+		return ErrBusy
+	}
+	defer r.release()
+	if conn.IsClosed() || !r.gater.permitsRoute(conn.RemoteMultiaddr()) {
+		return ErrPeerUnavailable
+	}
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	runCanceled := make(chan struct{})
+	stopRun := context.AfterFunc(r.ctx, func() { cancel(); close(runCanceled) })
+	defer func() {
+		if !stopRun() {
+			<-runCanceled
+		}
+		cancel()
+	}()
+	stream, err := r.openPeerStream(ctx, conn.RemotePeer(), r.gater.connectionFamily(conn.RemoteMultiaddr()))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = stream.Close() }()
+	stop := watchStream(ctx, stream)
+	defer stop()
+	if err := writeFrame(stream, 0, nil); err != nil {
+		return err
+	}
+	if err := readACK(stream); err != nil {
+		return err
+	}
+	_, err = r.remember(stream.Conn())
+	return err
+}
+
+// SendVia selects an existing authenticated connection from one path family.
+// It never dials or substitutes a different family when the requested one is down.
+func (s *Service) SendVia(ctx context.Context, family, recipientNostrHex string, payload []byte) error {
+	if family != "" && family != "beacon" && family != "internet" {
+		return ErrPeerUnavailable
+	}
 	s.mu.Lock()
 	r := s.scope
 	if r == nil || r.ctx.Err() != nil {
@@ -632,7 +732,7 @@ func (s *Service) Send(ctx context.Context, recipientNostrHex string, payload []
 	r.mu.Lock()
 	p, ok := r.peers[recipientNostrHex]
 	r.mu.Unlock()
-	if !ok || time.Since(p.LastSeen) > peerFreshness {
+	if !ok {
 		return ErrPeerUnavailable
 	}
 	id, err := peer.Decode(p.PeerID)
@@ -643,7 +743,7 @@ func (s *Service) Send(ctx context.Context, recipientNostrHex string, payload []
 	defer cancel()
 	stopRun := context.AfterFunc(r.ctx, cancel)
 	defer stopRun()
-	stream, err := r.h.NewStream(network.WithNoDial(ctx, "message requires a current introduced connection"), id, deliveryProtocol)
+	stream, err := r.openPeerStream(ctx, id, family)
 	if err != nil {
 		return i18n.Join(ErrPeerUnavailable, ctx.Err(), err)
 	}
@@ -701,18 +801,21 @@ func (s *Service) receive(r *serviceScope, stream network.Stream) {
 		return
 	}
 	ack := byte(0)
-	if s.opts.Receive != nil && ctx.Err() == nil && s.callReceive(ctx, sender, payload) == nil && ctx.Err() == nil {
+	if (s.opts.Receive != nil || s.opts.ReceiveVia != nil) && ctx.Err() == nil && s.callReceive(ctx, r.gater.connectionFamily(stream.Conn().RemoteMultiaddr()), sender, payload) == nil && ctx.Err() == nil {
 		ack = 1
 	}
 	_, _ = stream.Write([]byte{ack})
 }
 
-func (s *Service) callReceive(ctx context.Context, sender string, payload []byte) (err error) {
+func (s *Service) callReceive(ctx context.Context, family, sender string, payload []byte) (err error) {
 	defer func() {
 		if recover() != nil {
 			err = ErrRejected
 		}
 	}()
+	if s.opts.ReceiveVia != nil {
+		return s.opts.ReceiveVia(ctx, family, sender, payload)
+	}
 	return s.opts.Receive(ctx, sender, payload)
 }
 
@@ -736,7 +839,7 @@ func (r *serviceScope) remember(conn network.Conn) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !r.gater.permits(conn.RemoteMultiaddr()) {
+	if !r.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr()) {
 		return "", errLANOnly
 	}
 	id, err := peer.IDFromPublicKey(conn.RemotePublicKey())
@@ -756,8 +859,38 @@ func (r *serviceScope) remember(conn network.Conn) (string, error) {
 		}
 	}
 	_, known := r.peers[key]
-	r.peers[key] = Peer{PeerID: id.String(), NostrPublicKey: key, DisplayName: id.String(),
-		Addresses: []string{conn.RemoteMultiaddr().String()}, LastSeen: time.Now().UTC(), Evidence: "authenticated-lan-stream"}
+	family := r.gater.connectionFamily(conn.RemoteMultiaddr())
+	evidence := "authenticated-lan-stream"
+	if family == "internet" {
+		evidence = "authenticated-internet-stream"
+	}
+	value := Peer{PeerID: id.String(), NostrPublicKey: key, DisplayName: id.String(),
+		Addresses: []string{conn.RemoteMultiaddr().String()}, LastSeen: time.Now().UTC(), Evidence: evidence, Family: family}
+	if r.observed == nil {
+		r.observed = make(map[string]Peer)
+	}
+	if len(r.observed) >= MaxConnections+maxRequests {
+		active := make(map[string]bool)
+		for _, current := range r.h.Network().Conns() {
+			active[current.ID()] = !current.IsClosed()
+		}
+		for connection := range r.observed {
+			if !active[connection] {
+				delete(r.observed, connection)
+			}
+		}
+		if len(r.observed) >= MaxConnections+maxRequests {
+			return "", ErrBusy
+		}
+	}
+	_, observed := r.observed[conn.ID()]
+	r.peers[key], r.observed[conn.ID()] = value, value
+	if !observed {
+		select {
+		case r.peerAvailable <- key:
+		default:
+		}
+	}
 	if !known && r.exchange != nil {
 		r.exchange.signal()
 	}

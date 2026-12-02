@@ -11,6 +11,7 @@ import (
 type sharedResourceManager struct {
 	network.ResourceManager
 	budget *policy.ConnectionBudget
+	isWAN  func(ma.Multiaddr) bool
 }
 type sharedConnectionScope struct {
 	network.ConnManagementScope
@@ -18,11 +19,19 @@ type sharedConnectionScope struct {
 	once    sync.Once
 }
 
-func shareConnectionBudget(base network.ResourceManager, budget *policy.ConnectionBudget) network.ResourceManager {
-	return &sharedResourceManager{ResourceManager: base, budget: budget}
+func shareConnectionBudget(base network.ResourceManager, budget *policy.ConnectionBudget, isWAN ...func(ma.Multiaddr) bool) network.ResourceManager {
+	rm := &sharedResourceManager{ResourceManager: base, budget: budget}
+	if len(isWAN) > 0 {
+		rm.isWAN = isWAN[0]
+	}
+	return rm
 }
 func (rm *sharedResourceManager) OpenConnection(direction network.Direction, useFD bool, address ma.Multiaddr) (network.ConnManagementScope, error) {
-	release, ok := rm.budget.Acquire(policy.LANConnection)
+	kind := policy.LANConnection
+	if rm.isWAN != nil && rm.isWAN(address) {
+		kind = policy.PeerInternetConnection
+	}
+	release, ok := rm.budget.Acquire(kind)
 	if !ok {
 		return nil, ErrBusy
 	}

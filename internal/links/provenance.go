@@ -77,11 +77,9 @@ func recordIntroduction(wire []byte, now time.Time) (peer.AddrInfo, dialProvenan
 
 // authorize creates a scoped, exact-peer/exact-address lease. No string tag can
 // authorize record traffic: the complete SDK signature and binding are checked.
-// All sources still pass the existing LAN-only gate; this cannot enable WAN/DNS.
+// Wider routes require an exact signed-record or approved-seed reservation and
+// current WAN policy. Untrusted sources remain LAN-only; DNS is always refused.
 func (g *lanGater) authorize(ctx context.Context, info peer.AddrInfo, source string, wire []byte, receipts ...*addressbook.DialReservation) (func(), error) {
-	if g.allowOutbound != nil && !g.allowOutbound() {
-		return nil, ErrDialPolicy
-	}
 	if ctx.Err() != nil || info.ID.Validate() != nil || len(info.ID.String()) > maxPeerIDLength || len(info.Addrs) == 0 || len(info.Addrs) > maxAddresses {
 		return nil, ErrNoIntroduction
 	}
@@ -138,7 +136,14 @@ func (g *lanGater) authorize(ctx context.Context, info peer.AddrInfo, source str
 	}
 	addresses := make(map[string]struct{}, len(info.Addrs))
 	for _, addr := range info.Addrs {
-		if addr == nil || len(addr.String()) > maxAddressLength || !g.permits(addr) {
+		if addr == nil || len(addr.String()) > maxAddressLength {
+			return nil, errLANOnly
+		}
+		if g.permits(addr) {
+			if g.allowOutbound != nil && !g.allowOutbound() {
+				return nil, ErrDialPolicy
+			}
+		} else if (source != dialSignedRecord && source != dialApprovedSeed) || !g.permitsWAN(addr) {
 			return nil, errLANOnly
 		}
 		addresses[addr.String()] = struct{}{}
@@ -184,7 +189,7 @@ func (g *lanGater) authorize(ctx context.Context, info peer.AddrInfo, source str
 }
 
 func (g *lanGater) authorization(id peer.ID, addr ma.Multiaddr) (*dialAuthorization, error) {
-	if g.allowOutbound != nil && !g.allowOutbound() {
+	if g.permits(addr) && g.allowOutbound != nil && !g.allowOutbound() || !g.permits(addr) && !g.permitsWAN(addr) {
 		return nil, ErrDialPolicy
 	}
 	g.mu.Lock()
@@ -209,7 +214,18 @@ func (s *Service) DialSnapshot() policy.Snapshot {
 		return snapshot
 	}
 	snapshot.Available = true
-	snapshot.ConnectedPeers = len(s.peersLocked(time.Now()))
+	peers := s.peersLocked(time.Now())
+	snapshot.ConnectedPeers = len(peers)
+	for _, peer := range peers {
+		for _, family := range peer.Families {
+			if family == "beacon" {
+				snapshot.LANPeers++
+			}
+			if family == "internet" {
+				snapshot.InternetPeers++
+			}
+		}
+	}
 	if s.scope.exchange != nil {
 		records := s.scope.exchange.snapshot()
 		snapshot.Records = &records

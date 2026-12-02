@@ -2,8 +2,8 @@
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
 **Last updated:** 2026-12-02
-**Gate status:** iteration 85 complete isolated gate green; native stability remains open
-**Iterations completed:** 85
+**Gate status:** iteration 86 complete isolated gate green; native stability remains open
+**Iterations completed:** 86
 
 ## Milestone Progress
 
@@ -4949,6 +4949,164 @@
   lighthouse roles/services/CLI and native whole-suite stability remain open.
   No milestone criterion, publication or release is claimed complete.
 
+### 86: Guarded Direct WAN Delivery
+
+- The clean 27e2089 baseline passed the complete isolated gate on 2026-12-02,
+  07:15:46Z-07:19:53Z, with exit 0 and no OOM. The owned baseline container
+  was inspected/removed and its helper joined. Evidence remains in the temporary
+  `beacon-wan86-baseline.log` and `beacon-wan86-baseline-state.json` artifacts.
+- The transport now admits exact signed-record/approved-seed WAN addresses
+  against the same encrypted destination ledger used by WSS. TCP/QUIC share
+  the root byte allowance and ordinary connection ceiling. Inbound wider routes
+  additionally require a current-session contact action, exact authenticated
+  identity, signed source IP and live source lease. This is direct transport
+  work, not implemented lighthouse, mapping or relay services.
+- Production message dispatch/receive now retain the actual connection family.
+  One Internet lane combines the direct peer and WSS adapters, reports the
+  first device proof, and joins both. Ordinary public acceptance stays distinct
+  from device acknowledgement. Live path counts distinguish LAN from Internet.
+- Direct Internet scopes have their own aggregate counter inside the existing
+  32-slot budget; WSS retains its independent four-source cap. The drill reads
+  both owners and signals Links cleanup without doing I/O in its callback.
+  Cancellation interrupts pending dial/byte waits before native cleanup joins.
+  Real TCP/QUIC checks retire each node's WAN scopes while a LAN peer still
+  receives payloads. A stopped UDP endpoint cannot promise immediate remote
+  retirement; each fixture now checks its own node's policy cleanup.
+- A failing TCP option test reproduced the SDK wrapper hiding keepalive/linger
+  methods. The custom dialer now preserves the native socket until the SDK's
+  Upgrade boundary; the guard wraps it before Noise/multiplexing bytes.
+- The broader native race run passed Events (384.425s), address book (109.882s),
+  policy (1.405s) and drill (18.633s). Links failed the existing five-second
+  accepted-contact delivery check; its exact host timing cause remains open.
+  A new regression separately reproduced WAN source work in LAN-only routing;
+  that work is now skipped. Original timing bounds/meaning stay intact, with
+  bounded failure diagnostics for offer/receive phases. Command tests also
+  exposed the old one-receipt fixture assumption: family-aware direct receive
+  now produces a Beacon proof. The updated real two-app check requires both
+  Beacon and later Internet proofs and preserves the original first-confirmation
+  timestamp and exact Beacon proof, rather than discarding either receipt.
+- Final focused native races passed Links (10.769s), policy (1.069s), drill
+  (1.206s), command (7.775s); the complete i18n package passed (1.841s).
+  Full native lint reports zero issues after fixing three diagnostics without
+  exclusions. No unchanged retry establishes native whole-suite stability.
+- Follow-up found that new authenticated connections did not wake queued Events
+  work before its four-second periodic fallback. A real two-store regression
+  failed within its independent one-second wake bound before Run consumed the
+  new bounded hint channel. Links now emits once per observed connection;
+  repeated streams do not rearm it, and a returning connection emits again.
+  Events alone moves matching queued, zero-failure work forward. Other
+  recipients, failure backoff, message identity, policy and transport/source
+  admission remain unchanged; ending the hint source preserves later delivery.
+  The production root and real contact-routing fixture use the same wiring.
+- The unchanged five-second contact check now passes in a broader default-
+  scheduled native race run: Links 119.909s, book 64.238s, policy 1.085s,
+  Events 264.070s, drill 16.214s and command 226.832s, exit 0. Command:
+  `go test -race ./internal/links ./internal/links/addressbook ./internal/links/policy ./internal/events ./internal/app/drill ./cmd/beacon -count=1`.
+  Output is retained in `beacon-wan86-availability-native1.log`. This repairs
+  the missing wake and supplies affected-package evidence, not unqualified
+  acceptance of the whole native repository gate.
+- Real TCP/QUIC tests reproduced approved WAN seeds never being scheduled.
+  Seed routing now uses the same admitted route predicate as signed records.
+  Its actual automatic dial preserves curator provenance, charges the shared
+  destination ledger, confers no human trust or invented subject record, and
+  retires the native socket when the approved list is disabled.
+- A Linux native-socket regression reproduced a partially funded GSO batch
+  dropping all segments. Whole funded batches retain SDK/native GSO. A batch
+  that cannot be wholly funded now admits complete individual segments with
+  unchanged control metadata, while unfunded datagrams remain UDP loss. Real
+  receives verify payload boundaries, TTL 42 and exact shared byte counts;
+  revoked sources cannot send. The initial TTL fixture was corrected after
+  inspecting x/net: ControlMessage.Marshal does not emit IP_TTL; it now supplies
+  the standard kernel message and retains the same TTL assertion. Truncated
+  ancillary headers also failed first and are now refused before source/I/O.
+- All three native UDP read entry points and both write entry points now have
+  real allowance-exhaustion/revocation checks with continuing LAN traffic.
+  The expanded isolated Linux checks (QUIC metadata/bytes, actual approved and
+  subject-signed WAN routes, and connection hints) passed in 7.306s. Four-CPU/
+  six-GiB containers were inspected for terminal exit/no OOM, removed, and all
+  helpers joined. Logs, source archives and state JSON remain; the network is
+  empty. Latest native focused races passed Events 2.212s, Links 5.950s and
+  command 4.278s; full native lint is clean with no exclusions.
+- The routed production application lab now passes with two actual roots on
+  distinct private IPv4 subnets, signed invite acceptance, an initially queued
+  message, Internet delivery/zero LAN peers, and a second queued message delivered
+  after automatic five-second drill recovery. Both stores have the same two IDs;
+  known plaintext is absent from database/WAL bytes and config is unchanged.
+  Opaque geography stays Unknown. First lab attempts failed topology preflight;
+  the fixture now removes only owned-namespace defaults, installs explicit private
+  routes and disables Docker masquerading. No host networking changes or ports.
+  app3 passed 11:05:17Z-11:06:40Z; all four containers exited 0/no OOM and their
+  exact containers, empty networks and private volumes were inspected/removed.
+  Public result/log/inspection artifacts remain under beacon-wan86-app3.
+- Unknown-scope report observations first reproduced the browser hiding the
+  completed report. The lazy parser now accepts the valid empty scope; other
+  invalid scopes remain rejected. The real drill browser passed both languages/
+  themes, 320 px, four axe scans and unchanged configuration, with actual LAN
+  recipient/recovery and the additional controlled unknown-scope report.
+- Acceptance and sending now explain session connection permission inline in
+  both languages and CLI help. A new SSR regression failed before disclosure.
+  A new Contacts object cannot inherit saved incoming permission; same-object
+  service restarts retain it, and reacceptance grants it again without changing
+  human trust. Focused native UI/i18n/Contacts tests passed, including the original
+  embedded-asset budget. Actual two-node QR PNG decoding, private acceptance and
+  independent safety comparison passed with draft/focus checks; People and composer
+  passed eight axe scans across both languages/themes at 320 px. Screenshots were
+  inspected. The decoder initially used the extension directory instead of its
+  parent package root; correcting only the fixture environment fixed DLL loading.
+- An idle-connection regression failed TCP and QUIC when old display timestamps
+  blocked sends on still-live authenticated connections. Display/reach expiry is
+  unchanged, but actual sends and the existing periodic evidence worker can now
+  obtain fresh responses on an existing source-bound connection. Neither dials,
+  spends another destination nor extends the source lease. Focused native races
+  passed in 8.550s, requiring actual payload/ACK, fresh family evidence and no
+  source-count change after expiring the displayed evidence.
+- Real incomplete TCP pressure shares two remaining startup slots while two
+  independent WSS owners retain theirs. Eight native clients send no handshake;
+  no peer/delivery evidence is created. With clients still open, Links cancellation
+  joins within the unchanged five-second helper bound, drains its socket registry
+  and pending bytes, and preserves the other owner's slots. Native race check
+  passed in 1.394s. Full native lint reports zero issues. Maximum hostile-load
+  fairness and complete native repository timing acceptance remain separate.
+- ADR-085 records the completed direct transport change and its remaining scope.
+  No whole milestone, PR, push, tag, release or publication is claimed.
+- The latest production lab app4 also passed after the idle fix and stricter
+  terminal cleanup checks, 11:46:41Z-11:47:30Z; all four containers exited 0/no
+  OOM and were removed with their exact networks/private volumes. Its public
+  results/logs/inspection remain under beacon-wan86-app4.
+- The first candidate tree 62a33cc881d1fa5fa5d1da6b2aab2cf699dd3a71 failed
+  the unchanged SMS offline-contact assertion: Internet-only mode kept the host
+  running, but LAN admission still allowed an unsolicited Beacon introduction.
+  A new real TCP/QUIC regression independently failed both protocols. Incoming,
+  secured and upgraded LAN admission now check the existing Beacon-family policy.
+  The original SMS assertion remains; signed WAN tests additionally require an
+  Internet-only receiver to accept actual permitted payloads. No acceptance or
+  unchanged retry is claimed for the failed gate.
+- The first gate also detected stale generated demo assets after the permission
+  and report changes. Regenerated through the existing demo command; its unchanged
+  current-assets test now passes. The full failed run ended 12:01:50Z with exit 1,
+  no OOM; its terminal inspection/log/source archives remain, and its container
+  was removed after joining. It passed the remaining race packages, including
+  app 315.829s, Events 301.896s, Links 133.589s, book 51.470s and Internet 480.716s.
+  With the policy correction, focused native races passed Links 13.834s and
+  command 15.024s, including the original SMS, contact-store and stopped-Sites
+  checks. Full native lint is clean; the rebuilt live contacts/composer browser
+  again passed QR decoding, persistence, privacy, focus and eight axe scans.
+- Corrected frozen source 255fb11d1a7f2714eab0c9b67d80ae41b5874961 passed the
+  unchanged complete isolated gate: format, zero lint issues, default races
+  (command 509.467s, app 539.844s, Links 205.170s, server 45.400s, dashboard
+  3.981s, demo 1.569s; unchanged packages reused passing cache), injection,
+  Windows/Linux/macOS zero-CGO builds, tray and shipped scan. The reaping fixture
+  retained four CPUs/six GiB, original scheduling/counts/deadlines, and ran
+  12:03:30Z-12:14:44Z with exit 0/no OOM. Its terminal inspection/log/archives
+  remain in beacon-wan86-gate2 artifacts. The helper joined, container was removed,
+  and the verified-empty sole internal network was removed. The source index had
+  no unstaged changes and matched the frozen tree; only STATE and ADR-085 changed
+  afterward. Local main commit only. Native whole-repository timing stability,
+  maximum hostile-load fairness, lighthouse/NAT/relay/mailbox roles and the full
+  handover remain open; no milestone checkbox or publication status is promoted.
+  Docker was found stopped, restarted, and verified available; the owned
+  `beacon-wan85-lan` network is empty. No validation container remains running.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -4987,6 +5145,9 @@
 - Introduced TCP/QUIC connections retain their current book/source lifetime;
   committed source changes revoke them without extending retry or expiry windows
   while waiting for store admission (ADR-084).
+- Direct WAN TCP/QUIC shares destination, byte and ordinary connection admission
+  with WSS, binds incoming exposure to a current-session action and authentic
+  source, and retains actual delivery-family evidence (ADR-085).
 - File/inspection causes retain owned language bindings through one live Notice
   carrier; serialized warnings keep their fallback without storing error graphs
   or changing files during presentation (ADR-039).
@@ -5317,7 +5478,7 @@ later Windows/macOS/load acceptance remains separate. Home uses
 fresh real LAN evidence within the core UI budget. The labelled demo and honest
 status ledger are ready locally; main /docs deployment and the live-demo URL
 must be verified after the owner permits publication. The lighthouse CLI still
-needs its guarded network roles; spoken invites and WAN record routing remain open
+needs its guarded network roles; spoken invites and broader WAN qualification remain open
 before the whole CLI criterion can be ticked. Keep shipped IDs empty until the required milestone evidence exists.
 Installer shelves and real signing/install/publication proofs remain release
 gaps. Preserve the hold on Actions, pushes, product tags and releases. Then finish

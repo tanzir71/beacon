@@ -72,7 +72,22 @@ func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Mult
 	}
 	var source context.Context
 	var cancelSource context.CancelFunc
-	if lease.receipt != nil {
+	var session *peerDialSession
+	handedOff := false
+	if !t.gater.permits(addr) {
+		session, err = t.gater.registerPeerDial(ctx, id, addr, lease)
+		if err != nil {
+			return nil, err
+		}
+		defer func() {
+			if !handedOff {
+				session.release()
+			}
+		}()
+		ctx = context.WithValue(ctx, peerDialKey{}, session)
+		stopSession := context.AfterFunc(session.ctx, cancel)
+		defer stopSession()
+	} else if lease.receipt != nil {
 		lifetime := t.gater.lifetime
 		if lifetime == nil {
 			lifetime = lease.ctx
@@ -106,6 +121,24 @@ func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Mult
 	} else {
 		conn, err = t.Transport.Dial(ctx, addr, id)
 	}
+	if session != nil {
+		if err != nil {
+			if conn != nil {
+				_ = conn.Close()
+			}
+			return nil, err
+		}
+		admitted := session.source.Load()
+		if admitted == nil {
+			_ = conn.Close()
+			return nil, ErrNoIntroduction
+		}
+		session.established.Store(true)
+		session.finishStartup()
+		bound, err := bindSourceConnection(admitted.ctx, conn, session.cancel, session.release)
+		handedOff = err == nil
+		return bound, err
+	}
 	if source == nil {
 		return conn, err
 	}
@@ -123,8 +156,24 @@ func (t *dialLimitedTransport) Close() error {
 	return nil
 }
 
+func (t *dialLimitedTransport) Listen(address ma.Multiaddr) (transport.Listener, error) {
+	listener, err := t.Transport.Listen(address)
+	if err != nil || t.gater.allowWAN == nil {
+		return listener, err
+	}
+	if _, err := address.ValueForProtocol(ma.P_QUIC_V1); err == nil {
+		return &peerQUICListener{Listener: listener, g: t.gater}, nil
+	}
+	return listener, nil
+}
+
 func (g *lanGater) tcpTransport(upgrader transport.Upgrader, rm network.ResourceManager, shared *tcpreuse.ConnMgr) (transport.Transport, error) {
-	t, err := tcp.NewTCPTransport(upgrader, rm, shared)
+	var options []tcp.Option
+	if g.allowWAN != nil {
+		upgrader = &peerTCPUpgrader{Upgrader: upgrader, g: g}
+		options = append(options, tcp.WithDialerForAddr(g.tcpDialerForAddress))
+	}
+	t, err := tcp.NewTCPTransport(upgrader, rm, shared, options...)
 	if err != nil {
 		return nil, err
 	}

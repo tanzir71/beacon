@@ -12,16 +12,20 @@ import (
 // connection unregisters the source watch and joins any concurrent retirement.
 type sourceConnection struct {
 	transport.CapableConn
-	source context.Context
-	cancel context.CancelFunc
-	stop   func() bool
-	once   sync.Once
-	done   chan struct{}
-	err    error
+	source  context.Context
+	cancel  context.CancelFunc
+	stop    func() bool
+	once    sync.Once
+	done    chan struct{}
+	err     error
+	retired func()
 }
 
-func bindSourceConnection(source context.Context, conn transport.CapableConn, cancel context.CancelFunc) (transport.CapableConn, error) {
+func bindSourceConnection(source context.Context, conn transport.CapableConn, cancel context.CancelFunc, retired ...func()) (transport.CapableConn, error) {
 	bound := &sourceConnection{CapableConn: conn, source: source, cancel: cancel, done: make(chan struct{})}
+	if len(retired) > 0 {
+		bound.retired = retired[0]
+	}
 	bound.stop = context.AfterFunc(source, func() { bound.retire(0) })
 	if err := source.Err(); err != nil {
 		_ = bound.Close()
@@ -32,12 +36,17 @@ func bindSourceConnection(source context.Context, conn transport.CapableConn, ca
 
 func (c *sourceConnection) retire(code network.ConnErrorCode) {
 	c.once.Do(func() {
+		// Stop allowance waits before native Close joins its send/receive work.
+		// The native resource scope remains owned until Close actually returns.
+		c.cancel()
 		if code == 0 {
 			c.err = c.CapableConn.Close()
 		} else {
 			c.err = c.CapableConn.CloseWithError(code)
 		}
-		c.cancel()
+		if c.retired != nil {
+			c.retired()
+		}
 		close(c.done)
 	})
 }

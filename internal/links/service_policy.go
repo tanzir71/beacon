@@ -49,6 +49,8 @@ type lanGater struct {
 	lifetime          context.Context
 	sourceNowForTest  func() time.Time
 	allowOutbound     func() bool
+	allowWAN          func() bool
+	traffic           *policy.TrafficBudget
 	prefixes          []netip.Prefix
 	broadcastPrefixes []netip.Prefix
 	mu                sync.Mutex
@@ -60,6 +62,11 @@ type lanGater struct {
 	// request. TCP and QUIC share this per-peer reservation boundary.
 	pendingDials   map[peer.ID]chan struct{}
 	authorizations map[peer.ID]*dialAuthorization
+	incoming       map[peer.ID]*incomingAuthorization
+	incomingByIP   map[netip.Addr][]*incomingAuthorization
+	outgoing       map[peerSocketKey]*peerDialSession
+	acceptedTCP    map[string]*acceptedPeerTCP
+	incomingQUIC   map[peerSocketKey]*incomingPeerQUIC
 	sourceCounts   policy.Counts
 	packets        quicPacketCounts
 }
@@ -186,11 +193,16 @@ func (g *lanGater) permits(addr ma.Multiaddr) bool {
 }
 
 func (g *lanGater) InterceptPeerDial(peer.ID) bool { return true }
-func (g *lanGater) InterceptAddrDial(_ peer.ID, addr ma.Multiaddr) bool {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if !g.permits(addr) {
+func (g *lanGater) InterceptAddrDial(id peer.ID, addr ma.Multiaddr) bool {
+	permitted := g.permits(addr)
+	if !permitted && g.permitsWAN(addr) {
+		_, err := g.authorization(id, addr)
+		permitted = err == nil
+	}
+	if !permitted {
+		g.mu.Lock()
 		g.deniedDials++
+		g.mu.Unlock()
 		return false
 	}
 	return true
@@ -202,11 +214,11 @@ func (g *lanGater) InterceptAddrDial(_ peer.ID, addr ma.Multiaddr) bool {
 // the actual dial budget. Waiting consumes the existing dial context, not a
 // retry or an unowned goroutine.
 func (g *lanGater) reserveDial(ctx context.Context, addr ma.Multiaddr) error {
-	if !g.permits(addr) {
+	if !g.permits(addr) && !g.permitsWAN(addr) {
 		return errLANOnly
 	}
 	for {
-		if g.allowOutbound != nil && !g.allowOutbound() {
+		if g.permits(addr) && g.allowOutbound != nil && !g.allowOutbound() || !g.permits(addr) && !g.permitsWAN(addr) {
 			return ErrDialPolicy
 		}
 		if err := ctx.Err(); err != nil {
@@ -235,13 +247,17 @@ func (g *lanGater) reserveDial(ctx context.Context, addr ma.Multiaddr) error {
 	}
 }
 func (g *lanGater) InterceptAccept(c network.ConnMultiaddrs) bool {
-	return g.permits(c.RemoteMultiaddr())
+	if g.permits(c.RemoteMultiaddr()) {
+		return g.permitsRoute(c.RemoteMultiaddr())
+	}
+	endpoint, _, valid := policy.DirectEndpoint(c.RemoteMultiaddr())
+	return valid && g.incomingIP(endpoint.Addr())
 }
-func (g *lanGater) InterceptSecured(_ network.Direction, _ peer.ID, c network.ConnMultiaddrs) bool {
-	return g.permits(c.RemoteMultiaddr())
+func (g *lanGater) InterceptSecured(_ network.Direction, id peer.ID, c network.ConnMultiaddrs) bool {
+	return g.connectionAllowed(id, c.RemoteMultiaddr())
 }
 func (g *lanGater) InterceptUpgraded(c network.Conn) (bool, control.DisconnectReason) {
-	return g.permits(c.RemoteMultiaddr()), 0
+	return g.connectionAllowed(c.RemotePeer(), c.RemoteMultiaddr()), 0
 }
 
 // libp2p resolves DNS before InterceptAddrDial. Refuse it here as well so

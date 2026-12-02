@@ -1,0 +1,224 @@
+package links
+
+import (
+	"context"
+	"net"
+	"net/netip"
+	"sync"
+	"sync/atomic"
+
+	"github.com/libp2p/go-libp2p/core/network"
+	"github.com/libp2p/go-libp2p/core/peer"
+	"github.com/libp2p/go-libp2p/core/transport"
+	"github.com/libp2p/go-libp2p/p2p/transport/tcp"
+	ma "github.com/multiformats/go-multiaddr"
+	manet "github.com/multiformats/go-multiaddr/net"
+	"github.com/tanzir71/beacon/internal/links/policy"
+)
+
+type peerTCPDialer struct {
+	g       *lanGater
+	address ma.Multiaddr
+}
+
+func (g *lanGater) tcpDialerForAddress(address ma.Multiaddr) (tcp.ContextDialer, error) {
+	_, protocol, valid := policy.DirectEndpoint(address)
+	if !valid || protocol != ma.P_TCP {
+		return nil, ErrNoIntroduction
+	}
+	return &peerTCPDialer{g: g, address: address}, nil
+}
+
+func (d *peerTCPDialer) DialContext(ctx context.Context, family, target string) (net.Conn, error) {
+	expected, _, valid := policy.DirectEndpoint(d.address)
+	actual, err := netip.ParseAddrPort(target)
+	familyMatches := family == "tcp" || family == "tcp4" && expected.Addr().Is4() || family == "tcp6" && expected.Addr().Is6()
+	if !valid || err != nil || expected != actual || !familyMatches {
+		return nil, ErrNoIntroduction
+	}
+	dialer := &net.Dialer{KeepAlive: -1}
+	if d.g.permits(d.address) {
+		return dialer.DialContext(ctx, family, target)
+	}
+	session, ok := ctx.Value(peerDialKey{}).(*peerDialSession)
+	if !ok || session.g != d.g || session.key != (peerSocketKey{expected, ma.P_TCP}) {
+		return nil, ErrNoIntroduction
+	}
+	source, err := session.authorize(ctx)
+	if err != nil {
+		return nil, err
+	}
+	operation, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(source.ctx, cancel)
+	defer func() { stop(); cancel() }()
+	if err := session.check(); err != nil {
+		return nil, err
+	}
+	native, err := dialer.DialContext(operation, family, target)
+	if err != nil {
+		return nil, err
+	}
+	// The SDK sets native keepalive/linger options before invoking Upgrade.
+	// Its multiaddr wrapper hides optional methods on an arbitrary net.Conn,
+	// so retain the native socket until that boundary. No protocol bytes are
+	// read or written by the TCP transport before Upgrade.
+	return native, nil
+}
+
+type peerTCPUpgrader struct {
+	transport.Upgrader
+	g *lanGater
+}
+
+func (u *peerTCPUpgrader) Upgrade(ctx context.Context, t transport.Transport, conn manet.Conn, direction network.Direction, id peer.ID, resources network.ConnManagementScope) (transport.CapableConn, error) {
+	if u.g.permits(conn.RemoteMultiaddr()) {
+		return u.Upgrader.Upgrade(ctx, t, conn, direction, id, resources)
+	}
+	session, ok := ctx.Value(peerDialKey{}).(*peerDialSession)
+	endpoint, protocol, valid := policy.DirectEndpoint(conn.RemoteMultiaddr())
+	if !ok || session.g != u.g || session.id != id || !valid || session.key != (peerSocketKey{endpoint, protocol}) || session.check() != nil {
+		_ = conn.Close()
+		return nil, ErrNoIntroduction
+	}
+	source := session.source.Load()
+	if source == nil {
+		_ = conn.Close()
+		return nil, ErrNoIntroduction
+	}
+	guard, err := newPeerTCPConn(source.ctx, conn, u.g.traffic, session.established.Load, session.check)
+	if err != nil {
+		return nil, err
+	}
+	return u.Upgrader.Upgrade(ctx, t, &peerTCPMaConn{peerTCPConn: guard, addresses: conn}, direction, id, resources)
+}
+
+func (u *peerTCPUpgrader) UpgradeListener(t transport.Transport, listener manet.Listener) transport.Listener {
+	return u.UpgradeGatedMaListener(t, u.GateMaListener(listener))
+}
+
+func (u *peerTCPUpgrader) UpgradeGatedMaListener(t transport.Transport, listener transport.GatedMaListener) transport.Listener {
+	guarded := &peerTCPGatedListener{GatedMaListener: listener, g: u.g}
+	return &peerTCPListener{Listener: u.Upgrader.UpgradeGatedMaListener(t, guarded), g: u.g}
+}
+
+type peerTCPGatedListener struct {
+	transport.GatedMaListener
+	g *lanGater
+}
+
+type acceptedPeerTCP struct {
+	guard       *peerTCPConn
+	source      atomic.Pointer[peerSocketSource]
+	established atomic.Bool
+	startup     func()
+	once        sync.Once
+}
+
+func (s *acceptedPeerTCP) finishStartup() { s.once.Do(s.startup) }
+
+type peerTCPMaConn struct {
+	*peerTCPConn
+	addresses network.ConnMultiaddrs
+}
+
+func (c *peerTCPMaConn) LocalMultiaddr() ma.Multiaddr  { return c.addresses.LocalMultiaddr() }
+func (c *peerTCPMaConn) RemoteMultiaddr() ma.Multiaddr { return c.addresses.RemoteMultiaddr() }
+
+func tcpConnectionKey(c network.ConnMultiaddrs) string {
+	return c.LocalMultiaddr().String() + "|" + c.RemoteMultiaddr().String()
+}
+
+func (l *peerTCPGatedListener) Accept() (manet.Conn, network.ConnManagementScope, error) {
+	for {
+		conn, resources, err := l.GatedMaListener.Accept()
+		if err != nil || l.g.permits(conn.RemoteMultiaddr()) {
+			return conn, resources, err
+		}
+		endpoint, _, valid := policy.DirectEndpoint(conn.RemoteMultiaddr())
+		if !valid || !l.g.incomingIP(endpoint.Addr()) {
+			_ = conn.Close()
+			resources.Done()
+			continue
+		}
+		finish, available := l.g.traffic.BeginHandshake()
+		if !available {
+			_ = conn.Close()
+			resources.Done()
+			continue
+		}
+		accepted := &acceptedPeerTCP{startup: finish}
+		key := tcpConnectionKey(conn)
+		check := func() error {
+			if l.g.allowWAN == nil || !l.g.allowWAN() {
+				return ErrDialPolicy
+			}
+			if source := accepted.source.Load(); source != nil {
+				return source.ctx.Err()
+			}
+			if !l.g.incomingIP(endpoint.Addr()) {
+				return ErrNoIntroduction
+			}
+			return nil
+		}
+		closed := func() {
+			accepted.finishStartup()
+			l.g.mu.Lock()
+			if l.g.acceptedTCP[key] == accepted {
+				delete(l.g.acceptedTCP, key)
+			}
+			l.g.mu.Unlock()
+		}
+		guard, err := newPeerTCPConn(l.g.lifetime, conn, l.g.traffic, accepted.established.Load, check, closed)
+		if err != nil {
+			accepted.finishStartup()
+			resources.Done()
+			continue
+		}
+		accepted.guard = guard
+		l.g.mu.Lock()
+		if l.g.acceptedTCP == nil {
+			l.g.acceptedTCP = make(map[string]*acceptedPeerTCP)
+		}
+		if guard.ctx.Err() != nil || len(l.g.acceptedTCP) >= MaxConnections+maxRequests {
+			l.g.mu.Unlock()
+			_ = guard.Close()
+			resources.Done()
+			continue
+		}
+		l.g.acceptedTCP[key] = accepted
+		l.g.mu.Unlock()
+		return &peerTCPMaConn{peerTCPConn: guard, addresses: conn}, resources, nil
+	}
+}
+
+type peerTCPListener struct {
+	transport.Listener
+	g *lanGater
+}
+
+func (l *peerTCPListener) Accept() (transport.CapableConn, error) {
+	for {
+		conn, err := l.Listener.Accept()
+		if err != nil || l.g.permits(conn.RemoteMultiaddr()) {
+			return conn, err
+		}
+		key := tcpConnectionKey(conn)
+		l.g.mu.Lock()
+		accepted := l.g.acceptedTCP[key]
+		l.g.mu.Unlock()
+		source := l.g.incomingPeer(conn.RemotePeer(), conn.RemoteMultiaddr())
+		if accepted == nil || source == nil {
+			_ = conn.Close()
+			continue
+		}
+		owned, cancel := context.WithCancel(source.ctx)
+		accepted.source.Store(&peerSocketSource{ctx: owned, cancel: cancel})
+		accepted.established.Store(true)
+		accepted.finishStartup()
+		bound, err := bindSourceConnection(owned, conn, func() { cancel(); accepted.guard.cancel() })
+		if err != nil {
+			continue
+		}
+		return bound, nil
+	}
+}

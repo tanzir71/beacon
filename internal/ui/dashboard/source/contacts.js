@@ -62,9 +62,11 @@
   name.autocomplete = 'off';
   add('p', 'nameHelp', form).id = 'contact-name-help';
   name.setAttribute('aria-describedby', 'contact-name-help');
+  add('p', 'sessionPermission', form).id = 'contact-session-permission';
   const accept = add('button', 'accept', form);
   accept.type = 'submit';
   accept.className = 'primary-button';
+  accept.setAttribute('aria-describedby', 'contact-session-permission');
   const list = add('div', 'list');
   list.id = 'contacts-list';
   list.className = 'people-list';
@@ -127,7 +129,7 @@
     if (!words) return;
     section.hidden = false;
     discoveredTitle.textContent = cText('discoveredTitle');
-    for (const key of ['title', 'explanation', 'create', 'createSMS', 'inviteLabel', 'nameLabel', 'nameHelp', 'accept']) elements[key].textContent = cText(key);
+    for (const key of ['title', 'explanation', 'create', 'createSMS', 'inviteLabel', 'nameLabel', 'nameHelp', 'sessionPermission', 'accept']) elements[key].textContent = cText(key);
     elements.inviteTitle.textContent = cText(generated?.format === 'sms' ? 'smsTitle' : 'inviteTitle');
     copy.textContent = cText(generated?.format === 'sms' ? 'copySMS' : 'copy');
     qr.alt = cText('qrAlt');

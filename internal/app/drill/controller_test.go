@@ -11,6 +11,56 @@ import (
 	"github.com/tanzir71/beacon/internal/links/reach"
 )
 
+func TestDrillWaitsForBothWSSAndDirectInternetOwners(t *testing.T) {
+	var direct atomic.Int32
+	direct.Store(7)
+	refresh := make(chan struct{}, 2)
+	c := New(Options{ActiveInternet: func() int { return 0 }, ActivePeerInternet: func() int { return int(direct.Load()) },
+		Refresh: func() { refresh <- struct{}{} },
+		Reach: func(context.Context) (reach.Snapshot, error) {
+			now := time.Now().Unix()
+			return reach.Snapshot{State: reach.Unknown, ObservedAt: now, ValidUntil: now + 60}, nil
+		}})
+	c.Start(t.Context())
+	t.Cleanup(func() { _ = c.Close() })
+	job, err := c.Begin(t.Context(), MinDurationSeconds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-refresh:
+	case <-time.After(time.Second):
+		t.Fatal("policy change was not signalled")
+	}
+	// A zero WSS count alone cannot establish that wider-network I/O joined.
+	snapshot, err := c.Snapshot(t.Context(), "en")
+	if err != nil || snapshot.Current.State != "preparing" || snapshot.Current.InternetBefore != 7 {
+		t.Fatal("direct owners were omitted or reported as retired", snapshot, err)
+	}
+	direct.Store(0)
+	waitDrill(t, c, "running")
+	if err := c.Stop(t.Context(), job.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDrillOwnerCountsPreserveEachBackendCeiling(t *testing.T) {
+	for _, test := range []struct {
+		wss, direct int
+		valid       bool
+	}{
+		{4, 28, true}, {0, 32, true}, {4, 32, true},
+		{5, 0, false}, {0, 33, false}, {-1, 0, false}, {0, -1, false},
+	} {
+		// Owner counts include attempts waiting for shared socket capacity.
+		// The separate connection budget still admits at most 32 actual scopes.
+		c := New(Options{ActiveInternet: func() int { return test.wss }, ActivePeerInternet: func() int { return test.direct }})
+		if total, valid := c.activeInternet(); valid != test.valid || total != test.wss+test.direct {
+			t.Fatal("incorrect owner bound", test, total, valid)
+		}
+	}
+}
+
 func drillFixture(t *testing.T) *Controller {
 	t.Helper()
 	c := New(Options{ActiveInternet: func() int { return 0 }, Reach: func(ctx context.Context) (reach.Snapshot, error) {

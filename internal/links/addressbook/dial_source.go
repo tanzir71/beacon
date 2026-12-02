@@ -28,6 +28,10 @@ func (b *Book) revokePeer(public string) {
 // must still enforce path policy, address scope, connection and traffic limits.
 // The returned connection lifetime is independent of the short operation.
 func (r *DialReservation) AuthorizeAddressFor(ctx, lifetime context.Context, address string, now time.Time) (context.Context, context.CancelFunc, error) {
+	return r.authorizeAddressFor(ctx, lifetime, address, now, false)
+}
+
+func (r *DialReservation) authorizeAddressFor(ctx, lifetime context.Context, address string, now time.Time, wan bool) (context.Context, context.CancelFunc, error) {
 	started := time.Now()
 	if !r.Granted() || r.book == nil || r.used == nil || !r.used.Load() || r.claims == nil || address == "" || len(address) > maxAddressSize {
 		return nil, nil, ErrRecord
@@ -53,6 +57,18 @@ func (r *DialReservation) AuthorizeAddressFor(ctx, lifetime context.Context, add
 		return nil, nil, storeError(err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	var budget wanBudgetState
+	if wan {
+		budget, err = b.readWANBudget(ctx, tx)
+		if err != nil {
+			return nil, nil, err
+		}
+		at, err = budget.clock(at)
+		if err != nil {
+			return nil, nil, err
+		}
+		now = time.UnixMilli(at)
+	}
 	current, err := b.loadDialState(ctx, tx, r.state.PublicKey)
 	if err != nil {
 		return nil, nil, err
@@ -103,36 +119,39 @@ func (r *DialReservation) AuthorizeAddressFor(ctx, lifetime context.Context, add
 	if index < 0 || index >= MaxAddresses || r.claims.Load()&(1<<index) != 0 {
 		return nil, nil, ErrRecord
 	}
+	if err := r.checkAdmissionTime(started, now, expires); err != nil {
+		return nil, nil, err
+	}
+	if wan {
+		ip, valid := directWANAddress(address)
+		if !valid {
+			return nil, nil, ErrRecord
+		}
+		if err := budget.admit(ip, at); err != nil {
+			return nil, nil, err
+		}
+		budget.PeerHistory = true
+		if err := b.writeWANBudget(ctx, tx, budget); err != nil {
+			return nil, nil, err
+		}
+	}
+	// A failed commit cannot make a socket claim reusable. All callers and
+	// copies, across both LAN and WAN admission, share this book-locked marker.
+	r.claims.Or(1 << index)
 	if err := tx.Commit(); err != nil {
 		return nil, nil, storeError(err)
 	}
 	// Waiting for the store and verifying signatures cannot buy a longer retry
 	// window or source lifetime. Preserve the caller's clock plus elapsed time.
-	checkedAt := now.Add(time.Since(started))
-	if checkedAt.UnixMilli()-r.state.LastAttempt >= policy.Internet().AttemptMillis {
-		return nil, nil, ErrRecord
-	}
-	if !checkedAt.Before(expires) {
-		return nil, nil, ErrExpired
+	if err := r.checkAdmissionTime(started, now, expires); err != nil {
+		return nil, nil, err
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
 	if source == nil {
-		if b.peerEpochs == nil {
-			b.peerEpochs = make(map[string]*peerEpoch)
-		}
-		epoch := b.peerEpochs[r.state.PublicKey]
-		if epoch == nil || epoch.recordID != r.state.RecordID {
-			b.revokePeer(r.state.PublicKey)
-			parent, cancel := context.WithCancel(b.lifetime)
-			epoch = &peerEpoch{recordID: r.state.RecordID, ctx: parent, cancel: cancel}
-			b.peerEpochs[r.state.PublicKey] = epoch
-		}
-		source = epoch.ctx
+		source = b.peerSource(r.state.PublicKey, r.state.RecordID)
 	}
-	// The book lock serializes all claims, including copies of the same receipt.
-	r.claims.Or(1 << index)
 	lease, cancel := context.WithDeadline(lifetime, started.Add(expires.Sub(now)))
 	stop := context.AfterFunc(source, cancel)
 	if err := lease.Err(); err != nil {
@@ -146,4 +165,15 @@ func (r *DialReservation) AuthorizeAddressFor(ctx, lifetime context.Context, add
 		return nil, nil, err
 	}
 	return lease, func() { stop(); cancel() }, nil
+}
+
+func (r *DialReservation) checkAdmissionTime(started, now, expires time.Time) error {
+	checkedAt := now.Add(time.Since(started))
+	if checkedAt.UnixMilli()-r.state.LastAttempt >= policy.Internet().AttemptMillis {
+		return ErrRecord
+	}
+	if !checkedAt.Before(expires) {
+		return ErrExpired
+	}
+	return nil
 }

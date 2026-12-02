@@ -46,6 +46,7 @@ type ContactsService struct {
 	changes         chan struct{}
 	seedChanges     chan struct{}
 	internetChanges chan struct{}
+	incoming        map[string]bool // explicit actions in this app session; never persisted
 }
 
 type contactsScope struct {
@@ -271,8 +272,13 @@ func (s *ContactsService) Accept(ctx context.Context, text, petname string) erro
 		return invite.ErrOwn
 	}
 	changed, err := book.Accept(ctx, wire, petname, now)
-	if err == nil && changed {
-		s.routingChanged()
+	if err == nil {
+		// Reaccepting an unchanged saved invitation is still a specific action
+		// in this session. Historical saved contacts do not recreate this grant.
+		s.AllowIncoming(r.PublicKey)
+		if changed {
+			s.routingChanged()
+		}
 	}
 	return err
 }

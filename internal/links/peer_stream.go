@@ -1,0 +1,38 @@
+package links
+
+import (
+	"context"
+
+	"github.com/libp2p/go-libp2p/core/network"
+	"github.com/libp2p/go-libp2p/core/peer"
+	"github.com/libp2p/go-libp2p/core/protocol"
+	msmux "github.com/multiformats/go-multistream"
+)
+
+func (r *serviceScope) openPeerStream(ctx context.Context, id peer.ID, family string) (network.Stream, error) {
+	if family == "" {
+		return r.h.NewStream(network.WithNoDial(ctx, "message requires a current introduced connection"), id, deliveryProtocol)
+	}
+	for _, conn := range r.h.Network().ConnsToPeer(id) {
+		current := r.gater.connectionFamily(conn.RemoteMultiaddr())
+		if current != family || conn.IsClosed() || !r.gater.permitsRoute(conn.RemoteMultiaddr()) {
+			continue
+		}
+		stream, err := conn.NewStream(ctx)
+		if err != nil {
+			continue
+		}
+		stop := watchStream(ctx, stream)
+		selected, err := msmux.SelectOneOf([]protocol.ID{deliveryProtocol}, stream)
+		stop()
+		if err == nil {
+			err = stream.SetProtocol(selected)
+		}
+		if err != nil {
+			_ = stream.ResetWithError(network.StreamProtocolNegotiationFailed)
+			continue
+		}
+		return stream, nil
+	}
+	return nil, ErrPeerUnavailable
+}

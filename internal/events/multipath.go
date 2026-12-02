@@ -222,7 +222,13 @@ func (s *Service) deliveryPaths(ctx context.Context, peer string) ([]DeliveryPat
 		}}}
 	}
 	if s.internet != nil && s.internet.options.Transport.Supported() {
-		paths = append(append([]DeliveryPath(nil), paths...), DeliveryPath{Kind: PathInternet, Deliver: s.internet.publish})
+		paths = append([]DeliveryPath(nil), paths...)
+		index := slices.IndexFunc(paths, func(path DeliveryPath) bool { return path.Kind == PathInternet })
+		if index >= 0 && paths[index].Deliver != nil {
+			paths[index].Deliver = combineInternetDelivery(paths[index].Deliver, s.internet.publish)
+		} else {
+			paths = append(paths, DeliveryPath{Kind: PathInternet, Deliver: s.internet.publish})
+		}
 	}
 	if len(paths) > MaxDeliveryPaths {
 		return nil, ErrDeliveryPaths
@@ -285,15 +291,21 @@ func (s *Service) savePathEvidence(ctx context.Context, a *invocation, m Message
 }
 
 type pathResult struct {
-	kind   PathKind
-	result DeliveryResult
-	err    error
-	at     time.Time
+	kind     PathKind
+	result   DeliveryResult
+	err      error
+	at       time.Time
+	progress bool
 }
 
 // Both user and receipt dispatch share copying, panic containment and joining.
-func startPathOffers(ctx context.Context, paths []DeliveryPath, peer string, payload []byte) (<-chan pathResult, func()) {
-	results := make(chan pathResult, len(paths))
+func startPathOffers(ctx context.Context, paths []DeliveryPath, peer string, payload []byte, progress ...bool) (<-chan pathResult, func()) {
+	reportProgress := len(progress) > 0 && progress[0]
+	capacity := len(paths)
+	if reportProgress {
+		capacity *= 2 // One first-proof report plus one joined final result per lane.
+	}
+	results := make(chan pathResult, capacity)
 	start := make(chan struct{})
 	var workers sync.WaitGroup
 	for _, path := range paths {
@@ -310,7 +322,16 @@ func startPathOffers(ctx context.Context, paths []DeliveryPath, peer string, pay
 				results <- value
 			}()
 			<-start
-			value.result, value.err = path.Deliver(ctx, peer, bytes.Clone(payload))
+			offerCtx := context.WithValue(ctx, pathProgressKey{}, nil)
+			if reportProgress {
+				var first sync.Once
+				offerCtx = context.WithValue(ctx, pathProgressKey{}, func() {
+					first.Do(func() {
+						results <- pathResult{kind: path.Kind, result: DeliveryResult{Acknowledged: true}, at: time.Now(), progress: true}
+					})
+				})
+			}
+			value.result, value.err = path.Deliver(offerCtx, peer, bytes.Clone(payload))
 		}(path)
 	}
 	close(start)
@@ -365,19 +386,28 @@ func (s *Service) offerPaths(ctx context.Context, a *invocation, m Message, peer
 	if err := s.savePathEvidence(ctx, a, m, attempts, now.Add(4*time.Second)); err != nil {
 		return err
 	}
-	results, join := startPathOffers(attemptCtx, paths, peer, payload)
+	results, join := startPathOffers(attemptCtx, paths, peer, payload, true)
 	defer join()
 	var first time.Time
 	allHardFailures := true
 	var saveErr error
-	for range paths {
+	completed := 0
+	confirmed := make(map[PathKind]bool, len(paths))
+	for completed < len(paths) {
 		value := <-results
+		if !value.progress {
+			completed++
+		}
+		if confirmed[value.kind] {
+			continue // One logical outcome; its slower sub-backend still joined.
+		}
 		index := slices.IndexFunc(m.Paths, func(path PathOutcome) bool { return path.Kind == value.kind })
 		outcome := &m.Paths[index]
 		var status string
 		switch {
 		case value.err == nil && value.result.Acknowledged:
 			status = "delivered"
+			confirmed[value.kind] = true
 			allHardFailures = false
 			if first.IsZero() || value.at.Before(first) {
 				first = value.at

@@ -48,22 +48,31 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 	}
 	runtime := &peerRuntime{identity: key, config: configuration, allowLAN: allowLAN, connections: policy.NewConnectionBudget(), traffic: policy.NewTrafficBudget()}
 	runtime.contacts = peerlinks.NewContactsService(key, filepath.Join(directory, "contacts.db"))
+	peerAvailable := make(chan string, policy.MaxConnections)
 	runtime.events = events.NewService(events.Options{
 		Identity: key, DatabasePath: filepath.Join(directory, "messages.db"),
-		Paths:    runtime.messagePaths,
-		Policy:   runtime.deliveryPolicy,
-		Internet: &events.InternetOptions{Sources: runtime.contacts, Transport: internet.New(runtime.contacts, runtime.connections, runtime.traffic, runtime.internetPathsAllowed), Activity: activity.NewMonitor()},
+		Paths:         runtime.messagePaths,
+		Policy:        runtime.deliveryPolicy,
+		PeerAvailable: peerAvailable,
+		Internet:      &events.InternetOptions{Sources: runtime.contacts, Transport: internet.New(runtime.contacts, runtime.connections, runtime.traffic, runtime.internetPathsAllowed), Activity: activity.NewMonitor()},
 	})
 	runtime.links = peerlinks.NewService(peerlinks.Options{
 		Identity: key, DisplayName: configuration().People.DisplayName,
 		Receive: runtime.events.Receive, Records: runtime.contacts,
+		ReceiveVia: func(ctx context.Context, family, sender string, payload []byte) error {
+			return runtime.events.ReceivePeerVia(ctx, events.PathKind(family), sender, payload)
+		},
 		AllowOutbound: runtime.peerPathsAllowed,
+		AllowWAN:      runtime.peerInternetPathsAllowed,
 		Connections:   runtime.connections,
+		Traffic:       runtime.traffic,
+		PeerAvailable: peerAvailable,
 	})
 	runtime.drill = drill.New(drill.Options{
-		ActiveInternet: func() int { return runtime.events.InternetStatus().Active },
-		Reach:          runtime.networkReach,
-		Refresh:        runtime.events.RefreshInternet,
+		ActiveInternet:     func() int { return runtime.events.InternetStatus().Active },
+		ActivePeerInternet: func() int { return runtime.connections.Snapshot().PeerInternet },
+		Reach:              runtime.networkReach,
+		Refresh:            func() { runtime.events.RefreshInternet(); runtime.links.RefreshPolicy() },
 	})
 	return runtime, cleanup, nil
 }
@@ -76,12 +85,16 @@ func (runtime *peerRuntime) internetPathsAllowed() bool {
 	return runtime.deliveryPolicy().Allows("internet", false)
 }
 
+func (runtime *peerRuntime) peerInternetPathsAllowed() bool {
+	return runtime.allowLAN && runtime.internetPathsAllowed()
+}
+
 func (runtime *peerRuntime) runLinks(ctx context.Context) error {
 	return runNetworkWorkers(ctx, runtime.contacts.Run, runtime.runTransport)
 }
 
 func (runtime *peerRuntime) runTransport(ctx context.Context) error {
-	if !runtime.peerPathsAllowed() {
+	if !runtime.peerPathsAllowed() && !runtime.peerInternetPathsAllowed() {
 		<-ctx.Done()
 		return nil
 	}
@@ -96,9 +109,13 @@ func (runtime *peerRuntime) people(context.Context) (dashboard.PeopleSnapshot, e
 	}
 	people := []dashboard.Person{}
 	for _, peer := range runtime.links.Peers() {
+		transport := "LAN"
+		if peer.Family == "internet" {
+			transport = "Internet"
+		}
 		people = append(people, dashboard.Person{
 			ID: peer.NostrPublicKey, Name: peer.DisplayName, PeerID: peer.PeerID,
-			LastSeen: peer.LastSeen.Unix(), Reachable: true, Transport: "LAN",
+			LastSeen: peer.LastSeen.Unix(), Reachable: true, Transport: transport,
 		})
 	}
 	for _, peer := range runtime.links.LegacyPeers() {
@@ -124,6 +141,9 @@ func (runtime *peerRuntime) messages(ctx context.Context, peer string) ([]dashbo
 
 func (runtime *peerRuntime) send(ctx context.Context, recipient, body string) (dashboard.Message, error) {
 	message, err := runtime.events.Send(ctx, recipient, body)
+	if err == nil {
+		runtime.contacts.AllowIncoming(message.To)
+	}
 	return dashboardMessage(message), err
 }
 

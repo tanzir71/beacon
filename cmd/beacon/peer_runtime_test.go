@@ -150,6 +150,28 @@ func TestPeerRuntimeHonorsAllowedPathFamilies(t *testing.T) {
 	}
 }
 
+func TestPeerRuntimeWANPolicyRetainsModeAndSessionRestrictions(t *testing.T) {
+	for _, test := range []struct {
+		mode                                    string
+		cautious, mailbox, allowTransport, want bool
+	}{
+		{"automatic", false, false, true, true},
+		{"internet", false, false, true, true},
+		{"beacon", false, false, true, false},
+		{"beacon", true, true, true, false},
+		{"automatic", false, true, true, false},
+		{"automatic", false, false, false, false},
+	} {
+		configuration := config.Default()
+		configuration.Messages.DeliveryMode = test.mode
+		configuration.Safety.Cautious, configuration.Safety.MailboxOnly = test.cautious, test.mailbox
+		runtime := &peerRuntime{allowLAN: test.allowTransport, config: func() config.Config { return configuration }}
+		if got := runtime.peerInternetPathsAllowed(); got != test.want {
+			t.Fatal("WAN policy changed a saved restriction", test, got)
+		}
+	}
+}
+
 func TestApplicationQueuesEncryptedMessageWithoutNetwork(t *testing.T) {
 	configuration := config.Default()
 	runtime, cleanup, err := newPeerRuntime(t.TempDir(), false, func() config.Config { return configuration })

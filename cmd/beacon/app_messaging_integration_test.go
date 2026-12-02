@@ -88,10 +88,8 @@ func TestTwoApplicationsDeliverEncryptedMessagesAndRecoverOffline(t *testing.T) 
 	}
 	first := postAppMessage(ctx, t, aliceHTTP, bobKey, "A real private message between two app instances")
 	waitMessaging(ctx, t, func() bool { return messageStatus(ctx, t, aliceHTTP, bobKey, first.ID) == "delivered" })
-	wantPaths := 1
-	if alicePeers.events.InternetStatus().Supported {
-		wantPaths++
-	}
+	// The direct Internet peer adapter is available independently of WSS.
+	wantPaths := 2
 	// First confirmed arrival is visible before all concurrent lanes finish.
 	// Inspect the completed evidence after every offered lane has joined.
 	waitMessaging(ctx, t, func() bool {
@@ -120,6 +118,11 @@ func TestTwoApplicationsDeliverEncryptedMessagesAndRecoverOffline(t *testing.T) 
 	if len(stored) != 1 || stored[0].Body != first.Body || stored[0].ID != first.ID {
 		t.Fatalf("recipient did not store the signed message exactly once: %#v", stored)
 	}
+	waitMessaging(ctx, t, func() bool {
+		values := getAppMessages(ctx, t, aliceHTTP, bobKey)
+		return len(values) == 1 && len(values[0].Receipts) == 1 && values[0].Receipts[0].Kind == "beacon"
+	})
+	beaconReceipt := getAppMessages(ctx, t, aliceHTTP, bobKey)[0].Receipts[0]
 	// A controlled forwarded replay queues a receipt at Bob. Discard the returned
 	// bytes: its durable worker must return the control through the actual secure
 	// Links adapter, without replacing the earlier LAN confirmation or chat row.
@@ -132,14 +135,14 @@ func TestTwoApplicationsDeliverEncryptedMessagesAndRecoverOffline(t *testing.T) 
 	}
 	waitMessaging(ctx, t, func() bool {
 		values := getAppMessages(ctx, t, aliceHTTP, bobKey)
-		return len(values) == 1 && len(values[0].Receipts) == 1
+		return len(values) == 1 && len(values[0].Receipts) == 2
 	})
 	waitMessaging(ctx, t, func() bool {
 		values, err := bobPeers.events.PendingReceipts(ctx)
 		return err == nil && len(values) == 0
 	})
 	confirmed := getAppMessages(ctx, t, aliceHTTP, bobKey)
-	if len(confirmed) != 1 || confirmed[0].FirstPath != "beacon" || confirmed[0].ConfirmedAt != sent[0].ConfirmedAt || len(confirmed[0].Receipts) != 1 || confirmed[0].Receipts[0].Kind != "internet" {
+	if len(confirmed) != 1 || confirmed[0].FirstPath != "beacon" || confirmed[0].ConfirmedAt != sent[0].ConfirmedAt || len(confirmed[0].Receipts) != 2 || confirmed[0].Receipts[0] != beaconReceipt || confirmed[0].Receipts[1].Kind != "internet" {
 		t.Fatal("private API lost receipt evidence or replaced first confirmation", confirmed)
 	}
 	if err := bob.Services().Stop("links"); err != nil {

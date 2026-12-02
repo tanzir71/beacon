@@ -63,6 +63,9 @@ func TestSourceConnectionCloseJoinsRevocationAndKeepsErrorCode(t *testing.T) {
 			case <-time.After(time.Second):
 				t.Fatal("connection did not begin retirement")
 			}
+			if source.Err() == nil {
+				t.Error("native close began before cancelling socket allowance waits")
+			}
 			if revoked {
 				go func() { closed <- conn.Close() }()
 				if _, err := conn.OpenStream(t.Context()); !errors.Is(err, context.Canceled) {

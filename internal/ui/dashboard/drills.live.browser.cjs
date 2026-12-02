@@ -84,8 +84,20 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.reload();
     await page.waitForFunction(() => document.querySelector('#drill-state')?.textContent.includes('pause time has elapsed'));
     await page.waitForFunction(() => document.querySelector('#drill-state')?.textContent.includes('unavailable right now'));
-    await page.unrouteAll({behavior: 'wait'}); await page.reload(); await page.locator('#drill-report').waitFor();
+    await page.unrouteAll({behavior: 'wait'});
+    // A genuine authenticated WAN answer can have unknown geographic scope.
+    // This intercepted response tests presentation only; routed production
+    // binary/CLI delivery and drill enforcement have their separate lab proof.
+    const unclassified = structuredClone(finished);
+    for (const frame of [unclassified.current.before, unclassified.current.after]) {
+      frame.state = 'unknown'; frame.coverage.contacts = true;
+      frame.evidence.push({target: 'known-contact-with-unknown-location', source: 'contact', scope: '', transport: 'quic', answered: true, at: frame.observed_at});
+    }
+    unclassified.current.answered.push({target: 'known-contact-with-unknown-location', source: 'contact', scope: '', transport: 'quic', answered: true, at: unclassified.current.started_at + 1});
+    await page.route('**/_beacon/api/drill', route => route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(unclassified)}));
+    await page.reload(); await page.locator('#drill-report').waitFor();
     await page.locator('#drill-report summary').click();
+    await page.locator('#drill-evidence code').filter({hasText: 'known-contact-with-unknown-location'}).waitFor();
     for (const language of ['en', 'bn']) for (const theme of ['dark', 'light']) {
       await page.locator('#drill-duration').selectOption('300'); await page.locator('#drill-duration').focus();
       await page.evaluate(async ({language, theme}) => { await changeLanguage(language); document.documentElement.dataset.beaconTheme = theme; }, {language, theme});

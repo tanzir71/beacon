@@ -51,3 +51,33 @@ func TestLANResourceScopesShareInternetConnectionCapacity(t *testing.T) {
 	}
 	defer scope.Done()
 }
+
+func TestWANSocketsAreCountedUntilTheirSDKScopeRetires(t *testing.T) {
+	base, err := newResourceManager()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = base.Close() })
+	budget := policy.NewConnectionBudget()
+	rm := shareConnectionBudget(base, budget, func(address ma.Multiaddr) bool {
+		return address.Equal(ma.StringCast("/ip4/192.0.2.1/tcp/443"))
+	})
+	wide, err := rm.OpenConnection(network.DirOutbound, true, ma.StringCast("/ip4/192.0.2.1/tcp/443"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(wide.Done)
+	lan, err := rm.OpenConnection(network.DirInbound, true, ma.StringCast("/ip4/127.0.0.1/tcp/1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(lan.Done)
+	if got := budget.Snapshot(); got.Total != 2 || got.Internet != 0 || got.PeerInternet != 1 {
+		t.Fatal("actual SDK scopes lost their family", got)
+	}
+	wide.Done()
+	wide.Done()
+	if got := budget.Snapshot(); got.Total != 1 || got.PeerInternet != 0 {
+		t.Fatal("native retirement did not release exactly the WAN owner", got)
+	}
+}

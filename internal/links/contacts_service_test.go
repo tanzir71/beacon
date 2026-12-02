@@ -73,4 +73,26 @@ func TestContactsScopeIsLocalRestartableAndNeverAutoVerifies(t *testing.T) {
 	if err := remote.Accept(t.Context(), invitation.Text, "Self"); err == nil {
 		t.Fatal("own invite accepted")
 	}
+	if !s.IncomingAllowed(other.NostrPublicKey().Hex()) {
+		t.Fatal("service restart lost the current app's explicit choice")
+	}
+	stop()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	s = NewContactsService(owner, s.path)
+	if s.IncomingAllowed(other.NostrPublicKey().Hex()) {
+		t.Fatal("new app restored an incoming permission from disk")
+	}
+	stop, done = start(s)
+	contacts, err = s.List(t.Context())
+	if err != nil || len(contacts) != 1 || contacts[0].VerifiedAt == 0 {
+		t.Fatal("session boundary erased saved contact trust", contacts, err)
+	}
+	if err := s.Accept(t.Context(), invitation.Text, "Friend"); err != nil {
+		t.Fatal(err)
+	}
+	if !s.IncomingAllowed(other.NostrPublicKey().Hex()) {
+		t.Fatal("reaccepting an unchanged invite did not record this session's action")
+	}
 }

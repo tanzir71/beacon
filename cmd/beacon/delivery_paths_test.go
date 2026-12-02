@@ -81,14 +81,14 @@ func TestDeliveryPolicyAppliesWhileSitesIsStopped(t *testing.T) {
 		t.Fatal("stopped Sites unexpectedly accepted reconfiguration")
 	}
 	deadline := time.Now().Add(5 * time.Second)
-	for peers.links.Ready() {
+	for !peers.links.Ready() {
 		if time.Now().After(deadline) {
-			t.Fatal("stopped Sites prevented LAN shutdown")
+			t.Fatal("stopped Sites prevented Internet peer transport restart")
 		}
 		time.Sleep(time.Millisecond)
 	}
 	paths, err := peers.deliveryPaths(ctx)
-	if err != nil || paths.Policy.Mode != "internet" || paths.LAN.Allowed || !peers.events.Ready() || runtime.Services().Snapshot()["ui"].State != "running" {
+	if err != nil || paths.Policy.Mode != "internet" || paths.LAN.Allowed || paths.LAN.Running || !peers.links.Ready() || !peers.events.Ready() || runtime.Services().Snapshot()["ui"].State != "running" {
 		t.Fatal("delivery policy depended on Sites", paths, err)
 	}
 	response := httptest.NewRecorder()

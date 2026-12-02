@@ -122,7 +122,7 @@ func (s *Service) startSeedRouting(r *serviceScope) {
 	if !ok {
 		return
 	}
-	router := seedRouter{source: source, localID: r.localID, permits: r.gater.permits,
+	router := seedRouter{source: source, localID: r.localID, permits: r.gater.permitsRoute,
 		connected: func(id peer.ID, public string) bool {
 			r.mu.Lock()
 			defer r.mu.Unlock()

@@ -47,6 +47,7 @@ type wanBudgetState struct {
 	UpdatedAt    int64            `json:"updated_at"`
 	BurstUntil   int64            `json:"burst_until"`
 	Destinations []wanDestination `json:"destinations"`
+	PeerHistory  bool             `json:"peer_history,omitempty"`
 }
 type internetRetryState struct {
 	URL         string `json:"url"`
@@ -565,7 +566,19 @@ func (b *Book) validateInternetBudget(ctx context.Context, tx *sql.Tx) error {
 			return ErrStore
 		}
 	}
-	if count == 0 && len(state.Destinations) > 0 {
+	if err := rows.Err(); err != nil {
+		return storeError(err)
+	}
+	if state.PeerHistory {
+		var peers int
+		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM dial_state").Scan(&peers); err != nil {
+			return storeError(err)
+		}
+		if peers == 0 {
+			return ErrStore
+		}
+	}
+	if count == 0 && !state.PeerHistory && len(state.Destinations) > 0 {
 		return ErrStore
 	}
 	return storeError(rows.Err())

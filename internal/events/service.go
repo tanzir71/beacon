@@ -74,6 +74,9 @@ type Options struct {
 	// Each callback must honor ctx; only Acknowledged proves recipient persistence.
 	Paths  func(context.Context, string) ([]DeliveryPath, error)
 	Policy func() delivery.Policy
+	// PeerAvailable carries bounded local hints after a transport authenticates
+	// a new connection. Hints confer no dial, source or delivery authority.
+	PeerAvailable <-chan string
 	// Internet installs an optional, explicitly approved direct delivery lane.
 	Internet *InternetOptions
 }
@@ -185,6 +188,7 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 	}
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
+	peerAvailable := s.options.PeerAvailable
 	for {
 		if err := s.retry(ctx, a); err != nil {
 			if ctx.Err() != nil {
@@ -209,6 +213,17 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 			return nil
 		case <-ticker.C:
 		case <-a.wake:
+		case public, open := <-peerAvailable:
+			if !open {
+				peerAvailable = nil
+				continue
+			}
+			if err := a.wakePeerDelivery(ctx, public); err != nil {
+				if ctx.Err() != nil {
+					return nil
+				}
+				return err
+			}
 		}
 	}
 }
@@ -495,6 +510,25 @@ func (s *Service) Receive(ctx context.Context, authenticatedSenderNostrHex strin
 		return i18n.Errorf("message.errorTheSenderPublicKeyIsInvalid")
 	}
 	_, err = s.receiveWrapped(ctx, &sender, payload, nil)
+	return err
+}
+
+// ReceivePeerVia retains both the authenticated direct sender binding and the
+// actual connection family. Forwarding adapters use their separate recipient
+// boundary; a direct peer cannot turn public acceptance into device delivery.
+func (s *Service) ReceivePeerVia(ctx context.Context, arrival PathKind, authenticatedSenderNostrHex string, payload []byte) error {
+	if arrival != PathBeacon && arrival != PathInternet {
+		return ErrDeliveryPaths
+	}
+	family, mailbox := arrival.policy()
+	if !s.currentDeliveryPolicy().Allows(family, mailbox) {
+		return ErrNoPath
+	}
+	sender, err := nostr.PubKeyFromHex(authenticatedSenderNostrHex)
+	if err != nil {
+		return i18n.Errorf("message.errorTheSenderPublicKeyIsInvalid")
+	}
+	_, _, err = s.receiveEvent(ctx, &sender, payload, nil, arrival)
 	return err
 }
 

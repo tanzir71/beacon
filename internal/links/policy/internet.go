@@ -26,6 +26,7 @@ type InternetLimits struct {
 	DNSAnswers                   int   `json:"dns_answers"`
 	SocketBytesMinute            int   `json:"socket_bytes_minute"`
 	SocketChunkBytes             int   `json:"socket_chunk_bytes"`
+	PeerReadBytes                int   `json:"peer_read_bytes"`
 	TrafficWindowSeconds         int64 `json:"traffic_window_seconds"`
 	ResponseHeaderBytes          int64 `json:"response_header_bytes"`
 	DNSServers                   int   `json:"dns_servers"`
@@ -72,7 +73,7 @@ func Internet() InternetLimits {
 		ActivityIdleMillis: 300000, ActivityPollMillis: 5000, ActivityFreshMillis: 10000,
 		ActivityProbeMillis: 1000, ActivityOutputBytes: 65536,
 		WSExchangePaddingBytes: 4096, WSAllowanceUnitBytes: 512, WSAllowanceUnitOverheadBytes: 64,
-		SocketBytesMinute: 59000, SocketChunkBytes: 2048,
+		SocketBytesMinute: 59000, SocketChunkBytes: 2048, PeerReadBytes: 64,
 		TrafficWindowSeconds: trafficWindowSeconds, ResponseHeaderBytes: 16384,
 	}
 }

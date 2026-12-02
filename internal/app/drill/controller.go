@@ -42,8 +42,11 @@ var (
 // context; Refresh must do no I/O. ActiveInternet includes retiring I/O owners.
 type Options struct {
 	ActiveInternet func() int
-	Reach          func(context.Context) (reach.Snapshot, error)
-	Refresh        func()
+	// ActivePeerInternet counts direct wider-network scopes, including retiring
+	// handshakes. It shares the ordinary cap, not the four-source WSS cap.
+	ActivePeerInternet func() int
+	Reach              func(context.Context) (reach.Snapshot, error)
+	Refresh            func()
 }
 
 // Status records an actual session and observations, never inferred WAN reach.
@@ -114,6 +117,18 @@ func (c *Controller) InternetPaused() bool {
 
 func (c *Controller) available() bool {
 	return c.ctx != nil && c.ctx.Err() == nil && !c.closing && c.options.ActiveInternet != nil && c.options.Reach != nil
+}
+
+func (c *Controller) activeInternet() (int, bool) {
+	wss, direct := c.options.ActiveInternet(), 0
+	if c.options.ActivePeerInternet != nil {
+		direct = c.options.ActivePeerInternet()
+	}
+	limits := policy.Internet()
+	// A backend can own a pending attempt before it acquires shared socket
+	// capacity. Validate each owner ceiling; ConnectionBudget separately caps
+	// actual admitted sockets across both families at OrdinaryConnections.
+	return wss + direct, wss >= 0 && wss <= limits.InternetConnections && direct >= 0 && direct <= limits.OrdinaryConnections
 }
 
 // Begin admits detached root work. The caller's cancellation cannot end a drill
@@ -279,8 +294,8 @@ func (c *Controller) run(ctx context.Context, cancel context.CancelFunc) {
 		runErr = err
 		return
 	}
-	active := c.options.ActiveInternet()
-	if active < 0 || active > policy.Internet().InternetConnections {
+	active, valid := c.activeInternet()
+	if !valid {
 		runErr = errReport
 		return
 	}
@@ -307,7 +322,12 @@ func (c *Controller) run(ctx context.Context, cancel context.CancelFunc) {
 		if !time.Now().Before(deadline) {
 			break
 		}
-		if !joined && c.options.ActiveInternet() == 0 {
+		active, valid := c.activeInternet()
+		if !valid {
+			runErr = errReport
+			return
+		}
+		if !joined && active == 0 {
 			joined = true
 			c.mu.Lock()
 			if c.last.State != "stopping" {

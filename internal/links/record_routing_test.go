@@ -6,6 +6,7 @@ import (
 	"errors"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -31,6 +32,7 @@ func (s *observedContacts) Records(ctx context.Context, now time.Time) ([][]byte
 }
 
 func TestAcceptedContactWakesEncryptedDeliveryWithoutDiscovery(t *testing.T) {
+	var offerStarted, offerFinished, receiveStarted, receiveFinished atomic.Int64
 	a, b := loopbackService(t, "tcp", nil), loopbackService(t, "tcp", nil)
 	start := func(run func(context.Context) error, ready func() bool) {
 		t.Helper()
@@ -59,6 +61,8 @@ func TestAcceptedContactWakesEncryptedDeliveryWithoutDiscovery(t *testing.T) {
 	bEvents := events.NewService(events.Options{Identity: b.opts.Identity, DatabasePath: filepath.Join(t.TempDir(), "messages.db")})
 	const body = "Private queued message through a saved introduction"
 	b.opts.Receive = func(ctx context.Context, sender string, payload []byte) error {
+		receiveStarted.Store(time.Now().UnixMilli())
+		defer func() { receiveFinished.Store(time.Now().UnixMilli()) }()
 		if bytes.Contains(payload, []byte(body)) {
 			t.Error("message plaintext reached transport")
 		}
@@ -66,7 +70,11 @@ func TestAcceptedContactWakesEncryptedDeliveryWithoutDiscovery(t *testing.T) {
 	}
 	start(bEvents.Run, bEvents.Ready)
 	startTestService(t, b)
-	aEvents := events.NewService(events.Options{Identity: a.opts.Identity, DatabasePath: filepath.Join(t.TempDir(), "messages.db"), Deliver: func(ctx context.Context, recipient string, payload []byte) error {
+	peerAvailable := make(chan string, MaxConnections)
+	a.opts.PeerAvailable = peerAvailable
+	aEvents := events.NewService(events.Options{Identity: a.opts.Identity, DatabasePath: filepath.Join(t.TempDir(), "messages.db"), PeerAvailable: peerAvailable, Deliver: func(ctx context.Context, recipient string, payload []byte) error {
+		offerStarted.Store(time.Now().UnixMilli())
+		defer func() { offerFinished.Store(time.Now().UnixMilli()) }()
 		err := a.Send(ctx, recipient, payload)
 		if errors.Is(err, ErrPeerUnavailable) || errors.Is(err, ErrNotRunning) || errors.Is(err, ErrBusy) {
 			return events.ErrNoPath
@@ -110,6 +118,7 @@ func TestAcceptedContactWakesEncryptedDeliveryWithoutDiscovery(t *testing.T) {
 			break
 		}
 		if time.Now().After(deadline) {
+			t.Log("route/delivery timing", "deadline", deadline.UnixMilli(), "offer", offerStarted.Load(), offerFinished.Load(), "receive", receiveStarted.Load(), receiveFinished.Load(), "dial", a.DialSnapshot(), "peers", a.Peers())
 			t.Fatal("accepted record did not wake queued encrypted delivery", messages)
 		}
 		time.Sleep(10 * time.Millisecond)

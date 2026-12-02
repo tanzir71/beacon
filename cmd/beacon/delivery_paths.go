@@ -14,21 +14,30 @@ import (
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
 
-// messagePaths supplies the Beacon lane. Events adds its owned Internet lane.
+// messagePaths supplies current peer families. Events combines the direct
+// Internet offer with its independently owned WSS backend under one lane.
 func (runtime *peerRuntime) messagePaths(ctx context.Context, _ string) ([]events.DeliveryPath, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return []events.DeliveryPath{{Kind: events.PathBeacon, Deliver: func(ctx context.Context, recipient string, payload []byte) (events.DeliveryResult, error) {
-		if !runtime.peerPathsAllowed() {
-			return events.DeliveryResult{}, events.ErrNoPath
-		}
-		err := runtime.links.Send(ctx, recipient, payload)
-		if errors.Is(err, peerlinks.ErrPeerUnavailable) || errors.Is(err, peerlinks.ErrNotRunning) || errors.Is(err, peerlinks.ErrBusy) {
-			return events.DeliveryResult{}, events.ErrNoPath
-		}
-		return events.DeliveryResult{Acknowledged: err == nil}, err
-	}}}, nil
+	paths := make([]events.DeliveryPath, 0, 2)
+	for _, kind := range []events.PathKind{events.PathBeacon, events.PathInternet} {
+		paths = append(paths, events.DeliveryPath{Kind: kind, Deliver: func(ctx context.Context, recipient string, payload []byte) (events.DeliveryResult, error) {
+			allowed := runtime.peerPathsAllowed()
+			if kind == events.PathInternet {
+				allowed = runtime.peerInternetPathsAllowed()
+			}
+			if !allowed {
+				return events.DeliveryResult{}, events.ErrNoPath
+			}
+			err := runtime.links.SendVia(ctx, string(kind), recipient, payload)
+			if errors.Is(err, peerlinks.ErrPeerUnavailable) || errors.Is(err, peerlinks.ErrNotRunning) || errors.Is(err, peerlinks.ErrBusy) {
+				return events.DeliveryResult{}, events.ErrNoPath
+			}
+			return events.DeliveryResult{Acknowledged: err == nil}, err
+		}})
+	}
+	return paths, nil
 }
 
 func (runtime *peerRuntime) deliveryPolicy() delivery.Policy {
@@ -62,8 +71,8 @@ func (runtime *peerRuntime) deliveryPaths(ctx context.Context) (dashboard.Delive
 	return dashboard.DeliveryPaths{
 		Policy: policy,
 		LAN: dashboard.PathState{Supported: true, Allowed: runtime.allowLAN && policy.Allows("beacon", false),
-			Running: dialing.Available, Connections: dialing.ConnectedPeers},
-		Internet: dashboard.PathState{Supported: internet.Supported, Allowed: policy.Allows("internet", false), Running: internet.Ready > 0, Connections: internet.Ready},
+			Running: dialing.Available && runtime.peerPathsAllowed(), Connections: dialing.LANPeers},
+		Internet: dashboard.PathState{Supported: internet.Supported || runtime.allowLAN, Allowed: policy.Allows("internet", false), Running: internet.Ready+dialing.InternetPeers > 0, Connections: internet.Ready + dialing.InternetPeers},
 		Dialing:  &dialing,
 	}, nil
 }

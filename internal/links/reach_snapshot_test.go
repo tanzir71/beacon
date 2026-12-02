@@ -40,6 +40,10 @@ func TestReachRequiresFreshBeaconAnswersNotTransportOrAddresses(t *testing.T) {
 		value.LastSeen = time.Now().Add(-reach.FreshFor)
 		a.scope.peers[key] = value
 	}
+	for key, value := range a.scope.observed {
+		value.LastSeen = time.Now().Add(-reach.FreshFor)
+		a.scope.observed[key] = value
+	}
 	a.scope.mu.Unlock()
 	if len(a.Peers()) != 1 {
 		t.Fatal("reach expiry changed the existing peer snapshot lifetime")
