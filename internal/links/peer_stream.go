@@ -27,7 +27,11 @@ func (r *serviceScope) openPeerProtocol(ctx context.Context, id peer.ID, family 
 			if conn.Stat().Limited != limited || current != family || conn.IsClosed() || !r.gater.permitsRoute(conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 				continue
 			}
-			stream, err := conn.NewStream(ctx)
+			operation := ctx
+			if limited {
+				operation = network.WithAllowLimitedConn(ctx, "selected introduced circuit")
+			}
+			stream, err := conn.NewStream(operation)
 			if err != nil {
 				continue
 			}

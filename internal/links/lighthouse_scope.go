@@ -73,6 +73,14 @@ func (g *lanGater) peerCapacity() int {
 
 // Permission to offer a public directory is not personal-message permission.
 func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr, local ...ma.Multiaddr) bool {
+	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
+		if owner := g.relayClient.Load(); owner != nil {
+			if session := owner.circuit(id, address); session != nil {
+				return session.ordinaryAllowed()
+			}
+		}
+		return false
+	}
 	if source := g.establishedNativeSource(address, local...); source != nil && source.ingress != nil && source.native.Load().id == id {
 		return source.ingress.personal && g.nativeSourcePolicy(source)
 	}
@@ -87,9 +95,6 @@ func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr, lo
 		}
 	} else if !g.ordinaryWANAllowed() {
 		return false
-	}
-	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
-		return g.connectionAllowed(id, address)
 	}
 	if g.permits(address) {
 		return g.permitsRoute(address)
@@ -108,6 +113,23 @@ func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr, lo
 // reciprocal socket. That socket is not the operator's private-message choice.
 // Existing explicit seed approval and current contact/Send choices still apply.
 func (g *lanGater) privateReceptionAllowed(id peer.ID, address ma.Multiaddr, local ...ma.Multiaddr) bool {
+	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
+		owner := g.relayClient.Load()
+		if owner == nil {
+			return false
+		}
+		session := owner.circuit(id, address)
+		if session == nil || !session.ordinaryAllowed() {
+			return false
+		}
+		g.mu.Lock()
+		incoming := g.incoming[id]
+		g.mu.Unlock()
+		if incoming != nil && incoming.personal && incoming.ctx.Err() == nil && (g.incomingChoice == nil || g.incomingChoice(incoming.public)) {
+			return true
+		}
+		return !session.incoming && (session.proof.Source == dialApprovedSeed || g.incomingChoice != nil && g.incomingChoice(session.proof.PublicKey))
+	}
 	if source := g.establishedNativeSource(address, local...); source != nil && source.ingress != nil && source.native.Load().id == id {
 		return source.ingress.personal && g.nativeSourcePolicy(source)
 	}
@@ -123,19 +145,6 @@ func (g *lanGater) privateReceptionAllowed(id peer.ID, address ma.Multiaddr, loc
 		}
 	} else if !g.ordinaryWANAllowed() {
 		return false
-	}
-	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
-		if !g.connectionAllowed(id, address) {
-			return false
-		}
-		g.mu.Lock()
-		incoming := g.incoming[id]
-		g.mu.Unlock()
-		if incoming != nil && incoming.personal && incoming.ctx.Err() == nil {
-			return true
-		}
-		session := g.relayClient.Load().circuit(id, address)
-		return session != nil && !session.incoming && (session.proof.Source == dialApprovedSeed || g.incomingChoice != nil && g.incomingChoice(session.proof.PublicKey))
 	}
 	if g.permits(address) {
 		return g.permitsRoute(address)

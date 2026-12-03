@@ -56,6 +56,7 @@ const (
 	TCP443    Transport = "tcp_443"
 	TCP       Transport = "tcp"
 	QUIC      Transport = "quic"
+	Circuit   Transport = "circuit"
 )
 
 // Coverage identifies active observation owners, not connectivity or policy.
@@ -132,7 +133,7 @@ func Infer(now time.Time, coverage Coverage, observations []Observation) Snapsho
 		if !coverage.accepts(observation) || strings.TrimSpace(observation.Target) == "" || len(observation.Target) > 512 || observation.At.IsZero() || now.Sub(observation.At) >= FreshFor || observation.At.After(now.Add(clockSkew)) {
 			continue
 		}
-		if observation.Transport != LANStream && observation.Transport != TCP443 && observation.Transport != TCP && observation.Transport != QUIC {
+		if observation.Transport != LANStream && observation.Transport != TCP443 && observation.Transport != TCP && observation.Transport != QUIC && observation.Transport != Circuit {
 			continue
 		}
 		id := key{observation.Source, observation.Target, observation.Transport}

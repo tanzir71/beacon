@@ -31,6 +31,7 @@ type dialProvenance struct {
 	Source      string
 	RecordID    string
 	PublicKey   string
+	PeerID      string
 	SeedListKey string
 	Rendezvous  bool
 	Observation bool
@@ -41,7 +42,7 @@ type dialProvenance struct {
 type provenanceKey struct{}
 
 func seedProvenance(route addressbook.SeedRoute) dialProvenance {
-	return dialProvenance{Source: dialApprovedSeed, RecordID: route.Digest, PublicKey: route.Entry.PublicKey, SeedListKey: route.ListKey,
+	return dialProvenance{Source: dialApprovedSeed, RecordID: route.Digest, PublicKey: route.Entry.PublicKey, PeerID: route.Entry.PeerID, SeedListKey: route.ListKey,
 		Rendezvous: slices.Contains(route.Entry.Roles, "rendezvous"), Observation: slices.Contains(route.Entry.Roles, "observation"),
 		Relay: slices.Contains(route.Entry.Roles, "relay"), Mailbox: slices.Contains(route.Entry.Roles, "mailbox")}
 }
@@ -83,7 +84,7 @@ func recordIntroduction(wire []byte, now time.Time) (peer.AddrInfo, dialProvenan
 		endpoint, _ := ma.SplitLast(addr)
 		info.Addrs = append(info.Addrs, endpoint)
 	}
-	return info, dialProvenance{Source: dialSignedRecord, RecordID: event.ID.Hex(), PublicKey: r.PublicKey, Rendezvous: slices.Contains(r.Roles, "rendezvous"), Observation: slices.Contains(r.Roles, "observation"), Relay: slices.Contains(r.Roles, "relay"), Mailbox: slices.Contains(r.Roles, "mailbox")}, time.Unix(r.ExpiresAt, 0), nil
+	return info, dialProvenance{Source: dialSignedRecord, RecordID: event.ID.Hex(), PublicKey: r.PublicKey, PeerID: r.PeerID, Rendezvous: slices.Contains(r.Roles, "rendezvous"), Observation: slices.Contains(r.Roles, "observation"), Relay: slices.Contains(r.Roles, "relay"), Mailbox: slices.Contains(r.Roles, "mailbox")}, time.Unix(r.ExpiresAt, 0), nil
 }
 
 // authorize creates a scoped, exact-peer/exact-address lease. No string tag can

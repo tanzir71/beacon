@@ -37,11 +37,11 @@ type relaySource struct {
 }
 
 func (s *relaySource) allowed() bool {
-	return s.ctx.Err() == nil && !s.conn.IsClosed() && s.owner.r.gater.connectionAllowed(s.conn.RemotePeer(), s.address)
+	return s.ctx.Err() == nil && !s.conn.IsClosed() && s.owner.r.gater.connectionAllowed(s.conn.RemotePeer(), s.conn.RemoteMultiaddr(), s.conn.LocalMultiaddr()) && s.owner.r.gater.permitsRoute(s.conn.RemoteMultiaddr(), s.conn.LocalMultiaddr())
 }
 
 func (s *relayClientScope) allowed() bool {
-	return s.r.ctx.Err() == nil && s.r.gater.anyWANAllowed()
+	return s.r.ctx.Err() == nil && (s.r.gater.ordinaryLANAllowed() || s.r.gater.anyWANAllowed())
 }
 
 type relayReservation struct {

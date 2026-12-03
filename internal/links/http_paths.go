@@ -140,7 +140,11 @@ func (r *serviceScope) negotiateSiteHTTP(ctx context.Context, id peer.ID, path h
 	if ctx.Err() != nil || path.conn.IsClosed() || !r.gater.privateConnectionAllowed(id, path.conn.RemoteMultiaddr(), path.conn.LocalMultiaddr()) {
 		return nil, ErrPeerUnavailable
 	}
-	stream, err := path.conn.NewStream(ctx)
+	operation := ctx
+	if path.conn.Stat().Limited {
+		operation = network.WithAllowLimitedConn(ctx, "selected introduced HTTP circuit")
+	}
+	stream, err := path.conn.NewStream(operation)
 	if err != nil {
 		return nil, err
 	}

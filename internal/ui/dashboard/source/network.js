@@ -131,7 +131,7 @@
       const response = await apiFetch('/_beacon/api/network/reach', { signal: owned.signal, cache: 'no-store' });
       if (!response.ok) throw new Error('unavailable');
       const data = await response.json();
-      if (!['unknown', 'internet', 'country', 'isp', 'lan', 'off_grid', 'filtered'].includes(data.state) || !Number.isSafeInteger(data.observed_at) || !Number.isSafeInteger(data.valid_until) || data.valid_until < data.observed_at || !data.coverage || !['lan', 'contacts', 'lighthouses', 'internet'].every(key => typeof data.coverage[key] === 'boolean') || !Array.isArray(data.evidence) || !data.evidence.every(item => item && typeof item.target === 'string' && ['contact', 'lighthouse', 'internet_relay'].includes(item.source) && ['lan_stream', 'tcp_443', 'tcp', 'quic'].includes(item.transport) && typeof item.answered === 'boolean' && Number.isSafeInteger(item.at))) throw new Error('unavailable');
+      if (!['unknown', 'internet', 'country', 'isp', 'lan', 'off_grid', 'filtered'].includes(data.state) || !Number.isSafeInteger(data.observed_at) || !Number.isSafeInteger(data.valid_until) || data.valid_until < data.observed_at || !data.coverage || !['lan', 'contacts', 'lighthouses', 'internet'].every(key => typeof data.coverage[key] === 'boolean') || !Array.isArray(data.evidence) || !data.evidence.every(item => item && typeof item.target === 'string' && ['contact', 'lighthouse', 'internet_relay'].includes(item.source) && ['lan_stream', 'tcp_443', 'tcp', 'quic', 'circuit'].includes(item.transport) && typeof item.answered === 'boolean' && Number.isSafeInteger(item.at))) throw new Error('unavailable');
       if (current !== version) return;
       reachData = data;
       reachReceivedAt = requestedAt;

@@ -31,7 +31,12 @@ func restrictedRole(proof dialProvenance) bool { return proof.Mailbox || proof.R
 // proofs. It grants no socket authority; the exact lease is checked at I/O.
 func (g *lanGater) introducedRoute(proof dialProvenance, address ma.Multiaddr) bool {
 	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
-		return g.permitsRoute(address) && (g.ordinaryWANAllowed() || g.mailboxAllowed() && proof.Mailbox && (proof.Source == dialSignedRecord || proof.Source == dialApprovedSeed))
+		owner := g.relayClient.Load()
+		if owner == nil || !owner.allowed() {
+			return false
+		}
+		source := owner.source(address, false)
+		return source != nil && (g.circuitOrdinaryAllowed(proof, address, source) || g.mailboxAllowed() && proof.Mailbox && (proof.Source == dialSignedRecord || proof.Source == dialApprovedSeed))
 	}
 	endpoint, _, valid := policy.DirectEndpoint(address)
 	if !valid {

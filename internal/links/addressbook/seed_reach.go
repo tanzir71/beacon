@@ -165,6 +165,23 @@ func (a *SeedReachAuthority) ClassifyPeerIP(target, peerID string, targetIP neti
 	return "", time.Time{}
 }
 
+// ClassifyCircuit binds the destination's exact introduced identity and circuit
+// route. Neither a LAN first hop nor that relay's own scope classifies the peer.
+// The caller must independently admit both the relay and destination sources.
+func (a *SeedReachAuthority) ClassifyCircuit(target, peerID string, address ma.Multiaddr, observer string, observerAddress ma.Multiaddr, observedIP netip.Addr, now time.Time) (string, time.Time) {
+	if !a.current(now) {
+		return "", time.Time{}
+	}
+	if _, _, valid := policy.CircuitEndpoint(address); !valid {
+		return "", time.Time{}
+	}
+	entry, ok := a.entries[target]
+	if !ok || entry.PeerID != peerID || entry.ReachScope == "" || !slices.Contains(entry.Addresses, address.String()+"/p2p/"+entry.PeerID) {
+		return "", time.Time{}
+	}
+	return a.classifyEntry(entry, observer, observerAddress, observedIP, now)
+}
+
 func (a *SeedReachAuthority) classifyEntry(entry SeedEntry, observer string, observerAddress ma.Multiaddr, observedIP netip.Addr, now time.Time) (string, time.Time) {
 	if a.AcceptsObservation(observer, observerAddress, observedIP, now) {
 		return entry.ReachScope, a.expires

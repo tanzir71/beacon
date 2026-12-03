@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 137, focused smoke checks only
+**Latest implementation checkpoint:** iteration 138, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7043,6 +7043,47 @@ known failures are not promoted to complete by this policy change.
   policy, broader GP-5/GP-8/NAT/default/S7/platform/install/field and release work
   remain part of the full goal. No milestone or shipped ID is promoted.
 
+### 138: Trusted Circuit Destination Topology (smoke checked)
+
+- Relay clients can reserve independently admitted Beacon relay transports with
+  Internet delivery disabled. The relay retains its current SDK-secured socket,
+  subject-signed role/source epoch and original physical budget. A destination's
+  signed circuit address still cannot introduce that relay or cause another hop.
+- Sealed topology now classifies an exact destination public key, peer ID and
+  full signed circuit route against the current introduced observer/audience.
+  Both the physical relay path and destination must qualify for Beacon; a nearby
+  or domestic relay supplies no scope to an unlisted destination. Wider relay
+  sources also bind the observer's actual local IP. Original one-use destination
+  receipts, persisted retries and independently cancelable sources remain.
+- Incoming circuits retain the destination's current signed canonical route
+  through the independently reserved relay, then bind actual Noise identity and
+  current session reception consent. Only the bounded handshake is allowed before
+  that binding. Current destination policy guards native reads/writes, private
+  delivery, replies and HTTP. Policy is rechecked after native I/O and before
+  committing a received private payload. Mailbox-only permission stays separate.
+- Actual integration exposed two gaps: the SDK produced a peer-ID-only address
+  when no permitted endpoint existed, causing invalid self publication; and
+  family-selected limited streams omitted the SDK's limited-connection flag.
+  Empty publication now remains empty, and admitted message/HTTP circuit stream
+  selection preserves the flag without granting a new route or dial.
+- Reach retains circuit transport distinctly and uses the exact destination's
+  signed topology for actual fresh answers, rather than the relay's port/scope.
+  Lazy Network validation accepts this evidence; bundled assets and demo are
+  regenerated. The original Home budget is unchanged.
+- The actual three-peer smoke cold-starts both clients with Internet always
+  disabled, reserves a separately approved relay, imports current signed circuit
+  records through the real record router, opens a limited circuit, delivers and
+  replies over Beacon, refuses the Internet lane, serves a real HTTP response,
+  retains circuit Reach evidence and original source counts, refuses an unlisted
+  destination through the same relay and joins after approval withdrawal. Final
+  circuit/book/embedded-asset smokes passed (5.329s/0.081s/0.043s). Existing Internet
+  destination-withdrawal and encrypted mailbox-only circuit smokes passed (2.643s),
+  and no-introduction/current-policy checks passed (0.105s). ADR-136 records scope.
+- The relay fixture retains its Internet permission for public roles; Beacon-only
+  server/callback policy, wider GP-5/GP-8/NAT/S7/default/platform/install/field and
+  release work remain. No full gate, broad matrix, Actions, push, tag, signing,
+  release, publication or remote config change occurred; the full goal stays open.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7273,7 +7314,7 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-135. Reach now merges fresh owned Internet
+Continue the full handover from ADR-136. Reach now merges fresh owned Internet
 protocol answers with native observations (iteration 130) and connects approved
 audience-bound lighthouse topology to actual native Country/provider/abroad
 answers (iteration 131). Actual admitted failed-attempt evidence now supplies
@@ -7287,9 +7328,11 @@ classification with an independently live observer and bound local IP (iteration
 source IP, current session consent and exact local endpoint to trusted Beacon
 scope (iteration 136). Approved v3 observation lighthouses now support bounded
 Beacon-only cold startup, production provider-internal observation and actual
-owned candidate publication (iteration 137). Next complete circuit destination
-topology authority and native role/callback integration across Beacon-only
-policy; do not generalize these steps into full network support.
+owned candidate publication (iteration 137). Independently introduced relays and
+exact trusted circuit destinations now support Beacon-only messages/replies,
+HTTP selection and distinct Reach evidence (iteration 138). Next complete native
+server-role/callback integration across Beacon-only policy and remaining network
+integration; do not generalize these steps into full network support.
 Continue
 B2/B5/GP-5/GP-8/different-network/NAT/platform,
 desktop/install, field and release requirements. All four role controls, mapping

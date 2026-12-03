@@ -299,6 +299,9 @@ func (s *Service) Addresses() []string {
 			}
 		}
 	}
+	if len(local) == 0 {
+		return result // The SDK otherwise returns a peer-ID-only non-endpoint.
+	}
 	addrs, err := peer.AddrInfoToP2pAddrs(&peer.AddrInfo{ID: r.localID, Addrs: local})
 	if err != nil {
 		return result
@@ -1041,6 +1044,10 @@ func (s *Service) receive(r *serviceScope, stream network.Stream) {
 	defer stream.Scope().ReleaseMemory(int(length))
 	payload := make([]byte, int(length))
 	if _, err := io.ReadFull(stream, payload); err != nil {
+		_ = stream.Reset()
+		return
+	}
+	if !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) {
 		_ = stream.Reset()
 		return
 	}

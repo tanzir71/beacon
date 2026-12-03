@@ -56,7 +56,7 @@ type reachAnchor struct {
 	until   time.Time
 }
 
-func (r *serviceScope) classifyReachLocked(public string, address ma.Multiaddr, anchor *reachAnchor, now time.Time) (reach.Scope, time.Time) {
+func (r *serviceScope) classifyReachLocked(public string, address ma.Multiaddr, anchor *reachAnchor, now time.Time, peerID ...string) (reach.Scope, time.Time) {
 	if anchor == nil {
 		return "", time.Time{}
 	}
@@ -65,6 +65,9 @@ func (r *serviceScope) classifyReachLocked(public string, address ma.Multiaddr, 
 	bound := anchor.until
 	for _, authority := range r.reachLists {
 		value, expires := authority.Classify(public, address, anchor.public, anchor.address, anchor.ip, now)
+		if _, _, circuit := policy.CircuitEndpoint(address); circuit && len(peerID) == 1 {
+			value, expires = authority.ClassifyCircuit(public, peerID[0], address, anchor.public, anchor.address, anchor.ip, now)
+		}
 		if value == "" {
 			continue
 		}
@@ -171,6 +174,21 @@ func (s *Service) ReachSnapshot() reach.Snapshot {
 					scope, source = classified, reach.Lighthouse
 					if bound.Before(until) {
 						until = bound
+					}
+				}
+			}
+		} else if _, _, circuit := policy.CircuitEndpoint(address); circuit {
+			transport = reach.Circuit
+			if anchor != nil && r.relayClient != nil {
+				if session := r.relayClient.circuit(conn.RemotePeer(), address); session != nil {
+					local, _, valid := policy.DirectEndpoint(session.source.conn.LocalMultiaddr())
+					if r.gater.permits(session.source.conn.RemoteMultiaddr()) || valid && local.Addr() == anchor.localIP {
+						if classified, bound := r.classifyReachLocked(answer.NostrPublicKey, session.topologyAddress, anchor, now, conn.RemotePeer().String()); classified != "" {
+							scope, source = classified, reach.Lighthouse
+							if bound.Before(until) {
+								until = bound
+							}
+						}
 					}
 				}
 			}

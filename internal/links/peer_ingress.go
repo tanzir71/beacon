@@ -23,6 +23,7 @@ type incomingAuthorization struct {
 	ctx      context.Context
 	cancel   context.CancelFunc
 	ips      map[netip.Addr]bool
+	circuits []ma.Multiaddr
 	mailbox  bool
 	relay    bool
 	personal bool
@@ -58,10 +59,14 @@ func (s *Service) refreshIngress(ctx context.Context, scope *serviceScope, wires
 		}
 		personal := source.IncomingAllowed(proof.PublicKey)
 		ips := make(map[netip.Addr]bool)
+		var circuits []ma.Multiaddr
 		hasCircuit := false
 		for _, address := range info.Addrs {
 			_, _, circuit := policy.CircuitEndpoint(address)
 			hasCircuit = hasCircuit || circuit
+			if circuit {
+				circuits = append(circuits, address)
+			}
 			endpoint, _, valid := policy.DirectEndpoint(address)
 			if valid && (endpoint.Addr().IsGlobalUnicast() || restrictedRole(proof) && g.mailboxAllowed() && g.permits(address)) {
 				ips[endpoint.Addr()] = true
@@ -70,8 +75,11 @@ func (s *Service) refreshIngress(ctx context.Context, scope *serviceScope, wires
 		if len(ips) == 0 && !hasCircuit {
 			continue
 		}
-		candidate := &incomingAuthorization{id: info.ID, recordID: proof.RecordID, ips: ips, mailbox: proof.Mailbox, relay: proof.Relay, personal: personal, public: proof.PublicKey}
+		candidate := &incomingAuthorization{id: info.ID, recordID: proof.RecordID, ips: ips, circuits: circuits, mailbox: proof.Mailbox, relay: proof.Relay, personal: personal, public: proof.PublicKey}
 		permitted := personal && hasCircuit && g.ordinaryWANAllowed()
+		for _, address := range circuits {
+			permitted = permitted || personal && g.introducedRoute(proof, address)
+		}
 		for ip := range ips {
 			permitted = permitted || g.incomingOrdinaryAllowed(candidate, ip)
 		}
@@ -130,6 +138,14 @@ func (g *lanGater) permitsWAN(address ma.Multiaddr) bool {
 }
 
 func (g *lanGater) connectionFamily(id peer.ID, address, local ma.Multiaddr) string {
+	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
+		if owner := g.relayClient.Load(); owner != nil {
+			if session := owner.circuit(id, address); session != nil && session.beaconPath() {
+				return "beacon"
+			}
+		}
+		return "internet"
+	}
 	if g.permits(address) {
 		return "beacon"
 	}
@@ -142,8 +158,9 @@ func (g *lanGater) connectionFamily(id peer.ID, address, local ma.Multiaddr) str
 func (g *lanGater) permitsRoute(address ma.Multiaddr, local ...ma.Multiaddr) bool {
 	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
 		owner := g.relayClient.Load()
-		// A nearby first hop does not establish the relayed peer's topology.
-		return g.anyWANAllowed() && owner != nil && (owner.source(address, false) != nil || owner.source(address, true) != nil)
+		// This admits only the independently owned relay transport. The signed
+		// destination and secured circuit policy must separately admit app data.
+		return owner != nil && owner.allowed() && (owner.source(address, false) != nil || owner.source(address, true) != nil)
 	}
 	if g.permits(address) {
 		return g.ordinaryLANAllowed() || g.mailboxRoute(address)
