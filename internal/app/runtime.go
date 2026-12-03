@@ -15,6 +15,7 @@ import (
 
 	"github.com/tanzir71/beacon/internal/app/drill"
 	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/sites/gateway"
 	"github.com/tanzir71/beacon/internal/sites/indexer"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
 	beaconr "github.com/tanzir71/beacon/internal/sites/server"
@@ -32,18 +33,20 @@ type SitesResources struct {
 // RuntimeOptions connects the four areas without giving one another's lifetime.
 // Links and Events may be empty context-owned services during the U1 skeleton.
 type RuntimeOptions struct {
-	Sites   func(context.Context) (SitesResources, error)
-	UI      ui.ServiceOptions
-	Links   Service
-	Events  Service
-	Bundles *BundleOptions
-	Drill   *drill.Controller
-	Backoff Options
+	Sites     func(context.Context) (SitesResources, error)
+	UI        ui.ServiceOptions
+	Links     Service
+	Events    Service
+	Bundles   *BundleOptions
+	Drill     *drill.Controller
+	Backoff   Options
+	PeerSites gateway.Options
 }
 
 type siteInvocation struct {
 	ctx      context.Context
 	backend  *beaconr.Server
+	gateways *gateway.Manager
 	mu       sync.Mutex
 	closing  bool
 	requests sync.WaitGroup
@@ -51,10 +54,11 @@ type siteInvocation struct {
 }
 
 type sitesService struct {
-	factory func(context.Context) (SitesResources, error)
-	publish func(indexer.Snapshot)
-	runMu   sync.Mutex
-	current atomic.Pointer[siteInvocation]
+	factory   func(context.Context) (SitesResources, error)
+	publish   func(indexer.Snapshot)
+	runMu     sync.Mutex
+	current   atomic.Pointer[siteInvocation]
+	peerSites gateway.Options
 }
 
 // Runtime owns the application supervisor and one stable shared HTTP handler.
@@ -111,7 +115,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 			},
 			Cancel: runtime.CancelBundle,
 		}
-		current.PeerSites = dashboard.PeerSiteActions{List: runtime.sharedPeerSites, Share: runtime.sharePeerSite, Stop: runtime.stopPeerSite}
+		current.PeerSites = dashboard.PeerSiteActions{List: runtime.sharedPeerSites, Share: runtime.sharePeerSite, Stop: runtime.stopPeerSite, Catalog: runtime.remoteSiteCatalog, Open: runtime.openRemoteSite, Remote: runtime.remoteSites}
 		current.Drill = dashboard.DrillActions{
 			Start: func(ctx context.Context, seconds int) (string, error) {
 				job, err := runtime.drill.Begin(ctx, seconds)
@@ -132,7 +136,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		return current
 	}
 	runtime.ui = ui.NewService(options.UI)
-	runtime.sites = &sitesService{factory: options.Sites, publish: runtime.ui.Publish}
+	runtime.sites = &sitesService{factory: options.Sites, publish: runtime.ui.Publish, peerSites: options.PeerSites}
 	wait := ServiceFunc(func(ctx context.Context) error { <-ctx.Done(); return nil })
 	if options.Links == nil {
 		options.Links = wait
@@ -154,6 +158,15 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 	}
 	runtime.supervisor = supervisor
 	runtime.http = http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/_beacon/api/status" && runtime.operatorAuthorized(request) {
+			if active := runtime.sites.acquire(); active != nil {
+				if active.gateways.Count() > 0 {
+					response.Header().Set("X-Beacon-Peer-Sites", "1")
+					response.Header().Set("Cache-Control", "no-store")
+				}
+				active.requests.Done()
+			}
+		}
 		const maximumBody = 64 << 20
 		if request.ContentLength > maximumBody {
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpBodyLimit"), http.StatusRequestEntityTooLarge)
@@ -383,7 +396,8 @@ func (service *sitesService) Run(ctx context.Context) (runErr error) {
 	if err != nil {
 		return err
 	}
-	active := &siteInvocation{ctx: ctx, backend: backend}
+	gateways := gateway.New(ctx, service.peerSites)
+	active := &siteInvocation{ctx: ctx, backend: backend, gateways: gateways}
 	defer func() {
 		service.current.CompareAndSwap(active, nil)
 		active.mu.Lock()
@@ -395,6 +409,7 @@ func (service *sitesService) Run(ctx context.Context) (runErr error) {
 		service.publish(indexer.Snapshot{})
 		publishMu.Unlock()
 		runErr = i18n.Join(runErr, backend.Close())
+		gateways.Close()
 		active.requests.Wait()
 	}()
 	if ctx.Err() != nil {
@@ -417,6 +432,8 @@ func (service *sitesService) Run(ctx context.Context) (runErr error) {
 			return failure
 		}
 		return i18n.Errorf("service.errorTheSitesBackgroundWorkerStoppedUnexpectedly")
+	case failure := <-gateways.Errors():
+		return failure
 	}
 }
 

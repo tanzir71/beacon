@@ -360,8 +360,11 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=300")
 		content = dashboard.script
-	case "/_beacon/chat.js", "/_beacon/sites.js", "/_beacon/network.js", "/_beacon/contacts.js", "/_beacon/seeds.js", "/_beacon/bundles.js", "/_beacon/drills.js", "/_beacon/lighthouse.js":
+	case "/_beacon/chat.js", "/_beacon/sites.js", "/_beacon/network.js", "/_beacon/contacts.js", "/_beacon/seeds.js", "/_beacon/bundles.js", "/_beacon/drills.js", "/_beacon/lighthouse.js", "/_beacon/peer-sites.js":
 		name := "modules/chat.js"
+		if request.URL.Path == "/_beacon/peer-sites.js" {
+			name = "modules/peer-sites.js"
+		}
 		if request.URL.Path == "/_beacon/sites.js" {
 			name = "modules/sites.js"
 		}
@@ -402,6 +405,15 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		}
 		content, _ = modules.ReadFile(name)
 		response.Header().Set("Content-Type", "text/css; charset=utf-8")
+		response.Header().Set("Cache-Control", "public, max-age=300")
+	case "/_beacon/i18n/sites/en.json", "/_beacon/i18n/sites/bn.json":
+		locale := "en"
+		if request.URL.Path == "/_beacon/i18n/sites/bn.json" {
+			locale = "bn"
+		}
+		content = i18n.JSONFor(locale, "sites")
+		response.Header().Set("Content-Type", "application/json; charset=utf-8")
+		response.Header().Set("Content-Language", i18n.Language(locale))
 		response.Header().Set("Cache-Control", "public, max-age=300")
 	case "/_beacon/i18n/lighthouse/en.json", "/_beacon/i18n/lighthouse/bn.json":
 		locale := "en"

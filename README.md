@@ -57,7 +57,7 @@ Commands use the saved setup language. Put `--lang en` or `--lang bn-Latn` befor
 the command to override it, for example `beacon --lang bn-Latn people --help`.
 Command names, JSON fields and message content keep their original form.
 Implemented area commands include
-`beacon sites add|remove|list|rescan|logs|restart|open|shared|share|unshare`, `beacon people list|identity|invite|accept|verify|spoken`,
+`beacon sites add|remove|list|rescan|logs|restart|open|shared|share|unshare|remote-list|remote-open`, `beacon people list|identity|invite|accept|verify|spoken`,
 `beacon messages list|send` and `beacon network status|paths|reach`; use each area's `--help`
 for its arguments. Global status, doctor and version commands remain available.
 
@@ -65,10 +65,15 @@ The peer-site publisher now has an authenticated HTTP stream and session-only
 per-site grants. `beacon sites share SLUG --confirm peers` permits saved contacts
 to fetch that site for this Sites session; `sites shared` lists grants and
 `sites unshare SLUG` stops one. These commands never modify a site's folder.
-Default LAN sites remain refused over peers. Separate browser gateway ports,
-launchers and remote-site Reachable now integration are still being implemented;
-this is not complete browser peer-site access. See
-[ADR-109](docs/adr/109-authenticated-peer-http-and-site-grants.md).
+Default LAN sites remain refused over peers. Sites now offers saved-contact
+browsing and explicit sharing controls. Opening a contact's site binds its own
+loopback port in 7400–7999 and opens a launcher showing the host and fresh live
+status. Home lists opened sites only while their evidence is current. The same
+flow is available through `sites remote-list --peer HEX` and
+`sites remote-open SLUG --peer HEX`. Gateway origins strip credentials and enforce
+the fixed sandbox; peer page markup stays unchanged. Path selection, saved copies,
+WebSocket/large-download qualification and full B6 acceptance remain open. See
+[ADR-110](docs/adr/110-peer-site-browser-gateways.md).
 
 People supports signed QR/SMS invites and private saved contacts. In the installed
 app, open People from the computer's Beacon launcher, create an invite, and

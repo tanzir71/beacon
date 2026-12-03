@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 111, focused smoke checks only
+**Latest implementation checkpoint:** iteration 112, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6204,6 +6204,39 @@ known failures are not promoted to complete by this policy change.
   browser import, safety/squares and the rest of the full handover. No full gate,
   broad matrix, dependency change, push, Actions, tag, release or publication ran.
 
+### 112: Peer-site Browser Gateways and Fresh Home Entries (smoke checked)
+
+- Added Sites-owned per-host/site loopback origins on distinct 7400–7999 ports,
+  sharing the command-site reservation table. Exact metadata lookup plus an actual
+  HEAD response precede advertising a URL. ReverseProxy retains unchanged peer
+  markup, bounded secured transport, fixed sandbox and credential/worker refusal.
+  Shutdown cancels and joins gateway/API/maintenance operations and releases all
+  listeners; unexpected server failure reaches the existing Sites restart owner.
+- Added localized owned launchers naming the full host key, live/offline state
+  and a root link. Local Beacon fonts/themes/Beam stay separate from sandboxed
+  peer documents. Actual responses expire within 60 seconds, and losing the
+  admitted private path removes positive labels immediately. Automatic checks
+  reuse the existing cached OS activity allowance without another monitor owner.
+- Wired operator-only catalog/open/remote APIs, real remote-list/remote-open CLI,
+  lazy Sites contact browsing and explicit share/stop controls. Home reloads find
+  existing gateways through a private status hint. Browser monotonic expiry and
+  failed-read clearing prevent stale live labels. Offered metadata is not live
+  evidence. First-load excess was fixed by moving controls/copy into lazy Sites;
+  unchanged 100 KB checks passed at 99,615 bytes en and 99,992 bytes bn.
+- Actual native application and real main/CLI smokes passed together (1.209s),
+  including two distinct ports, unchanged content, worker refusal, offline state,
+  listener cleanup and a CLI-opened actual launcher. Catalog parity passed
+  (0.033s). One actual-main browser smoke passed UI share/browse/open, sandbox
+  storage refusal, fresh Home reload, revocation and no external/capability
+  forwarding. Inspected the 390px dark launcher with loaded fonts and wrapped
+  host key. A driver assumption toggled an already-open menu closed; reading its
+  expanded state repaired the focused driver without relaxing product checks.
+- ADR-110 records this checkpoint. Path selection/fallback, saved copies/shelves,
+  browser import, safety/squares and complete B6/S5 remain open. Generated demo
+  resources stay explicitly labelled sample data. Only focused smoke checks ran;
+  no full gate, broad matrix, dependency change, push, Actions, tag, release or
+  publication occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6434,12 +6467,12 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-109, next wiring per-site 7400-7999 loopback
-gateways, launchers and fresh remote-site presentation to the actual secured HTTP
-publisher, then path/fallback, saved copies/shelves and the later milestones.
-The real private publisher, captured session grants, contact authorization and
-operator API/CLI now have focused native/application proof (iteration 111).
-Browser peer-site access and complete B6/S5 acceptance remain unfinished.
+Continue the full handover from ADR-110, next completing site path selection and
+fallback, saved copies/shelves and the later milestones. The real private
+publisher, session grants, contact authorization, per-site loopback gateways,
+launchers and fresh remote Home/Sites presentation now have focused actual
+application/CLI/browser proof (iterations 111–112). Complete B6/S5 acceptance,
+including WebSocket/large-download qualification, remains unfinished.
 Phone-owned queues, local GP-3, connected-host native routing and encrypted
 offline import/export now have scoped smoke proof (iteration 108), including
 actual remote browser send/reply, native phone-to-phone isolation and complete

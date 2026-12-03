@@ -120,7 +120,8 @@ func (s *Server) PeerHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		query, queryErr := url.ParseQuery(r.URL.RawQuery)
 		after := query.Get("after")
-		if queryErr != nil || len(query) > 1 || len(query) == 1 && len(query["after"]) != 1 || len(query["after"]) > 1 || len(after) > 512 || !utf8.ValidString(after) || after != "" && scanner.Slug(after) != after {
+		exact := query.Get("site")
+		if queryErr != nil || len(query) > 1 || len(query) == 1 && len(query["after"]) != 1 && len(query["site"]) != 1 || len(after) > 512 || len(exact) > 512 || !utf8.ValidString(after+exact) || after != "" && scanner.Slug(after) != after || exact != "" && scanner.Slug(exact) != exact {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
@@ -131,6 +132,9 @@ func (s *Server) PeerHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		page := peerhttp.Catalog{Sites: []peerhttp.Site{}}
 		for _, site := range sites {
+			if exact != "" && site.Slug != exact {
+				continue
+			}
 			if site.Slug <= after {
 				continue
 			}

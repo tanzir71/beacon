@@ -2,6 +2,12 @@ function hostingInitials(name) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
 }
 
+let hostingPeersLoading;
+function hostingLoadPeerSites(){
+  if(!hostingPeersLoading)hostingPeersLoading=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=new URL('peer-sites.js',assetBase);script.onload=()=>window.beaconPeerSites?resolve():reject(new Error('unavailable'));script.onerror=()=>{hostingPeersLoading=undefined;script.remove();reject(new Error('unavailable'))};document.head.append(script)});
+  return hostingPeersLoading.then(()=>window.beaconPeerSites.refresh());
+}
+
 function hostingFormatSize(bytes) {
   if (!Number.isFinite(bytes) || bytes < 1) return '0 B';
   if (bytes < 1024) return `${bytes} B`;
@@ -278,6 +284,7 @@ function hostingAppCard(item, index) {
   menu.append(actionButton(text('uiOpenFolder'), 'open-folder'));
   menu.append(actionButton(item.pinned ? text('uiUnpin') : text('uiPinToTop'), 'pin'));
   menu.append(actionButton(item.hidden ? text('uiUnhide') : text('uiHideFromIndex'), 'hide'));
+  if (window.beaconPeerSites) menu.append(window.beaconPeerSites.shareButton(item));
   if (item.type === 'command') {
     menu.append(actionButton(text('uiViewLogs'), 'logs'));
     if (item.status !== 'starting') menu.append(actionButton(text('uiRestart'), 'restart'));
@@ -335,6 +342,7 @@ function hostingAppCard(item, index) {
     if (button.dataset.action === 'logs') hostingShowLogs(item);
     if (button.dataset.action === 'restart') await hostingRestartApp(item, button);
     if (button.dataset.action === 'database') hostingShowDatabase(item, button.dataset.file);
+    if (button.dataset.action === 'peer-share') await window.beaconPeerSites?.toggleShare(item);
     menu.hidden = true;
     toggle.setAttribute('aria-expanded', 'false');
     article.dataset.actionsOpen = 'false';
@@ -573,4 +581,4 @@ function hostingSetAddonsOpen(open) {
     addonsToggle.focus();
   }
 }
-window.beaconSites = {initials:hostingInitials,formatSize:hostingFormatSize,formatModified:hostingFormatModified,restartApp:hostingRestartApp,updateAppSettings:hostingUpdateAppSettings,showQR:hostingShowQR,addonCard:hostingAddonCard,refreshAddons:hostingRefreshAddons,lastLogLines:hostingLastLogLines,fetchLogs:hostingFetchLogs,refreshLogs:hostingRefreshLogs,showLogs:hostingShowLogs,databaseCell:hostingDatabaseCell,showDatabase:hostingShowDatabase,appCard:hostingAppCard,render:hostingRender,sharingRow:hostingSharingRow,renderFunnelApps:hostingRenderFunnelApps,showFunnelConfirmation:hostingShowFunnelConfirmation,changeFunnel:hostingChangeFunnel,refreshSharing:hostingRefreshSharing,reloadSharingState:hostingReloadSharingState,renderLocalHTTPS:hostingRenderLocalHTTPS,setSharingOpen:hostingSetSharingOpen,setAddonsOpen:hostingSetAddonsOpen};
+window.beaconSites = {loadPeerSites:hostingLoadPeerSites,initials:hostingInitials,formatSize:hostingFormatSize,formatModified:hostingFormatModified,restartApp:hostingRestartApp,updateAppSettings:hostingUpdateAppSettings,showQR:hostingShowQR,addonCard:hostingAddonCard,refreshAddons:hostingRefreshAddons,lastLogLines:hostingLastLogLines,fetchLogs:hostingFetchLogs,refreshLogs:hostingRefreshLogs,showLogs:hostingShowLogs,databaseCell:hostingDatabaseCell,showDatabase:hostingShowDatabase,appCard:hostingAppCard,render:hostingRender,sharingRow:hostingSharingRow,renderFunnelApps:hostingRenderFunnelApps,showFunnelConfirmation:hostingShowFunnelConfirmation,changeFunnel:hostingChangeFunnel,refreshSharing:hostingRefreshSharing,reloadSharingState:hostingReloadSharingState,renderLocalHTTPS:hostingRenderLocalHTTPS,setSharingOpen:hostingSetSharingOpen,setAddonsOpen:hostingSetAddonsOpen};

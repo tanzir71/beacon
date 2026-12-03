@@ -17,6 +17,31 @@ func (r *Runtime) sharedPeerSites(ctx context.Context) ([]peerhttp.Site, error) 
 	return a.backend.SharedPeerSites(ctx)
 }
 
+func (r *Runtime) remoteSiteCatalog(ctx context.Context, peer, after string) (peerhttp.Catalog, error) {
+	a := r.sites.acquire()
+	if a == nil {
+		return peerhttp.Catalog{}, i18n.Errorf("sites.peerUnavailable")
+	}
+	defer a.requests.Done()
+	return a.gateways.Catalog(ctx, peer, after)
+}
+func (r *Runtime) openRemoteSite(ctx context.Context, peer, slug string) (peerhttp.RemoteSite, error) {
+	a := r.sites.acquire()
+	if a == nil {
+		return peerhttp.RemoteSite{}, i18n.Errorf("sites.peerUnavailable")
+	}
+	defer a.requests.Done()
+	return a.gateways.Open(ctx, peer, slug)
+}
+func (r *Runtime) remoteSites(context.Context) ([]peerhttp.RemoteSite, error) {
+	a := r.sites.acquire()
+	if a == nil {
+		return nil, i18n.Errorf("sites.peerUnavailable")
+	}
+	defer a.requests.Done()
+	return a.gateways.Snapshot(), nil
+}
+
 func (r *Runtime) sharePeerSite(ctx context.Context, slug string, confirmed bool) error {
 	a := r.sites.acquire()
 	if a == nil {

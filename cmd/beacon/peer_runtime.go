@@ -35,6 +35,7 @@ type peerRuntime struct {
 	connections *policy.ConnectionBudget
 	traffic     *policy.TrafficBudget
 	siteHTTP    http.Handler // Bound before starting the four-service supervisor.
+	activity    *activity.Monitor
 }
 
 func newPeerRuntime(directory string, allowLAN bool, configuration func() config.Config, routerFactories ...router.Factory) (*peerRuntime, func(), error) {
@@ -62,6 +63,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		routerFactory = routerFactories[0]
 	}
 	runtime.contacts = peerlinks.NewContactsService(key, filepath.Join(directory, "contacts.db"))
+	runtime.activity = activity.NewMonitor()
 	peerAvailable := make(chan string, policy.MaxConnections)
 	runtime.events = events.NewService(events.Options{
 		Identity: key, DatabasePath: filepath.Join(directory, "messages.db"),
@@ -70,7 +72,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		Policy:        runtime.deliveryPolicy,
 		PeerAvailable: peerAvailable,
 		Mailboxes:     runtime.mailboxSources,
-		Internet:      &events.InternetOptions{Sources: runtime.contacts, Transport: internet.New(runtime.contacts, runtime.connections, runtime.traffic, runtime.internetPathsAllowed), Activity: activity.NewMonitor()},
+		Internet:      &events.InternetOptions{Sources: runtime.contacts, Transport: internet.New(runtime.contacts, runtime.connections, runtime.traffic, runtime.internetPathsAllowed), Activity: runtime.activity},
 	})
 	runtime.links = peerlinks.NewService(peerlinks.Options{
 		Identity: key, DisplayName: configuration().People.DisplayName,

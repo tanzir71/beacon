@@ -85,6 +85,7 @@ function switchArea(focus = false) {
   pollDomain();
   renderNetworkPaths();
   renderContactControls();
+  renderPeerSites();
 }
 
 window.addEventListener('hashchange', () => {
@@ -843,6 +844,7 @@ if ('EventSource' in window) {
 async function loadStatus() {
   const response = await apiFetch('/_beacon/api/status');
   if (!response.ok) throw new Error(text('uiBeaconCouldNotLoadItsStatusTry'));
+  if (response.headers.get('X-Beacon-Peer-Sites')) renderPeerSites(true);
   const status = await response.json();
   lastStatus = status;
   renderLocalFacts();
@@ -981,6 +983,9 @@ function ensureSites() {
 function render() {
   renderHomeSites();
   if (activeArea === 'sites') ensureSites().then(() => window.beaconSites.render()).catch(() => { grid.setAttribute('aria-busy', 'false'); errorState.hidden = false; });
+}
+function renderPeerSites(force) {
+  if (activeArea === 'sites' || window.beaconPeerSites || force) ensureSites().then(()=>window.beaconSites.loadPeerSites()).catch(()=>{});
 }
 function setSharingOpen(open) {
   if (window.beaconSites) window.beaconSites.setSharingOpen(open);

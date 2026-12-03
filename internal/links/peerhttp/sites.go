@@ -14,3 +14,15 @@ type Catalog struct {
 }
 
 const CatalogPage = 32
+
+// RemoteSite is a local gateway and locally observed evidence. Catalog metadata
+// alone creates no URL or live claim. These facts never travel over the peer wire.
+type RemoteSite struct {
+	Peer string `json:"peer"`
+	Site
+	GatewayURL  string `json:"gateway_url"`
+	LauncherURL string `json:"launcher_url"`
+	ObservedAt  int64  `json:"observed_at,omitempty"`
+	ExpiresAt   int64  `json:"expires_at,omitempty"`
+	Live        bool   `json:"live"`
+}

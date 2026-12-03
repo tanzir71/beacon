@@ -35,6 +35,7 @@ import (
 	"github.com/tanzir71/beacon/internal/platform/updatecheck"
 	"github.com/tanzir71/beacon/internal/platform/version"
 	"github.com/tanzir71/beacon/internal/sites/app"
+	"github.com/tanzir71/beacon/internal/sites/gateway"
 	"github.com/tanzir71/beacon/internal/sites/ports"
 	"github.com/tanzir71/beacon/internal/sites/runtimes"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
@@ -599,9 +600,10 @@ func serveCommandContextWithReady(
 		}
 	}
 	handler, err = application.NewRuntime(application.RuntimeOptions{
-		Bundles: bundleOptions,
-		Drill:   peers.drill,
-		Events:  peers.events,
+		Bundles:   bundleOptions,
+		Drill:     peers.drill,
+		PeerSites: gateway.Options{RoundTrip: peers.siteRoundTrip, Connected: peers.sitePeerConnected, ProbeAllowed: peers.activity.KeepaliveAllowed},
+		Events:    peers.events,
 		Sites: func(siteContext context.Context) (application.SitesResources, error) {
 			live := liveConfiguration.Load()
 			var manager *runtimes.Manager

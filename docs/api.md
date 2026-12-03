@@ -4,8 +4,8 @@
 supervises sites, links, events and the interface. `/` opens Reachable now;
 `/_beacon/` keeps the interface available when a site is pinned to `/`.
 These routes describe implemented development behavior, not a completed release.
-Complete Internet/network qualification and remote-site access remain
-unfinished. LAN phone Join, local messaging, native connected-host routing and
+Complete Internet/network qualification and peer-site path/saved-copy integration
+remain unfinished. LAN phone Join, local messaging, native connected-host routing and
 owned WSS/mailbox phone recovery have focused smoke evidence.
 
 The dashboard uses this API, and local tools may use it as an integration surface. It is available beneath `/_beacon/` on every active Beacon HTTP or HTTPS listener.
@@ -21,6 +21,9 @@ JSON. PIN/phone credentials cannot grant peer publication.
 | `GET`, `HEAD` | `/_beacon/api/sites/peers` | `{sites:[{slug,name,type}]}` for current session grants, without local paths. |
 | `POST` | `/_beacon/api/sites/peers/share` | `{slug,confirmed:true}`; captures one current site for this Sites invocation. |
 | `POST` | `/_beacon/api/sites/peers/stop` | `{slug}`; revokes that grant and its in-flight serving authority. |
+| `GET`, `HEAD` | `/_beacon/api/sites/peers/remote` | `{sites,observed_at}`; opened gateways with current local evidence, without network I/O. |
+| `POST` | `/_beacon/api/sites/peers/catalog` | `{peer,after}`; one secured offered-site page, with an empty cursor for the first page. |
+| `POST` | `/_beacon/api/sites/peers/open` | `{peer,slug}`; exact metadata lookup, live response proof and a per-site loopback browser origin. |
 
 Default LAN/local visibility alone never serves a peer. Grants capture the path,
 kind and configured visibility without changing site files; changed mounts and
@@ -29,11 +32,24 @@ requires the publisher's explicit saved-contact choice and current transport
 admission. It never dispatches to the shared dashboard/operator router.
 
 Secured stream `GET /_beacon/sites?after=<slug>` returns `{sites,next?}` with at
-most 32 sorted entries. This is offered metadata, not a ready browser origin or
+most 32 sorted entries. `?site=<slug>` instead selects one exact grant without
+crawling preceding pages. This is offered metadata, not a ready browser origin or
 live-site assertion. Other peer requests dispatch only that exact granted mount.
 Headers/request/response bounds are 8/64/256 KiB; credentials, cookies and hop
 metadata are stripped, service workers are refused and the sandbox is fixed.
-Local browser gateways/launchers and full B6 acceptance remain open. See ADR-109.
+Opened gateways return `{peer,slug,name,type,gateway_url,launcher_url,observed_at,
+expires_at,live}`. URLs use numeric `127.0.0.1` on distinct ports in 7400–7999;
+the launcher is `/_beacon/launch` and the peer site lives at `/`. These origins
+receive no dashboard/operator credentials. Their lifecycle belongs to Sites;
+shutdown closes all listeners and joins outstanding operations. Live evidence
+expires within 60 seconds and also requires a current admitted private path.
+Automatic checks use the existing cached OS activity allowance. Home reloads can
+discover existing gateways through the operator-only `X-Beacon-Peer-Sites: 1`
+status hint, then load the private Sites module lazily. Default Home adds no
+remote-site catalogue or font downloads.
+
+Path selection, saved-copy fallback, WebSocket/large-download qualification and
+full B6/S5 acceptance remain open. See ADR-109 and ADR-110.
 
 ## Phone guest endpoints
 

@@ -3,15 +3,19 @@ package dashboard
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/peerhttp"
 )
 
 type PeerSiteActions struct {
-	List  func(context.Context) ([]peerhttp.Site, error)
-	Share func(context.Context, string, bool) error
-	Stop  func(context.Context, string) error
+	List    func(context.Context) ([]peerhttp.Site, error)
+	Share   func(context.Context, string, bool) error
+	Stop    func(context.Context, string) error
+	Catalog func(context.Context, string, string) (peerhttp.Catalog, error)
+	Open    func(context.Context, string, string) (peerhttp.RemoteSite, error)
+	Remote  func(context.Context) ([]peerhttp.RemoteSite, error)
 }
 
 func (h *handler) servePeerSites(w http.ResponseWriter, r *http.Request) {
@@ -24,6 +28,64 @@ func (h *handler) servePeerSites(w http.ResponseWriter, r *http.Request) {
 	}
 	var err error
 	switch r.URL.Path {
+	case root + "/remote":
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		if h.peerSites.Remote == nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		sites, err := h.peerSites.Remote(r.Context())
+		if err != nil {
+			http.Error(w, localizedDiagnostic(r, err), http.StatusServiceUnavailable)
+			return
+		}
+		h.serveJSON(w, r, struct {
+			Sites      []peerhttp.RemoteSite `json:"sites"`
+			ObservedAt int64                 `json:"observed_at"`
+		}{sites, time.Now().Unix()})
+		return
+	case root + "/catalog", root + "/open":
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", "POST")
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		var body struct {
+			Peer  string `json:"peer"`
+			Slug  string `json:"slug"`
+			After string `json:"after"`
+		}
+		fields := []string{"peer", "after"}
+		if r.URL.Path == root+"/open" {
+			fields = []string{"peer", "slug"}
+		}
+		if !h.decodeSeedMutation(w, r, &body, fields) {
+			return
+		}
+		var result any
+		if r.URL.Path == root+"/open" {
+			if h.peerSites.Open == nil {
+				err = i18n.Errorf("sites.peerUnavailable")
+			} else {
+				result, err = h.peerSites.Open(r.Context(), body.Peer, body.Slug)
+			}
+		} else {
+			if h.peerSites.Catalog == nil {
+				err = i18n.Errorf("sites.peerUnavailable")
+			} else {
+				result, err = h.peerSites.Catalog(r.Context(), body.Peer, body.After)
+			}
+		}
+		if err != nil {
+			http.Error(w, localizedDiagnostic(r, err), http.StatusBadRequest)
+			return
+		}
+		h.serveJSON(w, r, result)
+		return
 	case root:
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")

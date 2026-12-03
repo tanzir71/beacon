@@ -20,6 +20,7 @@ import (
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/invite"
 	"github.com/tanzir71/beacon/internal/links/addressbook"
+	"github.com/tanzir71/beacon/internal/links/peerhttp"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/platform/launch"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
@@ -81,7 +82,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		}
 		key, value, inline := strings.Cut(argument, "=")
 		switch key {
-		case "--state", "--config", "--peer", "--to", "--body", "--mode", "--invite", "--name", "--safety-number", "--format", "--confirm", "--duration", "--role", "--lighthouse", "--words":
+		case "--state", "--config", "--peer", "--after", "--to", "--body", "--mode", "--invite", "--name", "--safety-number", "--format", "--confirm", "--duration", "--role", "--lighthouse", "--words":
 		default:
 			return fail(2, i18n.Errorf("cli.unknownOptionUseHelp", key))
 		}
@@ -128,6 +129,11 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		allowed["--confirm"] = true
 	case "sites unshare":
 		wantArgs = 2
+	case "sites remote-list":
+		allowed["--peer"], allowed["--after"] = true, true
+	case "sites remote-open":
+		wantArgs = 2
+		allowed["--peer"] = true
 	case "network paths":
 		allowed["--mode"] = true
 	case "messages list":
@@ -153,7 +159,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 	if command == "sites share" && options["--confirm"] != "peers" {
 		return fail(2, i18n.Errorf("sites.peerConsent"))
 	}
-	if command == "sites logs" || command == "sites restart" || command == "sites open" || command == "sites share" || command == "sites unshare" {
+	if command == "sites logs" || command == "sites restart" || command == "sites open" || command == "sites share" || command == "sites unshare" || command == "sites remote-open" {
 		slug := positional[1]
 		if slug == "" || len(slug) > 512 || scanner.Slug(slug) != slug {
 			return fail(2, i18n.Errorf("cli.chooseTheSiteSLowercaseURLSlugFromSites"))
@@ -165,7 +171,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		}
 	}
 	for _, key := range []string{"--peer", "--to"} {
-		if ((command == "messages list" || command == "people verify") && key == "--peer") || (command == "messages send" && key == "--to") {
+		if ((command == "messages list" || command == "people verify" || command == "sites remote-list" || command == "sites remote-open") && key == "--peer") || (command == "messages send" && key == "--to") {
 			decoded, err := hex.DecodeString(options[key])
 			if err != nil || len(decoded) != 32 {
 				return fail(2, i18n.Errorf("cli.requiresA64CharacterHexPublicKey", key))
@@ -201,6 +207,24 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			switch command {
+			case "sites remote-list":
+				var catalog peerhttp.Catalog
+				err = api.postJSON(ctx, "/_beacon/api/sites/peers/catalog", map[string]string{"peer": options["--peer"], "after": options["--after"]}, &catalog)
+				result = catalog
+			case "sites remote-open":
+				var site peerhttp.RemoteSite
+				err = api.postJSON(ctx, "/_beacon/api/sites/peers/open", map[string]string{"peer": options["--peer"], "slug": positional[1]}, &site)
+				if err == nil {
+					err = validatePeerLauncher(site, options["--peer"], positional[1])
+				}
+				if err == nil {
+					if openURL == nil {
+						err = i18n.Errorf("cli.theBrowserLauncherIsUnavailable")
+					} else {
+						err = openURL(site.LauncherURL)
+					}
+				}
+				result = site
 			case "sites shared":
 				var raw json.RawMessage
 				err = api.get(ctx, "/_beacon/api/sites/peers", &raw)

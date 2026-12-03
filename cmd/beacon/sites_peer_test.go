@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -16,6 +17,7 @@ import (
 	application "github.com/tanzir71/beacon/internal/app"
 	"github.com/tanzir71/beacon/internal/links/peerhttp"
 	"github.com/tanzir71/beacon/internal/platform/config"
+	"github.com/tanzir71/beacon/internal/sites/gateway"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
 	beaconr "github.com/tanzir71/beacon/internal/sites/server"
 	"github.com/tanzir71/beacon/internal/ui"
@@ -46,6 +48,7 @@ func TestPeerSitesApplicationHTTPGrantSmoke(t *testing.T) {
 				return application.SitesResources{Options: beaconr.Options{Scanner: scanner.Options{Roots: []string{root}}}}, nil
 			},
 			Links: application.ServiceFunc(peers.runLinks), Events: peers.events, UI: ui.ServiceOptions{},
+			PeerSites: gateway.Options{RoundTrip: peers.siteRoundTrip, Connected: peers.sitePeerConnected},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -66,8 +69,8 @@ func TestPeerSitesApplicationHTTPGrantSmoke(t *testing.T) {
 		waitMessaging(ctx, t, func() bool { return app.StartupReady() && peers.links.Ready() && peers.contacts.Ready() })
 		return app, peers, server, root
 	}
-	_, client, _, _ := start()
-	_, host, api, root := start()
+	clientApp, client, clientAPI, _ := start()
+	hostApp, host, api, root := start()
 	if err := client.links.ConnectLAN(ctx, host.identity.PeerID().String(), host.links.Addresses()); err != nil {
 		t.Fatal(err)
 	}
@@ -146,6 +149,60 @@ func TestPeerSitesApplicationHTTPGrantSmoke(t *testing.T) {
 	if privateResponse.StatusCode != http.StatusForbidden {
 		t.Fatal("peer sharing metadata bypassed operator boundary", privateResponse.StatusCode)
 	}
+	var clientStatus struct {
+		CSRFToken string `json:"csrf_token"`
+	}
+	appJSON(ctx, t, clientAPI, "GET", "/_beacon/api/status", nil, "", &clientStatus)
+	open := func(slug string) peerhttp.RemoteSite {
+		t.Helper()
+		payload, _ := json.Marshal(map[string]string{"peer": key, "slug": slug})
+		var site peerhttp.RemoteSite
+		appJSON(ctx, t, clientAPI, "POST", endpoint+"/open", payload, clientStatus.CSRFToken, &site)
+		if !site.Live || gateway.Port(site) < 7400 || gateway.Port(site) > 7999 {
+			t.Fatal("gateway not bound and proven", site)
+		}
+		return site
+	}
+	first := open("shared")
+	if code := post(endpoint+"/share", `{"slug":"private","confirmed":true}`); code != http.StatusOK {
+		t.Fatal("second site grant", code)
+	}
+	second := open("private")
+	if first.GatewayURL == second.GatewayURL || open("shared").GatewayURL != first.GatewayURL {
+		t.Fatal("remote sites reused an origin or moved ports", first, second)
+	}
+	browser := &http.Client{Transport: &http.Transport{Proxy: nil}, Timeout: 5 * time.Second}
+	defer browser.CloseIdleConnections()
+	for _, site := range []peerhttp.RemoteSite{first, second} {
+		response, err := browser.Get(site.GatewayURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(response.Body)
+		_ = response.Body.Close()
+		if response.StatusCode != http.StatusOK || string(body) != "<p>"+site.Slug+" unchanged</p>" || response.Header.Get("Content-Security-Policy") != peerhttp.Sandbox {
+			t.Fatal("browser gateway", response.StatusCode, string(body), response.Header)
+		}
+		response, err = browser.Get(site.LauncherURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ = io.ReadAll(response.Body)
+		_ = response.Body.Close()
+		if !bytes.Contains(body, []byte(key)) || !bytes.Contains(body, []byte("Live site")) || !bytes.Contains(body, []byte(`id="peer-site-open"`)) {
+			t.Fatal("live launcher", string(body))
+		}
+	}
+	worker, _ := http.NewRequestWithContext(ctx, "GET", first.GatewayURL+"sw.js", nil)
+	worker.Header.Set("Service-Worker", "script")
+	workerResponse, err := browser.Do(worker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = workerResponse.Body.Close()
+	if workerResponse.StatusCode != http.StatusForbidden {
+		t.Fatal("gateway allowed service worker")
+	}
 	if code := post(endpoint+"/stop", `{"slug":"shared"}`); code != http.StatusOK {
 		t.Fatal("stop", code)
 	}
@@ -154,5 +211,35 @@ func TestPeerSitesApplicationHTTPGrantSmoke(t *testing.T) {
 	}
 	if content, err := os.ReadFile(filepath.Join(root, "shared", "index.html")); err != nil || string(content) != "<p>shared unchanged</p>" {
 		t.Fatal("site source changed", err)
+	}
+	if err := hostApp.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var known struct {
+		Sites []peerhttp.RemoteSite `json:"sites"`
+	}
+	appJSON(ctx, t, clientAPI, "GET", endpoint+"/remote", nil, "", &known)
+	if len(known.Sites) != 2 || known.Sites[0].Live || known.Sites[1].Live {
+		t.Fatal("disconnected host retained a live label", known)
+	}
+	response, err = browser.Get(second.LauncherURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(response.Body)
+	_ = response.Body.Close()
+	if bytes.Contains(body, []byte(`id="peer-site-open"`)) || !bytes.Contains(body, []byte("not reachable")) {
+		t.Fatal("offline launcher offered a live link", string(body))
+	}
+	if err := clientApp.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, site := range []peerhttp.RemoteSite{first, second} {
+		u, _ := url.Parse(site.GatewayURL)
+		conn, err := net.DialTimeout("tcp", u.Host, 100*time.Millisecond)
+		if err == nil {
+			_ = conn.Close()
+			t.Fatal("gateway listener escaped Sites shutdown", site)
+		}
 	}
 }
