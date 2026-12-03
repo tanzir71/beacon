@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 119, focused smoke checks only
+**Latest implementation checkpoint:** iteration 120, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6462,6 +6462,43 @@ known failures are not promoted to complete by this policy change.
   focused smoke checks ran; no full gate, broad matrix, push, Actions, tag,
   release or publication occurred.
 
+### 120: Runtime Safety and Quiesced Panic Wipe (smoke checked)
+
+- Added private lazy Safety controls for runtime recovery-code backup, exact
+  `WIPE BEACON` confirmation and provider/relay/hosted-phone disclosures. Secrets
+  clear on Hide, navigation, language and visibility changes; GET/HEAD never
+  disclose them. Operator capability, fresh CSRF and exact Origin remain required.
+  English/Banglish resources keep the original initial Home budget unchanged.
+- The actual main owner flushes acceptance, refuses other requests, cancels and
+  joins services, stores, transfers, saved-site gateways, HTTPS, discovery and
+  background owners before deleting known managed paths. Its existing listener
+  serves a private memory-only terminal receipt; it exits without recreating
+  keys/databases. Failed quiescence prevents deletion and a disconnect cannot
+  claim success. A kernel-backed state lock prevents a second main or setup
+  mutation from keeping/recreating the same state during shutdown/wipe.
+- Deletion is bounded to the bound installation's identity/temporary keys,
+  encrypted databases/SQLite sidecars, runtime metadata, local TLS keys/certs and
+  managed offline cache. Directory/identity checks and anchored filesystem roots
+  reject replacement/symlink widening. Config, source files, unknown files and
+  the inert lock remain. On-screen limits state no secure-erasure guarantee for
+  storage hardware, memory, browsers, backups, OS trust stores or other peers.
+- Added canonical managed-state/source exclusion before startup identity writes,
+  optional first-run source selection, reload and Sites publication. Explicit
+  registered ancestors/descendants are refused; collection containment requires
+  a scanner-excluded child. No fifth service, new dependency or resource-budget
+  increase was introduced. The labelled static demo includes the lazy assets.
+- Focused core/setup smoke passed deletion/nonmutation, source refusal and lock
+  ownership/release. Actual-main smoke passed private metadata, recovery backup,
+  second-instance refusal, typed wipe, terminal receipt, real exit and preserved
+  config/unrelated data (0.824s). Catalog parity and initial Home budget passed.
+  The actual browser smoke passed runtime backup/hiding, provider text, typed
+  confirmation, verified deletion/exit, preserved sources and 390px layout with
+  no outside requests. ADR-118 records ownership and limitations.
+- Cautious-mode presentation, Squares, saved-copy redistribution and wider
+  platform/field/release acceptance remain open. No milestone is promoted. Only
+  focused smoke checks ran; no full gate, broad matrix, push, Actions, product
+  tag, release or publication occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6692,10 +6729,11 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-117. Private first-run identity backup/restore
-now has focused SDK/native/browser proof (iteration 119). Next implement runtime
-Safety controls, managed-state/source exclusion, quiesced typed-confirmation panic
-wipe, provider visibility and Squares, retaining all other unfinished milestones.
+Continue the full handover from ADR-118. Runtime Safety, managed-state/source
+exclusion, kernel state ownership, quiesced typed panic wipe and provider copy now
+have focused native/actual-main/browser smoke evidence (iteration 120). Continue
+cautious-mode presentation and Squares, retaining all other unfinished milestones.
+Private first-run backup/restore retains its scoped evidence (iteration 119).
 Installer shelf pack/import/clear,
 restart recovery, Join downloads and dashboard status now have focused actual
 application/CLI/browser evidence (iteration 118). Retain release

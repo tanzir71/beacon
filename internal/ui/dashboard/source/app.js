@@ -86,6 +86,7 @@ function switchArea(focus = false) {
   renderNetworkPaths();
   renderContactControls();
   renderPeerSites();
+  renderSafety();
 }
 
 window.addEventListener('hashchange', () => {
@@ -904,6 +905,8 @@ loadStatus().catch(() => {
 
 // Network controls and their catalog stay out of the initial Home response.
 let networkLoading;
+let safetyLoading;
+function renderSafety(){if(activeArea!=='safety')return;if(window.beaconSafety)return window.beaconSafety.refresh();if(safetyLoading)return;safetyLoading=true;const script=document.createElement('script');script.src=new URL('safety.js',assetBase);script.onload=()=>window.beaconSafety?.refresh();script.onerror=()=>{safetyLoading=false;script.remove()};document.head.append(script)}
 function renderNetworkPaths() {
   if (activeArea !== 'network' && !window.beaconNetwork) return;
   if (!networkLoading) networkLoading = new Promise((resolve, reject) => {

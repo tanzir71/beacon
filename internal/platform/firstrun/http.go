@@ -13,6 +13,7 @@ import (
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
 	"github.com/tanzir71/beacon/internal/platform/config"
+	"github.com/tanzir71/beacon/internal/platform/statelock"
 	"github.com/tanzir71/beacon/internal/ui/resources"
 )
 
@@ -58,6 +59,13 @@ func setupHandler(ctx context.Context, options Options, origin string, completed
 				http.Error(response, i18n.Text(locale, "setup.originError"), http.StatusForbidden)
 				return
 			}
+			owner, err := statelock.Acquire(filepath.Dir(options.StatePath), options.StatePath, options.ConfigPath)
+			if err != nil {
+				data.Message = i18n.ErrorText(locale, err)
+				renderWizard(response, request, options, data, http.StatusConflict)
+				return
+			}
+			defer func() { _ = owner.Close() }()
 			needed, err := Needed(options.StatePath)
 			if err != nil || !needed {
 				http.Error(response, i18n.Text(locale, "setup.recoveryUnavailable"), http.StatusConflict)

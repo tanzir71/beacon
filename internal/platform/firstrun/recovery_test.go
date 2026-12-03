@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/tanzir71/beacon/internal/identity"
+	"github.com/tanzir71/beacon/internal/platform/statelock"
 )
 
 func TestSetupRecoverySmoke(t *testing.T) {
@@ -127,4 +129,38 @@ func TestSetupRecoverySmoke(t *testing.T) {
 	if status != 200 {
 		t.Fatal("restore prevented setup completion", status)
 	}
+}
+
+func TestSetupManagedStateSourceRefusalSmoke(t *testing.T) {
+	options := testOptions(t)
+	if _, err := complete(t.Context(), options, "Owner", filepath.Dir(options.StatePath), false); err == nil {
+		t.Fatal("setup accepted its own state as a site")
+	}
+	assertAbsent(t, options.StatePath)
+	assertAbsent(t, options.ConfigPath)
+	assertAbsent(t, filepath.Join(filepath.Dir(options.StatePath), "identity.key"))
+}
+
+func TestSetupStateOwnerSmoke(t *testing.T) {
+	options := testOptions(t)
+	owner, err := statelock.Acquire(filepath.Dir(options.StatePath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = owner.Close() }()
+	if _, err := complete(t.Context(), options, "Owner", "", false); !errors.Is(err, statelock.ErrBusy) {
+		t.Fatal("setup wrote into an owned state folder", err)
+	}
+	options.routePrefix = "/setup/private/"
+	request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:1234/setup/private/backup", strings.NewReader(""))
+	request.Header.Set("Origin", "http://127.0.0.1:1234")
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	response := httptest.NewRecorder()
+	setupHandler(t.Context(), options, "http://127.0.0.1:1234", make(chan completion, 1)).ServeHTTP(response, request)
+	if response.Code != http.StatusConflict {
+		t.Fatal("backup entered an owned state folder", response.Code)
+	}
+	assertAbsent(t, options.StatePath)
+	assertAbsent(t, options.ConfigPath)
+	assertAbsent(t, filepath.Join(filepath.Dir(options.StatePath), "identity.key"))
 }

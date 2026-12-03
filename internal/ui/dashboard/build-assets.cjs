@@ -16,6 +16,10 @@ const { minify } = require(process.env.BEACON_TERSER || 'terser');
   });
   await fs.writeFile(path.join(__dirname, output), script.code + '\n');
   }
+  const safetyScript = await fs.readFile(path.join(__dirname, 'source/safety.js'), 'utf8');
+  const safetyResult = await minify(safetyScript, {compress:{defaults:true,passes:2},mangle:{toplevel:false},keep_fnames:true});
+  await fs.writeFile(path.join(__dirname,'modules/safety.js'),safetyResult.code+'\n');
+  const safetyCSS=await fs.readFile(path.join(__dirname,'source/safety.css'),'utf8');await fs.writeFile(path.join(__dirname,'modules/safety.css'),safetyCSS.trim()+'\n');
   const css = await fs.readFile(path.join(__dirname, '../resources/theme.css'), 'utf8') + await fs.readFile(path.join(__dirname, 'source/app.css'), 'utf8');
   await fs.writeFile(path.join(__dirname, 'assets/app.css'), css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*([{};:,])\s*/g, '$1').replace(/;}/g, '}').trim() + '\n');
   const contacts = await fs.readFile(path.join(__dirname, 'source/contacts.css'), 'utf8');

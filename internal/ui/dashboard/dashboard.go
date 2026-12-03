@@ -71,6 +71,7 @@ type handler struct {
 	lighthouse           LighthouseActions
 	router               RouterActions
 	peerSites            PeerSiteActions
+	safety               SafetyActions
 }
 
 // LocalHTTPSStatus is the live opt-in local TLS and trust state.
@@ -151,6 +152,7 @@ type Options struct {
 	Lighthouse         LighthouseActions
 	Router             RouterActions
 	PeerSites          PeerSiteActions
+	Safety             SafetyActions
 	// CSRFToken is supplied by the owning UI invocation, never by HTTP/config.
 	// Nil/zero creates an independent random token for this standalone handler.
 	CSRFToken *CSRFToken
@@ -201,6 +203,7 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		lighthouse:           options.Lighthouse,
 		router:               options.Router,
 		peerSites:            options.PeerSites,
+		safety:               options.Safety,
 		localizedIndex:       localizedIndex,
 		language:             i18n.Normalize(options.Language),
 		stylesheet:           stylesheet,
@@ -258,6 +261,10 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 	}
 	if request.URL.Path == "/_beacon/api/sites/peers" || strings.HasPrefix(request.URL.Path, "/_beacon/api/sites/peers/") {
 		dashboard.servePeerSites(response, request)
+		return
+	}
+	if request.URL.Path == "/_beacon/api/safety" || strings.HasPrefix(request.URL.Path, "/_beacon/api/safety/") {
+		dashboard.serveSafety(response, request)
 		return
 	}
 	if strings.HasPrefix(request.URL.Path, "/_beacon/api/drill/") {
@@ -360,8 +367,11 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=300")
 		content = dashboard.script
-	case "/_beacon/chat.js", "/_beacon/sites.js", "/_beacon/network.js", "/_beacon/contacts.js", "/_beacon/seeds.js", "/_beacon/bundles.js", "/_beacon/drills.js", "/_beacon/lighthouse.js", "/_beacon/peer-sites.js":
+	case "/_beacon/chat.js", "/_beacon/sites.js", "/_beacon/network.js", "/_beacon/contacts.js", "/_beacon/seeds.js", "/_beacon/bundles.js", "/_beacon/drills.js", "/_beacon/lighthouse.js", "/_beacon/peer-sites.js", "/_beacon/safety.js":
 		name := "modules/chat.js"
+		if request.URL.Path == "/_beacon/safety.js" {
+			name = "modules/safety.js"
+		}
 		if request.URL.Path == "/_beacon/peer-sites.js" {
 			name = "modules/peer-sites.js"
 		}
@@ -389,8 +399,11 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		content, _ = modules.ReadFile(name)
 		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=300")
-	case "/_beacon/contacts.css", "/_beacon/seeds.css", "/_beacon/bundles.css", "/_beacon/drills.css", "/_beacon/lighthouse.css":
+	case "/_beacon/contacts.css", "/_beacon/seeds.css", "/_beacon/bundles.css", "/_beacon/drills.css", "/_beacon/lighthouse.css", "/_beacon/safety.css":
 		name := "modules/contacts.css"
+		if request.URL.Path == "/_beacon/safety.css" {
+			name = "modules/safety.css"
+		}
 		if request.URL.Path == "/_beacon/seeds.css" {
 			name = "modules/seeds.css"
 		}
@@ -405,6 +418,14 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		}
 		content, _ = modules.ReadFile(name)
 		response.Header().Set("Content-Type", "text/css; charset=utf-8")
+		response.Header().Set("Cache-Control", "public, max-age=300")
+	case "/_beacon/i18n/safety/en.json", "/_beacon/i18n/safety/bn.json":
+		locale := "en"
+		if request.URL.Path == "/_beacon/i18n/safety/bn.json" {
+			locale = "bn"
+		}
+		content = i18n.JSONFor(locale, "safety")
+		response.Header().Set("Content-Type", "application/json; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=300")
 	case "/_beacon/i18n/sites/en.json", "/_beacon/i18n/sites/bn.json":
 		locale := "en"

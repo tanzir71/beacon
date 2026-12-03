@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -31,9 +32,12 @@ import (
 	"github.com/tanzir71/beacon/internal/platform/httptransport"
 	"github.com/tanzir71/beacon/internal/platform/launch"
 	"github.com/tanzir71/beacon/internal/platform/state"
+	"github.com/tanzir71/beacon/internal/platform/statelock"
+	"github.com/tanzir71/beacon/internal/platform/statepaths"
 	"github.com/tanzir71/beacon/internal/platform/systemmemory"
 	"github.com/tanzir71/beacon/internal/platform/updatecheck"
 	"github.com/tanzir71/beacon/internal/platform/version"
+	"github.com/tanzir71/beacon/internal/safety"
 	"github.com/tanzir71/beacon/internal/shelf"
 	"github.com/tanzir71/beacon/internal/sites/app"
 	"github.com/tanzir71/beacon/internal/sites/gateway"
@@ -364,7 +368,8 @@ func serveCommandContextWithReady(
 ) int {
 	ctx, cancelServe := context.WithCancel(ctx)
 	var background sync.WaitGroup
-	defer func() { cancelServe(); background.Wait() }()
+	var stateOwner *statelock.Lock
+	defer func() { cancelServe(); background.Wait(); _ = stateOwner.Close() }()
 	flags := commandFlags("serve", stderr)
 	flags.SetOutput(stderr)
 	listenAddress := flags.String("listen", "", commandText(stderr, "cli.listenerAddressUse1270010For"))
@@ -431,6 +436,10 @@ func serveCommandContextWithReady(
 	bundleDirectory := ""
 	if *statePath != "" {
 		stateDirectory = filepath.Dir(*statePath)
+		if err := statepaths.ValidateSources(stateDirectory, configuration.Server.AppsRoots, configuration.Server.RegisteredApps); err != nil {
+			_, _ = commandPrintf(stderr, "cli.beacon", "safety", err)
+			return 1
+		}
 		indexPath = filepath.Join(stateDirectory, "index.json")
 		networkStatePath = filepath.Join(stateDirectory, "network.json")
 		funnelStatePath = filepath.Join(stateDirectory, "funnel.json")
@@ -445,6 +454,15 @@ func serveCommandContextWithReady(
 		}
 	}
 
+	if stateDirectory != "" {
+		owner, err := statelock.Acquire(stateDirectory, *statePath, *configPath)
+		if err != nil {
+			_, _ = commandPrintf(stderr, "cli.beacon", "safety", err)
+			return 1
+		}
+		// The first defer releases ownership after every file-using owner joins.
+		stateOwner = owner
+	}
 	listener, err := acquireMainListener(ctx, *listenAddress, *bindAddress, *statePath, configuration)
 	if err != nil {
 		if _, writeErr := commandPrintf(stderr, "cli.beaconCouldNotStartItsHTTPListener", err); writeErr != nil {
@@ -474,7 +492,31 @@ func serveCommandContextWithReady(
 		_, _ = commandPrintf(stderr, "cli.beaconCouldNotOpenItsInstallationIdentity", err)
 		return 1
 	}
+	cleanupPeers = sync.OnceFunc(cleanupPeers)
 	defer cleanupPeers()
+	var safetyController *safety.Controller
+	if stateDirectory != "" {
+		stateFile, err := filepath.Abs(*statePath)
+		if err != nil {
+			return 1
+		}
+		directory, err := statepaths.Resolve(filepath.Dir(stateFile))
+		if err != nil {
+			return 1
+		}
+		safetyController = safety.New(directory, filepath.Join(directory, filepath.Base(stateFile)), peers.identity)
+		if err := safetyController.Bind(); err != nil {
+			_, _ = commandPrintf(stderr, "cli.beacon", "safety", err)
+			return 1
+		}
+		background.Go(func() {
+			select {
+			case <-safetyController.Requested():
+				cancelServe()
+			case <-ctx.Done():
+			}
+		})
+	}
 	var runtimeWarnings atomic.Pointer[[]i18n.Notice]
 	var handler *application.Runtime
 	var servedHandler http.Handler
@@ -498,7 +540,8 @@ func serveCommandContextWithReady(
 		},
 	})
 	discoveryManager.SetTailscaleEnabled(configuration.Discovery.Tailscale)
-	defer discoveryManager.Close()
+	closeDiscovery := sync.OnceFunc(func() { discoveryManager.Close() })
+	defer closeDiscovery()
 	tailscaleProbes := discovery.TailscaleProbes{}
 	probeTailscale := func(probeContext context.Context) (discovery.TailscaleStatus, error) {
 		status, statusErr := discovery.ProbeTailscale(probeContext, tailscaleProbes)
@@ -603,11 +646,13 @@ func serveCommandContextWithReady(
 		}
 	}
 	handler, err = application.NewRuntime(application.RuntimeOptions{
-		Bundles:     bundleOptions,
-		Drill:       peers.drill,
-		PeerSites:   gateway.Options{RoundTrip: peers.siteRoundTrip, Connected: peers.sitePeerConnected, ProbeAllowed: peers.activity.KeepaliveAllowed},
-		KeepContact: peers.contacts.Accepted,
-		Events:      peers.events,
+		ManagedStateDirectory: stateDirectory,
+		Safety:                safetyController,
+		Bundles:               bundleOptions,
+		Drill:                 peers.drill,
+		PeerSites:             gateway.Options{RoundTrip: peers.siteRoundTrip, Connected: peers.sitePeerConnected, ProbeAllowed: peers.activity.KeepaliveAllowed},
+		KeepContact:           peers.contacts.Accepted,
+		Events:                peers.events,
 		Sites: func(siteContext context.Context) (application.SitesResources, error) {
 			live := liveConfiguration.Load()
 			var manager *runtimes.Manager
@@ -763,6 +808,15 @@ func serveCommandContextWithReady(
 		return 1
 	}
 	servedHandler = http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		if safetyController.Active() {
+			if request.URL.Path == "/_beacon/api/safety" {
+				handler.ServeSafetyStatus(response, request)
+			} else {
+				response.Header().Set("Cache-Control", "no-store")
+				response.WriteHeader(http.StatusServiceUnavailable)
+			}
+			return
+		}
 		// An explicit one-use phone invitation/session grants only the phone
 		// namespace. It neither shares the PIN nor unlocks sites/operator APIs.
 		if phone.IsRequest(request.URL.Path) || phone.GuestDashboardMutation(request) {
@@ -853,6 +907,13 @@ func serveCommandContextWithReady(
 	if *configPath != "" {
 		background.Go(func() {
 			watchErr := config.Watch(ctx, *configPath, func(updated config.Config) {
+				if len(roots) != 0 {
+					updated.Server.AppsRoots = append([]string(nil), roots...)
+				}
+				if err := statepaths.ValidateSources(stateDirectory, updated.Server.AppsRoots, updated.Server.RegisteredApps); err != nil {
+					_, _ = commandPrintf(stderr, "cli.beacon", "safety", err)
+					return
+				}
 				if policyErr := applyDeliveryConfiguration(&liveConfiguration, updated, func() error {
 					peers.events.RefreshInternet()
 					return handler.Services().Restart("links")
@@ -951,6 +1012,30 @@ func serveCommandContextWithReady(
 		ready(address)
 	}
 	<-ctx.Done()
+	wipeFailed := false
+	if safetyController.Active() {
+		wipeCtx, stopWipe := context.WithTimeout(context.Background(), 30*time.Second)
+		err := safetyController.Perform(wipeCtx, func(stopCtx context.Context) error {
+			cancelServe()
+			serviceErr := handler.Close()
+			httpsErr := httpsController.Shutdown(stopCtx)
+			closeDiscovery()
+			cleanupPeers()
+			background.Wait()
+			return errors.Join(serviceErr, httpsErr)
+		})
+		stopWipe()
+		if err != nil {
+			wipeFailed = true
+			_, _ = commandPrintf(stderr, "cli.beacon", "safety", err)
+		}
+		select {
+		case <-safetyController.Observed():
+			timer := time.NewTimer(500 * time.Millisecond)
+			<-timer.C
+		case <-time.After(3 * time.Second):
+		}
+	}
 	if err := handler.Close(); err != nil {
 		_, _ = commandPrintf(stderr, "cli.beaconServiceShutdown", err)
 	}
@@ -961,6 +1046,9 @@ func serveCommandContextWithReady(
 	}
 	if err := listenerRuntime.Shutdown(shutdownContext); err != nil {
 		_, _ = commandPrintf(stderr, "cli.beaconCouldNotStopItsHTTPListenerCleanly", err)
+		return 1
+	}
+	if wipeFailed {
 		return 1
 	}
 	return 0

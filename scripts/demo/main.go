@@ -47,7 +47,7 @@ func generate(root string, check bool) error {
 		}
 		outputs["_beacon/"+name] = data
 	}
-	for _, name := range []string{"chat.js", "sites.js", "peer-sites.js", "network.js", "contacts.js", "contacts.css", "seeds.js", "seeds.css", "bundles.js", "bundles.css", "drills.js", "drills.css", "lighthouse.js", "lighthouse.css"} {
+	for _, name := range []string{"chat.js", "sites.js", "peer-sites.js", "network.js", "contacts.js", "contacts.css", "seeds.js", "seeds.css", "bundles.js", "bundles.css", "drills.js", "drills.css", "lighthouse.js", "lighthouse.css", "safety.js", "safety.css"} {
 		data, err := read("internal/ui/dashboard/modules/" + name)
 		if err != nil {
 			return err
@@ -55,6 +55,7 @@ func generate(root string, check bool) error {
 		outputs["_beacon/"+name] = data
 	}
 	for _, locale := range []string{"en", "bn"} {
+		outputs["_beacon/i18n/safety/"+locale+".json"] = i18n.JSONFor(locale, "safety")
 		outputs["_beacon/i18n/"+locale+".json"] = i18n.JSONFor(locale, "")
 		outputs["_beacon/i18n/paths/"+locale+".json"] = i18n.JSONFor(locale, "paths")
 		outputs["_beacon/i18n/sites/"+locale+".json"] = i18n.JSONFor(locale, "sites")

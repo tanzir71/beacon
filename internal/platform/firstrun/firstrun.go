@@ -17,6 +17,8 @@ import (
 	"github.com/tanzir71/beacon/internal/identity"
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/platform/state"
+	"github.com/tanzir71/beacon/internal/platform/statelock"
+	"github.com/tanzir71/beacon/internal/platform/statepaths"
 )
 
 //go:embed assets/*.html assets/*.css
@@ -156,6 +158,9 @@ func completeWithPreferences(ctx context.Context, options Options, displayName, 
 		return false, err
 	}
 	if appsRoot != "" {
+		if err := statepaths.ValidateSources(filepath.Dir(options.StatePath), nil, []string{appsRoot}); err != nil {
+			return false, err
+		}
 		info, err := os.Stat(appsRoot) // #nosec G703 -- The loopback, exact-Origin/Host setup form explicitly selects this absolute folder; Stat only checks existence/type without writing it.
 		if err != nil {
 			return false, i18n.Errorf("platform.errorOpenSiteFolder", err)
@@ -163,6 +168,15 @@ func completeWithPreferences(ctx context.Context, options Options, displayName, 
 		if !info.IsDir() {
 			return false, i18n.Errorf("platform.errorChooseAnExistingSiteFolderNotAFile")
 		}
+	}
+	owner, err := statelock.Acquire(filepath.Dir(options.StatePath), options.StatePath, options.ConfigPath)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = owner.Close() }()
+	needed, err = Needed(options.StatePath)
+	if err != nil || !needed {
+		return false, err
 	}
 	configuration, err := config.Load(options.ConfigPath)
 	if err != nil {

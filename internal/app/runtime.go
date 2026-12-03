@@ -16,6 +16,8 @@ import (
 
 	"github.com/tanzir71/beacon/internal/app/drill"
 	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/platform/statepaths"
+	"github.com/tanzir71/beacon/internal/safety"
 	"github.com/tanzir71/beacon/internal/shelf"
 	"github.com/tanzir71/beacon/internal/sites/gateway"
 	"github.com/tanzir71/beacon/internal/sites/indexer"
@@ -35,15 +37,17 @@ type SitesResources struct {
 // RuntimeOptions connects the four areas without giving one another's lifetime.
 // Links and Events may be empty context-owned services during the U1 skeleton.
 type RuntimeOptions struct {
-	Sites       func(context.Context) (SitesResources, error)
-	UI          ui.ServiceOptions
-	Links       Service
-	Events      Service
-	Bundles     *BundleOptions
-	Drill       *drill.Controller
-	Backoff     Options
-	PeerSites   gateway.Options
-	KeepContact func(context.Context, string) (bool, error)
+	Sites                 func(context.Context) (SitesResources, error)
+	UI                    ui.ServiceOptions
+	Links                 Service
+	Events                Service
+	Bundles               *BundleOptions
+	Drill                 *drill.Controller
+	Backoff               Options
+	PeerSites             gateway.Options
+	KeepContact           func(context.Context, string) (bool, error)
+	ManagedStateDirectory string
+	Safety                *safety.Controller
 }
 
 type siteInvocation struct {
@@ -67,21 +71,23 @@ type sitesService struct {
 // Runtime owns the application supervisor and one stable shared HTTP handler.
 // Network listeners belong to its caller, never an individual service.
 type Runtime struct {
-	supervisor  *Supervisor
-	sites       *sitesService
-	ui          *ui.Service
-	http        http.Handler
-	mu          sync.Mutex
-	cancel      context.CancelFunc
-	done        chan struct{}
-	runErr      error
-	operator    string
-	eventsReady func() bool
-	relay       http.Handler
-	bundles     *bundleJobs
-	drill       *drill.Controller
-	saved       *savedSites
-	shelves     *shelf.Manager
+	supervisor            *Supervisor
+	sites                 *sitesService
+	ui                    *ui.Service
+	http                  http.Handler
+	mu                    sync.Mutex
+	cancel                context.CancelFunc
+	done                  chan struct{}
+	runErr                error
+	operator              string
+	eventsReady           func() bool
+	relay                 http.Handler
+	bundles               *bundleJobs
+	drill                 *drill.Controller
+	saved                 *savedSites
+	shelves               *shelf.Manager
+	managedStateDirectory string
+	safety                *safety.Controller
 }
 
 // NewRuntime creates the application without scanning, binding or starting work.
@@ -89,7 +95,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 	if options.Sites == nil {
 		return nil, i18n.Errorf("service.errorTheSitesResourceFactoryIsRequired")
 	}
-	runtime := &Runtime{drill: options.Drill}
+	runtime := &Runtime{drill: options.Drill, managedStateDirectory: options.ManagedStateDirectory, safety: options.Safety}
 	var err error
 	runtime.bundles, err = newBundleJobs(options.Bundles)
 	if err != nil {
@@ -139,6 +145,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 			ShelfClear: func(ctx context.Context) (string, error) { job, err := runtime.ClearShelf(ctx); return job.ID, err },
 		}
 		current.PeerSites = dashboard.PeerSiteActions{List: runtime.sharedPeerSites, Share: runtime.sharePeerSite, Stop: runtime.stopPeerSite, Catalog: runtime.remoteSiteCatalog, Open: runtime.openRemoteSite, Remote: runtime.remoteSites, Saved: runtime.saved.status, Keep: runtime.saved.keep, Cancel: runtime.saved.cancelJob, Forget: runtime.saved.forget, OpenCopy: runtime.openSavedSite, Discard: runtime.saved.discard}
+		current.Safety = dashboard.SafetyActions{Snapshot: runtime.safety.Snapshot, Backup: runtime.safety.Backup, Wipe: runtime.safety.Request, Start: runtime.safety.Start}
 		current.Drill = dashboard.DrillActions{
 			Start: func(ctx context.Context, seconds int) (string, error) {
 				job, err := runtime.drill.Begin(ctx, seconds)
@@ -165,7 +172,14 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		options.PeerSites.HasCopy = runtime.saved.has
 		options.PeerSites.ReadCopy = runtime.saved.read
 	}
-	runtime.sites = &sitesService{factory: options.Sites, publish: runtime.ui.Publish, peerSites: options.PeerSites}
+	factory := options.Sites
+	runtime.sites = &sitesService{factory: func(ctx context.Context) (SitesResources, error) {
+		resources, err := factory(ctx)
+		if err == nil {
+			err = statepaths.ValidateSources(runtime.managedStateDirectory, resources.Options.Scanner.Roots, resources.Options.Scanner.Registered)
+		}
+		return resources, err
+	}, publish: runtime.ui.Publish, peerSites: options.PeerSites}
 	wait := ServiceFunc(func(ctx context.Context) error { <-ctx.Done(); return nil })
 	if options.Links == nil {
 		options.Links = wait
@@ -212,6 +226,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		lighthouseAPI := request.URL.Path == "/_beacon/api/network/lighthouse" || strings.HasPrefix(request.URL.Path, "/_beacon/api/network/lighthouse/")
 		routerAPI := request.URL.Path == "/_beacon/api/network/router" || strings.HasPrefix(request.URL.Path, "/_beacon/api/network/router/")
 		peerSitesAPI := request.URL.Path == "/_beacon/api/sites/peers" || strings.HasPrefix(request.URL.Path, "/_beacon/api/sites/peers/")
+		safetyAPI := request.URL.Path == "/_beacon/api/safety" || strings.HasPrefix(request.URL.Path, "/_beacon/api/safety/")
 		if seedAPI {
 			response.Header().Set("Cache-Control", "no-store")
 		}
@@ -224,7 +239,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		case api && mutation && !runtime.operatorAuthorized(request):
 			response.Header().Set("Cache-Control", "no-store")
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorActionsOnly"), http.StatusForbidden)
-		case (bundleAPI || drillAPI || lighthouseAPI || routerAPI || peerSitesAPI) && !runtime.operatorAuthorized(request):
+		case (bundleAPI || drillAPI || lighthouseAPI || routerAPI || peerSitesAPI || safetyAPI) && !runtime.operatorAuthorized(request):
 			response.Header().Set("Cache-Control", "no-store")
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)
 		case request.URL.Path == "/_beacon/api/bundle" || request.URL.Path == "/_beacon/api/bundle/shelf" || strings.HasPrefix(request.URL.Path, "/_beacon/api/bundle/jobs/"):
@@ -381,6 +396,9 @@ func (runtime *Runtime) Reconcile() error {
 
 // UpdateConfiguration applies site settings and independently refreshes UI options.
 func (runtime *Runtime) UpdateConfiguration(options scanner.Options, title, theme, pin string, first, last int) error {
+	if err := statepaths.ValidateSources(runtime.managedStateDirectory, options.Roots, options.Registered); err != nil {
+		return err
+	}
 	if runtime.bundles != nil {
 		return runtime.bundles.updateSources(options, func() error { return runtime.updateSiteConfiguration(options, title, theme, pin, first, last) })
 	}

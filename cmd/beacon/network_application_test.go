@@ -18,7 +18,8 @@ import (
 
 type pathApplication struct {
 	URL, State, Config, Token string
-	Stop                      func() `json:"-"`
+	Stop                      func()          `json:"-"`
+	Finished                  <-chan struct{} `json:"-"`
 }
 
 // Use the real command-owned application, saved operator credential, config
@@ -49,7 +50,9 @@ func startPathApplicationConfigured(t *testing.T, directory string, configure fu
 	ctx, cancel := context.WithCancel(t.Context())
 	var stdout, stderr lockedBuffer
 	ready, done := make(chan string, 1), make(chan int, 1)
+	finished := make(chan struct{})
 	go func() {
+		defer close(finished)
 		done <- serveCommandContextWithReady(ctx, []string{"--config", configPath, "--state", statePath, "--listen", "0.0.0.0:0"}, &stdout, &stderr, "", func(address string) { ready <- address }, nil, nil, routerFactories...)
 	}()
 	var stopOnce sync.Once
@@ -78,7 +81,7 @@ func startPathApplicationConfigured(t *testing.T, directory string, configure fu
 		t.Fatal(err)
 	}
 	defer api.client.CloseIdleConnections()
-	return pathApplication{address, statePath, configPath, api.operator, stop}
+	return pathApplication{address, statePath, configPath, api.operator, stop, finished}
 }
 
 func TestDeliveryModeChangesReachRealWatcherAndTransport(t *testing.T) {
