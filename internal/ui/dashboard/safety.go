@@ -37,15 +37,34 @@ func (h *handler) serveSafety(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Confirmation string `json:"confirmation"`
+		Enabled      *bool  `json:"enabled"`
 	}
 	fields := []string{}
 	if r.URL.Path == root+"/wipe" {
 		fields = []string{"confirmation"}
+	} else if r.URL.Path == root+"/cautious" {
+		fields = []string{"enabled"}
 	} else if r.URL.Path != root+"/backup" {
 		http.NotFound(w, r)
 		return
 	}
 	if !h.decodeSeedMutation(w, r, &body, fields) {
+		return
+	}
+	if r.URL.Path == root+"/cautious" {
+		if body.Enabled == nil {
+			http.Error(w, localizedMessage(r, "safety.cautiousInvalid"), http.StatusBadRequest)
+			return
+		}
+		if h.changeCautious == nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		if err := h.changeCautious(r.Context(), *body.Enabled); err != nil {
+			http.Error(w, localizedDiagnostic(r, err), http.StatusConflict)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	if r.URL.Path == root+"/backup" {

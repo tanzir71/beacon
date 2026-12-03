@@ -624,7 +624,7 @@ func serveCommandContextWithReady(
 		}
 		return discoveryManager.SetTailscaleServeEnabled(enabled)
 	}
-	saveDeliveryMode := deliveryModeSaver(*configPath)
+	saveDeliveryMode, saveCautious := deliverySettingsSavers(*configPath)
 	var bundleOptions *application.BundleOptions
 	boundHost, _, _ := net.SplitHostPort(listener.Addr().String())
 	boundIP, _ := netip.ParseAddr(boundHost)
@@ -731,7 +731,7 @@ func serveCommandContextWithReady(
 				Seeds:         dashboard.SeedActions{List: peers.contacts.SeedBundles, Import: peers.contacts.ImportSeedBundle, Enabled: peers.contacts.SetSeedEnabled, Export: peers.contacts.ExportSeedBundle, Sign: peers.contacts.SignSeedBundle},
 				Lighthouse:    dashboard.LighthouseActions{Snapshot: peers.lighthouseSnapshot, Enable: peers.enableLighthouse, Disable: peers.disableLighthouse, DisableRole: peers.disableLighthouseRole},
 				Router:        dashboard.RouterActions{Snapshot: peers.routerSnapshot, Enable: peers.enableRouter, Disable: peers.disableRouter},
-				DeliveryPaths: peers.savedDeliveryPaths(*configPath), ChangeDeliveryMode: saveDeliveryMode, NetworkReach: peers.networkReach,
+				DeliveryPaths: peers.savedDeliveryPaths(*configPath), ChangeDeliveryMode: saveDeliveryMode, ChangeCautious: saveCautious, NetworkReach: peers.networkReach,
 				Title: live.Dashboard.Title, Theme: live.Dashboard.Theme, Language: live.People.Language, Warnings: warnings,
 				Discovery:            discoveryManager.Snapshot,
 				Funnel:               funnel,

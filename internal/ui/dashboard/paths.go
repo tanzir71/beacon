@@ -18,11 +18,12 @@ type PathState struct {
 
 // DeliveryPaths is live message-path evidence; it is not a reach measurement.
 type DeliveryPaths struct {
-	Policy    delivery.Policy  `json:"policy"`
-	SavedMode string           `json:"saved_mode,omitempty"`
-	LAN       PathState        `json:"lan"`
-	Internet  PathState        `json:"internet"`
-	Dialing   *policy.Snapshot `json:"dialing,omitempty"`
+	Policy      delivery.Policy  `json:"policy"`
+	SavedMode   string           `json:"saved_mode,omitempty"`
+	SavedPolicy *delivery.Policy `json:"saved_policy,omitempty"`
+	LAN         PathState        `json:"lan"`
+	Internet    PathState        `json:"internet"`
+	Dialing     *policy.Snapshot `json:"dialing,omitempty"`
 }
 
 func (dashboard *handler) serveDeliveryPaths(response http.ResponseWriter, request *http.Request) {

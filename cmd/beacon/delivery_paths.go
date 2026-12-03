@@ -188,6 +188,7 @@ func (runtime *peerRuntime) savedDeliveryPaths(path string) func(context.Context
 		if path != "" {
 			if saved, err := config.Load(path); err == nil {
 				snapshot.SavedMode = saved.Messages.DeliveryMode
+				snapshot.SavedPolicy = &delivery.Policy{Mode: saved.Messages.DeliveryMode, Cautious: saved.Safety.Cautious, MailboxOnly: saved.Safety.MailboxOnly}
 			}
 		}
 		return snapshot, nil
@@ -197,8 +198,15 @@ func (runtime *peerRuntime) savedDeliveryPaths(path string) func(context.Context
 // deliveryModeSaver changes only the saved preference. The existing validated
 // config watcher owns application/restart; snapshots report the active policy.
 func deliveryModeSaver(path string) func(context.Context, string) error {
+	mode, _ := deliverySettingsSavers(path)
+	return mode
+}
+
+// Both UI mutations share the same read/modify/save owner so neither can lose
+// the other's valid changes. The config watcher remains the sole apply owner.
+func deliverySettingsSavers(path string) (func(context.Context, string) error, func(context.Context, bool) error) {
 	var changes sync.Mutex
-	return func(ctx context.Context, mode string) error {
+	update := func(ctx context.Context, mutate func(*config.Config)) error {
 		changes.Lock()
 		defer changes.Unlock()
 		if err := ctx.Err(); err != nil {
@@ -211,7 +219,19 @@ func deliveryModeSaver(path string) func(context.Context, string) error {
 		if err != nil {
 			return err
 		}
-		configuration.Messages.DeliveryMode = mode
+		mutate(&configuration)
 		return config.Save(path, configuration)
 	}
+	saveMode := func(ctx context.Context, mode string) error {
+		return update(ctx, func(c *config.Config) { c.Messages.DeliveryMode = mode })
+	}
+	saveCautious := func(ctx context.Context, enabled bool) error {
+		return update(ctx, func(c *config.Config) {
+			c.Safety.Cautious, c.Safety.MailboxOnly = enabled, enabled
+			if enabled {
+				c.Messages.DeliveryMode = "beacon"
+			}
+		})
+	}
+	return saveMode, saveCautious
 }

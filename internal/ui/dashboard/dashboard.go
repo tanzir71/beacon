@@ -63,6 +63,7 @@ type handler struct {
 	registerSite         func(context.Context, string) error
 	deliveryPaths        pathSnapshot
 	changeDeliveryMode   func(context.Context, string) error
+	changeCautious       func(context.Context, bool) error
 	networkReach         reachSnapshot
 	contacts             ContactActions
 	seeds                SeedActions
@@ -144,6 +145,7 @@ type Options struct {
 	RegisterSite       func(context.Context, string) error
 	DeliveryPaths      func(context.Context) (DeliveryPaths, error)
 	ChangeDeliveryMode func(context.Context, string) error
+	ChangeCautious     func(context.Context, bool) error
 	NetworkReach       reachSnapshot
 	Contacts           ContactActions
 	Seeds              SeedActions
@@ -236,6 +238,7 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		registerSite:         options.RegisterSite,
 		deliveryPaths:        options.DeliveryPaths,
 		changeDeliveryMode:   options.ChangeDeliveryMode,
+		changeCautious:       options.ChangeCautious,
 		networkReach:         options.NetworkReach,
 		contacts:             options.Contacts,
 		seeds:                options.Seeds,

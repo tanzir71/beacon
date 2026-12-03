@@ -68,6 +68,9 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 				help = "contacts.spokenCLIHelp"
 			}
 			_, err := io.WriteString(stdout, commandText(stdout, help))
+			if err == nil && area == "network" && help == "cli.areaHelp" {
+				_, err = io.WriteString(stdout, commandText(stdout, "safety.cautiousCLIHelp"))
+			}
 			if err == nil && area == "sites" {
 				_, err = io.WriteString(stdout, commandText(stdout, "cli.siteCopiesHelp"))
 			}
@@ -86,7 +89,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		}
 		key, value, inline := strings.Cut(argument, "=")
 		switch key {
-		case "--state", "--config", "--peer", "--after", "--to", "--body", "--mode", "--invite", "--name", "--safety-number", "--format", "--confirm", "--duration", "--role", "--lighthouse", "--words":
+		case "--state", "--config", "--peer", "--after", "--to", "--body", "--mode", "--cautious", "--invite", "--name", "--safety-number", "--format", "--confirm", "--duration", "--role", "--lighthouse", "--words":
 		default:
 			return fail(2, i18n.Errorf("cli.unknownOptionUseHelp", key))
 		}
@@ -142,6 +145,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		wantArgs = 2
 	case "network paths":
 		allowed["--mode"] = true
+		allowed["--cautious"] = true
 	case "messages list":
 		allowed["--peer"] = true
 	case "messages send":
@@ -158,6 +162,9 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 	}
 	if mode, changing := options["--mode"]; changing && mode != "automatic" && mode != "internet" && mode != "beacon" {
 		return fail(2, i18n.Errorf("paths.chooseMode"))
+	}
+	if cautious, changing := options["--cautious"]; changing && (cautious != "on" && cautious != "off" || options["--mode"] != "") {
+		return fail(2, i18n.Errorf("safety.cautiousCLIInvalid"))
 	}
 	if len(positional) != wantArgs {
 		return fail(2, i18n.Errorf("cli.invalidArgumentsForUseHelp", command))
@@ -296,7 +303,11 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 				err = api.post(ctx, "/_beacon/api/contacts/verify", map[string]any{"public_key": options["--peer"], "safety_number": options["--safety-number"], "confirmed": true})
 				result = map[string]any{"public_key": options["--peer"], "verified": true}
 			case "network paths":
-				if mode, changing := options["--mode"]; changing {
+				if cautious, changing := options["--cautious"]; changing {
+					enabled := cautious == "on"
+					err = api.post(ctx, "/_beacon/api/safety/cautious", map[string]bool{"enabled": enabled})
+					result = map[string]any{"requested_cautious": enabled, "saved": true}
+				} else if mode, changing := options["--mode"]; changing {
 					err = api.post(ctx, "/_beacon/api/network/paths", map[string]string{"mode": mode})
 					result = map[string]any{"requested_mode": mode, "saved": true}
 				} else {

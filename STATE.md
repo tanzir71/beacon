@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 120, focused smoke checks only
+**Latest implementation checkpoint:** iteration 121, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6499,6 +6499,35 @@ known failures are not promoted to complete by this policy change.
   focused smoke checks ran; no full gate, broad matrix, push, Actions, product
   tag, release or publication occurred.
 
+### 121: Live Cautious-delivery Controls (smoke checked)
+
+- Connected Safety's lazy English/Banglish control to the existing enforced
+  delivery policy through private operator/Origin/fresh-CSRF mutation. Enabling
+  saves cautious, mailbox-only and Beacon mode together. Disabling clears the
+  direct-path restriction while retaining Beacon mode. Mode and cautious saves
+  share a serialized read/modify/save owner and preserve unrelated settings.
+- The real watcher applies the policy and replaces affected transports. Safety
+  displays saved and active choices separately, pending application and remaining
+  direct connections. Missing/unreadable saved config cannot invent a choice.
+  A save acknowledges persistence, not finished shutdown. Existing policy guards
+  and incompatible-mode validation remain authoritative; no mailbox means queued.
+- Added `network paths --cautious on|off`, mutually exclusive with --mode, and
+  localized help. Scoped catalogs/assets and the inert generated demo are current;
+  the original Home/resource/traffic ceilings remain unchanged. Old unused Safety
+  placeholder copy no longer falsely says the implemented tools are absent.
+- Actual-main/CLI smoke passed malformed/duplicate boolean refusal, coherent
+  persistence, unchanged profile, active cautious policy with zero direct
+  connections, incompatible-mode refusal and Beacon-only restoration (0.856s).
+  Existing scoped policy/mode-saver smoke also passed. Actual browser smoke
+  passed saved/active on/off, backup/hiding, typed wipe/receipt, real app exit,
+  preserved config/source, 390px layout and no outside requests. Catalog parity
+  and initial Home budget passed. ADR-119 records the boundary and evidence.
+- Squares has no implementation yet and is next, with 3-hop/dedup/per-author rate
+  limits, muting, scoped public channels and explicit listing consent still open.
+  Saved-copy redistribution and broader network/platform/field/release work remain
+  unfinished. No milestone is promoted. Only focused smoke checks ran; no full
+  gate, broad matrix, push, Actions, product tag, release or publication occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6729,10 +6758,11 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-118. Runtime Safety, managed-state/source
-exclusion, kernel state ownership, quiesced typed panic wipe and provider copy now
-have focused native/actual-main/browser smoke evidence (iteration 120). Continue
-cautious-mode presentation and Squares, retaining all other unfinished milestones.
+Continue the full handover from ADR-119. Cautious controls now use the real saved
+and active delivery policy with focused native/CLI/browser smoke (iteration 121).
+Next implement Squares, retaining all other unfinished milestones. Runtime Safety,
+managed-state/source exclusion, kernel state ownership, quiesced typed panic wipe
+and provider copy retain scoped evidence (iteration 120).
 Private first-run backup/restore retains its scoped evidence (iteration 119).
 Installer shelf pack/import/clear,
 restart recovery, Join downloads and dashboard status now have focused actual
