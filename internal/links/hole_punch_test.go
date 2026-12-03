@@ -43,6 +43,17 @@ func TestGuardedHolePunchTCPSmoke(t *testing.T) {
 	guardedHolePunchSmoke(t, "tcp")
 }
 
+func TestCautiousHolePunchRefusesBeforeAdmission(t *testing.T) {
+	g := &lanGater{allowOutbound: func() bool { return false }, allowWAN: func() bool { return false }, allowMailbox: func() bool { return true }}
+	p := &holePunchScope{r: &serviceScope{ctx: t.Context(), gater: g}}
+	if p.allowed() {
+		t.Fatal("cautious mailbox permission enabled direct upgrades")
+	}
+	if attempt, err := p.begin(nil); attempt != nil || err == nil || len(p.attempts) != 0 {
+		t.Fatal("cautious mode reached direct admission", attempt, err)
+	}
+}
+
 func guardedHolePunchSmoke(t *testing.T, transport string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)

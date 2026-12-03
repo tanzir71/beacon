@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 140, focused smoke checks only
+**Latest implementation checkpoint:** iteration 141, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7159,6 +7159,38 @@ known failures are not promoted to complete by this policy change.
   tag, signing, release, publication or remote config change; the full goal stays
   open and no milestone or shipped ID is promoted.
 
+### 141: Beacon-Only Standard Direct Upgrades (smoke checked)
+
+- Standard DCUtR coordination can use an independently admitted Beacon circuit
+  with Internet disabled. It requires current private send/reception permission
+  on that actual limited connection. Mailbox/cautious permission alone refuses
+  before direct admission; a public relay role grants no destination scope.
+- Remote candidates retain the exact current subject signature and identity-aware
+  introduced-route policy. Provider-internal candidates additionally require
+  independently approved exact direct-endpoint topology. Local offers intersect
+  current signed self publication, actual owned addresses and trusted observation
+  candidates. Neither relay geography nor a protobuf supplies direct authority.
+- Original Beacon candidate proofs retain observer/list epochs, expiry and local
+  IP through the existing native dial owner. Withdrawal cancels coordination;
+  later approval cannot rescue old setup. Filtering and SDK Connect recheck that
+  proof. Authenticated direct source ownership remains independent of completed
+  coordination, with unchanged handshake/byte/connection/destination/retry limits.
+- Two actual Beacon clients plus a separate observer/relay keep Internet disabled
+  on all three. TCP/QUIC smokes exchange circuit messages/replies and HTTP, upgrade
+  through the real SDK, retain Beacon classification, carry private traffic after
+  circuit closure, retain durable retry and retire on topology withdrawal. No
+  private-address test policy or shortened scheduler wait is used. The fixture
+  deliberately starts with the signed circuit subset because a local fixture has
+  no NAT to force an earlier direct failure; this does not prove NAT traversal.
+- QUIC upgrade passed (43.504s). Final TCP upgrade plus the existing circuit smoke
+  passed (49.613s), including the normal initial retry wait. Existing standard TCP
+  interoperability, unsigned/DNS candidate refusal, cautious refusal and source
+  introduction checks passed (2.231s). ADR-139 records scope. Runtime deadlines,
+  persisted retries and quotas are unchanged; no broad gate/matrix ran.
+- Continue different-network failover/NAT/GP-5/GP-8/S7/default, desktop/install,
+  field and release requirements. No Actions, push, tag, signing, release,
+  publication or remote config change; no milestone or shipped ID is promoted.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7409,8 +7441,10 @@ HTTP selection and distinct Reach evidence (iteration 138). Explicit public-role
 control serving, trusted AutoNAT callbacks and directory service now work with
 Internet disabled (iteration 139). Personal-source handoff from existing
 public-control sockets now has focused current-epoch TCP/QUIC/HTTP and cancellation
-proof (iteration 140). Next complete Beacon hole-punch/direct-upgrade policy and
-remaining network integration; do not generalize these steps into full support.
+proof (iteration 140). Beacon-only standard direct upgrades now have focused
+TCP/QUIC service-level proof with original retry/deadline ownership (iteration
+141). Continue remaining network/failover integration; do not generalize these
+steps into physical NAT traversal or full support.
 Continue
 B2/B5/GP-5/GP-8/different-network/NAT/platform,
 desktop/install, field and release requirements. All four role controls, mapping

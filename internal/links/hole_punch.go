@@ -2,6 +2,7 @@ package links
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -52,6 +53,9 @@ type holePunchAttempt struct {
 	revoke             func()
 	wire               []byte
 	info               peer.AddrInfo
+	proof              dialProvenance
+	routes             []*nativeDialRoute
+	stopRoutes         []func() bool
 	receipt            *addressbook.DialReservation
 	ready              atomic.Bool
 	dialed             atomic.Bool
@@ -82,7 +86,28 @@ func (s *Service) prepareHolePunch(r *serviceScope) error {
 }
 
 func (p *holePunchScope) allowed() bool {
-	return p.r.ctx.Err() == nil && p.s.opts.AllowWAN != nil && p.s.opts.AllowWAN()
+	return p.r.ctx.Err() == nil && (p.r.gater.ordinaryLANAllowed() || p.r.gater.ordinaryWANAllowed())
+}
+
+func (p *holePunchScope) parentAllowed(conn network.Conn) bool {
+	return conn != nil && p.allowed() && conn.Stat().Limited && !conn.IsClosed() &&
+		p.r.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) &&
+		p.r.gater.privateConnectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) &&
+		p.r.gater.privateReceptionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr())
+}
+
+func (p *holePunchScope) directAddresses(proof dialProvenance, offered []ma.Multiaddr) []ma.Multiaddr {
+	var result []ma.Multiaddr
+	for _, address := range offered {
+		if _, _, direct := policy.DirectEndpoint(address); !direct || !p.r.gater.introducedRoute(proof, address) {
+			continue
+		}
+		_, beacon := p.r.gater.nativeBeaconProof(proof.PublicKey, address, time.Now())
+		if manet.IsPublicAddr(address) || p.s.holePunchPrivateForTest || beacon && p.r.gater.ordinaryLANAllowed() {
+			result = append(result, address)
+		}
+	}
+	return result
 }
 
 // Every address we send is part of this node's current signed self publication.
@@ -99,6 +124,10 @@ func (p *holePunchScope) localAddresses() []ma.Multiaddr {
 	}
 	var result []ma.Multiaddr
 	var live []ma.Multiaddr
+	var beaconCandidates []ma.Multiaddr
+	if p.r.gater.ordinaryLANAllowed() && p.r.observation != nil {
+		beaconCandidates = p.r.observation.publicationCandidates()
+	}
 	for _, text := range p.s.Addresses() {
 		if address, err := ma.NewMultiaddr(text); err == nil {
 			endpoint, _ := ma.SplitLast(address)
@@ -106,7 +135,8 @@ func (p *holePunchScope) localAddresses() []ma.Multiaddr {
 		}
 	}
 	for _, address := range info.Addrs {
-		if _, _, direct := policy.DirectEndpoint(address); direct && (manet.IsPublicAddr(address) || p.s.holePunchPrivateForTest) {
+		beacon := slices.ContainsFunc(beaconCandidates, func(candidate ma.Multiaddr) bool { return candidate.Equal(address) })
+		if _, _, direct := policy.DirectEndpoint(address); direct && (manet.IsPublicAddr(address) || p.s.holePunchPrivateForTest || beacon) {
 			result = append(result, address)
 		}
 	}
@@ -117,14 +147,14 @@ func (p *holePunchScope) current(id peer.ID) *holePunchAttempt {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	attempt := p.attempts[id]
-	if attempt == nil || !attempt.ready.Load() || attempt.ctx.Err() != nil || !p.allowed() || attempt.conn.IsClosed() || !p.r.gater.connectionAllowed(id, attempt.conn.RemoteMultiaddr(), attempt.conn.LocalMultiaddr()) {
+	if attempt == nil || !attempt.ready.Load() || attempt.ctx.Err() != nil || !p.parentAllowed(attempt.conn) {
 		return nil
 	}
 	return attempt
 }
 
 func (p *holePunchScope) begin(conn network.Conn) (*holePunchAttempt, error) {
-	if conn == nil || !p.allowed() || !conn.Stat().Limited || conn.IsClosed() || !p.r.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) || len(p.localAddresses()) == 0 {
+	if !p.parentAllowed(conn) || len(p.localAddresses()) == 0 {
 		return nil, ErrNoIntroduction
 	}
 	circuit := p.r.relayClient.circuit(conn.RemotePeer(), conn.RemoteMultiaddr())
@@ -162,18 +192,21 @@ func (p *holePunchScope) begin(conn network.Conn) (*holePunchAttempt, error) {
 	if err != nil {
 		return nil, err
 	}
-	info, _, _, err := recordIntroduction(wire, time.Now())
+	info, proof, _, err := recordIntroduction(wire, time.Now())
 	if err != nil || info.ID != conn.RemotePeer() {
 		return nil, ErrNoIntroduction
 	}
-	direct := peer.AddrInfo{ID: info.ID}
-	for _, address := range info.Addrs {
-		if _, _, valid := policy.DirectEndpoint(address); valid && p.r.gater.permitsRoute(address) && (manet.IsPublicAddr(address) || p.s.holePunchPrivateForTest) {
-			direct.Addrs = append(direct.Addrs, address)
-		}
-	}
+	direct := peer.AddrInfo{ID: info.ID, Addrs: p.directAddresses(proof, info.Addrs)}
 	if len(direct.Addrs) == 0 {
 		return nil, ErrNoIntroduction
+	}
+	for _, address := range direct.Addrs {
+		if route := p.r.gater.bindNativeDial(ctx, proof.PublicKey, address); route != nil {
+			attempt.routes = append(attempt.routes, route)
+			attempt.stopRoutes = append(attempt.stopRoutes, context.AfterFunc(route.ctx, cancel))
+		} else if !p.r.gater.ordinaryWANAllowed() && !p.r.gater.permits(address) {
+			return nil, ErrNoIntroduction // A later curator epoch cannot rescue setup.
+		}
 	}
 	record, cancelRecord, err := p.store.AuthorizePeerRecordFor(ctx, p.r.ctx, wire, time.Now())
 	if err != nil {
@@ -213,6 +246,7 @@ func (p *holePunchScope) begin(conn network.Conn) (*holePunchAttempt, error) {
 		return nil, err
 	}
 	attempt.wire, attempt.info, attempt.receipt, attempt.revoke = wire, direct, receipt, revoke
+	attempt.proof = proof
 	attempt.ready.Store(true)
 	// Cancellation stops control I/O and dialing, but the SDK caller retains
 	// this registration until it actually returns. A late SDK event cannot
@@ -226,6 +260,12 @@ func (a *holePunchAttempt) finish() {
 	a.once.Do(func() {
 		a.cancel()
 		a.stopCircuit()
+		for _, stop := range a.stopRoutes {
+			stop()
+		}
+		for _, route := range a.routes {
+			route.close()
+		}
 		if a.cancelRecord != nil {
 			a.cancelRecord()
 		}
@@ -256,7 +296,19 @@ func (p *holePunchScope) FilterRemote(id peer.ID, offered []ma.Multiaddr) []ma.M
 	if attempt == nil || attempt.dialed.Load() {
 		return nil
 	}
-	return intersectPunchAddresses(offered, attempt.info.Addrs)
+	return attempt.directAddresses(intersectPunchAddresses(offered, attempt.info.Addrs))
+}
+
+func (a *holePunchAttempt) directAddresses(offered []ma.Multiaddr) []ma.Multiaddr {
+	addresses := a.owner.directAddresses(a.proof, offered)
+	return slices.DeleteFunc(addresses, func(address ma.Multiaddr) bool {
+		for _, route := range a.routes {
+			if route.address.Equal(address) && !a.owner.r.gater.nativeDialCurrent(route) {
+				return true
+			}
+		}
+		return false
+	})
 }
 
 func intersectPunchAddresses(offered, signed []ma.Multiaddr) []ma.Multiaddr {

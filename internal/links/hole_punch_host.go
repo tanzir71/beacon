@@ -111,7 +111,7 @@ func (h *holePunchHost) Connect(ctx context.Context, info peer.AddrInfo) error {
 	if attempt == nil || !simultaneous || !force || len(info.Addrs) == 0 || len(info.Addrs) > maxAddresses || !attempt.dialed.CompareAndSwap(false, true) {
 		return ErrNoIntroduction
 	}
-	addresses := intersectPunchAddresses(info.Addrs, attempt.info.Addrs)
+	addresses := attempt.directAddresses(intersectPunchAddresses(info.Addrs, attempt.info.Addrs))
 	if len(addresses) != len(info.Addrs) {
 		return ErrNoIntroduction
 	}
@@ -240,7 +240,7 @@ func (s *holePunchStream) ResetWithError(code network.StreamErrorCode) error {
 	return s.finish(func() error { return s.Stream.ResetWithError(code) })
 }
 func (s *holePunchStream) allowed() bool {
-	return s.attempt.ctx.Err() == nil && s.attempt.owner.allowed() && !s.Conn().IsClosed() && s.attempt.owner.r.gater.connectionAllowed(s.Conn().RemotePeer(), s.Conn().RemoteMultiaddr(), s.Conn().LocalMultiaddr())
+	return s.attempt.ctx.Err() == nil && s.attempt.owner.parentAllowed(s.Conn())
 }
 func (s *holePunchStream) Read(data []byte) (int, error) {
 	if !s.allowed() {
