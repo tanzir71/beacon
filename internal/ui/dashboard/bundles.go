@@ -8,16 +8,20 @@ import (
 	"path/filepath"
 
 	"github.com/tanzir71/beacon/internal/bundle"
+	"github.com/tanzir71/beacon/internal/shelf"
 )
 
 // BundleActions admits application-owned jobs; the request does not own their
 // worker lifetime. Private status/result reads stay with the application root.
 type BundleActions struct {
-	Export func(context.Context, bool, bool, string, string) (string, error)
-	Import func(context.Context, string, string) (string, error)
-	Cancel func(context.Context, string) error
-	Upload func(context.Context, int64, string) (string, error)
-	Append func(context.Context, string, int64, []byte) (int64, error)
+	Export      func(context.Context, bool, bool, string, string) (string, error)
+	Import      func(context.Context, string, string) (string, error)
+	Cancel      func(context.Context, string) error
+	Upload      func(context.Context, int64, string) (string, error)
+	Append      func(context.Context, string, int64, []byte) (int64, error)
+	ShelfPack   func(context.Context, string, string, string, string) (string, error)
+	ShelfImport func(context.Context, string, string) (string, error)
+	ShelfClear  func(context.Context) (string, error)
 }
 
 func (dashboard *handler) serveBundleMutation(response http.ResponseWriter, request *http.Request) {
@@ -37,6 +41,12 @@ func (dashboard *handler) serveBundleMutation(response http.ResponseWriter, requ
 		fields = []string{"size", "passphrase"}
 	case root + "upload/chunk":
 		fields = []string{"id", "offset", "data"}
+	case root + "shelf-pack":
+		fields = []string{"source", "checksums", "version", "destination"}
+	case root + "shelf-import":
+		fields = []string{"archive_path", "signer"}
+	case root + "shelf-clear":
+		fields = []string{}
 	default:
 		http.NotFound(response, request)
 		return
@@ -56,13 +66,17 @@ func (dashboard *handler) serveBundleMutation(response http.ResponseWriter, requ
 		Size        int64  `json:"size"`
 		Offset      int64  `json:"offset"`
 		Data        []byte `json:"data"`
+		Source      string `json:"source"`
+		Checksums   string `json:"checksums"`
+		Version     string `json:"version"`
+		Signer      string `json:"signer"`
 	}
 	if !dashboard.decodeSeedMutation(response, request, &payload, fields) {
 		return
 	}
 	fail := func(err error, code int) { http.Error(response, localizedDiagnostic(request, err), code) }
 	unavailable := func() { fail(bundle.ErrJobUnavailable, http.StatusServiceUnavailable) }
-	if path != root+"cancel" && path != root+"upload/chunk" {
+	if path != root+"cancel" && path != root+"upload/chunk" && path != root+"shelf-pack" && path != root+"shelf-import" && path != root+"shelf-clear" {
 		if err := bundle.ValidatePassphrase(payload.Passphrase); err != nil {
 			fail(err, http.StatusBadRequest)
 			return
@@ -72,6 +86,32 @@ func (dashboard *handler) serveBundleMutation(response http.ResponseWriter, requ
 	var offset int64
 	var err error
 	switch path {
+	case root + "shelf-clear":
+		if dashboard.bundles.ShelfClear == nil {
+			unavailable()
+			return
+		}
+		id, err = dashboard.bundles.ShelfClear(request.Context())
+	case root + "shelf-pack":
+		if dashboard.bundles.ShelfPack == nil {
+			unavailable()
+			return
+		}
+		if !filepath.IsAbs(payload.Source) || !filepath.IsAbs(payload.Destination) || len(payload.Source) > 4096 || len(payload.Destination) > 4096 || len(payload.Checksums) > 255 || len(payload.Version) > 64 {
+			fail(shelf.ErrInvalid, http.StatusBadRequest)
+			return
+		}
+		id, err = dashboard.bundles.ShelfPack(request.Context(), payload.Source, payload.Checksums, payload.Version, payload.Destination)
+	case root + "shelf-import":
+		if dashboard.bundles.ShelfImport == nil {
+			unavailable()
+			return
+		}
+		if !filepath.IsAbs(payload.ArchivePath) || len(payload.ArchivePath) > 4096 || !shelf.ValidHash(payload.Signer) {
+			fail(shelf.ErrInvalid, http.StatusBadRequest)
+			return
+		}
+		id, err = dashboard.bundles.ShelfImport(request.Context(), payload.ArchivePath, payload.Signer)
 	case root + "upload":
 		if payload.Size < 1 || payload.Size > bundle.MaxArchiveBytes {
 			fail(bundle.ErrJobChunkRange, http.StatusBadRequest)

@@ -38,6 +38,9 @@ func readBundlePassphrase(input io.Reader) (string, error) {
 // The CLI admits root-owned jobs. Ending this command does not implicitly cancel
 // a job; its ID/current status can be recovered with the separate status command.
 func bundleCommandWithInput(ctx context.Context, arguments []string, input io.Reader, stdout, stderr io.Writer) int {
+	if len(arguments) > 0 && arguments[0] == "shelf" {
+		return shelfCommand(ctx, arguments[1:], stdout, stderr)
+	}
 	fail := func(code int, err error) int { _, _ = commandPrintf(stderr, "cli.beacon", "bundle", err); return code }
 	options := make(map[string]string)
 	var positional []string
@@ -47,6 +50,9 @@ func bundleCommandWithInput(ctx context.Context, arguments []string, input io.Re
 		arguments = arguments[1:]
 		if !literal && (argument == "--help" || argument == "-h") {
 			_, err := io.WriteString(stdout, commandText(stdout, "cli.bundleHelp"))
+			if err == nil {
+				_, err = io.WriteString(stdout, commandText(stdout, "cli.shelfHelp"))
+			}
 			if err != nil {
 				return fail(1, err)
 			}

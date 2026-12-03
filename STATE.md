@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 117, focused smoke checks only
+**Latest implementation checkpoint:** iteration 118, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6390,6 +6390,47 @@ known failures are not promoted to complete by this policy change.
   Only focused smoke checks ran; no full gate, broad matrix, push, Actions, tag,
   release or publication occurred. No milestone/release criterion is promoted.
 
+### 118: Signed Installer Shelves and Join Downloads (smoke checked)
+
+- Added an inert signed installer tar format using the existing SDK identity and
+  canonical kind-30079 domain manifest. It retains the original release checksum
+  text and exact artifact/platform/architecture/size, SHA-256 whole-file and chunk
+  hashes. Pack verifies every supported installer named for the selected release;
+  import requires an explicit expected signer and verifies all bytes before
+  publication. Unknown paths, links, extra/truncated/tampered bytes are refused.
+- Existing Root bundle jobs now own shelf pack/import/clear, status/cancellation
+  and cleanup. Pack stages beside the guarded destination for exclusive moves on
+  removable drives; existing files and source/site folders cannot be overwritten.
+  The private cache stores one verified selection plus bounded staging, with an
+  SDK self-encrypted local approval. Restart revalidates complete bytes. Wrong
+  owners/bad selection cannot be silently repaired by import; explicit clear is
+  available. Replacement/clear cancels and joins readers before removal.
+- Separate installer bounds are 32 files, 128 MiB/file, 512 MiB content, 256 KiB
+  manifest and 64 KiB checksum text. Downloads have four slots and one 256 KiB
+  chunk buffer each. Original message/site/encrypted archive/network/traffic
+  ceilings are unchanged. Constructors and empty default startup add no cache,
+  download link or network work, and no fifth service was introduced.
+- The LAN Join screen now lists all imported platforms with version, signer,
+  SHA-256 and signed file list. Exact LAN/Host/UI ownership remains, with GET/HEAD,
+  single ranges, attachment/sandbox/nosniff headers, verified chunk reads and
+  cancellable bounded streaming. Phone sessions grant no operator/PIN capability.
+  English/Banglish copy and wrapped 390px presentation use the existing resources.
+  Matching `bundle shelf pack|import|list|clear` commands use private operator/
+  Origin/CSRF APIs. Network's lazy offline panel recognizes shelf job status
+  without presenting it as an encrypted message export/import.
+- Core smoke passed wrong-signer/tamper refusal, three platforms, restart and
+  verified cross-chunk ranges (0.171s). Actual application/CLI smoke passed pack,
+  import, restart, private metadata refusal, Join links, exact fixture SHA-256
+  bytes and clear revocation (0.766s). Catalog parity passed (0.050s). Browser
+  smoke passed current shelf status in Network, Join at 390px, signer/checksum
+  controls, download and zero outside requests; the render was inspected.
+- ADR-116 records bounds, trust and remaining scope. These inert fixtures are
+  not real installers. Release shelf production/signing, actual installations,
+  USB/device field proof and full B7/B9 remain open, alongside Safety/Squares,
+  other network integration and broader acceptance. No milestone is promoted.
+  Only focused smoke checks ran; no full gate, broad matrix, push, Actions, tag,
+  release or publication occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6620,11 +6661,14 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-115. Root-owned Keep jobs, persistent manifest
-parts/native chunk downloads, cancellation/restart recovery and labelled offline
-gateways now have actual application/CLI/browser smoke evidence (iteration 117).
-Next implement installer shelves, Safety/Squares and remaining integration and
-later milestones. Browser encrypted import now reaches
+Continue the full handover from ADR-116. Installer shelf pack/import/clear,
+restart recovery, Join downloads and dashboard status now have focused actual
+application/CLI/browser evidence (iteration 118). Next implement Safety key backup/
+restore and panic wipe, provider visibility and Squares, while retaining release
+shelf production, saved-copy redistribution, network/field and remaining milestone
+work as open. Root-owned Keep jobs, persistent manifest parts/native downloads,
+cancellation/restart recovery and labelled offline gateways have actual app/CLI/
+browser smoke evidence (iteration 117). Browser encrypted import now reaches
 the real root and Events/Contacts owners with focused actual-main proof
 (iteration 114). The real private
 publisher, session grants, contact authorization, per-site loopback gateways,

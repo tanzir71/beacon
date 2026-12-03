@@ -92,7 +92,8 @@ marked **Saved copy, as of** with its signed date. Ordinary open falls back ther
 when the host is unavailable. Saved copies are read-only; forms cannot send to
 the host. Removing one closes its origin. See
 [ADR-115](docs/adr/115-keep-jobs-and-offline-site-gateways.md).
-Shelves and full B7/GP-6 acceptance remain unfinished.
+Installer shelves have a local runtime workflow described below. Full B7/GP-6
+and actual signed-release shelf acceptance remain unfinished.
 
 People supports signed QR/SMS invites and private saved contacts. In the installed
 app, open People from the computer's Beacon launcher, create an invite, and
@@ -200,6 +201,30 @@ Uploads use bounded pieces inside the existing private import job. If interrupte
 cancel that operation and choose the file again; refresh retains its progress.
 Downloading leaves messages queued until a returned receipt is
 imported. The browser's download notice does not claim the file was saved.
+
+Installer shelves use a separate public signed archive containing release files
+and their original SHA-256 checksum text:
+
+```console
+beacon bundle shelf pack RELEASE_FOLDER installers.beacon-shelf --version 0.1.0 --checksums checksums.txt
+beacon bundle status
+beacon bundle shelf import installers.beacon-shelf --signer PUBLIC_KEY
+beacon bundle shelf list
+beacon bundle shelf clear
+```
+
+Use the exact version and checksum filename from your verified release. Pack
+signs with this computer's identity and refuses to replace an output or write
+inside its source/site folders. Import requires your explicit shelf signer choice
+and verifies every file before publishing it. Pack/import/clear return a job ID;
+use `bundle status` and `bundle cancel` to follow or stop work. A selected shelf
+survives restart and Join offers every included platform locally, with the signer,
+checksums and signed file list visible. Clear removes those links and downloads.
+No installer is executed. These archives contain no message/key/private book and
+need no passphrase. The signer identifies the shelf publisher; release provenance,
+platform signing and actual installer acceptance remain separate. No release
+shelf or real installer has been published by this development checkpoint; see
+[ADR-116](docs/adr/116-signed-installer-shelves.md).
 
 The message selection also carries held phones' queued ciphertext and exact
 delivery returns. Import delivers to each held identity's own conversation;

@@ -201,3 +201,10 @@ func publishEncryptedFile(ctx context.Context, source, destination string) error
 	}
 	return moveEncryptedFile(ctx, source, destination)
 }
+
+// PublishFile exclusively moves an already-written caller-owned staging file.
+// Callers must protect the destination from source folders, sync/close the file
+// first, and own cleanup on failure. The same platform move never replaces a file.
+func PublishFile(ctx context.Context, source, destination string) error {
+	return publishEncryptedFile(ctx, source, destination)
+}

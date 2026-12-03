@@ -24,6 +24,7 @@
   </section>
   <p id="phone-status" role="status" aria-live="polite"></p>
   <p id="phone-disclosure">{{index .Copy "disclosure"}}</p>
+  {{if .Shelf.ID}}<section id="phone-installers" aria-labelledby="phone-installers-title"><h2 id="phone-installers-title">{{index .Copy "shelf-title"}}</h2><p>{{index .Copy "shelf-help"}}</p><p>{{.Shelf.Release}}</p><details><summary>{{index .Copy "shelf-signer"}}</summary><code>{{.Shelf.Signer}}</code></details><ul>{{range .Shelf.Files}}<li><a href="/_beacon/phone/installers/{{$.Shelf.ID}}/{{.Name}}" download>{{shelfOS .OS}} · {{.Arch}} · {{.Name}}</a><details><summary>SHA-256</summary><code>{{.SHA256}}</code></details></li>{{end}}</ul><a href="/_beacon/phone/installers/{{.Shelf.ID}}/manifest.json">{{index .Copy "shelf-manifest"}}</a></section>{{end}}
   <noscript><p>{{index .Copy "javascript"}}</p></noscript>
 </main><template id="phone-copy">{{.Words}}</template></body>
 </html>

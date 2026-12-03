@@ -34,6 +34,7 @@ import (
 	"github.com/tanzir71/beacon/internal/platform/systemmemory"
 	"github.com/tanzir71/beacon/internal/platform/updatecheck"
 	"github.com/tanzir71/beacon/internal/platform/version"
+	"github.com/tanzir71/beacon/internal/shelf"
 	"github.com/tanzir71/beacon/internal/sites/app"
 	"github.com/tanzir71/beacon/internal/sites/gateway"
 	"github.com/tanzir71/beacon/internal/sites/ports"
@@ -585,10 +586,12 @@ func serveCommandContextWithReady(
 	boundHost, _, _ := net.SplitHostPort(listener.Addr().String())
 	boundIP, _ := netip.ParseAddr(boundHost)
 	phoneUI := phone.New(phone.Options{Store: peers.events,
-		Scope:       phone.LANScope{Port: mainPort, Bound: boundIP, Preferred: func() netip.Addr { return discoveryManager.Snapshot().LANIP }},
-		HostName:    func() string { return liveConfiguration.Load().People.DisplayName },
-		Language:    func() string { return liveConfiguration.Load().People.Language },
-		RemotePeers: peers.phoneRemotePeers,
+		Scope:         phone.LANScope{Port: mainPort, Bound: boundIP, Preferred: func() netip.Addr { return discoveryManager.Snapshot().LANIP }},
+		HostName:      func() string { return liveConfiguration.Load().People.DisplayName },
+		Language:      func() string { return liveConfiguration.Load().People.Language },
+		RemotePeers:   peers.phoneRemotePeers,
+		Installers:    func() shelf.Summary { return handler.InstallerShelf() },
+		InstallerHTTP: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handler.ServeInstaller(w, r) }),
 	})
 	if stateDirectory != "" {
 		bundleOptions = &application.BundleOptions{Identity: peers.identity, Directory: bundleDirectory, Events: peers.events, Contacts: peers.contacts,

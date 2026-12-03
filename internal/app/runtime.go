@@ -9,12 +9,14 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
 
 	"github.com/tanzir71/beacon/internal/app/drill"
 	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/shelf"
 	"github.com/tanzir71/beacon/internal/sites/gateway"
 	"github.com/tanzir71/beacon/internal/sites/indexer"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
@@ -79,6 +81,7 @@ type Runtime struct {
 	bundles     *bundleJobs
 	drill       *drill.Controller
 	saved       *savedSites
+	shelves     *shelf.Manager
 }
 
 // NewRuntime creates the application without scanning, binding or starting work.
@@ -94,6 +97,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 	}
 	if runtime.bundles != nil {
 		runtime.saved = newSavedSites(options.Bundles, options.PeerSites.RoundTrip, options.KeepContact, runtime.bundles.checkDirectory)
+		runtime.shelves = shelf.New(filepath.Join(options.Bundles.Directory, "shelf"), options.Bundles.Identity, runtime.bundles.checkDirectory)
 	}
 	var operator [32]byte
 	if _, err := rand.Read(operator[:]); err != nil {
@@ -124,6 +128,15 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 				return job.ID, err
 			},
 			Append: runtime.AppendBundleUpload,
+			ShelfPack: func(ctx context.Context, source, checksums, version, destination string) (string, error) {
+				job, err := runtime.PackShelf(ctx, ShelfPackRequest{source, checksums, version, destination})
+				return job.ID, err
+			},
+			ShelfImport: func(ctx context.Context, path, signer string) (string, error) {
+				job, err := runtime.ImportShelf(ctx, path, signer)
+				return job.ID, err
+			},
+			ShelfClear: func(ctx context.Context) (string, error) { job, err := runtime.ClearShelf(ctx); return job.ID, err },
 		}
 		current.PeerSites = dashboard.PeerSiteActions{List: runtime.sharedPeerSites, Share: runtime.sharePeerSite, Stop: runtime.stopPeerSite, Catalog: runtime.remoteSiteCatalog, Open: runtime.openRemoteSite, Remote: runtime.remoteSites, Saved: runtime.saved.status, Keep: runtime.saved.keep, Cancel: runtime.saved.cancelJob, Forget: runtime.saved.forget, OpenCopy: runtime.openSavedSite, Discard: runtime.saved.discard}
 		current.Drill = dashboard.DrillActions{
@@ -214,7 +227,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		case (bundleAPI || drillAPI || lighthouseAPI || routerAPI || peerSitesAPI) && !runtime.operatorAuthorized(request):
 			response.Header().Set("Cache-Control", "no-store")
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)
-		case request.URL.Path == "/_beacon/api/bundle" || strings.HasPrefix(request.URL.Path, "/_beacon/api/bundle/jobs/"):
+		case request.URL.Path == "/_beacon/api/bundle" || request.URL.Path == "/_beacon/api/bundle/shelf" || strings.HasPrefix(request.URL.Path, "/_beacon/api/bundle/jobs/"):
 			runtime.serveBundleRead(response, request)
 		case request.URL.Path == "/_beacon/api/drill":
 			runtime.serveDrillRead(response, request)
@@ -289,6 +302,7 @@ func (runtime *Runtime) Start(ctx context.Context) error {
 	ctx, runtime.cancel = context.WithCancel(ctx)
 	runtime.bundles.start(ctx)
 	runtime.saved.start(ctx)
+	runtime.shelves.Start(ctx)
 	runtime.drill.Start(ctx)
 	runtime.done = make(chan struct{})
 	cancel := runtime.cancel
@@ -296,7 +310,7 @@ func (runtime *Runtime) Start(ctx context.Context) error {
 		defer close(runtime.done)
 		err := runtime.supervisor.Run(ctx)
 		cancel()
-		runtime.runErr = i18n.Join(err, runtime.saved.close(), runtime.bundles.close(), runtime.drill.Close())
+		runtime.runErr = i18n.Join(err, runtime.saved.close(), runtime.bundles.close(), runtime.shelves.Close(), runtime.drill.Close())
 	}()
 	return nil
 }
@@ -325,6 +339,9 @@ func (runtime *Runtime) Ready() bool { return runtime.ui.Ready() }
 
 // StartupReady is the initial publication barrier, not a network-reach claim.
 func (runtime *Runtime) StartupReady() bool {
+	if !runtime.shelves.Ready() {
+		return false
+	}
 	if runtime.saved != nil && !runtime.saved.ready.Load() {
 		return false
 	}

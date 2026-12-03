@@ -108,6 +108,26 @@ See ADR-113 through ADR-115. Shelves and full B7 acceptance remain open.
 
 ## Phone guest endpoints
 
+Join also lists verified local installer shelves when one has been explicitly
+imported. `GET/HEAD /_beacon/phone/installers/{shelf_id}/{filename}` serves only
+that selected signed file list's flat names, or `manifest.json`. These requests
+use the same LAN/Host and UI invocation boundary, but need no phone session or
+operator capability. Files are attachments with `X-Beacon-SHA256`, an ETag, fixed
+no-store/nosniff/sandbox headers, and verified chunk reads. Single byte ranges
+are supported; unknown IDs, names, query strings and cleared shelves are refused.
+Downloads have four slots, a ten-minute total bound and five-second write
+deadlines; existing phone API bounds are unchanged. See ADR-116.
+
+The private operator API adds `GET/HEAD /_beacon/api/bundle/shelf` for cached
+`{id?,signer?,release?,files}` metadata, and POST to `/shelf-pack` with
+`{source,checksums,version,destination}`, `/shelf-import` with
+`{archive_path,signer}` or `/shelf-clear` with `{}`. Mutations require the existing
+exact Origin/current UI CSRF and strict bounded JSON, returning 202 `{id:JOB_ID}`.
+Existing bundle job status/cancel applies; operations are `shelf-pack`,
+`shelf-import` and `shelf-clear`, and result `installers` counts committed files.
+`max_shelf_archive_bytes` is separate from the unchanged encrypted archive bound.
+No shelf operation grants a guest an operator credential or installs an artifact.
+
 
 The LAN-only `/_beacon/phone/` page and its bundled assets bypass the network PIN
 only within this namespace. Join uses a single-use, ten-minute fragment token;

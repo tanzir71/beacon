@@ -11,18 +11,20 @@ import (
 
 	"github.com/tanzir71/beacon/internal/bundle"
 	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/shelf"
 )
 
 type bundleBrowserCapabilities struct {
-	Available           bool `json:"available"`
-	Messages            bool `json:"messages"`
-	AddressBook         bool `json:"address_book"`
-	HasJob              bool `json:"has_job"`
-	MaxArchiveBytes     int  `json:"max_archive_bytes"`
-	MaxChunkBytes       int  `json:"max_chunk_bytes"`
-	MaxUploadChunkBytes int  `json:"max_upload_chunk_bytes"`
-	MinPassphraseRunes  int  `json:"min_passphrase_runes"`
-	MaxPassphraseBytes  int  `json:"max_passphrase_bytes"`
+	Available            bool `json:"available"`
+	Messages             bool `json:"messages"`
+	AddressBook          bool `json:"address_book"`
+	HasJob               bool `json:"has_job"`
+	MaxArchiveBytes      int  `json:"max_archive_bytes"`
+	MaxChunkBytes        int  `json:"max_chunk_bytes"`
+	MaxUploadChunkBytes  int  `json:"max_upload_chunk_bytes"`
+	MinPassphraseRunes   int  `json:"min_passphrase_runes"`
+	MaxPassphraseBytes   int  `json:"max_passphrase_bytes"`
+	MaxShelfArchiveBytes int  `json:"max_shelf_archive_bytes"`
 }
 
 // Bind browser choices to configured owners and the same limits as CLI/jobs.
@@ -32,6 +34,7 @@ func (r *Runtime) bundleBrowserCapabilities() bundleBrowserCapabilities {
 		MaxArchiveBytes: bundle.MaxArchiveBytes, MaxChunkBytes: MaxBundleChunkBytes,
 		MaxUploadChunkBytes: MaxBundleUploadChunkBytes,
 		MinPassphraseRunes:  bundle.MinPassphraseRunes, MaxPassphraseBytes: bundle.MaxPassphraseBytes,
+		MaxShelfArchiveBytes: shelf.MaxArchiveBytes,
 	}
 	j := r.bundles
 	if j == nil {
@@ -59,6 +62,14 @@ func (r *Runtime) serveBundleRead(response http.ResponseWriter, request *http.Re
 			return
 		}
 		writeBundleRead(response, request, r.bundleBrowserCapabilities())
+		return
+	}
+	if request.URL.Path == "/_beacon/api/bundle/shelf" {
+		if request.URL.RawQuery != "" {
+			response.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		writeBundleRead(response, request, r.InstallerShelf())
 		return
 	}
 	parts := strings.Split(strings.TrimPrefix(request.URL.Path, "/_beacon/api/bundle/jobs/"), "/")

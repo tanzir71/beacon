@@ -21,6 +21,7 @@ import (
 	"github.com/tanzir71/beacon/internal/events"
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/invite"
+	"github.com/tanzir71/beacon/internal/shelf"
 	"github.com/tanzir71/beacon/internal/ui/resources"
 )
 
@@ -49,7 +50,9 @@ type Options struct {
 	HostName func() string
 	Language func() string
 	// Public, fresh authenticated connections only; never saved private names.
-	RemotePeers func(context.Context) ([]events.PhonePeer, error)
+	RemotePeers   func(context.Context) ([]events.PhonePeer, error)
+	Installers    func() shelf.Summary
+	InstallerHTTP http.Handler
 }
 
 type Handler struct {
@@ -59,7 +62,10 @@ type Handler struct {
 }
 
 func New(options Options) *Handler {
-	return &Handler{options: options, page: template.Must(template.New("phone").ParseFS(assets, "page.html")), requests: make(chan struct{}, 16)}
+	functions := template.FuncMap{"shelfOS": func(value string) string {
+		return map[string]string{"windows": "Windows", "linux": "Linux", "darwin": "macOS"}[value]
+	}}
+	return &Handler{options: options, page: template.Must(template.New("phone").Funcs(functions).ParseFS(assets, "page.html")), requests: make(chan struct{}, 16)}
 }
 
 // IsRequest is deliberately exact: unrelated paths cannot bypass the PIN gate.
@@ -120,6 +126,21 @@ func (h *Handler) ServeHTTP(response http.ResponseWriter, request *http.Request)
 		defer func() { <-h.requests }()
 	default:
 		h.fail(response, request, events.ErrBusy, http.StatusServiceUnavailable)
+		return
+	}
+	if strings.HasPrefix(request.URL.Path, Prefix+"installers/") {
+		// Installer downloads retain the LAN/Host boundary and UI request owner.
+		// They use their own bounded, cancellable streaming/range owner rather
+		// than the five-second phone API body deadline below.
+		if !h.options.Scope.Allows(request) {
+			h.fail(response, request, ErrLAN, http.StatusForbidden)
+			return
+		}
+		if h.options.InstallerHTTP == nil {
+			http.NotFound(response, request)
+			return
+		}
+		h.options.InstallerHTTP.ServeHTTP(response, request)
 		return
 	}
 	// A slow unauthenticated body must not hold the UI's joined request scope.
@@ -394,6 +415,9 @@ func (h *Handler) servePage(response http.ResponseWriter, request *http.Request)
 	for _, key := range []string{"computer", "beacon", "internet", "bundle"} {
 		copy["path-"+key] = i18n.Text(locale, "delivery."+key)
 	}
+	for _, key := range []string{"title", "help", "signer", "manifest"} {
+		copy["shelf-"+key] = i18n.Text(locale, "shelf."+key)
+	}
 	words, err := json.Marshal(copy)
 	if err != nil {
 		h.fail(response, request, events.ErrUnavailable, http.StatusServiceUnavailable)
@@ -406,7 +430,11 @@ func (h *Handler) servePage(response http.ResponseWriter, request *http.Request)
 	data := struct {
 		Locale, Host, Words string
 		Copy                map[string]string
-	}{locale, name, string(words), copy}
+		Shelf               shelf.Summary
+	}{Locale: locale, Host: name, Words: string(words), Copy: copy, Shelf: shelf.Summary{Files: []shelf.File{}}}
+	if h.options.Installers != nil {
+		data.Shelf = h.options.Installers()
+	}
 	var page bytes.Buffer
 	if err := h.page.ExecuteTemplate(&page, "page.html", data); err != nil {
 		h.fail(response, request, events.ErrUnavailable, http.StatusServiceUnavailable)

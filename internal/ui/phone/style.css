@@ -15,6 +15,12 @@ button { padding: 10px 14px; border: 0; background: var(--signal-accent); color:
 button:disabled { background: var(--bg-selected); color: var(--text-secondary); cursor: default; }
 :focus-visible { outline: 2px solid var(--signal-info); outline-offset: 3px; }
 #phone-disclosure { margin-block-start: auto; padding-block-start: 12px; text-align: center; }
+#phone-installers { margin-block-start: 24px; padding-block-start: 20px; border-top: 1px solid var(--bg-selected); }
+#phone-installers a, #phone-installers code { overflow-wrap: anywhere; }
+#phone-installers a { color: var(--text-accent); }
+#phone-installers li { margin-block: 16px; }
+#phone-installers code { display: block; margin-block: 8px; font-family: "JetBrains Mono", monospace; font-size: 12px; }
+#phone-installers details { margin-block: 8px; }
 #phone-status:empty { display: none; }
 #phone-key { display: block; overflow-wrap: anywhere; margin-block: 12px; }
 #phone-leave { margin-block: 24px; background: var(--bg-selected); color: var(--text-primary); }

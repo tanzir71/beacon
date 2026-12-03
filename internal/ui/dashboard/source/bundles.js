@@ -46,8 +46,8 @@
       value.max_chunk_bytes <= value.max_archive_bytes && value.min_passphrase_runes <= value.max_passphrase_bytes;
   }
   function validJob(value) {
-    return value && /^[a-f0-9]{32}$/.test(value.id) && ['export', 'import'].includes(value.operation) && ['running', 'canceling', 'completed', 'failed', 'canceled'].includes(value.state) &&
-      value.result && integer(value.result.bytes) && value.result.bytes <= facts.max_archive_bytes && (value.result.saved === undefined || typeof value.result.saved === 'boolean') &&
+    return value && /^[a-f0-9]{32}$/.test(value.id) && ['export', 'import','shelf-pack','shelf-import','shelf-clear'].includes(value.operation) && ['running', 'canceling', 'completed', 'failed', 'canceled'].includes(value.state) &&
+      value.result && integer(value.result.bytes) && (value.operation.startsWith('shelf-') ? integer(facts.max_shelf_archive_bytes) && facts.max_shelf_archive_bytes<=513*1024*1024 && value.result.bytes<=facts.max_shelf_archive_bytes : value.result.bytes<=facts.max_archive_bytes) && (value.result.saved === undefined || typeof value.result.saved === 'boolean') &&
       !(value.state === 'completed' && value.operation === 'export' && value.result.bytes === 0);
   }
   function render() {
@@ -70,7 +70,7 @@
     let message = !operator() ? say('operatorOnly') : !available ? say('unavailable') : say('choose');
     if (available && job) {
       if (job.state === 'running') message = job.phase==='uploading' && integer(job.result.uploaded_bytes) && integer(job.result.upload_bytes)?say('uploading',number(job.result.uploaded_bytes),number(job.result.upload_bytes)):say(['preparing', 'encrypting'].includes(job.phase) ? job.phase : 'working');
-      else if (job.state === 'completed') message = say(job.operation === 'import' ? 'imported' : job.result.saved ? 'savedElsewhere' : 'ready', number(job.result.bytes));
+      else if (job.state === 'completed') message = job.operation.startsWith('shelf-') ? say(job.operation==='shelf-clear'?'shelfCleared':job.operation==='shelf-pack'?'shelfPacked':'shelfImported') : say(job.operation === 'import' ? 'imported' : job.result.saved ? 'savedElsewhere' : 'ready', number(job.result.bytes));
       else message = say(job.state);
       if (job.operation === 'import' && integer(job.result.events?.processed) && integer(job.result.contacts?.contacts)) message += ' ' + say('applied', number(job.result.events.processed), number(job.result.contacts.contacts));
     }

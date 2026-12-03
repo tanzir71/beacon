@@ -94,6 +94,7 @@ type BundleTransferResult struct {
 	Saved           bool                           `json:"saved,omitempty"`
 	UploadBytes     int64                          `json:"upload_bytes,omitempty"`
 	UploadedBytes   int64                          `json:"uploaded_bytes,omitempty"`
+	Installers      int                            `json:"installers,omitempty"`
 }
 
 // BundleJobStatus contains no request, passphrase, message body or private book.
