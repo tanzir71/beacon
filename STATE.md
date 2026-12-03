@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 118, focused smoke checks only
+**Latest implementation checkpoint:** iteration 119, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6431,6 +6431,37 @@ known failures are not promoted to complete by this policy change.
   Only focused smoke checks ran; no full gate, broad matrix, push, Actions, tag,
   release or publication occurred.
 
+### 119: Private First-run Identity Backup and Restore (smoke checked)
+
+- Added SDK NIP-19 recovery codes for the installation's existing scalar, with
+  bounded canonical decoding, existing scalar validation, owner-only protected
+  file publication and normal permission-checked reload. Equal restore is
+  idempotent; different/invalid/competing keys are not replaced. The recovered
+  event and libp2p peer identities match exactly. No new crypto/version is added.
+- First-run now offers optional script-free backup/restore before Start. Backup
+  explicitly creates/loads only the key and reveals its code; config/state,
+  autostart and source folders are untouched until normal completion. Restore
+  clears the submitted secret from the next page. Initial GET/preferences still
+  create no key. English/Banglish copy states that the unencrypted code gives
+  its holder the identity and does not recover messages, contacts or phone keys.
+- Protected the wizard with an invocation-only random capability path in
+  addition to exact Host/Origin and cross-site refusal. Fixed public font/mark
+  assets reveal no private path. Code values never enter URLs, hidden fields,
+  config/state or owned logs; form and response limits remain. A real browser
+  caught the no-referrer header converting form Origin to null; changed its
+  policy to same-origin while keeping strict Origin refusal intact (ADR-117).
+- Focused identity smoke passed recovery, replay, replacement refusal and bad
+  code nonmutation (0.061s). Real first-run capability/backup/restore/completion
+  smoke passed (0.113s), existing setup/preferences smoke passed (0.111s), and
+  catalog parity passed (0.055s). Browser smoke passed explicit backup, fresh
+  restore, both setups, matching event/peer identities, secret clearing, 390px
+  layout and no outside request. Its redacted render was inspected.
+- This is an identity/first-run checkpoint, not complete Safety. Runtime backup
+  controls, quiesced panic wipe, managed-state/source exclusion, provider page,
+  Squares and wider acceptance remain open. No milestone is promoted. Only
+  focused smoke checks ran; no full gate, broad matrix, push, Actions, tag,
+  release or publication occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6661,10 +6692,13 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-116. Installer shelf pack/import/clear,
+Continue the full handover from ADR-117. Private first-run identity backup/restore
+now has focused SDK/native/browser proof (iteration 119). Next implement runtime
+Safety controls, managed-state/source exclusion, quiesced typed-confirmation panic
+wipe, provider visibility and Squares, retaining all other unfinished milestones.
+Installer shelf pack/import/clear,
 restart recovery, Join downloads and dashboard status now have focused actual
-application/CLI/browser evidence (iteration 118). Next implement Safety key backup/
-restore and panic wipe, provider visibility and Squares, while retaining release
+application/CLI/browser evidence (iteration 118). Retain release
 shelf production, saved-copy redistribution, network/field and remaining milestone
 work as open. Root-owned Keep jobs, persistent manifest parts/native downloads,
 cancellation/restart recovery and labelled offline gateways have actual app/CLI/

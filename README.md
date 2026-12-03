@@ -53,6 +53,13 @@ The development entry point is `go run ./cmd/beacon`. First run asks for a
 display name; adding a site folder is optional. Setup supports English and
 Banglish, with system, light and dark themes. Start saves the selected defaults;
 each browser can choose its own dashboard preferences.
+Setup also offers optional identity backup/restore. A private local session can
+create/show a recovery code before Start, or restore it into a fresh installation.
+The code is unencrypted: keep it private, because its holder can use that identity.
+It restores the computer's identity, not messages, contacts or hosted phone keys.
+Existing keys are never replaced; see
+[ADR-117](docs/adr/117-first-run-identity-recovery.md). The runtime Safety panel,
+panic wipe and full B8 acceptance remain unfinished.
 Commands use the saved setup language. Put `--lang en` or `--lang bn-Latn` before
 the command to override it, for example `beacon --lang bn-Latn people --help`.
 Command names, JSON fields and message content keep their original form.

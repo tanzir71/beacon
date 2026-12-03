@@ -100,7 +100,7 @@ func TestSetupLocalizesAndPreservesDraftWithoutInitializing(t *testing.T) {
 	draftPath := filepath.Join(t.TempDir(), "not-created")
 	form := url.Values{"display_name": {"<b>Rafi</b>"}, "apps_root": {draftPath}, "autostart": {"on"}}
 	post, _ := http.NewRequestWithContext(ctx, http.MethodPost, address+"preferences?lang=en&theme=dark", strings.NewReader(form.Encode()))
-	post.Header.Set("Origin", strings.TrimSuffix(address, "/"))
+	post.Header.Set("Origin", testSetupOrigin(address))
 	post.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	status, page, _ = read(post)
 	if status != 200 || !strings.Contains(page, `lang="en"`) || !strings.Contains(page, `data-beacon-theme="dark"`) || !strings.Contains(page, `value="&lt;b&gt;Rafi&lt;/b&gt;"`) || !strings.Contains(page, draftPath) || !strings.Contains(page, "checked") {
@@ -114,7 +114,7 @@ func TestSetupLocalizesAndPreservesDraftWithoutInitializing(t *testing.T) {
 		t.Fatal("a preference change enabled autostart")
 	}
 	finish, _ := http.NewRequestWithContext(ctx, http.MethodPost, address+"start?lang=bn&theme=light", strings.NewReader("display_name=Rafi"))
-	finish.Header.Set("Origin", strings.TrimSuffix(address, "/"))
+	finish.Header.Set("Origin", testSetupOrigin(address))
 	finish.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	status, page, _ = read(finish)
 	if status != 200 || !strings.Contains(page, `lang="bn-Latn"`) || !strings.Contains(page, "Apnar porichoy toiri") {

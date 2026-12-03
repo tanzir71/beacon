@@ -3,6 +3,7 @@ package firstrun
 
 import (
 	"context"
+	"crypto/rand"
 	"embed"
 	"errors"
 	"html/template"
@@ -32,6 +33,7 @@ type Options struct {
 	Executable      string
 	OpenBrowser     func(string) error
 	EnableAutostart func(string) error
+	routePrefix     string // Invocation-only private setup capability, assigned by Run.
 }
 
 // Result describes whether setup was shown and the choices that were saved.
@@ -57,6 +59,10 @@ type wizardData struct {
 	Complete                bool
 	Message                 string
 	Text                    map[string]string
+	FormPrefix              string
+	RecoveryAllowed         bool
+	RecoveryCode            string
+	Recovered               bool
 }
 
 // Needed reports true only when the state file is absent.
@@ -95,6 +101,7 @@ func Run(ctx context.Context, options Options) (Result, error) {
 	}
 	completed := make(chan completion, 1)
 	origin := "http://" + listener.Addr().String()
+	options.routePrefix = "/setup/" + rand.Text() + "/"
 	server := &http.Server{
 		Handler:           setupHandler(ctx, options, origin, completed),
 		ReadHeaderTimeout: 5 * time.Second,
@@ -111,7 +118,7 @@ func Run(ctx context.Context, options Options) (Result, error) {
 		}
 		serveResult <- err
 	}()
-	address := "http://" + listener.Addr().String() + "/"
+	address := origin + options.routePrefix
 	if err := options.OpenBrowser(address); err != nil {
 		_ = server.Close()
 		return Result{}, i18n.Errorf("platform.errorOpenFirstRunScreen", err)

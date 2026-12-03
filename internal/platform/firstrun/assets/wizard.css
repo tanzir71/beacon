@@ -6,7 +6,7 @@ main { width: min(560px, 100%); padding: 40px; border-radius: var(--radius-panel
 h1 { margin: 20px 0 12px; font-size: 36px; line-height: 42px; font-weight: 600; letter-spacing: -.015em; }
 .intro { margin: 0 0 24px; color: var(--text-secondary); font-size: 19px; line-height: 28px; }
 label { display: block; font-weight: 600; margin-top: 24px; }
-input[type="text"] { width: 100%; margin-top: 8px; padding: 12px 16px; border: 1px solid var(--text-secondary); border-radius: var(--radius-control); background: var(--bg-sunken); color: var(--text-primary); font: inherit; }
+input[type="text"], input[type="password"], textarea { width: 100%; margin-top: 8px; padding: 12px 16px; border: 1px solid var(--text-secondary); border-radius: var(--radius-control); background: var(--bg-sunken); color: var(--text-primary); font: inherit; }
 #apps-root { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 13px; }
 .hint, .note { color: var(--text-secondary); font-size: 13px; line-height: 18px; }
 .hint { margin: 8px 0 0; }
@@ -20,4 +20,9 @@ button { width: 100%; min-height: 44px; padding: 14px 16px; border: 0; border-ra
 .preference[aria-pressed="true"] { outline: 1px solid var(--text-secondary); outline-offset: -1px; }
 .note { margin: 24px 0 0; }
 .error { color: var(--signal-negative); overflow-wrap: anywhere; }
+#setup-recovery { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--bg-selected); }
+#setup-recovery summary { cursor: pointer; font-weight: 600; }
+#setup-recovery .hint { margin-block: 12px; }
+#setup-recovery .secondary { margin-top: 12px; background: var(--bg-selected); color: var(--text-primary); }
+#recovery-code { font-family: "JetBrains Mono", monospace; font-size: 13px; overflow-wrap: anywhere; resize: vertical; }
 @media (max-width: 480px) { main { padding: 24px 20px; } h1 { font-size: 28px; line-height: 34px; } }

@@ -123,7 +123,7 @@ func TestIdentityFirstSetupAndStateFileAloneControlsFirstRun(t *testing.T) {
 		t.Fatalf("create first-run submission: %v", err)
 	}
 	postRequest.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	postRequest.Header.Set("Origin", strings.TrimSuffix(wizardURL, "/"))
+	postRequest.Header.Set("Origin", testSetupOrigin(wizardURL))
 	response, err = client.Do(postRequest)
 	if err != nil {
 		t.Fatalf("submit first-run screen: %v", err)
@@ -240,7 +240,7 @@ func TestBrowserNameOnlySubmissionCompletes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Set("Origin", strings.TrimSuffix(address, "/"))
+	req.Header.Set("Origin", testSetupOrigin(address))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	client := &http.Client{Timeout: 5 * time.Second}
 	resp, err := client.Do(req)
@@ -264,6 +264,14 @@ func TestBrowserNameOnlySubmissionCompletes(t *testing.T) {
 	if err != nil || c.People.DisplayName != "Name" || len(c.Server.AppsRoots) != 0 || len(c.Server.RegisteredApps) != 0 {
 		t.Fatalf("name-only config = %#v, %v", c, err)
 	}
+}
+
+func testSetupOrigin(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		panic(err)
+	}
+	return u.Scheme + "://" + u.Host
 }
 
 func testOptions(t *testing.T) Options {

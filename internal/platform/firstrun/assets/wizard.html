@@ -17,15 +17,15 @@
     <h1>{{.Text.heading}}</h1>
     <p class="intro">{{.Text.intro}}</p>
     {{if .Message}}<p class="error" role="alert">{{.Message}}</p>{{end}}
-    <form method="post" action="/start?lang={{.Locale}}&amp;theme={{.Theme}}">
+    <form method="post" action="{{.FormPrefix}}start?lang={{.Locale}}&amp;theme={{.Theme}}">
       <fieldset class="preferences"><legend>{{.Text.language}}</legend>
-        <button class="preference" type="submit" formaction="/preferences?lang=en&amp;theme={{.Theme}}" formnovalidate aria-pressed="{{eq .Locale "en"}}">{{.Text.english}}</button>
-        <button class="preference" type="submit" formaction="/preferences?lang=bn&amp;theme={{.Theme}}" formnovalidate aria-pressed="{{eq .Locale "bn"}}">{{.Text.banglish}}</button>
+        <button class="preference" type="submit" formaction="{{.FormPrefix}}preferences?lang=en&amp;theme={{.Theme}}" formnovalidate aria-pressed="{{eq .Locale "en"}}">{{.Text.english}}</button>
+        <button class="preference" type="submit" formaction="{{.FormPrefix}}preferences?lang=bn&amp;theme={{.Theme}}" formnovalidate aria-pressed="{{eq .Locale "bn"}}">{{.Text.banglish}}</button>
       </fieldset>
       <fieldset class="preferences"><legend>{{.Text.theme}}</legend>
-        <button class="preference" type="submit" formaction="/preferences?lang={{.Locale}}&amp;theme=auto" formnovalidate aria-pressed="{{eq .Theme "auto"}}">{{.Text.themeAuto}}</button>
-        <button class="preference" type="submit" formaction="/preferences?lang={{.Locale}}&amp;theme=dark" formnovalidate aria-pressed="{{eq .Theme "dark"}}">{{.Text.themeDark}}</button>
-        <button class="preference" type="submit" formaction="/preferences?lang={{.Locale}}&amp;theme=light" formnovalidate aria-pressed="{{eq .Theme "light"}}">{{.Text.themeLight}}</button>
+        <button class="preference" type="submit" formaction="{{.FormPrefix}}preferences?lang={{.Locale}}&amp;theme=auto" formnovalidate aria-pressed="{{eq .Theme "auto"}}">{{.Text.themeAuto}}</button>
+        <button class="preference" type="submit" formaction="{{.FormPrefix}}preferences?lang={{.Locale}}&amp;theme=dark" formnovalidate aria-pressed="{{eq .Theme "dark"}}">{{.Text.themeDark}}</button>
+        <button class="preference" type="submit" formaction="{{.FormPrefix}}preferences?lang={{.Locale}}&amp;theme=light" formnovalidate aria-pressed="{{eq .Theme "light"}}">{{.Text.themeLight}}</button>
       </fieldset>
       <div id="setup-fields">
       <label for="display-name">{{.Text.name}}</label>
@@ -37,6 +37,15 @@
       <label class="check"><input type="checkbox" name="autostart" {{if .Autostart}}checked{{end}}><span>{{.Text.autostart}}</span></label>
       <button type="submit">{{.Text.start}}</button>
       </div>
+      {{if .RecoveryAllowed}}<details id="setup-recovery" {{if or .RecoveryCode .Recovered}}open{{end}}><summary>{{.Text.recoveryTitle}}</summary>
+        <p class="hint">{{.Text.recoveryHelp}}</p>
+        <p id="recovery-warning" class="hint">{{.Text.recoveryWarning}}</p>
+        <button class="secondary" type="submit" formaction="{{.FormPrefix}}backup?lang={{.Locale}}&amp;theme={{.Theme}}" formnovalidate>{{.Text.recoveryBackup}}</button>
+        {{if .RecoveryCode}}<label for="recovery-code">{{.Text.recoveryCode}}</label><textarea id="recovery-code" readonly rows="4" autocomplete="off" spellcheck="false" aria-describedby="recovery-warning">{{.RecoveryCode}}</textarea>{{end}}
+        {{if .Recovered}}<p role="status">{{.Text.recoveryRestored}}</p>{{end}}
+        <label for="restore-code">{{.Text.recoveryRestoreLabel}}</label><input id="restore-code" type="password" name="recovery_code" maxlength="128" autocomplete="off" spellcheck="false" aria-describedby="recovery-warning">
+        <button class="secondary" type="submit" formaction="{{.FormPrefix}}restore?lang={{.Locale}}&amp;theme={{.Theme}}" formnovalidate>{{.Text.recoveryRestore}}</button>
+      </details>{{end}}
     </form>
     <p class="note">{{.Text.note}}</p>
     {{end}}
