@@ -3,6 +3,7 @@
 package internet
 
 import (
+	"context"
 	"errors"
 	"net/netip"
 	"slices"
@@ -22,7 +23,10 @@ type windowsDNSAdapter struct {
 
 // GetAdaptersAddresses reads OS configuration only. Never call the Windows DNS
 // query API: it would perform socket I/O outside the owned DNS guard.
-func configuredResolvers() ([]netip.AddrPort, error) {
+func configuredResolvers(ctx context.Context, _ string) ([]netip.AddrPort, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	limits := policy.Internet()
 	buffer := make([]byte, limits.DNSConfigBytes)
 	var first *windows.IpAdapterAddresses

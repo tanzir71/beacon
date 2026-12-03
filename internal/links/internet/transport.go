@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -45,6 +46,7 @@ type Transport struct {
 	connections *policy.ConnectionBudget
 	traffic     *policy.TrafficBudget
 	allowed     func() bool
+	trust       *tlsWorkspace
 	// Unexported fixture hooks; no config, environment or public option can enable
 	// private endpoints, change roots, or substitute the OS resolver's server.
 	allowLocal bool
@@ -52,16 +54,31 @@ type Transport struct {
 	dnsServer  string
 }
 
+// Options supplies the invocation-owned managed state, without network settings.
+type Options struct {
+	// StateDirectory is the root's source-disjoint, kernel-locked managed state.
+	// The native verifier stages public certificates here, never in OS temp or
+	// a site tree. No verifier roots, executable or network target is configurable.
+	StateDirectory string
+}
+
 // New allocates no network, store, goroutine or clock work. Both budgets must be
 // the runtime's shared instances, including the one used by the LAN service.
-func New(sources Sources, connections *policy.ConnectionBudget, traffic *policy.TrafficBudget, allowed func() bool) *Transport {
-	return &Transport{sources: sources, connections: connections, traffic: traffic, allowed: allowed}
+func New(sources Sources, connections *policy.ConnectionBudget, traffic *policy.TrafficBudget, allowed func() bool, options ...Options) *Transport {
+	t := &Transport{sources: sources, connections: connections, traffic: traffic, allowed: allowed}
+	if len(options) == 1 {
+		directory := options[0].StateDirectory
+		if filepath.IsAbs(directory) && filepath.Clean(directory) == directory && filepath.Dir(directory) != directory {
+			t.trust = &tlsWorkspace{directory: directory}
+		}
+	}
+	return t
 }
 
 // Supported reports the installed offline trust/DNS implementation without I/O.
 // Explicit fixture roots are available only in the test package variant.
 func (t *Transport) Supported() bool {
-	return t != nil && (t.roots != nil || runtime.GOOS == "windows" || runtime.GOOS == "linux")
+	return t != nil && (t.roots != nil || runtime.GOOS == "windows" || runtime.GOOS == "linux" || runtime.GOOS == "darwin" && t.trust != nil)
 }
 
 // Client owns exactly one signed endpoint attempt, its HTTP upgrade and sockets.
@@ -105,7 +122,7 @@ func (t *Transport) Client(ctx context.Context, route addressbook.InternetSeedRo
 	if err != nil {
 		return nil, err
 	}
-	config, err := verifiedTLSConfig(endpoint.Hostname(), t.roots)
+	config, err := verifiedTLSConfig(lease, endpoint.Hostname(), t.roots, t.trust)
 	if err != nil {
 		cancel()
 		return nil, err
@@ -180,7 +197,8 @@ func (c *Client) finishStartup() {
 }
 
 // Never expose a network-capable native root pool. Windows uses its mandatory
-// cache-only verification callback instead; macOS remains fail-closed. Linux's
+// cache-only verification callback instead; macOS has a separate offline native
+// callback and must never expose its network-capable pool. Linux's
 // file-backed pool uses Go's offline certificate chain verifier.
 func offlineSystemRoots() (*x509.CertPool, error) {
 	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
@@ -384,7 +402,12 @@ func (c *Client) dialTLS(ctx context.Context, network, target string) (net.Conn,
 	if err != nil {
 		return nil, err
 	}
-	secured := tls.Client(conn, c.tlsConfig)
+	config, err := bindTLSContext(ctx, c.tlsConfig, c.owner.trust)
+	if err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	secured := tls.Client(conn, config)
 	if err := secured.HandshakeContext(ctx); err != nil {
 		_ = secured.Close()
 		return nil, err

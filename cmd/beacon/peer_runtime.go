@@ -74,7 +74,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		PeerAvailable:       peerAvailable,
 		Mailboxes:           runtime.mailboxSources,
 		Squares:             &events.SquareOptions{Enabled: func() bool { return runtime.config().Messages.Squares }, Allowed: func() bool { return runtime.peerPathsAllowed() || runtime.peerInternetPathsAllowed() }, Peers: runtime.squarePeers, Exchange: runtime.exchangeSquare},
-		Internet:            &events.InternetOptions{Sources: runtime.contacts, Transport: internet.New(runtime.contacts, runtime.connections, runtime.traffic, runtime.internetPathsAllowed), Activity: runtime.activity},
+		Internet:            &events.InternetOptions{Sources: runtime.contacts, Transport: internet.New(runtime.contacts, runtime.connections, runtime.traffic, runtime.internetPathsAllowed, internet.Options{StateDirectory: directory}), Activity: runtime.activity},
 	})
 	runtime.links = peerlinks.NewService(peerlinks.Options{
 		Identity: key, DisplayName: configuration().People.DisplayName,

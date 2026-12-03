@@ -279,19 +279,25 @@ func (c *Controller) erase(ctx context.Context) (int, error) {
 			removed++
 		}
 	}
-	if info, err := root.Lstat(".beacon-offline"); err == nil {
-		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-			failures = append(failures, ErrWipe)
-		} else if err := root.RemoveAll(".beacon-offline"); err != nil {
-			failures = append(failures, err)
-		} else {
-			removed++
+	managedDirectories := []string{".beacon-offline", ".beacon-internet"}
+	for _, name := range managedDirectories {
+		if err := ctx.Err(); err != nil {
+			return removed, errors.Join(append(failures, err)...)
 		}
-	} else if !errors.Is(err, os.ErrNotExist) {
-		failures = append(failures, err)
+		if info, err := root.Lstat(name); err == nil {
+			if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+				failures = append(failures, ErrWipe)
+			} else if err := root.RemoveAll(name); err != nil {
+				failures = append(failures, err)
+			} else {
+				removed++
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			failures = append(failures, err)
+		}
 	}
 	// Verify absence rather than assuming successful removal means completion.
-	for _, name := range append(files, ".beacon-offline") {
+	for _, name := range append(files, managedDirectories...) {
 		fileRoot, fileName := root, name
 		if strings.HasPrefix(name, "ca/") {
 			if caRoot == nil {

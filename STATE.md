@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 151, focused smoke checks only
+**Latest implementation checkpoint:** iteration 152, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7739,11 +7739,38 @@ known failures are not promoted to complete by this policy change.
   is `docs/measurements/handover-remote-2026-12-04.json`; local implementation
   commits remain separate from that remote state.
 
+### 152: macOS Guarded WSS, Local DNS and Managed Trust Inputs (smoke checked)
+
+- Implemented Darwin's missing public-relay adapter using local `scutil --dns`
+  configuration and offline `security verify-cert` SSL/native trust. The
+  mandatory callback binds to the actual attempt context; bounded child commands
+  run without inherited proxy/PATH/DYLD configuration and join before cleanup.
+  Native verification must succeed before its selected chain receives a second
+  Go name/time/server-auth/signature/constraints check. No network-capable native
+  pool, endpoint/default, dependency, background owner or trust installation.
+- Split-DNS parsing preserves longest-domain/order selection, numeric server
+  validation and link-local zones. Search suffixes are not appended; selected
+  private/mDNS/invalid settings never silently use an unrelated default. Actual
+  DNS and TLS sockets retain the existing provenance/lease and shared budgets.
+- Root composition supplies source-disjoint locked managed state. Public DER
+  attempts are private, count/byte bounded, directory-identity checked and
+  cleaned through owned root handles; crash cleanup accepts only exact owned
+  names. Quiesced wipe includes `.beacon-internet`. Constructors still do no I/O.
+  Existing Windows verifier flags/callback and Linux file-pool behavior remain.
+- Focused Windows owner/WSS/native-WSS/wipe smokes passed; Linux's three selected
+  owner/process smokes passed (0.129s), in the existing offline/read-only mounted
+  image. Actual root identity/composition smoke passed (0.058s). Darwin arm64
+  Internet tests and actual main cross-built. ADR-150 describes precise controls,
+  evidence and remaining limits; the full audit now distinguishes implemented
+  adapter software from pending native Mac acceptance.
+- A real-Mac native smoke is supplied but not run here. No broad gate, timing
+  retry, platform/browser/installer matrix, physical field run, remote mutation,
+  push, PR, Actions, product signing/tag, release or publication. All full-goal
+  acceptance and standing holds remain; no milestone promoted to complete.
+
 ## Next Target
 
-Implement macOS's missing guarded public-relay WSS/DNS adapter without enabling
-network-capable native verification or bypassing source/traffic ownership.
-Then reconcile the four required named invariant contracts with meaningful flows
+Reconcile the four required named invariant contracts with meaningful flows
 and prepare S7 default/retention material for human approval. Continue using the
 complete `docs/handover-audit.md` inventory to distinguish software gaps from
 human, physical-network, platform and publication acceptance.

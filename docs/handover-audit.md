@@ -1,7 +1,7 @@
 # Handover implementation and acceptance audit
 
-Date: 2026-12-04. Baseline: `99b202a`, followed by the consistency repairs in this
-commit. Scope: the full revision 1.2 handover, including revisions, invariants,
+Date: 2026-12-04. Baseline: `99b202a`, followed by consistency repairs and the
+iteration-152 macOS adapter. Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 
 This inventory does **not** certify completion. `B` means implementation with
@@ -18,13 +18,15 @@ releases, publication and remote configuration remain in force.
 
 ## Findings that change the next work
 
-1. **M — macOS public-relay WSS support is absent.**
-   `internal/links/internet/transport.go: Supported` admits Windows/Linux only;
-   `resolver_system.go` refuses other systems, and `offlineSystemRoots` refuses
-   native macOS verification to prevent unguarded certificate network fetches.
-   Native peer links are a separate path. This is missing software, not merely
-   a missing Mac test. Implement bounded local resolver discovery and offline
-   native trust without using network-capable `SystemCertPool` verification.
+1. **B/P — macOS public-relay WSS now has a guarded adapter.**
+   Iteration 152 adds local `scutil --dns` configuration discovery with split-DNS
+   selection, existing owned numeric DNS sockets, and offline native SSL trust
+   through a bounded/joined `security verify-cert` process. Public DER staging
+   lives in source-disjoint managed state and participates in quiesced wipe.
+   `offlineSystemRoots` still refuses network-capable native verification. The
+   actual root wires the state option; constructors do no I/O. Focused portable
+   owner smokes and an arm64 cross-build do not prove native macOS execution.
+   The dedicated Mac smoke and full native acceptance remain pending; see ADR-150.
 2. **M — four required invariant entry points are missing.** Exact declarations
    were not found for `TestTrafficBudgetHolds`,
    `TestNoHostLiteralsOutsideSeedLists`, `TestShownStateMatchesStoredState` or
@@ -102,13 +104,13 @@ releases, publication and remote configuration remain in force.
 | 6.3 | LAN, address book, signed records/seeds, exchange, lighthouse, invite owners | B/P/E: signed/name-private broadcast, legacy read-only listener, 6h/expiry publication, authenticated bounded exchange, optional private-subnet scanner and four lighthouse roles exist; physical/default-seed acceptance pending. |
 | 6.4 | native links, provenance/policy, router owner | B/P: LAN/IPv6/QUIC/TCP-Noise/relay/AutoNAT/DCUtR paths and explicit mapping; requested NAT matrix absent. |
 | 6.5 | `internal/links/policy`, transport credit, activity owner, Network view | B/P: 20/60/hour, 200/day, 32/512 connections, jitter/retries, signed broadcast and shared byte guards have scoped tests. Whole-wire idle and adversarial-system budgets remain unproven. |
-| 6.6 | Events SDK/store/relay/reconciliation/receipts/mailbox/files | B/P: pure-Go encrypted SQLite, signed SDK events, negentropy, message/device evidence, 50 MiB/14-day mailbox policy and resumable BLAKE3 file chunks. S7/macOS WSS/full I10–I12 acceptance pending. Optional Read is not claimed. |
+| 6.6 | Events SDK/store/relay/reconciliation/receipts/mailbox/files | B/P: pure-Go encrypted SQLite, signed SDK events, negentropy, message/device evidence, 50 MiB/14-day mailbox policy and resumable BLAKE3 file chunks. S7/native macOS WSS/full I10–I12 acceptance pending. Optional Read is not claimed. |
 | 6.7 | native HTTP, Sites gateways, saved/distribution owners | B/P: distinct ports, credential stripping, sandbox, worker/size guards, launchers, visibility consent, signed BLAKE3 copies and redistribution; large-stream/WebSocket/platform scope needs S5 reconciliation. |
 | 6.8 | evidence-based reach and root topology | B/P: all labels and exact current facts, no public ping target; real ISP/country/filtered-route acceptance pending. |
 | 6.9 | Safety, access/PIN, delivery policy, identity, wipe owner | B/P: backup, typed/quiesced managed deletion, cautious mailbox policy and disclosures. OS trust/administrative and field scope pending. |
 | 6.10 | Events phone keys/sessions, LAN phone UI/API | B: one-use 10-minute invitations, own identity/CSRF, no worker/install prompt, host disclosure, text/files/offline operations; plain HTTP is explicitly limited. |
 | 6.11 | config/state, Events/address book/transfer SQLite | B: atomic local config/preferences, managed encrypted stores, ADR-018; no migration to an unrelated store or another product's data. |
-| 6.12 | delivery policy, multipath, measured native selector, shelves | B/M/P: automatic/internet/beacon/cautious filtering and runtime fallback, path details, four WSS cap and blocked-path tests; macOS WSS and full different-network proof missing. |
+| 6.12 | delivery policy, multipath, measured native selector, shelves | B/P: automatic/internet/beacon/cautious filtering and runtime fallback, path details, four WSS cap and blocked-path tests; macOS adapter implemented at iteration 152, native Mac and full different-network proof pending. |
 | 7.1 | go.mod/go.sum and dependency ADRs | B/P: pinned pure-Go stack and documented SDK fixes; no new dependency in this audit. Cross-builds are not native execution proof. |
 | 7.2 | own skeleton/history, manifest compatibility, first-run import | B: local import now implemented with source/hash/output boundaries; prior repositories remain untouched. |
 | 7.3 | source layout and area/global command dispatch | B: required areas and commands are present; no second product shell. |
@@ -179,7 +181,7 @@ Numbers below follow each bullet in handover section 10, preserving its scope.
 | B2.7 | Lazy chat / 100KB core | B — scoped module/complete initial-load checks. |
 | B2.8 | Browser chat/state/AA | B/P — scoped browser records, no whole current matrix claim. |
 | B2.9 | S7 and shipped signed editable defaults | M/E — no approved/retention-qualified default list. |
-| B2.10 | No-LAN WSS Internet receipt | B/P/M — actual/stub WSS records; macOS default adapter absent. |
+| B2.10 | No-LAN WSS Internet receipt | B/P — actual/stub WSS records; macOS adapter now exists, native execution pending. |
 | B2.11 | Both-path offers, once-only chat, all path details | M/P — named I12 contract absent; actual multipath fragments recorded. |
 | B2.12 | Every other B2 behavior with relay blocked | B/P — blocked-path/drill/recovery checks; universal/current-platform scope not proven. |
 | B2.13 | Three modes and no relay in beacon mode | B — delivery/provenance/source guards and runtime smokes. |
@@ -229,22 +231,22 @@ Numbers below follow each bullet in handover section 10, preserving its scope.
 
 ## Next work and evidence policy
 
-First finish the macOS guarded WSS/DNS adapter. Apple documents local certificate
+The iteration-152 macOS guarded WSS/DNS adapter implements the controls below.
+Apple documents local certificate
 and cached-only revocation options in its [security tool source](https://github.com/apple-oss-distributions/Security/blob/main/SecurityTool/macOS/security.c),
 and hostname/server-policy evaluation and PEM chain output in its
 [verification implementation](https://github.com/apple-oss-distributions/Security/blob/main/SecurityTool/macOS/verify_cert.c).
 Its [scutil manual](https://github.com/apple-oss-distributions/configd/blob/main/scutil.tproj/scutil.8)
-distinguishes default and supplemental DNS configurations. These identify a
-candidate implementation approach, not native execution or no-network proof.
-Certificate input ownership, process cancellation/output bounds, native trust
-overrides and all DNS socket provenance must be preserved before enabling it.
-The CLI candidate must use file inputs and explicit SSL-host policy, local-only
-issuer lookup and cached-only revocation, require a successful exit before using
-its PEM chain, and never use a URL operand. Temporary public certificate inputs
-must remain outside site trees; the current transport has no managed certificate
-workspace yet. Resolver selection must respect default versus hostname-matching
-supplemental configuration. Existing signed-source leases, per-attempt contexts,
-numeric DNS socket guards and fixed byte/connection caps remain mandatory.
+distinguishes default and supplemental DNS configurations. Native execution and
+no-network proof on a real Mac are still pending. The implementation uses public
+DER file inputs and explicit SSL-host policy, local-only issuer lookup and
+cached-only revocation, requires successful exit before using the selected PEM
+chain, then checks that chain with Go against its OS-selected anchor. It never
+uses a URL operand or changes native trust. Its managed certificate namespace is
+bounded, source-disjoint, identity-checked and covered by wipe. Longest-domain
+resolver selection never falls back from a selected private domain to an unrelated
+default. Existing signed-source leases, per-attempt contexts, numeric DNS socket
+guards and fixed byte/connection caps remain mandatory. No default relay is added.
 
 Then reconcile the four named invariant contracts with meaningful existing flows,
 prepare the S7 proposal/retention evidence, and resolve exact S5/current acceptance

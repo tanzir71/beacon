@@ -4,6 +4,7 @@ package internet
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"unsafe"
@@ -17,7 +18,7 @@ import (
 // retrieval controls. Set all four, without ignoring any certificate error.
 const windowsOfflineChainFlags uint32 = 0x00000004 | 0x00000100 | 0x00002000 | 0x80000000
 
-func platformTLSConfig(config *tls.Config) (*tls.Config, error) {
+func platformTLSConfig(_ context.Context, config *tls.Config, _ *tlsWorkspace) (*tls.Config, error) {
 	// #nosec G402 -- The default Windows verifier may perform unguarded issuer
 	// downloads. The mandatory callback below replaces it with full hostname,
 	// native trust/server-auth/expiry and Go chain-signature verification using

@@ -1,8 +1,9 @@
-//go:build !windows
+//go:build !windows && !darwin
 
 package internet
 
 import (
+	"context"
 	"io"
 	"net/netip"
 	"os"
@@ -11,7 +12,10 @@ import (
 	"github.com/tanzir71/beacon/internal/links/policy"
 )
 
-func configuredResolvers() ([]netip.AddrPort, error) {
+func configuredResolvers(ctx context.Context, _ string) ([]netip.AddrPort, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if runtime.GOOS != "linux" {
 		return nil, ErrAdmission
 	}

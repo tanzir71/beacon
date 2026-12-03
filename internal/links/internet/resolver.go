@@ -64,7 +64,7 @@ func (c *Client) lookup(ctx context.Context, hostname string) ([]netip.Addr, err
 		servers = []netip.AddrPort{server}
 	} else {
 		var err error
-		servers, err = configuredResolvers()
+		servers, err = configuredResolvers(ctx, hostname)
 		if err != nil {
 			return nil, err
 		}

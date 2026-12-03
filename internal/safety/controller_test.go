@@ -41,6 +41,12 @@ func TestQuiescedWipeSmoke(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(directory, ".beacon-offline", "cache", "data"), []byte("cached fixture"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Join(directory, ".beacon-internet", ".verify-fixture"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, ".beacon-internet", ".verify-fixture", "0.der"), []byte("public certificate fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := controller.Request(t.Context(), "wipe"); !errors.Is(err, ErrConfirmation) {
 		t.Fatal("untyped wipe admitted")
 	}
@@ -58,7 +64,7 @@ func TestQuiescedWipeSmoke(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"identity.key", ".identity-A1234", "state.json", "state.json.bak", "contacts.db", "contacts.db-wal", "messages.db", "messages.db-shm", "ca/root-key.pem", "ca/leaf-key.pem", "ca/certificate-12345.tmp", ".beacon-offline"} {
+	for _, name := range []string{"identity.key", ".identity-A1234", "state.json", "state.json.bak", "contacts.db", "contacts.db-wal", "messages.db", "messages.db-shm", "ca/root-key.pem", "ca/leaf-key.pem", "ca/certificate-12345.tmp", ".beacon-offline", ".beacon-internet"} {
 		if _, err := os.Lstat(filepath.Join(directory, name)); !errors.Is(err, os.ErrNotExist) {
 			t.Fatal("managed data remained", name, err)
 		}

@@ -1,10 +1,13 @@
-//go:build !windows
+//go:build !windows && !darwin
 
 package internet
 
-import "crypto/tls"
+import (
+	"context"
+	"crypto/tls"
+)
 
-func platformTLSConfig(config *tls.Config) (*tls.Config, error) {
+func platformTLSConfig(_ context.Context, config *tls.Config, _ *tlsWorkspace) (*tls.Config, error) {
 	roots, err := offlineSystemRoots()
 	if err != nil {
 		return nil, err
