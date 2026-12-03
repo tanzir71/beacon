@@ -153,7 +153,7 @@ func (s *savedSites) keep(ctx context.Context, peer, slug string) (snapshot.Keep
 	if err != nil || !accepted {
 		return snapshot.KeepJob{}, i18n.Errorf("sites.savedUnavailable")
 	}
-	return s.beginKeep(ctx, peer, peer, slug, nil)
+	return s.beginKeep(ctx, peer, peer, slug, nil, nil)
 }
 
 func (s *savedSites) keepOffer(ctx context.Context, provider string, offer snapshot.Offer) (snapshot.KeepJob, error) {
@@ -164,10 +164,10 @@ func (s *savedSites) keepOffer(ctx context.Context, provider string, offer snaps
 	if err != nil || !accepted {
 		return snapshot.KeepJob{}, i18n.Errorf("sites.savedUnavailable")
 	}
-	return s.beginKeep(ctx, provider, offer.Signer, offer.Slug, &offer)
+	return s.beginKeep(ctx, provider, offer.Signer, offer.Slug, &offer, nil)
 }
 
-func (s *savedSites) beginKeep(ctx context.Context, provider, peer, slug string, offer *snapshot.Offer) (snapshot.KeepJob, error) {
+func (s *savedSites) beginKeep(ctx context.Context, provider, peer, slug string, offer *snapshot.Offer, public *publicKeep) (snapshot.KeepJob, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closing || s.ctx == nil || s.ctx.Err() != nil {
@@ -186,13 +186,23 @@ func (s *savedSites) beginKeep(ctx context.Context, provider, peer, slug string,
 		job.CopyID = offer.ID
 	}
 	work, cancel := context.WithCancel(s.ctx)
+	if public != nil {
+		job.Provider = provider
+		job.Scope = public.access.Scope()
+		job.Listing = public.listing
+		deadline, expire := context.WithDeadline(work, time.Unix(public.expires, 0))
+		stop := context.AfterFunc(public.access.Context(), cancel)
+		parentCancel := cancel
+		cancel = func() { stop(); expire(); parentCancel() }
+		work = deadline
+	}
 	s.cancel = cancel
 	s.state.Job = &job
 	s.wg.Add(1)
-	go s.run(work, cancel, job.ID, peer, slug, provider, offer)
+	go s.run(work, cancel, job.ID, peer, slug, provider, offer, public)
 	return job, nil
 }
-func (s *savedSites) run(ctx context.Context, cancel context.CancelFunc, id, peer, slug, provider string, offer *snapshot.Offer) {
+func (s *savedSites) run(ctx context.Context, cancel context.CancelFunc, id, peer, slug, provider string, offer *snapshot.Offer, public *publicKeep) {
 	defer s.wg.Done()
 	defer cancel()
 	err := func() (err error) {
@@ -207,9 +217,11 @@ func (s *savedSites) run(ctx context.Context, cancel context.CancelFunc, id, pee
 		}
 		var copy snapshot.SavedSite
 		for step := 0; ; step++ {
-			accepted, contactErr := s.contact(ctx, provider)
-			if contactErr != nil || !accepted {
-				return i18n.Errorf("sites.savedUnavailable")
+			if public == nil {
+				accepted, contactErr := s.contact(ctx, provider)
+				if contactErr != nil || !accepted {
+					return i18n.Errorf("sites.savedUnavailable")
+				}
 			}
 			progress := func(progress snapshot.Progress) {
 				s.mu.Lock()
@@ -220,7 +232,9 @@ func (s *savedSites) run(ctx context.Context, cancel context.CancelFunc, id, pee
 				s.state.Job.Total = progress.Total
 				s.mu.Unlock()
 			}
-			if offer == nil {
+			if public != nil {
+				copy, err = public.download(ctx, store, provider, s.roundTrip, progress)
+			} else if offer == nil {
 				copy, err = store.Download(ctx, peer, slug, s.roundTrip, progress)
 			} else {
 				copy, err = store.DownloadCopy(ctx, provider, *offer, s.roundTrip, progress)
@@ -281,7 +295,7 @@ func (s *savedSites) run(ctx context.Context, cancel context.CancelFunc, id, pee
 		s.state.Job.State = "completed"
 		if err != nil {
 			s.state.Job.State = "failed"
-			if errors.Is(err, context.Canceled) {
+			if errors.Is(err, context.Canceled) || ctx.Err() != nil || public != nil && public.access.Context().Err() != nil {
 				s.state.Job.State = "canceled"
 			}
 		}

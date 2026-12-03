@@ -19,8 +19,14 @@ func (p *peerRuntime) servePeerHTTP(ctx context.Context, secured string, w http.
 		p.serveSquareExchange(ctx, secured, w, request)
 		return
 	}
-	if strings.HasPrefix(request.URL.Path, squares.SitePrefix) {
-		scope, _, _, _, valid := squares.ParseSitePath(request.URL.Path)
+	if strings.HasPrefix(request.URL.Path, squares.SitePrefix) || strings.HasPrefix(request.URL.Path, squares.SnapshotPrefix) || strings.HasPrefix(request.URL.Path, squares.CopyPrefix) {
+		parse := squares.ParseSitePath
+		if strings.HasPrefix(request.URL.Path, squares.SnapshotPrefix) {
+			parse = squares.ParseSnapshotPath
+		} else if strings.HasPrefix(request.URL.Path, squares.CopyPrefix) {
+			parse = squares.ParseCopyPath
+		}
+		scope, _, _, _, valid := parse(request.URL.Path)
 		if !valid || p.siteHTTP == nil {
 			w.WriteHeader(http.StatusForbidden)
 			return

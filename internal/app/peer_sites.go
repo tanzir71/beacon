@@ -8,6 +8,7 @@ import (
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/peerhttp"
 	"github.com/tanzir71/beacon/internal/sites/snapshot"
+	"github.com/tanzir71/beacon/internal/squares"
 )
 
 func (r *Runtime) sharedPeerSites(ctx context.Context) ([]peerhttp.Site, error) {
@@ -93,6 +94,10 @@ func (r *Runtime) PeerSiteHTTP(w http.ResponseWriter, request *http.Request) {
 	ctx, cancel := context.WithCancel(request.Context())
 	stop := context.AfterFunc(a.ctx, cancel)
 	defer func() { stop(); cancel() }()
+	if strings.HasPrefix(request.URL.Path, squares.CopyPrefix) {
+		a.copies.ServeSquareHTTP(w, request.WithContext(ctx))
+		return
+	}
 	if request.URL.Path == snapshot.CopiesPath || strings.HasPrefix(request.URL.Path, snapshot.CopiesPath+"/") {
 		a.copies.ServeHTTP(w, request.WithContext(ctx))
 		return

@@ -12,26 +12,29 @@ import (
 )
 
 type PeerSiteActions struct {
-	List        func(context.Context) ([]peerhttp.Site, error)
-	Share       func(context.Context, string, bool) error
-	Stop        func(context.Context, string) error
-	Catalog     func(context.Context, string, string) (peerhttp.Catalog, error)
-	Open        func(context.Context, string, string) (peerhttp.RemoteSite, error)
-	Remote      func(context.Context) ([]peerhttp.RemoteSite, error)
-	Saved       func(context.Context) (snapshot.KeptState, error)
-	Keep        func(context.Context, string, string) (snapshot.KeepJob, error)
-	Cancel      func(context.Context, string) error
-	Forget      func(context.Context, string) error
-	OpenCopy    func(context.Context, string, string) (peerhttp.RemoteSite, error)
-	Discard     func(context.Context, string, string) error
-	SquareList  func(context.Context) ([]squares.SharedSite, error)
-	SquareShare func(context.Context, string, string, bool) (squares.Post, error)
-	SquareStop  func(context.Context, string, string) error
-	CopyList    func(context.Context) (snapshot.Offers, error)
-	CopyShare   func(context.Context, string, bool) (snapshot.Offer, error)
-	CopyStop    func(context.Context, string) error
-	CopyCatalog func(context.Context, string, string) (snapshot.Offers, error)
-	KeepFrom    func(context.Context, string, string) (snapshot.KeepJob, error)
+	List            func(context.Context) ([]peerhttp.Site, error)
+	Share           func(context.Context, string, bool) error
+	Stop            func(context.Context, string) error
+	Catalog         func(context.Context, string, string) (peerhttp.Catalog, error)
+	Open            func(context.Context, string, string) (peerhttp.RemoteSite, error)
+	Remote          func(context.Context) ([]peerhttp.RemoteSite, error)
+	Saved           func(context.Context) (snapshot.KeptState, error)
+	Keep            func(context.Context, string, string) (snapshot.KeepJob, error)
+	Cancel          func(context.Context, string) error
+	Forget          func(context.Context, string) error
+	OpenCopy        func(context.Context, string, string) (peerhttp.RemoteSite, error)
+	Discard         func(context.Context, string, string) error
+	SquareList      func(context.Context) ([]squares.SharedSite, error)
+	SquareShare     func(context.Context, string, string, bool) (squares.Post, error)
+	SquareStop      func(context.Context, string, string) error
+	CopyList        func(context.Context) (snapshot.Offers, error)
+	CopyShare       func(context.Context, string, bool) (snapshot.Offer, error)
+	CopyStop        func(context.Context, string) error
+	CopyCatalog     func(context.Context, string, string) (snapshot.Offers, error)
+	KeepFrom        func(context.Context, string, string) (snapshot.KeepJob, error)
+	SquareCopyList  func(context.Context) ([]squares.SharedCopy, error)
+	SquareCopyShare func(context.Context, string, string, bool) (squares.Post, error)
+	SquareCopyStop  func(context.Context, string, string) error
 }
 
 func (h *handler) servePeerSites(w http.ResponseWriter, r *http.Request) {
@@ -44,6 +47,9 @@ func (h *handler) servePeerSites(w http.ResponseWriter, r *http.Request) {
 	}
 	var err error
 	switch r.URL.Path {
+	case root + "/square-copies", root + "/square-copies/share", root + "/square-copies/stop":
+		h.serveSquareCopies(w, r)
+		return
 	case root + "/shared-copies", root + "/share-copy", root + "/stop-copy", root + "/remote-copies", root + "/keep-copy":
 		h.serveCopyDistribution(w, r)
 		return

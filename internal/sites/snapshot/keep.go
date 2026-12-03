@@ -5,6 +5,8 @@ type KeepJob struct {
 	Peer     string `json:"peer"`
 	Slug     string `json:"slug"`
 	Provider string `json:"provider,omitempty"`
+	Scope    string `json:"scope,omitempty"`
+	Listing  string `json:"listing,omitempty"`
 	State    string `json:"state"`
 	Phase    string `json:"phase"`
 	CopyID   string `json:"copy_id,omitempty"`

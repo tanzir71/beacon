@@ -53,6 +53,7 @@ type Post struct {
 	CreatedAt int64  `json:"created_at"`
 	Hops      int    `json:"hops"`
 	Site      *Site  `json:"site,omitempty"`
+	Copy      *Copy  `json:"copy,omitempty"`
 }
 
 func ValidScope(scope string) bool {
@@ -72,6 +73,10 @@ func ValidPublic(value string) bool {
 	public, err := nostr.PubKeyFromHex(value)
 	return err == nil && public.Hex() == value && public != (nostr.PubKey{})
 }
+func ValidID(value string) bool {
+	data, err := hex.DecodeString(value)
+	return err == nil && len(data) == 32 && hex.EncodeToString(data) == value
+}
 
 func (f Frame) Scope() string {
 	if len(f.Post.Tags) == 2 && len(f.Post.Tags[1]) == 2 {
@@ -80,7 +85,7 @@ func (f Frame) Scope() string {
 	return ""
 }
 func (f Frame) View() Post {
-	return Post{ID: f.Post.ID.Hex(), Author: f.Post.PubKey.Hex(), Scope: f.Scope(), Body: f.Post.Content, CreatedAt: int64(f.Post.CreatedAt), Hops: len(f.Grants), Site: parseSite(f.Post.Content, f.Scope(), int64(f.Post.CreatedAt))}
+	return Post{ID: f.Post.ID.Hex(), Author: f.Post.PubKey.Hex(), Scope: f.Scope(), Body: f.Post.Content, CreatedAt: int64(f.Post.CreatedAt), Hops: len(f.Grants), Site: parseSite(f.Post.Content, f.Scope(), int64(f.Post.CreatedAt)), Copy: parseCopy(f.Post.Content, f.Scope(), int64(f.Post.CreatedAt))}
 }
 
 func New(ctx context.Context, id *identity.Identity, scope, body string, now time.Time) (Frame, error) {

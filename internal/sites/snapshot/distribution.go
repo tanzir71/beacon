@@ -12,12 +12,14 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/peerhttp"
 	"github.com/tanzir71/beacon/internal/links/policy"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
+	"github.com/tanzir71/beacon/internal/squares"
 )
 
 const CopiesPath = "/_beacon/copies"
@@ -55,82 +57,170 @@ type copyGrant struct {
 	wire   []byte
 	ctx    context.Context
 	cancel context.CancelFunc
+	scope  string
+	public *squares.Copy
+	access squares.Access
+	active bool
+	postID string
 }
 
 // Distributor is an inert, invocation-owned grant table, not a service. Keeping
 // local bytes never creates a grant; Share requires separate session consent.
 type Distributor struct {
-	ctx     context.Context
-	options DistributionOptions
-	mu      sync.Mutex
-	grants  map[string]*copyGrant
-	closed  bool
+	ctx       context.Context
+	options   DistributionOptions
+	mu        sync.Mutex
+	grants    map[string]*copyGrant
+	closed    bool
+	wireBytes int64
 }
 
 func NewDistributor(ctx context.Context, options DistributionOptions) *Distributor {
 	return &Distributor{ctx: ctx, options: options, grants: make(map[string]*copyGrant)}
 }
 func (d *Distributor) available(g *copyGrant) bool {
-	return g != nil && g.ctx.Err() == nil && d.options.Has != nil && d.options.Has(g.offer.Signer, g.offer.Slug, g.offer.ID)
+	return d.present(g) && g.active && (g.access == nil || g.access.Allowed())
+}
+func (d *Distributor) present(g *copyGrant) bool {
+	return g != nil && g.ctx.Err() == nil && (g.access == nil || g.access.Context().Err() == nil) && (g.public == nil || g.public.ExpiresAt > time.Now().Unix()) && d.options.Has != nil && d.options.Has(g.offer.Signer, g.offer.Slug, g.offer.ID)
+}
+func copyKey(scope, id string) string {
+	if scope == "" {
+		return id
+	}
+	return scope + "/" + id
+}
+func (d *Distributor) drop(key string) {
+	if g := d.grants[key]; g != nil {
+		g.cancel()
+		d.wireBytes -= int64(len(g.wire))
+		delete(d.grants, key)
+	}
 }
 func (d *Distributor) Share(ctx context.Context, id string, confirmed bool) (Offer, error) {
-	if !confirmed {
-		return Offer{}, i18n.Errorf("sites.copyShareConsent")
-	}
-	if !ValidHash(id) || d.options.Copy == nil {
-		return Offer{}, ErrInvalid
-	}
-	proof, err := d.options.Copy(ctx, id)
+	g, err := d.stage(ctx, id, "", nil, confirmed)
 	if err != nil {
 		return Offer{}, err
 	}
+	return g.offer, nil
+}
+func (d *Distributor) stage(ctx context.Context, id, scope string, access squares.Access, confirmed bool) (*copyGrant, error) {
+	if !confirmed {
+		return nil, i18n.Errorf("sites.copyShareConsent")
+	}
+	if !ValidHash(id) || d.options.Copy == nil || scope != "" && (!squares.ValidScope(scope) || access == nil || access.Scope() != scope || !access.Allowed()) {
+		return nil, ErrInvalid
+	}
+	proof, err := d.options.Copy(ctx, id)
+	if err != nil {
+		return nil, err
+	}
 	if proof.ID != id {
-		return Offer{}, ErrInvalid
+		return nil, ErrInvalid
 	}
 	var nonce [16]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
-		return Offer{}, err
+		return nil, err
 	}
 	offer := Offer{ID: id, Signer: proof.Signer, Slug: proof.Manifest.Slug, Name: proof.Manifest.Name, AsOf: proof.AsOf.Unix(), Bytes: proof.Total, Nonce: hex.EncodeToString(nonce[:])}
 	if !offer.Valid() {
-		return Offer{}, ErrInvalid
+		return nil, ErrInvalid
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.closed || d.ctx.Err() != nil || ctx.Err() != nil || d.options.Has == nil || !d.options.Has(proof.Signer, proof.Manifest.Slug, id) {
-		return Offer{}, ErrMissing
+	if d.closed || d.ctx.Err() != nil || ctx.Err() != nil || d.options.Has == nil || !d.options.Has(proof.Signer, proof.Manifest.Slug, id) || access != nil && !access.Allowed() {
+		return nil, ErrMissing
 	}
 	for key, g := range d.grants {
-		if !d.available(g) {
-			g.cancel()
-			delete(d.grants, key)
+		if !d.present(g) {
+			d.drop(key)
 		}
 	}
-	if d.grants[id] == nil && len(d.grants) >= policy.MaxPeers {
-		return Offer{}, ErrInvalid
+	key := copyKey(scope, id)
+	var oldBytes int64
+	if old := d.grants[key]; old != nil {
+		oldBytes = int64(len(old.wire))
 	}
-	if old := d.grants[id]; old != nil {
-		old.cancel()
+	if d.grants[key] == nil && len(d.grants) >= policy.MaxPeers || d.wireBytes-oldBytes+int64(len(proof.Wire)) > MaxTotalBytes {
+		return nil, ErrInvalid
 	}
+	d.drop(key)
 	owned, cancel := context.WithCancel(d.ctx)
-	d.grants[id] = &copyGrant{offer: offer, wire: proof.Wire, ctx: owned, cancel: cancel}
-	return offer, nil
+	g := &copyGrant{offer: offer, wire: proof.Wire, ctx: owned, cancel: cancel, scope: scope, access: access, active: scope == ""}
+	if scope != "" {
+		g.public = &squares.Copy{Domain: squares.CopyDomain, Scope: scope, ID: id, Signer: offer.Signer, Slug: offer.Slug, Name: offer.Name, AsOf: offer.AsOf, Bytes: offer.Bytes, Nonce: offer.Nonce, ExpiresAt: time.Now().Add(squares.Lifetime).Unix()}
+		deadline, expire := context.WithDeadline(owned, time.Unix(g.public.ExpiresAt, 0))
+		stop := context.AfterFunc(access.Context(), cancel)
+		g.ctx = deadline
+		g.cancel = func() { stop(); expire(); cancel() }
+	}
+	d.grants[key] = g
+	d.wireBytes += int64(len(proof.Wire))
+	return g, nil
+}
+func (d *Distributor) StageSquare(ctx context.Context, id, scope string, access squares.Access, confirmed bool) (squares.Copy, error) {
+	if scope == "" {
+		return squares.Copy{}, ErrInvalid
+	}
+	g, err := d.stage(ctx, id, scope, access, confirmed)
+	if err != nil {
+		return squares.Copy{}, err
+	}
+	return *g.public, nil
+}
+func (d *Distributor) ActivateSquare(ctx context.Context, c squares.Copy, postID string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	g := d.grants[copyKey(c.Scope, c.ID)]
+	if d.closed || ctx.Err() != nil || g == nil || g.public == nil || *g.public != c || !d.present(g) || !g.access.Allowed() || !ValidHash(postID) {
+		return ErrMissing
+	}
+	g.active = true
+	g.postID = postID
+	return nil
+}
+func (d *Distributor) StopContact(id string) { d.mu.Lock(); defer d.mu.Unlock(); d.drop(id) }
+func (d *Distributor) StopSquare(id, scope, nonce string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	key := copyKey(scope, id)
+	if g := d.grants[key]; g != nil && (nonce == "" || g.offer.Nonce == nonce) {
+		d.drop(key)
+	}
+}
+func (d *Distributor) Squares() []squares.SharedCopy {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	result := []squares.SharedCopy{}
+	for key, g := range d.grants {
+		if !d.present(g) {
+			d.drop(key)
+			continue
+		}
+		if g.public != nil && g.active {
+			result = append(result, squares.SharedCopy{Copy: *g.public, PostID: g.postID})
+		}
+	}
+	slices.SortFunc(result, func(a, b squares.SharedCopy) int {
+		return strings.Compare(copyKey(a.Scope, a.ID), copyKey(b.Scope, b.ID))
+	})
+	return result
 }
 func (d *Distributor) Stop(id string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if old := d.grants[id]; old != nil {
-		old.cancel()
-		delete(d.grants, id)
+	for key, g := range d.grants {
+		if g.offer.ID == id {
+			d.drop(key)
+		}
 	}
 }
 func (d *Distributor) Close() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.closed = true
-	for id, g := range d.grants {
-		g.cancel()
-		delete(d.grants, id)
+	for key := range d.grants {
+		d.drop(key)
 	}
 }
 func (d *Distributor) List(after, exact string) Offers {
@@ -145,9 +235,11 @@ func (d *Distributor) list(after, exact string, limit int) Offers {
 		return result
 	}
 	for id, g := range d.grants {
-		if !d.available(g) {
-			g.cancel()
-			delete(d.grants, id)
+		if !d.present(g) {
+			d.drop(id)
+			continue
+		}
+		if g.scope != "" || !g.active {
 			continue
 		}
 		if id > after && (exact == "" || id == exact) {
@@ -192,6 +284,33 @@ func (d *Distributor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
+	d.serveTransfer(w, r, grant, parts)
+}
+func (d *Distributor) ServeSquareHTTP(w http.ResponseWriter, r *http.Request) {
+	scope, nonce, id, remainder, valid := squares.ParseCopyPath(r.URL.Path)
+	if !valid || !peerhttp.ValidPath(r.URL.Path) || peerhttp.WorkerRequest(r.Header) {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	d.mu.Lock()
+	g := d.grants[copyKey(scope, id)]
+	allowed := !d.closed && d.available(g) && g.public != nil && g.offer.Nonce == nonce
+	d.mu.Unlock()
+	if !allowed {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	parts := []string{id, nonce}
+	if remainder != "" {
+		parts = append(parts, strings.Split(remainder, "/")...)
+	}
+	if len(parts) > 4 {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	d.serveTransfer(w, r, g, parts)
+}
+func (d *Distributor) serveTransfer(w http.ResponseWriter, r *http.Request, grant *copyGrant, parts []string) {
 	if response, ok := w.(*peerhttp.Response); ok {
 		response.Owner = grant.ctx
 	}

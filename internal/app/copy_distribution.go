@@ -37,7 +37,7 @@ func (r *Runtime) stopCopy(ctx context.Context, id string) error {
 		return snapshot.ErrMissing
 	}
 	defer a.requests.Done()
-	a.copies.Stop(id)
+	a.copies.StopContact(id)
 	return ctx.Err()
 }
 func (r *Runtime) readCopyOffers(ctx context.Context, provider, after, exact string) (snapshot.Offers, error) {

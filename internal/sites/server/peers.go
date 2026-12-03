@@ -121,6 +121,10 @@ func (s *Server) SharedPeerSites(ctx context.Context) ([]peerhttp.Site, error) {
 // PeerHTTP is called only by the secured contact or Square boundary, never the
 // app's HTTP router. It mounts only the corresponding exact session grant.
 func (s *Server) PeerHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, squares.SnapshotPrefix) {
+		s.squareSnapshotHTTP(w, r)
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, squares.SitePrefix) {
 		s.squareHTTP(w, r)
 		return

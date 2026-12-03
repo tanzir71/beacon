@@ -78,12 +78,22 @@ func (s *Service) SquareAccess(ctx context.Context, scope, peer string) (squares
 // ResolveSquareSite reads the authenticated retained post, not caller-supplied
 // URLs/paths. Muting and the exact current scope gate this deliberate open.
 func (s *Service) ResolveSquareSite(ctx context.Context, id string) (string, squares.Site, squares.Access, error) {
-	if len(id) != 64 {
+	post, access, err := s.ResolveSquareListing(ctx, id)
+	if err != nil {
+		return "", squares.Site{}, nil, err
+	}
+	if post.Site == nil {
 		return "", squares.Site{}, nil, squares.ErrPost
+	}
+	return post.Author, *post.Site, access, nil
+}
+func (s *Service) ResolveSquareListing(ctx context.Context, id string) (squares.Post, squares.Access, error) {
+	if len(id) != 64 {
+		return squares.Post{}, nil, squares.ErrPost
 	}
 	a, ctx, release, err := s.acquire(ctx)
 	if err != nil {
-		return "", squares.Site{}, nil, err
+		return squares.Post{}, nil, err
 	}
 	defer release()
 	a.squares.mu.Lock()
@@ -91,22 +101,23 @@ func (s *Service) ResolveSquareSite(ctx context.Context, id string) (string, squ
 	err = a.db.QueryRowContext(ctx, `SELECT p.record FROM square_posts p LEFT JOIN square_mutes m ON m.author=p.author WHERE p.id=? AND p.expires>? AND m.author IS NULL`, id, time.Now().Unix()).Scan(&record)
 	if err != nil {
 		a.squares.mu.Unlock()
-		return "", squares.Site{}, nil, squares.ErrPost
+		return squares.Post{}, nil, squares.ErrPost
 	}
 	frame, err := s.decodeSquare(ctx, id, record)
 	if err != nil {
 		a.squares.mu.Unlock()
-		return "", squares.Site{}, nil, err
+		return squares.Post{}, nil, err
 	}
 	post := frame.View()
 	membership := a.squares.scopes[post.Scope]
 	var muted int
 	err = a.db.QueryRowContext(ctx, "SELECT count(*) FROM square_mutes WHERE author=?", squareIndex("author", post.Author)).Scan(&muted)
-	if err != nil || muted != 0 || !s.squareAllowed() || membership == nil || membership.ctx.Err() != nil || post.Site == nil || post.Site.ExpiresAt <= time.Now().Unix() {
+	live := post.Site != nil && post.Site.ExpiresAt > time.Now().Unix() || post.Copy != nil && post.Copy.ExpiresAt > time.Now().Unix()
+	if err != nil || muted != 0 || !s.squareAllowed() || membership == nil || membership.ctx.Err() != nil || !live {
 		a.squares.mu.Unlock()
-		return "", squares.Site{}, nil, ErrSquareConsent
+		return squares.Post{}, nil, ErrSquareConsent
 	}
 	access := &squareAccess{s, a, post.Scope, "", membership}
 	a.squares.mu.Unlock()
-	return post.Author, *post.Site, access, nil
+	return post, access, nil
 }

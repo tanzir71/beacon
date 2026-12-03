@@ -12,6 +12,7 @@ import (
 
 const SiteDomain = "beacon/square-site/v1"
 const SitePrefix = "/_beacon/square-site/"
+const SnapshotPrefix = "/_beacon/square-snapshot/"
 const siteMarker = "beacon-square-site:"
 
 // Access is an internal, context-owned capability. It never travels in JSON or
@@ -56,7 +57,8 @@ func ValidNonce(value string) bool {
 func (s Site) Valid() bool {
 	return s.Domain == SiteDomain && ValidScope(s.Scope) && ValidSlug(s.Slug) && utf8.ValidString(s.Name) && utf8.RuneCountInString(s.Name) <= 120 && (s.Type == "static" || s.Type == "php" || s.Type == "command") && ValidNonce(s.Nonce) && s.ExpiresAt > 0
 }
-func (s Site) Path() string { return SitePrefix + s.Scope + "/" + s.Nonce + "/" + s.Slug }
+func (s Site) Path() string         { return SitePrefix + s.Scope + "/" + s.Nonce + "/" + s.Slug }
+func (s Site) SnapshotPath() string { return SnapshotPrefix + s.Scope + "/" + s.Nonce + "/" + s.Slug }
 func (s Site) Body() (string, error) {
 	if !s.Valid() {
 		return "", ErrPost
@@ -88,10 +90,19 @@ func parseSite(body, scope string, created int64) *Site {
 }
 
 func ParseSitePath(path string) (scope, nonce, slug, remainder string, ok bool) {
-	if !strings.HasPrefix(path, SitePrefix) {
+	return parseSitePath(path, SitePrefix, false)
+}
+func ParseSnapshotPath(path string) (scope, nonce, slug, remainder string, ok bool) {
+	return parseSitePath(path, SnapshotPrefix, true)
+}
+func parseSitePath(path, prefix string, allowRoot bool) (scope, nonce, slug, remainder string, ok bool) {
+	if !strings.HasPrefix(path, prefix) {
 		return
 	}
-	parts := strings.SplitN(strings.TrimPrefix(path, SitePrefix), "/", 4)
+	parts := strings.SplitN(strings.TrimPrefix(path, prefix), "/", 4)
+	if allowRoot && len(parts) == 3 {
+		parts = append(parts, "")
+	}
 	if len(parts) != 4 || !ValidScope(parts[0]) || !ValidNonce(parts[1]) || !ValidSlug(parts[2]) {
 		return
 	}

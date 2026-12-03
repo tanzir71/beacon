@@ -8,6 +8,7 @@ import (
 
 	"github.com/tanzir71/beacon/internal/events"
 	"github.com/tanzir71/beacon/internal/links/peerhttp"
+	"github.com/tanzir71/beacon/internal/sites/snapshot"
 	"github.com/tanzir71/beacon/internal/squares"
 )
 
@@ -18,6 +19,7 @@ type SquareActions struct {
 	Post     func(context.Context, string, string) (squares.Post, error)
 	Mute     func(context.Context, string, bool) error
 	OpenSite func(context.Context, string) (peerhttp.RemoteSite, error)
+	KeepSite func(context.Context, string) (snapshot.KeepJob, error)
 }
 
 func (h *handler) serveSquares(w http.ResponseWriter, r *http.Request) {
@@ -60,7 +62,7 @@ func (h *handler) serveSquares(w http.ResponseWriter, r *http.Request) {
 	}
 	var fields []string
 	switch r.URL.Path {
-	case root + "/open-site":
+	case root + "/open-site", root + "/keep-site":
 		fields = []string{"id"}
 	case root + "/join":
 		fields = []string{"scope", "confirmed"}
@@ -79,6 +81,17 @@ func (h *handler) serveSquares(w http.ResponseWriter, r *http.Request) {
 	}
 	var err error
 	switch r.URL.Path {
+	case root + "/keep-site":
+		if h.squares.KeepSite == nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		var job snapshot.KeepJob
+		job, err = h.squares.KeepSite(r.Context(), payload.ID)
+		if err == nil {
+			h.serveJSONStatus(w, r, job, http.StatusAccepted)
+			return
+		}
 	case root + "/open-site":
 		if h.squares.OpenSite == nil {
 			w.WriteHeader(http.StatusServiceUnavailable)

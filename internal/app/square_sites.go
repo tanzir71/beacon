@@ -10,10 +10,11 @@ import (
 )
 
 type SquareSiteOptions struct {
-	Access  func(context.Context, string, string) (squares.Access, error)
-	Publish func(context.Context, string, string) (squares.Post, error)
-	Resolve func(context.Context, string) (string, squares.Site, squares.Access, error)
-	Prepare func(context.Context, string, string) error
+	Access         func(context.Context, string, string) (squares.Access, error)
+	Publish        func(context.Context, string, string) (squares.Post, error)
+	Resolve        func(context.Context, string) (string, squares.Site, squares.Access, error)
+	ResolveListing func(context.Context, string) (squares.Post, squares.Access, error)
+	Prepare        func(context.Context, string, string) error
 }
 
 func (r *Runtime) sharedSquareSites(ctx context.Context) ([]beaconr.SquareSite, error) {

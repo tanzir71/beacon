@@ -107,6 +107,7 @@
     const hex = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
     const validScope = value => typeof value === 'string' && /^(network|provider|area):[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/.test(value);
     const validSite = (site,scope) => site && site.domain==='beacon/square-site/v1' && site.scope===scope && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(site.slug||'') && site.slug.length<=512 && typeof site.name==='string' && [...site.name].length<=120 && ['static','php','command'].includes(site.type) && /^[a-f0-9]{32}$/.test(site.nonce||'') && Number.isSafeInteger(site.expires_at) && site.expires_at>0;
+    const validCopy = (copy,scope) => copy && copy.domain==='beacon/square-copy/v1' && hex(copy.id)&&hex(copy.signer)&&validSite({...copy,domain:'beacon/square-site/v1',type:'static'},scope)&&Number.isSafeInteger(copy.as_of)&&copy.as_of>0&&Number.isFinite(new Date(copy.as_of*1000).getTime())&&Number.isSafeInteger(copy.bytes)&&copy.bytes>=0;
     const operator = () => {
         try {
             return hex(sessionStorage.getItem('beacon.operator') || '');
@@ -147,7 +148,7 @@
         if (active()) refresh(true); else stop();
     }
     function valid(value, scope) {
-        return value && typeof value.enabled === 'boolean' && typeof value.available === 'boolean' && typeof value.allowed === 'boolean' && hex(value.public_key) && Number.isSafeInteger(value.peers) && value.peers >= 0 && value.peers <= 4 && value.max_hops === 3 && value.author_rate === 5 && Array.isArray(value.scopes) && value.scopes.length <= 8 && value.scopes.every(validScope) && new Set(value.scopes).size === value.scopes.length && Array.isArray(value.muted) && value.muted.length <= 256 && value.muted.every(hex) && new Set(value.muted).size === value.muted.length && Array.isArray(value.posts) && value.posts.length <= 50 && new Set(value.posts.map(item => item?.id)).size === value.posts.length && value.posts.every(item => item && hex(item.id) && hex(item.author) && item.scope === scope && typeof item.body === 'string' && item.body.trim() && (new TextEncoder).encode(item.body).length <= 4096 && Number.isSafeInteger(item.created_at) && item.created_at > 0 && Number.isFinite(new Date(item.created_at * 1e3).getTime()) && Number.isSafeInteger(item.hops) && item.hops >= 0 && item.hops <= 3 && (item.site===undefined || validSite(item.site,item.scope)));
+        return value && typeof value.enabled === 'boolean' && typeof value.available === 'boolean' && typeof value.allowed === 'boolean' && hex(value.public_key) && Number.isSafeInteger(value.peers) && value.peers >= 0 && value.peers <= 4 && value.max_hops === 3 && value.author_rate === 5 && Array.isArray(value.scopes) && value.scopes.length <= 8 && value.scopes.every(validScope) && new Set(value.scopes).size === value.scopes.length && Array.isArray(value.muted) && value.muted.length <= 256 && value.muted.every(hex) && new Set(value.muted).size === value.muted.length && Array.isArray(value.posts) && value.posts.length <= 50 && new Set(value.posts.map(item => item?.id)).size === value.posts.length && value.posts.every(item => item && hex(item.id) && hex(item.author) && item.scope === scope && typeof item.body === 'string' && item.body.trim() && (new TextEncoder).encode(item.body).length <= 4096 && Number.isSafeInteger(item.created_at) && item.created_at > 0 && Number.isFinite(new Date(item.created_at * 1e3).getTime()) && Number.isSafeInteger(item.hops) && item.hops >= 0 && item.hops <= 3 && (item.site===undefined || validSite(item.site,item.scope)) && (item.copy===undefined || validCopy(item.copy,item.scope)));
     }
     async function checked(response) {
         if (!response.ok) throw new Error((await response.text()).slice(0, 4096) || say('unavailable'));
@@ -266,7 +267,8 @@
                     author: document.createElement('code'),
                     meta: document.createElement('p'),
                     mute: document.createElement('button'),
-                    open: document.createElement('button')
+                    open: document.createElement('button'),
+                    keep: document.createElement('button')
                 };
                 row.article.className = 'square-post';
                 row.article.dataset.postId = item.id;
@@ -274,15 +276,18 @@
                 row.mute.className = 'mini-button';
                 row.mute.addEventListener('click', () => muteAuthor(item.author, true));
                 row.open.type='button';row.open.className='mini-button';row.open.dataset.action='square-open-site';
-                row.open.addEventListener('click',()=>{if(item.author===snapshot?.public_key){location.hash='#sites';return}action(()=>openSite(item))});
-                row.article.append(row.author, row.body, row.meta, row.open, row.mute);
+                row.open.addEventListener('click',()=>{if(item.author===snapshot?.public_key){location.hash='#sites';return}action(()=>item.copy?keepListing(item):openSite(item))});
+                row.keep.type='button';row.keep.className='mini-button';row.keep.dataset.action='square-keep-site';row.keep.addEventListener('click',()=>action(()=>keepListing(item)));
+                row.article.append(row.author, row.body, row.meta, row.open, row.keep, row.mute);
                 rows.set(item.id, row);
             }
             row.author.textContent = item.author;
-            row.body.textContent = item.site ? say('siteListing',item.site.name||item.site.slug,item.site.scope) : item.body;
-            row.open.hidden=!item.site;
-            row.open.textContent=say(item.author===snapshot.public_key?'siteManage':item.site?.expires_at<=Date.now()/1000?'siteExpired':'siteOpen');
-            row.open.disabled=busy||!snapshot.allowed||!!item.site&&item.site.expires_at<=Date.now()/1000;
+            const listing=item.site||item.copy,expired=!!listing&&listing.expires_at<=Date.now()/1000;
+            row.body.textContent = item.copy?say('copyListing',item.copy.name||item.copy.slug,timestamp(item.copy.as_of),item.copy.signer):item.site ? say('siteListing',item.site.name||item.site.slug,item.site.scope) : item.body;
+            row.open.hidden=!listing;
+            row.open.textContent=say(item.author===snapshot.public_key?'siteManage':expired?'siteExpired':item.copy?'copyKeep':'siteOpen');
+            row.open.disabled=busy||!snapshot.allowed||expired;
+            row.keep.hidden=item.site?.type!=='static'||item.author===snapshot.public_key;row.keep.disabled=busy||!snapshot.allowed||expired;row.keep.textContent=say('copyKeep');
             row.meta.textContent = say('postMeta', timestamp(item.created_at), item.hops);
             row.mute.textContent = say('mute');
             row.mute.setAttribute('aria-label', say('muteAuthor', item.author));
@@ -395,7 +400,7 @@
             body: JSON.stringify(payload),
             signal: AbortSignal.timeout(8e3)
         });
-        if (response.status === (action === 'post' ? 202 : action==='open-site'?200:204)) return action === 'post'||action==='open-site' ? response.json() : null;
+        if (response.status === (action === 'post'||action==='keep-site' ? 202 : action==='open-site'?200:204)) return ['post','open-site','keep-site'].includes(action) ? response.json() : null;
         throw new Error((await response.text()).slice(0, 4096) || say('unavailable'));
     }
     async function openSite(post){
@@ -404,6 +409,9 @@
         const port=Number(url.port);
         if(site.peer!==post.author||site.scope!==post.scope||site.listing!==post.id||site.slug!==post.site.slug||site.live!==true||url.protocol!=='http:'||url.hostname!=='127.0.0.1'||port<7400||port>7999||url.username||url.password||url.pathname!=='/_beacon/launch'||url.search||url.hash||site.gateway_url!==url.origin+'/')throw new Error(say('unavailable'));
         url.searchParams.set('lang',language);const theme=document.documentElement.dataset.beaconTheme;if(['light','dark'].includes(theme))url.searchParams.set('theme',theme);location.assign(url.href);
+    }
+    async function keepListing(post){
+        const job=await mutation('keep-site',{id:post.id});if(!/^[a-f0-9]{32}$/.test(job.id||'')||job.scope!==post.scope||job.listing!==post.id||job.provider!==post.author||job.peer!==(post.copy?.signer||post.author))throw new Error(say('unavailable'));location.hash='#sites';
     }
     async function action(work) {
         if (busy || !operator()) return;

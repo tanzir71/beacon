@@ -467,7 +467,7 @@
   "squares.left": "Scope {0} chhara hoyeche. Onnora ager post-er copy rakhte paren.",
   "squares.stored": "Pathanor jonno public post ei computer-e rakha hoyeche. Pouchhano nishchit noy.",
   "squares.confirmPublic": "Ei session-e public scope-e jog deyar sposto shommoti dite --confirm public din.",
-  "squares.cliHelp": "beacon messages squares [list [SCOPE]] [--state PATH]\nbeacon messages squares join SCOPE --confirm public [--state PATH]\nbeacon messages squares leave SCOPE [--state PATH]\nbeacon messages squares post SCOPE --body TEXT [--state PATH]\nbeacon messages squares mute|unmute HEX [--state PATH]\nSCOPE holo network:name, provider:name ba area:name. Name chhoto hater Latin okkhor, shonkha ar hyphen thakbe; eti elaka ba provider-er shodosshotar proman noy. Post public ar tin hop porjonto jete pare. Post-er age jog din. Local-e grohon pouchhanor proman noy. Jog deya shamoyik; mute list ei computer-e thake.\n\n  beacon messages squares open-site POST-ID [--state PATH]\n",
+  "squares.cliHelp": "beacon messages squares [list [SCOPE]] [--state PATH]\nbeacon messages squares join SCOPE --confirm public [--state PATH]\nbeacon messages squares leave SCOPE [--state PATH]\nbeacon messages squares post SCOPE --body TEXT [--state PATH]\nbeacon messages squares mute|unmute HEX [--state PATH]\nSCOPE holo network:name, provider:name ba area:name. Name chhoto hater Latin okkhor, shonkha ar hyphen thakbe; eti elaka ba provider-er shodosshotar proman noy. Post public ar tin hop porjonto jete pare. Post-er age jog din. Local-e grohon pouchhanor proman noy. Jog deya shamoyik; mute list ei computer-e thake.\n\n  beacon messages squares open-site POST-ID [--state PATH]\n\n  beacon messages squares keep-site POST-ID [--state PATH]\n",
   "squares.errorScope": "network:local, provider:name ba area:name-er moto scope bachhun. Chhoto hater Latin okkhor, shonkha ar hyphen byabohar korun.",
   "squares.errorHop": "Post-ti tin hop-er shima-e pouchheche ba shoi kora forwarding chain thik nei.",
   "squares.errorDisabled": "Squares bondho ba ekhonkar delivery policy shorasori peer traffic bondho rekheche.",
@@ -1906,7 +1906,7 @@
   "squares.siteOpen": "Site khulun",
   "squares.siteManage": "Site manage korun",
   "squares.siteExpired": "Listing-er meyad shesh",
-  "sites.squareCLIHelp": "\nPublic site sharing:\n  beacon sites square-share SLUG SCOPE --confirm public [--state PATH]\n  beacon sites square-stop SLUG SCOPE [--state PATH]\n  beacon sites square-shared [--state PATH]\n  beacon messages squares open-site POST-ID [--state PATH]\n",
+  "sites.squareCLIHelp": "\nPublic site sharing:\n  beacon sites square-share SLUG SCOPE --confirm public [--state PATH]\n  beacon sites square-stop SLUG SCOPE [--state PATH]\n  beacon sites square-shared [--state PATH]\n  beacon messages squares open-site POST-ID [--state PATH]\n\n  beacon sites square-copy-share COPY-ID SCOPE --confirm public [--state PATH]\n  beacon sites square-copy-stop COPY-ID SCOPE [--state PATH]\n  beacon sites square-copy-shared [--state PATH]\n",
   "sites.squareLauncher": "Public Square-er site · {0}",
   "sites.copyShareConsent": "Ei session-e saved copy contact-der shathe share kora confirm korun.",
   "sites.copyShare": "Saved copy contact-der shathe share korun",
@@ -1916,5 +1916,13 @@
   "sites.copyOffered": "Offer kora copy, {0}-er. Bola ashol publisher: {1}. Download-er shomoy jachai hobe.",
   "sites.copyBrowseHelp": "Ei computer-e ashol publisher-er signature-shoho saved copy ache. Copy rakhlei sharing shuru hoy na.",
   "sites.copyMore": "Aro saved copy",
-  "sites.copyShareCLIHelp": "\nSaved copy sharing:\n  beacon sites share-copy COPY-ID --confirm peers [--state PATH]\n  beacon sites unshare-copy COPY-ID [--state PATH]\n  beacon sites shared-copies [--state PATH]\n  beacon sites remote-copies --peer KEY [--after COPY-ID] [--state PATH]\n  beacon sites keep-copy COPY-ID --peer KEY [--state PATH]\n"
+  "sites.copyShareCLIHelp": "\nSaved copy sharing:\n  beacon sites share-copy COPY-ID --confirm peers [--state PATH]\n  beacon sites unshare-copy COPY-ID [--state PATH]\n  beacon sites shared-copies [--state PATH]\n  beacon sites remote-copies --peer KEY [--after COPY-ID] [--state PATH]\n  beacon sites keep-copy COPY-ID --peer KEY [--state PATH]\n",
+  "sites.squareCopyConsent": "Ei saved copy ei public Square-e share kora confirm korun.",
+  "sites.squareCopyManage": "Public Square-e copy share korun…",
+  "sites.squareCopyTitle": "{0}-er saved copy share korun",
+  "sites.squareCopyHelp": "Bachhai kora public Square-er je keu ei copy download kore rakhte parbe. Ashol publisher-er signature thakbe. Ei session-e shorboccho shat din access thakbe. Sharing thamale, scope chhere gele, Squares bondho korle ba Beacon restart korle access bondho hoy. Pouchhe jawa copy onnoder kachhe theke jete pare.",
+  "sites.squareCopyConfirm": "{0}-er saved copy ki {1}-te public share korben? Ashol host offline thakleo ei scope-er je keu download kore rakhte parbe. Local copy rakha ba contact-der shathe share kora theke eta alada.",
+  "sites.squareCopyPublished": "Public copy listing post hoyeche. Bachhai kora scope-er manush ekhon copy download korte parbe.",
+  "squares.copyKeep": "Copy rakhun",
+  "squares.copyListing": "Offer kora saved copy: {0}. Bola tarikh: {1}. Ashol publisher: {2}. Rakhar shomoy jachai hobe."
 }

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/tanzir71/beacon/internal/sites/scanner"
+	"github.com/tanzir71/beacon/internal/squares"
 )
 
 var ErrTransferUnavailable = errors.New("saved-site transport is unavailable")
@@ -33,6 +34,27 @@ func (s *Store) DownloadCopy(ctx context.Context, provider string, offer Offer, 
 		return SavedSite{}, ErrInvalid
 	}
 	return s.download(ctx, provider, offer.Signer, offer.Slug, offer.Path(), &offer, roundTrip, progress)
+}
+
+func SquareOffer(c squares.Copy) (Offer, error) {
+	o := Offer{ID: c.ID, Signer: c.Signer, Slug: c.Slug, Name: c.Name, AsOf: c.AsOf, Bytes: c.Bytes, Nonce: c.Nonce}
+	if !c.Valid() || !o.Valid() {
+		return Offer{}, ErrInvalid
+	}
+	return o, nil
+}
+func (s *Store) DownloadSquareCopy(ctx context.Context, provider string, c squares.Copy, roundTrip RoundTrip, progress func(Progress)) (SavedSite, error) {
+	o, err := SquareOffer(c)
+	if err != nil {
+		return SavedSite{}, err
+	}
+	return s.download(ctx, provider, o.Signer, o.Slug, c.Path(), &o, roundTrip, progress)
+}
+func (s *Store) DownloadSquareSite(ctx context.Context, provider string, site squares.Site, roundTrip RoundTrip, progress func(Progress)) (SavedSite, error) {
+	if !site.Valid() || site.Type != "static" {
+		return SavedSite{}, ErrInvalid
+	}
+	return s.download(ctx, provider, provider, site.Slug, site.SnapshotPath(), nil, roundTrip, progress)
 }
 
 func (s *Store) download(ctx context.Context, provider, peer, slug, root string, expected *Offer, roundTrip RoundTrip, progress func(Progress)) (SavedSite, error) {

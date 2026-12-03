@@ -26,7 +26,7 @@ func squareCommand(arguments []string, options map[string]string, stdout, stderr
 	}
 	action := arguments[0]
 	switch action {
-	case "list", "join", "leave", "post", "mute", "unmute", "open-site":
+	case "list", "join", "leave", "post", "mute", "unmute", "open-site", "keep-site":
 	default:
 		return fail(2, i18n.Errorf("cli.unknownCommandUseHelp", "messages squares "+action))
 	}
@@ -42,9 +42,9 @@ func squareCommand(arguments []string, options map[string]string, stdout, stderr
 	if len(arguments) == 2 {
 		value = arguments[1]
 	}
-	if action == "mute" || action == "unmute" || action == "open-site" {
+	if action == "mute" || action == "unmute" || action == "open-site" || action == "keep-site" {
 		value = strings.ToLower(value)
-		if !squares.ValidPublic(value) {
+		if (action == "open-site" || action == "keep-site") && !squares.ValidID(value) || (action == "mute" || action == "unmute") && !squares.ValidPublic(value) {
 			return fail(2, squares.ErrPost)
 		}
 	} else if (action != "list" || value != "") && !squares.ValidScope(value) {
@@ -66,6 +66,10 @@ func squareCommand(arguments []string, options map[string]string, stdout, stderr
 	const root = "/_beacon/api/squares"
 	var result any
 	switch action {
+	case "keep-site":
+		var raw json.RawMessage
+		err = api.postJSONStatus(ctx, root+"/keep-site", map[string]string{"id": value}, &raw, http.StatusAccepted)
+		result = raw
 	case "open-site":
 		var site peerhttp.RemoteSite
 		err = api.postJSON(ctx, root+"/open-site", map[string]string{"id": value}, &site)

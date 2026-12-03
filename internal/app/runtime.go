@@ -158,7 +158,11 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		current.PeerSites.CopyStop = runtime.stopCopy
 		current.PeerSites.CopyCatalog = runtime.remoteCopies
 		current.PeerSites.KeepFrom = runtime.keepCopyFrom
+		current.PeerSites.SquareCopyList = runtime.sharedSquareCopies
+		current.PeerSites.SquareCopyShare = runtime.shareSquareCopy
+		current.PeerSites.SquareCopyStop = runtime.stopSquareCopy
 		current.Squares.OpenSite = runtime.openSquareSite
+		current.Squares.KeepSite = runtime.keepSquareListing
 		current.Safety = dashboard.SafetyActions{Snapshot: runtime.safety.Snapshot, Backup: runtime.safety.Backup, Wipe: runtime.safety.Request, Start: runtime.safety.Start}
 		current.Drill = dashboard.DrillActions{
 			Start: func(ctx context.Context, seconds int) (string, error) {

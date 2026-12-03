@@ -17,6 +17,7 @@ import (
 	"github.com/tanzir71/beacon/internal/sites/router"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
 	savedsite "github.com/tanzir71/beacon/internal/sites/snapshot"
+	"github.com/tanzir71/beacon/internal/squares"
 )
 
 type sitePublication struct {
@@ -126,6 +127,40 @@ func (s *Server) peerSnapshotHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
+	s.serveSnapshot(w, r, grant, mount, parts)
+}
+
+func (s *Server) squareSnapshotHTTP(w http.ResponseWriter, r *http.Request) {
+	scope, nonce, slug, remainder, valid := squares.ParseSnapshotPath(r.URL.Path)
+	if !valid || !peerhttp.ValidPath(r.URL.Path) || peerhttp.WorkerRequest(r.Header) {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	current := s.snapshot.Load()
+	if current == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	mount, known := current.mounts[slug]
+	s.peerMu.Lock()
+	grant := s.squareGrants[squareKey(scope, slug)]
+	allowed := known && grant != nil && grant.active && grant.site.Nonce == nonce && grant.matches(mount)
+	s.peerMu.Unlock()
+	if !allowed {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	parts := []string{slug}
+	if remainder != "" {
+		parts = append(parts, strings.Split(remainder, "/")...)
+	}
+	if len(parts) > 3 {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	s.serveSnapshot(w, r, grant.peerSiteGrant, mount, parts)
+}
+func (s *Server) serveSnapshot(w http.ResponseWriter, r *http.Request, grant *peerSiteGrant, mount router.Mount, parts []string) {
 	if response, ok := w.(*peerhttp.Response); ok {
 		response.Owner = grant.ctx
 	}
