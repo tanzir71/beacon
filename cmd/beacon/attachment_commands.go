@@ -50,7 +50,7 @@ func attachmentCommand(args []string, options map[string]string, stdout, stderr 
 		return fail(2, i18n.Errorf("cli.attachmentHelp"))
 	}
 	for key := range options {
-		if key != "--state" && !(action == "send" && (key == "--to" || key == "--body")) && !(action == "clear" && key == "--confirm") {
+		if key != "--state" && !(action == "send" && (key == "--to" || key == "--body")) && !(action == "clear" && (key == "--confirm" || key == "--phone")) {
 			return fail(2, i18n.Errorf("cli.isNotAnOptionFor", key, "messages files "+action))
 		}
 	}
@@ -62,6 +62,9 @@ func attachmentCommand(args []string, options map[string]string, stdout, stderr 
 	}
 	if action == "clear" && options["--confirm"] != "remove-files" {
 		return fail(2, i18n.Errorf("cli.attachmentClearConfirm"))
+	}
+	if public, selected := options["--phone"]; selected && !fileCommandID(public) {
+		return fail(2, events.ErrAttachment)
 	}
 	api, err := newLocalAPI(options["--state"], commandLocale(stderr))
 	if err != nil {
@@ -129,14 +132,20 @@ func attachmentCommand(args []string, options map[string]string, stdout, stderr 
 			Data   []byte `json:"data"`
 		}{attrs["filename"], len(data), hex.EncodeToString(digest[:]), data}
 	case "clear":
-		response, clearErr := api.attachmentRequest(ctx, root+"/clear", "application/json", []byte(`{"confirmed":true}`), http.StatusNoContent)
+		endpoint, payload := root+"/clear", []byte(`{"confirmed":true}`)
+		if public, selected := options["--phone"]; selected {
+			endpoint = root + "/clear-hosted"
+			payload, _ = json.Marshal(map[string]any{"confirmed": true, "public_key": public})
+		}
+		response, clearErr := api.attachmentRequest(ctx, endpoint, "application/json", payload, http.StatusNoContent)
 		if clearErr != nil {
 			return fail(1, clearErr)
 		}
 		_ = response.Body.Close()
 		result = struct {
-			Cleared bool `json:"cleared"`
-		}{true}
+			Cleared bool   `json:"cleared"`
+			Phone   string `json:"phone,omitempty"`
+		}{true, options["--phone"]}
 	}
 	if err != nil {
 		return fail(1, err)

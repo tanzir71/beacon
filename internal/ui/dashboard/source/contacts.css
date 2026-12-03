@@ -7,3 +7,5 @@
 .contacts-card img { display: block; max-width: 100%; height: auto; }
 .contacts-card details > code { margin-block: 12px; }
 .contacts-card summary { cursor: pointer; margin-top: 12px; }
+.contacts-card .phone-file-confirm { display: flex; align-items: flex-start; gap: 10px; margin-block: 12px; }
+.contacts-card .phone-file-confirm input { width: auto; flex: 0 0 auto; margin-top: 4px; }

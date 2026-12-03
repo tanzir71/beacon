@@ -107,7 +107,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		}
 		key, value, inline := strings.Cut(argument, "=")
 		switch key {
-		case "--state", "--config", "--peer", "--after", "--to", "--body", "--mode", "--cautious", "--invite", "--name", "--safety-number", "--format", "--confirm", "--duration", "--role", "--lighthouse", "--words":
+		case "--state", "--config", "--peer", "--after", "--to", "--body", "--mode", "--cautious", "--invite", "--name", "--safety-number", "--format", "--confirm", "--duration", "--role", "--lighthouse", "--words", "--phone":
 		default:
 			return fail(2, i18n.Errorf("cli.unknownOptionUseHelp", key))
 		}

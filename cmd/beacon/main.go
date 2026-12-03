@@ -730,7 +730,7 @@ func serveCommandContextWithReady(
 			return dashboard.Options{
 				People: peers.people, Messages: peers.messages, SendMessage: peers.send,
 				SendAttachments: peers.sendAttachments,
-				Attachments:     dashboard.AttachmentActions{Stage: peers.events.StageAttachment, Status: peers.events.AttachmentStorage, Fetch: peers.events.StartAttachmentFetch, Cancel: peers.events.CancelAttachmentFetch, Download: peers.events.ReadAttachmentFile, Clear: peers.events.ClearAttachments},
+				Attachments:     dashboard.AttachmentActions{Stage: peers.events.StageAttachment, Status: peers.events.AttachmentStorage, Fetch: peers.events.StartAttachmentFetch, Cancel: peers.events.CancelAttachmentFetch, Download: peers.events.ReadAttachmentFile, Clear: peers.events.ClearAttachments, ClearHosted: peers.events.ClearHostedAttachments},
 				Squares:         dashboard.SquareActions{Snapshot: peers.events.Squares, Join: peers.events.JoinSquare, Leave: peers.events.LeaveSquare, Post: peers.events.SquarePost, Mute: peers.events.MuteSquareAuthor},
 				Contacts:        dashboard.ContactActions{List: peers.contactSnapshot, Invite: peers.createInvite, SMSInvite: peers.createSMSInvite, PhoneInvite: phoneUI.Invitation, Phones: peers.events.PhoneGuests, SpokenTargets: peers.links.SpokenTargets, SpokenOffer: peers.links.OfferSpoken, SpokenJoin: peers.acceptSpoken, SpokenCancel: peers.links.CancelSpoken, Accept: peers.contacts.Accept, Confirm: peers.contacts.Confirm},
 				Seeds:           dashboard.SeedActions{List: peers.contacts.SeedBundles, Import: peers.contacts.ImportSeedBundle, Enabled: peers.contacts.SetSeedEnabled, Export: peers.contacts.ExportSeedBundle, Sign: peers.contacts.SignSeedBundle},

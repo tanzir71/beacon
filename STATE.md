@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 148, focused smoke checks only
+**Latest implementation checkpoint:** iteration 149, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7637,14 +7637,43 @@ known failures are not promoted to complete by this policy change.
   ADR-094 promotes already-pinned quic-go v0.64.1 (Go 1.26.0, MIT) for native
   callback-host key types, without changing a version or checksum node.
 
+### 149: Host-Operator Phone File Quota Recovery (smoke checked)
+
+- The root Events owner can explicitly clear one actual held phone's encrypted
+  manifests/chunks without a current phone cookie. Expired/revoked sessions no
+  longer strand shared quota. Held identities, session rows, messages and sealed
+  references remain. Root/unknown identity substitution and phone-codec operator
+  calls are refused. Existing own-file cleanup shares the same bounded helper.
+- Cleanup cancels only the selected owner's running receive, waits at most two
+  seconds for the file gate and refuses to cancel another owner's job. Root
+  status includes bounded per-phone file/content-byte and unexpired-session
+  facts. Phone status omits that owner projection and reveals no other job/files.
+- Existing lazy People phone cards now show storage/session facts and require a
+  checkbox naming the selected phone. Current-session absence does not block
+  operator cleanup. Empty/unavailable storage has explicit copy. The API keeps
+  operator/origin/CSRF and confirmation boundaries; a phone plus site PIN is not
+  operator authority. CLI `messages files clear --phone KEY --confirm remove-files`
+  uses the same API; default clear still selects only the desktop's own files.
+- Final owner/session/job smoke passed (0.425s), catalog parity passed (0.035s),
+  syntax checked and lazy dashboard/demo assets regenerated. The actual-main
+  browser/CLI smoke passed on final binaries, including revoked-phone UI cleanup,
+  false-confirmation and phone/PIN denial, exact root/other-phone preservation,
+  active-phone CLI cleanup without session loss, native phone file round-trip
+  and joined shutdown. The final 320px Night/English card image was inspected.
+  An unnecessary loopback PIN-login step was corrected after a 405, and initial
+  post-cleanup wording was made explicit before final rebuild/smokes. ADR-147
+  records the evidence and limits. No broad gate or acceptance promotion.
+- First-run read-only Dropserve import and other handover requirements remain
+  open. No Actions, push, tags, product signing, release, publication, physical
+  field tests or remote configuration changes. Full goal stays active.
+
 ## Next Target
 
-Continue message attachments from ADR-146. Desktop operator/CLI, phones and
-recipient-private offline file bytes now have scoped smoke proof. Complete
-host-operator quota recovery for expired guest sessions. Preserve sealed
-references and current native source/policy budgets; never equate chat receipts
-with file availability. Audit the first-run read-only Dropserve import and
-remaining handover requirements.
+Continue the first-run read-only Dropserve folder/settings import and remaining
+handover requirements. Desktop operator/CLI, phones, recipient-private offline
+file bytes and selected-phone host quota recovery now have scoped smoke proof.
+Preserve sealed references and current native source/policy budgets; never equate
+chat receipts with file availability.
 Continue focused smoke checks only.
 
 Continue the full handover from ADR-137. Reach now merges fresh owned Internet

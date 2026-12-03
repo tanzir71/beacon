@@ -126,7 +126,7 @@
   const phoneTitle = add('h3', null, phoneSection), phoneList = add('div', null, phoneSection);
   phoneList.className = 'people-list';
   const phoneRows = new Map();
-  let phones = [];
+  let phones = [], phoneFiles = new Map();
   const discoveredTitle = document.createElement('h2');
   document.querySelector('#people-list').before(discoveredTitle);
   let words, contacts = [], failed = false, busy = false, timer, controller, version = 0, observed = 0, result = '', resultError = '', resultLanguage = '', generated, spokenExpires = 0;
@@ -191,12 +191,20 @@
       presentPhones.add(phone.public_key);
       let row = phoneRows.get(phone.public_key);
       if (!row) {
-        const article = document.createElement('article'), heading = document.createElement('h3'), detail = document.createElement('p'), message = document.createElement('button');
+        const article = document.createElement('article'), heading = document.createElement('h3'), detail = document.createElement('p'), message = document.createElement('button'), storage = document.createElement('p'), help = document.createElement('p'), label = document.createElement('label'), confirm = document.createElement('input'), confirmation = document.createTextNode(''), clear = document.createElement('button');
         article.className = 'person-row';article.dataset.phone = phone.public_key;message.type = 'button';message.className = 'mini-button';
         message.addEventListener('click',() => {chooseConversation(phone.public_key);location.hash = 'messages';});
-        article.append(heading,detail,message);phoneList.append(article);row = {article,heading,detail,message};phoneRows.set(phone.public_key,row);
+        label.className = 'phone-file-confirm';confirm.type = 'checkbox';confirm.id = 'phone-files-confirm-' + phone.public_key;label.htmlFor = confirm.id;label.append(confirm,confirmation);
+        help.id = 'phone-files-help-' + phone.public_key;clear.type = 'button';clear.className = 'mini-button';clear.setAttribute('aria-describedby',help.id);clear.dataset.clearPhone = phone.public_key;
+        confirm.addEventListener('change',render);
+        clear.addEventListener('click',() => { if (!confirm.checked) return; act(async () => { await mutate('/_beacon/api/attachments/clear-hosted',{public_key:phone.public_key,confirmed:true});confirm.checked = false;result = 'phoneFilesCleared'; }); });
+        article.append(heading,detail,message,storage,help,label,clear);phoneList.append(article);row = {article,heading,detail,message,storage,help,label,confirm,confirmation,clear};phoneRows.set(phone.public_key,row);
       }
       row.heading.textContent = phone.name;row.detail.textContent = cText('heldPhone');row.message.textContent = text('messageContact');
+      const files = phoneFiles.get(phone.public_key), canClear = operator() && !busy && !!files && files.files > 0;
+      row.storage.textContent = files ? cText('phoneFileStorage',files.files,Math.ceil(files.bytes/1024),files.active_sessions) : cText('phoneFileUnavailable');
+      row.help.textContent = cText(files && files.files === 0 && files.bytes === 0 ? 'phoneFileEmpty' : files?.active_sessions === 0 ? 'phoneFileNoSessions' : 'phoneFileClearHelp');
+      row.confirmation.textContent = cText('phoneFileClearConfirm',phone.name);row.clear.textContent = cText('phoneFileClear');row.confirm.disabled = !canClear;row.clear.disabled = !canClear || !row.confirm.checked;
     }
     for (const [key,row] of phoneRows) if (!presentPhones.has(key)) {row.article.remove();phoneRows.delete(key);}
     discoveredTitle.textContent = cText('discoveredTitle');
@@ -337,7 +345,7 @@
       await loadWords();
       if (current !== version) return;
       render();
-      if (!operator()) { contacts = []; phones = []; lighthouse.replaceChildren(chooseLighthouse); failed = true; render(); return; }
+      if (!operator()) { contacts = []; phones = []; phoneFiles.clear(); lighthouse.replaceChildren(chooseLighthouse); failed = true; render(); return; }
       const requestController = new AbortController();
       controller = requestController;
       const requestedAt = performance.now();
@@ -348,12 +356,21 @@
         const phoneData = await (await checked(await apiFetch('/_beacon/api/contacts/phones', {cache:'no-store',signal:controller.signal}))).json();
         if (!Array.isArray(phoneData.phones) || phoneData.phones.length > 32 || !phoneData.phones.every(p => /^[a-f0-9]{64}$/.test(p.public_key) && typeof p.name === 'string')) throw new Error(cText('unavailable'));
         if (current === version) phones = phoneData.phones;
+        const fileFacts = new Map();
+        if (phoneData.phones.length) {
+          try {
+            const response = await apiFetch('/_beacon/api/attachments',{cache:'no-store',signal:requestController.signal});
+            const facts = response.ok ? await response.json() : null;
+            if (Array.isArray(facts?.hosted) && facts.hosted.length <= 32 && facts.hosted.every(p => /^[a-f0-9]{64}$/.test(p.public_key) && ['files','bytes','active_sessions'].every(k => Number.isSafeInteger(p[k]) && p[k] >= 0))) for (const item of facts.hosted) fileFacts.set(item.public_key,item);
+          } catch {}
+        }
+        if (current === version) phoneFiles = fileFacts;
       }
       finally { clearTimeout(timeout); }
       if (current !== version) return;
       if (!Array.isArray(data.contacts) || !data.contacts.every(c => /^[a-f0-9]{64}$/.test(c.public_key) && typeof c.safety_number === 'string' && typeof c.verified === 'boolean')) throw new Error(cText('unavailable'));
       contacts = data.contacts; failed = false; observed = requestedAt;
-    } catch { if (current === version) {failed = true;phones = [];} }
+    } catch { if (current === version) {failed = true;phones = [];phoneFiles.clear();} }
     finally {
       if (current === version) { render(); timer = setTimeout(refresh,2000); }
     }

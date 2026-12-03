@@ -14,12 +14,13 @@ import (
 // AttachmentActions leave jobs, file authority and quotas with Events. The UI
 // owns only bounded HTTP input/output and operator presentation.
 type AttachmentActions struct {
-	Stage    func(context.Context, string, []byte) (events.Attachment, error)
-	Status   func(context.Context) (events.AttachmentStorage, error)
-	Fetch    func(context.Context, string, string) (events.AttachmentJob, error)
-	Cancel   func(context.Context, string) (events.AttachmentJob, error)
-	Download func(context.Context, string, string) (events.Attachment, []byte, error)
-	Clear    func(context.Context) error
+	Stage       func(context.Context, string, []byte) (events.Attachment, error)
+	Status      func(context.Context) (events.AttachmentStorage, error)
+	Fetch       func(context.Context, string, string) (events.AttachmentJob, error)
+	Cancel      func(context.Context, string) (events.AttachmentJob, error)
+	Download    func(context.Context, string, string) (events.Attachment, []byte, error)
+	Clear       func(context.Context) error
+	ClearHosted func(context.Context, string) error
 }
 
 func (h *handler) serveAttachments(w http.ResponseWriter, r *http.Request) {
@@ -91,6 +92,8 @@ func (h *handler) serveAttachments(w http.ResponseWriter, r *http.Request) {
 		fields = []string{"id"}
 	case root + "/clear":
 		fields = []string{"confirmed"}
+	case root + "/clear-hosted":
+		fields = []string{"confirmed", "public_key"}
 	default:
 		http.NotFound(w, r)
 		return
@@ -100,6 +103,7 @@ func (h *handler) serveAttachments(w http.ResponseWriter, r *http.Request) {
 		Attachment string `json:"attachment"`
 		ID         string `json:"id"`
 		Confirmed  bool   `json:"confirmed"`
+		PublicKey  string `json:"public_key"`
 	}
 	if r.URL.RawQuery != "" {
 		w.WriteHeader(http.StatusBadRequest)
@@ -162,12 +166,22 @@ func (h *handler) serveAttachments(w http.ResponseWriter, r *http.Request) {
 		} else {
 			err = h.attachments.Clear(r.Context())
 		}
+	case root + "/clear-hosted":
+		if !payload.Confirmed {
+			fail(events.ErrAttachment, http.StatusBadRequest)
+			return
+		}
+		if h.attachments.ClearHosted == nil {
+			err = events.ErrUnavailable
+		} else {
+			err = h.attachments.ClearHosted(r.Context(), payload.PublicKey)
+		}
 	}
 	if err != nil {
 		fail(err, http.StatusServiceUnavailable)
 		return
 	}
-	if r.URL.Path == root+"/clear" {
+	if r.URL.Path == root+"/clear" || r.URL.Path == root+"/clear-hosted" {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

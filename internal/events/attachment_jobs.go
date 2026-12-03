@@ -3,7 +3,9 @@ package events
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
+	"errors"
 	"sync"
 	"time"
 )
@@ -47,6 +49,16 @@ type AttachmentStorage struct {
 	MaxFilesPerMessage int            `json:"max_files_per_message"`
 	Busy               bool           `json:"busy"`
 	Job                *AttachmentJob `json:"job,omitempty"`
+	// Hosted is returned only to this computer's operator-facing root owner.
+	// A phone's own projection never includes other identities or their storage.
+	Hosted []HostedAttachmentStorage `json:"hosted,omitempty"`
+}
+
+type HostedAttachmentStorage struct {
+	PublicKey      string `json:"public_key"`
+	Files          int    `json:"files"`
+	Bytes          int64  `json:"bytes"`
+	ActiveSessions int    `json:"active_sessions"`
 }
 
 func (s *Service) AttachmentStorage(ctx context.Context) (AttachmentStorage, error) {
@@ -64,6 +76,12 @@ func (s *Service) AttachmentStorage(ctx context.Context) (AttachmentStorage, err
  (SELECT coalesce(sum(size),0) FROM attachment_chunks)`, owner, owner).Scan(&result.Files, &result.Bytes, &result.PoolFiles, &result.PoolBytes)
 	if err != nil {
 		return AttachmentStorage{}, err
+	}
+	if s.host == nil {
+		result.Hosted, err = s.hostedAttachmentStorage(ctx, a)
+		if err != nil {
+			return AttachmentStorage{}, err
+		}
 	}
 	a.attachmentJobMu.Lock()
 	result.Busy = a.attachmentClearing || len(a.attachment) > 0
@@ -176,6 +194,58 @@ func (s *Service) ClearAttachments(ctx context.Context) error {
 	}
 	defer release()
 	owner := s.options.Identity.NostrPublicKey().Hex()
+	return clearOwnerAttachments(ctx, a, owner)
+}
+
+// ClearHostedAttachments is an explicit host-operator capability. A live phone
+// session is not required, so expired/revoked guests cannot strand shared quota.
+// Its identity, sessions, messages and sealed file references remain intact.
+func (s *Service) ClearHostedAttachments(ctx context.Context, public string) error {
+	if s.host != nil || !canonicalPublic(public) {
+		return ErrPhoneSession
+	}
+	a, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if public == s.options.Identity.NostrPublicKey().Hex() {
+		return ErrPhoneSession
+	}
+	if _, err := s.heldPhone(ctx, a.db, public); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrAttachmentMissing
+		}
+		return err
+	}
+	return clearOwnerAttachments(ctx, a, public)
+}
+
+func (s *Service) hostedAttachmentStorage(ctx context.Context, a *invocation) ([]HostedAttachmentStorage, error) {
+	rows, err := a.db.QueryContext(ctx, `SELECT g.public,
+ (SELECT count(*) FROM attachment_manifests WHERE owner=g.public),
+ (SELECT coalesce(sum(size),0) FROM attachment_chunks WHERE owner=g.public),
+ (SELECT count(*) FROM phone_sessions WHERE guest=g.public AND expires>?)
+ FROM phone_guests g ORDER BY g.public LIMIT ?`, time.Now().Unix(), MaxPhoneGuests+1)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	result := make([]HostedAttachmentStorage, 0)
+	for rows.Next() {
+		var item HostedAttachmentStorage
+		if err := rows.Scan(&item.PublicKey, &item.Files, &item.Bytes, &item.ActiveSessions); err != nil {
+			return nil, err
+		}
+		if len(result) >= MaxPhoneGuests || !canonicalPublic(item.PublicKey) || item.Files < 0 || item.Files > maxAttachmentManifests || item.Bytes < 0 || item.Bytes > maxAttachmentStoreBytes || item.ActiveSessions < 0 || item.ActiveSessions > MaxPhoneSessions {
+			return nil, ErrStore
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
+}
+
+func clearOwnerAttachments(ctx context.Context, a *invocation, owner string) error {
 	a.attachmentJobMu.Lock()
 	if a.attachmentClearing {
 		a.attachmentJobMu.Unlock()
