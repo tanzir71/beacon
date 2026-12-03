@@ -1,7 +1,7 @@
 # Handover implementation and acceptance audit
 
 Date: 2026-12-04. Baseline: `99b202a`, followed by consistency repairs and the
-iteration-152 macOS adapter and iteration-153 delivery contracts. Scope: the full revision 1.2 handover, including revisions, invariants,
+iteration-152 macOS adapter and iteration-153/154 delivery/traffic contracts. Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 
 This inventory does **not** certify completion. `B` means implementation with
@@ -27,16 +27,21 @@ releases, publication and remote configuration remain in force.
    actual root wires the state option; constructors do no I/O. Focused portable
    owner smokes and an arm64 cross-build do not prove native macOS execution.
    The dedicated Mac smoke and full native acceptance remain pending; see ADR-150.
-2. **B/M/P — two delivery contracts are reconciled; two names remain missing.**
+2. **B/M/P — delivery/traffic contracts exist; the host-literal contract is missing.**
    Iteration 153 adds `TestShownStateMatchesStoredState`: forty deterministically
    randomized transitions across eight encrypted messages, real mailbox commits
    and recipient receipts, restart and sixty source/shipped-renderer snapshots.
    It caught and fixed stale mailbox path/label caching. Existing real multipath
    delivery/deduplication assertions now belong to `TestMultipathDeliversOnce`,
    with stronger per-path detail/first-arrival checks. The inventory guards these
-   and other existing contracts without assertion-free wrappers. Exact
-   `TestTrafficBudgetHolds` and `TestNoHostLiteralsOutsideSeedLists` declarations
-   remain absent. Fixed update and optional-runtime download URLs also need
+   and other existing contracts without assertion-free wrappers. Iteration 154's
+   `TestTrafficBudgetHolds` checks 5,000-record/source and hostile JSON pressure,
+   persisted 20/60/200 destination admission and retry, shared SDK 32/512 plus
+   WSS-four capacity, native raw byte accounting, signed broadcast and jitter.
+   It exposed/fixed unmetered kernel TCP keepalive at the raw WAN handoff.
+   `TestNoHostLiteralsOutsideSeedLists` remains absent. Whole-wire idle overhead,
+   full native application keepalive/battery behavior and adversarial field
+   acceptance remain unproved. Fixed update and optional-runtime download URLs need
    reconciliation with the no-host-literal rule; do not exclude whole packages
    merely to make the forthcoming source check pass. Full I11 reach/site and I12
    different-network acceptance remain wider than these delivery smokes.
@@ -79,7 +84,7 @@ releases, publication and remote configuration remain in force.
 | I4 | Broken site cannot break another | B/P: `TestOneBrokenAppDoesNotAffectOthers`; actual native default-scheduling criterion remains open. |
 | I5 | Session-specific consent for beyond-LAN exposure/trust | B: sharing/HTTPS/router/lighthouse/Square consent owners and smokes; administrative/trust/OS interaction acceptance still open. |
 | I6 | Every WAN dial has introduction/user provenance | B/P: `TestNoDialWithoutIntroduction`, `TestRecordSchedulerHasProvenanceAcross10000Ticks`, address-book/internet guards; actual wire/field scope remains. |
-| I7 | Every traffic limit under adversarial input | M/P: named test absent; shared policy/credit/connection guards exist. 5,000-record hostile exchange and whole-wire idle-budget proof are not established here. |
+| I7 | Every traffic limit under adversarial input | B/P: iteration 154 named contract covers 5,000-record/source and hostile exchange input bounds, persisted destination/retry, shared SDK/byte caps and broadcast/jitter. Kernel TCP keepalive bypass fixed. The 500-entry warm-book cap remains; no 5,000 admitted-row or whole-wire/native battery/field claim is made. |
 | I8 | Every Beacon behavior with internet absent; no hidden hosts | B/M/P: `TestWorksWithInternetPathAbsent`, drill/runtime and blocked-source tests; named host-literal entry point absent and all-behavior/platform scope unproven. |
 | I9 | Any of four services may fail independently | B: `TestServiceFailureIsContained` and actual supervisor/runtime owners. Recent features do not create another service. |
 | I10 | Relays/mailboxes/store never retain private plaintext | B/P: SDK NIP-17/44/59, `TestMailboxStoresOnlyCiphertext`, encrypted owner stores and recipient-private offline files. Hosted-phone plain HTTP is a disclosed architecture limitation; do not call it independent phone end-to-end encryption. |
@@ -206,7 +211,7 @@ Numbers below follow each bullet in handover section 10, preserving its scope.
 | B4.6 | Verified seed imports and visible signers | B — seed review/approval owner and ADR-052/053/057. |
 | B4.7 | QR contacts become verified only after safety number | B/P — contact/verification controls and recorded flow; physical verification is user action. |
 | B5.1 | Full named NAT matrix/direct ratio/≤15s symmetric relay | P/E — routed lab explicitly excludes this scope. |
-| B5.2 | 5,000 hostile records, every traffic limit | M/P — named I7 and whole requested proof absent. |
+| B5.2 | 5,000 hostile records, every traffic limit | B/P — iteration 154 named I7 proves bounded owner/admission behavior under oversized input; whole physical idle-wire/native battery/field scope remains open. Warm book stays within §6.3's 500-entry cap. |
 | B5.3 | No bootstrap/DHT/hidden hosts | B/M/P — explicit transport configuration; required literal-test contract absent. |
 | B5.4 | Fastest sites/files, ordered fallback and GP-8 | B/P — measured selector/native files and ADR-140; different-network scope open. |
 | B5.5 | Every reach label/no fixed ping host | B/P — evidence reducer/topology; no live ISP proof. |
@@ -254,7 +259,8 @@ resolver selection never falls back from a selected private domain to an unrelat
 default. Existing signed-source leases, per-attempt contexts, numeric DNS socket
 guards and fixed byte/connection caps remain mandatory. No default relay is added.
 
-Then implement the remaining named traffic-budget and host-literal contracts,
+Then implement the remaining named host-literal contract, retain the outstanding
+physical whole-wire/native-keepalive traffic scope,
 prepare the S7 proposal/retention evidence, and resolve exact S5/current acceptance
 records. Request human items only with concrete reviewable material. Do not
 restart extensive qualification loops, relabel isolated tests as field results,

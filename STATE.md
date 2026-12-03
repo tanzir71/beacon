@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 153, focused smoke checks only
+**Latest implementation checkpoint:** iteration 154, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7798,15 +7798,48 @@ known failures are not promoted to complete by this policy change.
   physical field run, push, PR, Actions, product signing/tag, release, publication
   or remote configuration. Full U1/B0–B9 goal and standing holds remain active.
 
+### 154: Traffic Contract and Native TCP Kernel-Keepalive Boundary (smoke checked)
+
+- Added substantive `TestTrafficBudgetHolds` assertions at real routing,
+  exchange, encrypted destination/retry, SDK capacity and raw-TCP boundaries.
+  Oversized 5,000-record sources/JSON fail before routing/import, with the
+  handover's 500-entry warm-book cap unchanged. Repeated exchange pressure stays
+  inside peer/global quotas. Actual signed-source ledger enforces 20/60/200,
+  reach-change/reopen preservation, 24-hour release and persisted retry jitter.
+  Actual native signed-peer retry also advances through all four steps, refuses
+  early duplicate reservations and retains its due time through book reopen.
+- The new contract exposed a real bypass: native TCP kernel keepalives could
+  remain enabled after the SDK handoff, outside Read/Write byte accounting.
+  Guard construction now disables them on incoming/outgoing WAN sockets and
+  fails/cleans up if that option fails. Compatibility setters cannot re-enable
+  them; the Windows period fallback can enable keepalive and is not forwarded.
+  No protocol, source authority, service, dependency, endpoint or larger limit.
+- Shared real SDK 32/512 scopes and four-WSS sublimit, 59,000 funded native bytes
+  and refusal of the next byte, joined option-error cleanup, signed five-second
+  broadcast admission and retry/application-keepalive jitter have bounded proof.
+  The existing native-option fixture now uses a real signed/reserved/registered
+  source instead of a stale nil-lease partial session; its assertions remain.
+- Corrected selected contract/native-option/byte smokes passed (1.274s), name/
+  product-copy checks (0.472s), and one actual TCP seed scheduler/handshake/source
+  revocation smoke (0.246s). ADR-152 and the full audit distinguish owner/payload
+  evidence from physical whole-wire idle/native battery/NAT/field acceptance.
+  Thirteen implemented named entry points are guarded; host-literal is absent.
+  Final added peer-retry/four-WSS assertions passed with the contract (1.328s);
+  the last name/product-copy group passed (0.363s).
+- No broad gate, unchanged timing retry, stress/fuzz/platform/browser/installer
+  matrix, physical field run, push, PR, Actions, product signing/tag, release,
+  publication or remote configuration. Full goal and standing holds stay active.
+
 ## Next Target
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
 inventory is docs/handover-audit.md; bounded implementation, missing software and
 external acceptance remain distinct. No broad milestone is complete.
 
-1. Implement the remaining exact TestTrafficBudgetHolds and
-   TestNoHostLiteralsOutsideSeedLists contracts with substantive coverage. Keep
-   the 5,000-record/hostile-exchange and whole-wire evidence limits explicit.
+1. Implement the remaining exact TestNoHostLiteralsOutsideSeedLists contract
+   with substantive coverage. Keep traffic's whole-wire idle, native application
+   keepalive/battery and physical/field evidence limits explicit; iteration 154's
+   5,000-record pressure proves bounded input/admission, not 5,000 admitted rows.
    Reconcile fixed update and optional-runtime download URLs with the host-literal
    rule rather than exempting entire code areas or obscuring host strings.
 2. Prepare concrete S7 default-relay/retention evidence and a reviewable proposal

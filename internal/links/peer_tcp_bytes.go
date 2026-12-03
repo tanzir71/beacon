@@ -66,6 +66,15 @@ func newPeerTCPConn(ctx context.Context, native net.Conn, traffic *policy.Traffi
 		_ = c.Close()
 		return nil, err
 	}
+	// Dial/listen defaults and the SDK may enable kernel keepalive before the
+	// upgrade. Those packets bypass Read/Write and therefore this shared byte
+	// guard. Disable them at both incoming and outgoing raw-WAN boundaries.
+	if options, ok := native.(interface{ SetKeepAlive(bool) error }); ok {
+		if err := options.SetKeepAlive(false); err != nil {
+			_ = c.Close()
+			return nil, err
+		}
+	}
 	return c, nil
 }
 
@@ -229,15 +238,16 @@ func (c *peerTCPConn) SetLinger(seconds int) error {
 	}
 	return errors.ErrUnsupported
 }
-func (c *peerTCPConn) SetKeepAlive(enabled bool) error {
+func (c *peerTCPConn) SetKeepAlive(_ bool) error {
 	if native, ok := c.Conn.(interface{ SetKeepAlive(bool) error }); ok {
-		return native.SetKeepAlive(enabled)
+		// Preserve the SDK option interface without authorizing kernel traffic
+		// outside the owned, budgeted protocol streams.
+		return native.SetKeepAlive(false)
 	}
 	return errors.ErrUnsupported
 }
-func (c *peerTCPConn) SetKeepAlivePeriod(period time.Duration) error {
-	if native, ok := c.Conn.(interface{ SetKeepAlivePeriod(time.Duration) error }); ok {
-		return native.SetKeepAlivePeriod(period)
-	}
-	return errors.ErrUnsupported
+func (c *peerTCPConn) SetKeepAlivePeriod(_ time.Duration) error {
+	// Some native period setters also enable keepalive (including Windows).
+	// Never call one on an owned WAN socket, even after an earlier disable.
+	return c.SetKeepAlive(false)
 }

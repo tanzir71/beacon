@@ -14,8 +14,8 @@ import (
 func TestProductInvariantTestsKeepTheirSpecifiedNames(t *testing.T) {
 	t.Parallel()
 	// Guard the implemented contracts, not a claim of full handover acceptance.
-	// I7's traffic-budget and I8's host-literal entry points are still recorded
-	// as missing in docs/handover-audit.md; add them when their coverage exists.
+	// I8's host-literal entry point is still recorded as missing in the audit;
+	// add it when substantive coverage exists. Whole-wire/field scope is wider.
 	wanted := map[string]bool{
 		"TestDropFolderBecomesReachable":        false,
 		"TestAppFolderIsReadOnlyToUs":           false,
@@ -24,6 +24,7 @@ func TestProductInvariantTestsKeepTheirSpecifiedNames(t *testing.T) {
 		"TestNoImplicitPublicExposure":          false,
 		"TestTrustStoreRequiresExplicitConsent": false,
 		"TestNoDialWithoutIntroduction":         false,
+		"TestTrafficBudgetHolds":                false,
 		"TestWorksWithInternetPathAbsent":       false,
 		"TestServiceFailureIsContained":         false,
 		"TestMailboxStoresOnlyCiphertext":       false,

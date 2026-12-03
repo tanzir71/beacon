@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	ma "github.com/multiformats/go-multiaddr"
 	manet "github.com/multiformats/go-multiaddr/net"
 	"github.com/tanzir71/beacon/internal/links/policy"
 )
@@ -25,10 +24,31 @@ func TestPeerTCPDialPreservesSDKNativeSocketOptionsBeforeUpgrade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	endpoint, _, _ := policy.DirectEndpoint(address)
 	g := &lanGater{allowWAN: func() bool { return true }, traffic: policy.NewTrafficBudget()}
-	session := &peerDialSession{g: g, key: peerSocketKey{endpoint, ma.P_TCP}, ctx: t.Context()}
-	session.source.Store(&peerSocketSource{ctx: t.Context()})
+	// Use the current signed-source path, rather than a partial synthetic session
+	// whose nil lease no longer satisfies the native handoff's current check.
+	remote := loopbackService(t, "tcp", nil)
+	now := time.Now()
+	wire := routeRecord(t, remote, []string{address.String() + "/p2p/" + remote.opts.Identity.PeerID().String()}, now)
+	receipt := reserveProvenanceRecord(t, wire, now)
+	info, _, _, err := recordIntroduction(wire, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revoke, err := g.authorize(t.Context(), info, dialSignedRecord, wire, receipt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(revoke)
+	lease, err := g.authorization(info.ID, address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := g.registerPeerDial(t.Context(), info.ID, address, lease)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(session.release)
 	raw, err := (&peerTCPDialer{g: g, address: address}).DialContext(context.WithValue(t.Context(), peerDialKey{}, session), "tcp4", listener.Addr().String())
 	if err != nil {
 		t.Fatal(err)
