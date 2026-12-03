@@ -11,17 +11,29 @@ import (
 )
 
 func acquireAttachment(ctx context.Context, a *invocation) (func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case a.attachment <- struct{}{}:
 		return func() { <-a.attachment }, nil
+	default:
+		return nil, ErrBusy
 	}
 }
 
 func (s *Service) attachmentMessage(ctx context.Context, q attachmentQuery, id string) (Message, error) {
 	if !canonicalEventID(id) {
 		return Message{}, ErrAttachmentMissing
+	}
+	if s.host != nil {
+		entry, err := s.phoneEntry(ctx, q, s.options.Identity.NostrPublicKey().Hex(), id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return Message{}, ErrAttachmentMissing
+		}
+		return entry.message, err
 	}
 	var record string
 	err := q.QueryRowContext(ctx, "SELECT CASE WHEN length(record)<=? THEN record ELSE '' END FROM messages WHERE id=?", maxRecordBytes, id).Scan(&record)
@@ -41,8 +53,7 @@ func attachmentPath(message Message, ref Attachment, object string) string {
 // ServeAttachment is called only with the actual secured native peer identity.
 // The stored outgoing message grants its exact recipient this one attachment;
 // site permissions, directory presence and knowledge of a hash confer nothing.
-// Hosted phone file requests require their own identity proof and are not
-// accepted through the desktop transport identity here.
+// Hosted phones require their own object/host-bound signed recipient proof.
 func (s *Service) ServeAttachment(ctx context.Context, secured string, w http.ResponseWriter, request *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -51,19 +62,27 @@ func (s *Service) ServeAttachment(ctx context.Context, secured string, w http.Re
 		return
 	}
 	parts := strings.Split(strings.TrimPrefix(request.URL.Path, AttachmentPrefix), "/")
-	owner := s.options.Identity.NostrPublicKey().Hex()
-	if len(parts) != 4 || parts[0] != owner || !canonicalEventID(secured) || !canonicalEventID(parts[1]) || !canonicalEventID(parts[2]) || parts[3] != "manifest" && !canonicalEventID(parts[3]) {
+	if len(parts) != 4 || !canonicalPublic(parts[0]) || !canonicalEventID(secured) || !canonicalEventID(parts[1]) || !canonicalEventID(parts[2]) || parts[3] != "manifest" && !canonicalEventID(parts[3]) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
-	a, ctx, release, err := s.acquire(ctx)
+	a, ctx, release, err := s.acquireAttachmentScope(ctx)
 	if err != nil {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}
 	defer release()
-	message, err := s.attachmentMessage(ctx, a.db, parts[1])
-	if err != nil || message.From != owner || message.To != secured {
+	key, err := s.heldPhone(ctx, a.db, parts[0])
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	codec := s
+	if parts[0] != s.options.Identity.NostrPublicKey().Hex() {
+		codec = s.phoneCodec(a, key)
+	}
+	message, err := codec.attachmentMessage(ctx, a.db, parts[1])
+	if err != nil || message.From != parts[0] || !s.attachmentRecipient(request, secured, message.To) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
@@ -72,7 +91,7 @@ func (s *Service) ServeAttachment(ctx context.Context, secured string, w http.Re
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
-	manifest, data, err := s.attachmentManifest(ctx, a.db, ref)
+	manifest, data, err := codec.attachmentManifest(ctx, a.db, ref)
 	if err != nil {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
@@ -81,7 +100,7 @@ func (s *Service) ServeAttachment(ctx context.Context, secured string, w http.Re
 		found := false
 		for index, hash := range manifest.Chunks {
 			if hash == parts[3] {
-				data, err = s.attachmentChunk(ctx, a.db, hash, manifest.chunkSize(index))
+				data, err = codec.attachmentChunk(ctx, a.db, hash, manifest.chunkSize(index))
 				found = true
 				break
 			}
@@ -104,14 +123,44 @@ func (s *Service) ServeAttachment(ctx context.Context, secured string, w http.Re
 }
 
 func (s *Service) requestAttachment(ctx context.Context, message Message, ref Attachment, object string, limit int) ([]byte, error) {
-	if s.options.AttachmentRoundTrip == nil {
-		return nil, ErrNoPath
-	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, attachmentPath(message, ref, object), nil)
 	if err != nil {
 		return nil, err
 	}
-	response, err := s.options.AttachmentRoundTrip(ctx, message.From, request)
+	if err := s.signAttachmentAccess(ctx, request); err != nil {
+		return nil, err
+	}
+	root := s
+	if s.host != nil {
+		root = s.host
+	}
+	a, ctx, release, err := s.acquireAttachmentScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	_, heldErr := root.heldPhone(ctx, a.db, message.From)
+	if heldErr == nil {
+		response := &attachmentResponse{header: make(http.Header), limit: limit}
+		root.ServeAttachment(ctx, root.options.Identity.NostrPublicKey().Hex(), response, request)
+		if response.status != http.StatusOK || ctx.Err() != nil {
+			return nil, ErrAttachmentMissing
+		}
+		return response.data, nil
+	}
+	if !errors.Is(heldErr, sql.ErrNoRows) {
+		return nil, heldErr
+	}
+	route, err := root.HostedRouteHint(ctx, message.From)
+	if err != nil {
+		return nil, err
+	}
+	if root.options.AttachmentRoundTrip == nil {
+		return nil, ErrNoPath
+	}
+	// The signed historical host is a non-dialing hint. The callback must still
+	// use only an independently current admitted private native connection.
+	response, err := root.options.AttachmentRoundTrip(ctx, route.Host, request)
 	if err != nil {
 		if response != nil && response.Body != nil {
 			_ = response.Body.Close()
@@ -144,7 +193,7 @@ func (s *Service) FetchAttachment(ctx context.Context, messageID, attachmentID s
 }
 
 func (s *Service) fetchAttachment(ctx context.Context, messageID, attachmentID string, progress func(int64, int64)) error {
-	a, ctx, release, err := s.acquire(ctx)
+	a, ctx, release, err := s.acquireAttachmentScope(ctx)
 	if err != nil {
 		return err
 	}
@@ -244,7 +293,7 @@ func (s *Service) ReadAttachment(ctx context.Context, messageID, attachmentID st
 // ReadAttachmentFile also returns the authenticated filename for an explicit
 // operator download. Client-supplied names never select a file or response name.
 func (s *Service) ReadAttachmentFile(ctx context.Context, messageID, attachmentID string) (Attachment, []byte, error) {
-	a, ctx, release, err := s.acquire(ctx)
+	a, ctx, release, err := s.acquireAttachmentScope(ctx)
 	if err != nil {
 		return Attachment{}, nil, err
 	}

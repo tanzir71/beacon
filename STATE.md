@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 146, focused smoke checks only
+**Latest implementation checkpoint:** iteration 147, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7343,6 +7343,40 @@ known failures are not promoted to complete by this policy change.
   does not prove file availability. No milestone is promoted. No Actions, push,
   tag, signing, release, publication or remote config change; full goal active.
 
+### 147: Phone Attachments With Native Recipient Proof (smoke checked)
+
+- Phone file actions now select the real session's held key, phone-message rows
+  and encrypted chunk namespace. Desktop/other-phone staging, inbox and job
+  authority remain separate. Local copies and signed historical host hints
+  retain current native source/policy budgets and never introduce a new dial.
+- Hosted recipients sign a bounded SDK application event for the exact object,
+  method and secured requesting host. The server checks the message's actual
+  recipient and short freshness window. A bare host cannot stand in for a phone;
+  non-file dispatch removes the proof before Sites or other application handlers.
+- Session scopes serialize registration/revocation and bind file jobs plus HTTP
+  input/output leases through expiry, logout and shutdown. The cancellation smoke
+  found an ordering race between scope callbacks; final job state now checks the
+  authoritative scope directly. Busy file operations fail promptly rather than
+  occupying request slots indefinitely. Both senders hold file verification
+  through message commit against concurrent cleanup.
+- The phone UI/API now supports file-only upload/send, receive progress, stop,
+  explicit save and confirmed own-file cleanup while preserving chat. Authenticated
+  file I/O is bounded to twenty seconds; ordinary/unauthenticated API work retains
+  five seconds. The disclosure includes hosted files. Existing components/tokens
+  remain, and transport implementation IDs no longer become person names.
+- Focused identity/session/native-proof smoke passed after the race fix (0.297s).
+  Real root-owned native desktop, phone-to-computer and phone-to-phone file paths
+  passed (0.751s). The actual-main browser flow passed with exact upload/reply/save
+  bytes, Unicode names, cross-guest refusal, confirmed quota recovery, logout and
+  both the PIN and desktop-operator denial boundaries. The initial PIN-layer 401
+  led to a stronger two-layer denial check. The 320 px Night/English frame was
+  inspected; catalog parity passed (0.030s). ADR-145 records exact evidence/scope.
+- Offline attachment bytes and operator cleanup of expired guests' file quota
+  remain open, alongside other full handover requirements. WSS/mailbox reference
+  delivery is not file availability. No milestone is promoted. No broad gate,
+  race/stress/fuzz or platform/browser/theme/language matrix; no Actions, push,
+  tag, release signing, release, publication or remote config change. Full goal active.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7573,12 +7607,13 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue message attachments from ADR-144. Desktop operator upload/download UI,
-CLI, bounded owned progress/cancellation and quota cleanup now have focused smoke
-proof. Complete independent held-phone file authorization and phone controls,
-and encrypted offline attachment bytes. Preserve current sealed references and
-native source/policy budgets; do not treat chat receipts as file availability.
-Audit the first-run read-only Dropserve import and remaining handover requirements.
+Continue message attachments from ADR-145. Desktop operator/CLI and phone
+upload/send/receive/save, bounded progress/cancellation and own-file cleanup now
+have scoped smoke proof, including independent hosted-phone recipient authority.
+Complete encrypted offline attachment bytes and host-operator quota recovery for
+expired guest sessions. Preserve sealed references and current native source/
+policy budgets; never equate chat receipts with file availability. Audit the
+first-run read-only Dropserve import and remaining handover requirements.
 Continue focused smoke checks only.
 
 Continue the full handover from ADR-137. Reach now merges fresh owned Internet

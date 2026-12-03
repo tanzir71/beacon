@@ -35,7 +35,7 @@ func (s *Service) StageAttachment(ctx context.Context, name string, data []byte)
 	if !validAttachmentName(name) || len(data) > MaxAttachmentBytes {
 		return Attachment{}, ErrAttachment
 	}
-	a, ctx, release, err := s.acquire(ctx)
+	a, ctx, release, err := s.acquireAttachmentScope(ctx)
 	if err != nil {
 		return Attachment{}, err
 	}

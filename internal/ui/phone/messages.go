@@ -101,15 +101,26 @@ func (h *Handler) serveMessages(response http.ResponseWriter, request *http.Requ
 		return
 	}
 	var payload struct {
-		Recipient string `json:"recipient"`
-		Body      string `json:"body"`
+		Recipient   string              `json:"recipient"`
+		Body        string              `json:"body"`
+		Attachments []events.Attachment `json:"attachments,omitempty"`
 	}
 	// All 4,096 UTF-8 bytes must fit even when JSON escapes each byte. The
 	// content bound remains enforced by Events after the bounded strict decode.
-	if !h.mutation(response, request, &payload, []string{"recipient", "body"}, 40<<10) {
+	if !h.mutation(response, request, &payload, []string{"recipient", "body", "attachments"}, 40<<10) {
 		return
 	}
-	message, err := h.options.Store.PhoneSend(request.Context(), credential, request.Header.Get("X-Beacon-Phone-CSRF"), payload.Recipient, payload.Body)
+	var message events.Message
+	if len(payload.Attachments) > 0 {
+		store, ok := h.options.Store.(FileStore)
+		if !ok {
+			h.sessionError(response, request, events.ErrUnavailable)
+			return
+		}
+		message, err = store.PhoneSendAttachments(request.Context(), credential, request.Header.Get("X-Beacon-Phone-CSRF"), payload.Recipient, payload.Body, payload.Attachments)
+	} else {
+		message, err = h.options.Store.PhoneSend(request.Context(), credential, request.Header.Get("X-Beacon-Phone-CSRF"), payload.Recipient, payload.Body)
+	}
 	if errors.Is(err, events.ErrPhoneSession) {
 		h.fail(response, request, err, http.StatusForbidden)
 		return

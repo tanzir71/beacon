@@ -50,3 +50,19 @@ button:disabled { background: var(--bg-selected); color: var(--text-secondary); 
 textarea { min-width: 0; width: 100%; resize: vertical; max-height: 120px; padding: 10px 12px; border-radius: var(--radius-control); background: var(--bg-sunken); border: 1px solid var(--text-secondary); color: var(--text-primary); font: inherit; }
 #phone-send-state { font-size: 13px; margin: 0; }
 #phone-send-state:empty { display: none; }
+
+#phone-files { width: 100%; max-width: 100%; min-height: 44px; margin-block: 8px; font: inherit; }
+#phone-files::file-selector-button, .phone-file-button { min-height: 44px; padding: 10px 12px; border: 1px solid var(--text-secondary); background: var(--bg-selected); color: var(--text-primary); font: inherit; }
+#phone-file-help, #phone-file-note, #phone-file-state, #phone-file-usage { font-size: 13px; overflow-wrap: anywhere; }
+#phone-picked-files { padding: 0; list-style: none; }
+#phone-picked-files li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block: 8px; }
+#phone-picked-files span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.phone-message-file { padding: 12px; margin-block: 8px; background: var(--bg-raised); border-radius: var(--radius-control); overflow-wrap: anywhere; text-align: start; }
+.phone-message-file p { margin: 0 0 8px; font-size: 14px; }
+#phone-file-storage summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
+.phone-file-confirm { display: flex; gap: 10px; align-items: center; margin-block: 12px; font-size: 13px; }
+.phone-file-confirm input { width: 20px; min-width: 20px; height: 20px; }
+#phone-file-progress, #phone-upload-progress { width: 100%; margin-block: 10px; accent-color: var(--text-secondary); }
+.phone-message-meta { font-size: 12px; margin: 0; }
+#phone-picked-files:empty { display: none; }
+#phone-file-note:empty { margin: 0; }

@@ -100,14 +100,15 @@ type Options struct {
 
 // Service owns the encrypted message store and its context-bound workers.
 type Service struct {
-	options    Options
-	runMu      sync.Mutex
-	mu         sync.Mutex
-	active     *invocation
-	internet   *internetManager
-	signatures signatureFacts
-	host       *Service
-	hostScope  *invocation
+	options           Options
+	runMu             sync.Mutex
+	mu                sync.Mutex
+	active            *invocation
+	internet          *internetManager
+	signatures        signatureFacts
+	host              *Service
+	hostScope         *invocation
+	attachmentSession *phoneFileSession
 }
 
 type invocation struct {
@@ -578,6 +579,13 @@ func (s *Service) SendAttachments(ctx context.Context, recipientNostrHex, body s
 	}
 	defer release()
 	attachments = append([]Attachment(nil), attachments...)
+	if len(attachments) > 0 {
+		unlock, err := acquireAttachment(ctx, a)
+		if err != nil {
+			return Message{}, err
+		}
+		defer unlock()
+	}
 	for _, ref := range attachments {
 		if err := s.completeAttachment(ctx, a.db, ref); err != nil {
 			return Message{}, err

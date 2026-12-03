@@ -1,4 +1,5 @@
 {
+  "fileSave": "File save korun",
   "cli.attachmentHelp": "\nFile command:\n  beacon messages files status [--state PATH]\n  beacon messages files send FILE [FILE ...] --to KEY [--body TEXT] [--state PATH]\n  beacon messages files receive MESSAGE_ID FILE_ID [--state PATH]\n  beacon messages files read MESSAGE_ID FILE_ID [--state PATH]\n  beacon messages files stop JOB_ID [--state PATH]\n  beacon messages files clear --confirm remove-files [--state PATH]\nSend-e protiti shorbocho 8 MiB-er charti regular file deya jay. Receive abar chalu korar jogyo kaj shuru kore; status ogragoti dekhay. Read filename, BLAKE3 ar base64 file data-shoho JSON dekhay. Clear ei porichoyer rakha file shoray, message rakhe.\n",
   "cli.attachmentClearConfirm": "Rakha file shorale onnera apnar pathano file ar na-o pete paren. Egiye jete --confirm remove-files din.",
   "attachFiles": "File jog korun",
@@ -18,7 +19,7 @@
   "fileCancelling": "File adan-prodan thamchhe…",
   "fileReady": "File save korte paren.",
   "fileStopped": "File adan-prodan themeche. Abar cheshtar jonno jachai kora ongsho rakha ache.",
-  "fileUnavailable": "File ekhon pawa jachhe na. Jogajog firle abar cheshta korun; jachai kora ongsho rakha ache.",
+  "fileUnavailable": "File ekhon pawa jachhe na. Abar cheshta korun; jachai kora ongsho rakha ache.",
   "fileInvalid": "Shorbocho charti alada file bachhun, protiti shorbocho 8 MiB.",
   "fileClearHelp": "Na-pathano file-shoho ekhane rakha amar shob file shoran. Message thakbe. Amar pathano file onnera ar na-o pete paren.",
   "fileClear": "Rakha file shoran",
@@ -1828,7 +1829,7 @@
   "phone.errorLAN": "Computer ar phone-ke eki local network-e connect kore abar chesta korun.",
   "phone.title": "Ei computer-e join korun",
   "phone.intro": "Eki network diye phone ei computer-er shathe kotha bole. Kichhu install hoy na.",
-  "phone.disclosure": "Apnar key ar message ei computer-e thake. Je ei computer chalan, tini apnar message porte paren.",
+  "phone.disclosure": "Apnar key, message ar file ei computer-e thake. Je ei computer chalan, tini apnar message ar file porte paren.",
   "phone.name": "Apnar naam",
   "phone.nameHelp": "Jader message korben, tara ei naam dekhben.",
   "phone.start": "Shuru korun",

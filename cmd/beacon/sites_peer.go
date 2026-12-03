@@ -20,6 +20,9 @@ func (p *peerRuntime) servePeerHTTP(ctx context.Context, secured string, w http.
 		p.events.ServeAttachment(ctx, secured, w, request)
 		return
 	}
+	// File access proofs belong only to the file owner, never to Sites or other
+	// forwarded application handlers.
+	request.Header.Del(events.AttachmentAccessHeader)
 	if request.URL.Path == squares.Endpoint {
 		p.serveSquareExchange(ctx, secured, w, request)
 		return

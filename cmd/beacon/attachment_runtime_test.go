@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
@@ -66,5 +67,76 @@ func TestAttachmentNativeRuntimeSmoke(t *testing.T) {
 	got, err := receiver.events.ReadAttachment(ctx, message.ID, ref.ID)
 	if err != nil || !bytes.Equal(got, data) {
 		t.Fatal("native attachment bytes", len(got), err)
+	}
+	join := func(runtime *peerRuntime, name string) events.PhoneSession {
+		t.Helper()
+		invite, err := runtime.events.IssuePhoneInvite(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		session, err := runtime.events.JoinPhone(ctx, invite.Token, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return session
+	}
+	phoneA, phoneB := join(author, "Sender phone"), join(receiver, "Recipient phone")
+	phoneRef, err := author.events.PhoneStageAttachment(ctx, phoneA.Credential, phoneA.CSRFToken, "guest-native.bin", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	toComputer, err := author.events.PhoneSendAttachments(ctx, phoneA.Credential, phoneA.CSRFToken, receiver.identity.NostrPublicKey().Hex(), "", []events.Attachment{phoneRef})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitPeerCondition(t, func() bool {
+		values, err := receiver.events.Messages(ctx, phoneA.Guest.PublicKey)
+		return err == nil && len(values) == 1 && values[0].ID == toComputer.ID
+	})
+	if err := receiver.events.FetchAttachment(ctx, toComputer.ID, phoneRef.ID); err != nil {
+		t.Fatal("phone author native host route", err)
+	}
+	got, err = receiver.events.ReadAttachment(ctx, toComputer.ID, phoneRef.ID)
+	if err != nil || !bytes.Equal(got, data) {
+		t.Fatal("native phone-to-computer file", err)
+	}
+	if _, err := receiver.events.PhoneSend(ctx, phoneB.Credential, phoneB.CSRFToken, author.identity.NostrPublicKey().Hex(), "Signed phone host introduction"); err != nil {
+		t.Fatal(err)
+	}
+	waitPeerCondition(t, func() bool {
+		route, err := author.events.HostedRoute(ctx, phoneB.Guest.PublicKey)
+		return err == nil && route.Host == receiver.identity.NostrPublicKey().Hex()
+	})
+	toPhone, err := author.events.PhoneSendAttachments(ctx, phoneA.Credential, phoneA.CSRFToken, phoneB.Guest.PublicKey, "", []events.Attachment{phoneRef})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitPeerCondition(t, func() bool {
+		values, err := receiver.events.PhoneMessages(ctx, phoneB.Credential, phoneA.Guest.PublicKey)
+		return err == nil && len(values) == 1 && values[0].ID == toPhone.ID
+	})
+	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, events.AttachmentPrefix+phoneA.Guest.PublicKey+"/"+toPhone.ID+"/"+phoneRef.ID+"/manifest", nil)
+	response, err := receiver.links.RoundTripSiteHTTP(ctx, author.identity.NostrPublicKey().Hex(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusNotFound {
+		t.Fatal("bare secured host borrowed a phone recipient", response.StatusCode)
+	}
+	if _, err := receiver.events.PhoneStartAttachmentFetch(ctx, phoneB.Credential, phoneB.CSRFToken, toPhone.ID, phoneRef.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitPeerCondition(t, func() bool {
+		status, err := receiver.events.PhoneAttachmentStorage(ctx, phoneB.Credential)
+		return err == nil && status.Job != nil && status.Job.State == "complete"
+	})
+	read, err := receiver.events.PhoneOpenAttachment(ctx, phoneB.Credential, phoneB.CSRFToken, toPhone.ID, phoneRef.ID)
+	if err != nil {
+		t.Fatal("native phone recipient proof", err)
+	}
+	defer read.Close()
+	if read.File.Name != phoneRef.Name || !bytes.Equal(read.Data, data) {
+		t.Fatal("native phone-to-phone bytes")
 	}
 }

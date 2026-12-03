@@ -176,8 +176,12 @@ func (s *Service) savePhoneEntry(ctx context.Context, tx *sql.Tx, entry *phoneEn
 // PhoneSend resolves the cookie and its CSRF inside this actual owned write.
 // The SDK rumor/seal are authored by that phone, never the desktop signer.
 func (s *Service) PhoneSend(ctx context.Context, credential, csrf, to, body string) (Message, error) {
+	return s.PhoneSendAttachments(ctx, credential, csrf, to, body, nil)
+}
+
+func (s *Service) PhoneSendAttachments(ctx context.Context, credential, csrf, to, body string, attachments []Attachment) (Message, error) {
 	peer, err := nostr.PubKeyFromHex(to)
-	if err != nil || peer.Hex() != to || !validBody(body) {
+	if err != nil || peer.Hex() != to || !validMessageContent(body, attachments) {
 		return Message{}, ErrPhoneMessage
 	}
 	a, ctx, release, err := s.acquire(ctx)
@@ -193,11 +197,25 @@ func (s *Service) PhoneSend(ctx context.Context, credential, csrf, to, body stri
 		return Message{}, ErrPhoneSession
 	}
 	codec := s.phoneCodec(a, id)
+	attachments = append([]Attachment(nil), attachments...)
+	if len(attachments) > 0 {
+		unlock, err := acquireAttachment(ctx, a)
+		if err != nil {
+			return Message{}, err
+		}
+		defer unlock()
+		for _, ref := range attachments {
+			if err := codec.completeAttachment(ctx, a.db, ref); err != nil {
+				return Message{}, err
+			}
+		}
+	}
 	var nonce [16]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return Message{}, err
 	}
-	rumor, wrap, err := prepareRecipientMessage(ctx, body, nostr.Tags{{"nonce", hex.EncodeToString(nonce[:])}}, id.Signer(), peer)
+	tags := append(nostr.Tags{{"nonce", hex.EncodeToString(nonce[:])}}, attachmentTags(attachments)...)
+	rumor, wrap, err := prepareRecipientMessage(ctx, body, tags, id.Signer(), peer)
 	if err != nil || rumor.PubKey != id.NostrPublicKey() {
 		return Message{}, ErrStore
 	}
@@ -205,7 +223,7 @@ func (s *Service) PhoneSend(ctx context.Context, credential, csrf, to, body stri
 	if err != nil {
 		return Message{}, err
 	}
-	entry := phoneEntry{message: Message{ID: rumor.ID.Hex(), From: rumor.PubKey.Hex(), To: to, Body: body, CreatedAt: int64(rumor.CreatedAt), Status: "queued"}, peer: to, outgoing: 1, payload: payload, next: time.Now().UnixMilli()}
+	entry := phoneEntry{message: Message{ID: rumor.ID.Hex(), From: rumor.PubKey.Hex(), To: to, Body: body, Attachments: attachments, CreatedAt: int64(rumor.CreatedAt), Status: "queued"}, peer: to, outgoing: 1, payload: payload, next: time.Now().UnixMilli()}
 	a.phoneEvidence.Lock()
 	defer a.phoneEvidence.Unlock()
 	tx, err := a.db.BeginTx(ctx, nil)

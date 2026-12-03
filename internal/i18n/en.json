@@ -1,4 +1,5 @@
 {
+  "fileSave": "Save file",
   "cli.attachmentHelp": "\nFile commands:\n  beacon messages files status [--state PATH]\n  beacon messages files send FILE [FILE ...] --to KEY [--body TEXT] [--state PATH]\n  beacon messages files receive MESSAGE_ID FILE_ID [--state PATH]\n  beacon messages files read MESSAGE_ID FILE_ID [--state PATH]\n  beacon messages files stop JOB_ID [--state PATH]\n  beacon messages files clear --confirm remove-files [--state PATH]\nSend accepts four regular files of up to 8 MiB each. Receive starts resumable work; status shows progress. Read prints JSON with the filename, BLAKE3 and base64 file data. Clear removes this identity's stored files and keeps messages.\n",
   "cli.attachmentClearConfirm": "Removing stored files can prevent people from getting files you sent. Use --confirm remove-files to continue.",
   "attachFiles": "Attach files",
@@ -18,7 +19,7 @@
   "fileCancelling": "Stopping file transfer…",
   "fileReady": "File is ready to save.",
   "fileStopped": "File transfer stopped. Verified parts are kept for another try.",
-  "fileUnavailable": "File unavailable. Try again when a connection returns; verified parts are kept.",
+  "fileUnavailable": "File unavailable. Try again; verified parts are kept.",
   "fileInvalid": "Choose up to four different files, at most 8 MiB each.",
   "fileClearHelp": "Remove all my files stored here, including unsent files. Messages remain. People may no longer be able to get files I sent.",
   "fileClear": "Remove stored files",
@@ -1828,7 +1829,7 @@
   "phone.errorLAN": "Connect this computer and the phone to the same local network, then try again.",
   "phone.title": "Join this computer",
   "phone.intro": "This phone talks to the computer over the network you share. Nothing is installed.",
-  "phone.disclosure": "Your key and messages are kept on this computer. The person who runs this computer can read your messages.",
+  "phone.disclosure": "Your key, messages and files are kept on this computer. The person who runs this computer can read your messages and files.",
   "phone.name": "Your name",
   "phone.nameHelp": "Shown to people you message.",
   "phone.start": "Start",

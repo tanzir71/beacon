@@ -25,7 +25,11 @@ func (runtime *peerRuntime) phoneRemotePeers(ctx context.Context) ([]events.Phon
 		if !allowed || seen[peer.NostrPublicKey] {
 			continue
 		}
-		peers = append(peers, events.PhonePeer{PublicKey: peer.NostrPublicKey, Name: peer.DisplayName, Path: kind, ObservedAt: peer.LastSeen.Unix(), ExpiresAt: peer.LastSeen.Add(time.Minute).Unix()})
+		name := peer.DisplayName
+		if name == peer.PeerID {
+			name = ""
+		} // Let the phone show its short identity fallback, not a transport implementation identifier.
+		peers = append(peers, events.PhonePeer{PublicKey: peer.NostrPublicKey, Name: name, Path: kind, ObservedAt: peer.LastSeen.Unix(), ExpiresAt: peer.LastSeen.Add(time.Minute).Unix()})
 		seen[peer.NostrPublicKey] = true
 	}
 	return peers, nil

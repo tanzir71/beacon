@@ -73,6 +73,7 @@ type phoneInvitations struct {
 	pending   map[[32]byte]time.Time
 	available atomic.Bool
 	changed   chan struct{} // Membership only; shared WSS subscriptions, no worker.
+	files     map[string]*phoneFileSession
 }
 
 type phoneKeyRecord struct {
@@ -386,6 +387,8 @@ func (s *Service) RevokePhoneSession(ctx context.Context, credential, csrf strin
 		return err
 	}
 	defer release()
+	a.phoneEvidence.Lock()
+	defer a.phoneEvidence.Unlock()
 	session, _, digest, err := s.phoneSession(ctx, a, credential)
 	if err != nil {
 		return err
@@ -394,6 +397,9 @@ func (s *Service) RevokePhoneSession(ctx context.Context, credential, csrf strin
 		return ErrPhoneSession
 	}
 	_, err = a.db.ExecContext(ctx, "DELETE FROM phone_sessions WHERE digest=?", digest)
+	if err == nil {
+		a.revokePhoneFiles(digest, "")
+	}
 	return err
 }
 
@@ -409,7 +415,12 @@ func (s *Service) RevokePhoneGuestSessions(ctx context.Context, public string) e
 		return err
 	}
 	defer release()
+	a.phoneEvidence.Lock()
+	defer a.phoneEvidence.Unlock()
 	_, err = a.db.ExecContext(ctx, "DELETE FROM phone_sessions WHERE guest=?", public)
+	if err == nil {
+		a.revokePhoneFiles("", public)
+	}
 	return err
 }
 

@@ -59,13 +59,14 @@ type Handler struct {
 	options  Options
 	page     *template.Template
 	requests chan struct{}
+	fileIO   chan struct{}
 }
 
 func New(options Options) *Handler {
 	functions := template.FuncMap{"shelfOS": func(value string) string {
 		return map[string]string{"windows": "Windows", "linux": "Linux", "darwin": "macOS"}[value]
 	}}
-	return &Handler{options: options, page: template.Must(template.New("phone").Funcs(functions).ParseFS(assets, "page.html")), requests: make(chan struct{}, 16)}
+	return &Handler{options: options, page: template.Must(template.New("phone").Funcs(functions).ParseFS(assets, "page.html")), requests: make(chan struct{}, 16), fileIO: make(chan struct{}, 1)}
 }
 
 // IsRequest is deliberately exact: unrelated paths cannot bypass the PIN gate.
@@ -145,7 +146,11 @@ func (h *Handler) ServeHTTP(response http.ResponseWriter, request *http.Request)
 	}
 	// A slow unauthenticated body must not hold the UI's joined request scope.
 	// Native server deadlines also let UI cancellation interrupt that read.
-	ctx, cancel := context.WithTimeout(request.Context(), 5*time.Second)
+	operationTime := 5 * time.Second
+	if h.fileIOAllowed(request) {
+		operationTime = 20 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(request.Context(), operationTime)
 	defer cancel()
 	request = request.WithContext(ctx)
 	controller := http.NewResponseController(response)
@@ -201,12 +206,16 @@ func (h *Handler) ServeHTTP(response http.ResponseWriter, request *http.Request)
 		h.asset(response, request, strings.TrimPrefix(path, Prefix))
 		return
 	}
-	if path != Prefix+"api/join" && path != Prefix+"api/session" && path != Prefix+"api/logout" && path != Prefix+"api/messages" && path != Prefix+"api/people" {
+	if path != Prefix+"api/join" && path != Prefix+"api/session" && path != Prefix+"api/logout" && path != Prefix+"api/messages" && path != Prefix+"api/people" && !fileEndpoint(path) {
 		http.NotFound(response, request)
 		return
 	}
 	if h.options.Store == nil {
 		h.fail(response, request, events.ErrUnavailable, http.StatusServiceUnavailable)
+		return
+	}
+	if fileEndpoint(path) {
+		h.serveAttachments(response, request)
 		return
 	}
 	if path == Prefix+"api/messages" || path == Prefix+"api/people" {
@@ -414,6 +423,9 @@ func (h *Handler) servePage(response http.ResponseWriter, request *http.Request)
 	}
 	for _, key := range []string{"computer", "beacon", "internet", "bundle"} {
 		copy["path-"+key] = i18n.Text(locale, "delivery."+key)
+	}
+	for _, key := range []string{"attachFiles", "attachmentHelp", "fileBytes", "fileRemove", "getFile", "fileSave", "fileUploading", "fileUploadCount", "fileStopUpload", "fileUploadStopped", "fileStorage", "fileUsage", "fileReceiving", "fileProgress", "fileStopReceive", "fileCancelling", "fileReady", "fileStopped", "fileUnavailable", "fileInvalid", "fileClearHelp", "fileClear", "fileCleared"} {
+		copy[key] = i18n.Text(locale, key)
 	}
 	for _, key := range []string{"title", "help", "signer", "manifest"} {
 		copy["shelf-"+key] = i18n.Text(locale, "shelf."+key)

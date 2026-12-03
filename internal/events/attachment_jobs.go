@@ -45,11 +45,12 @@ type AttachmentStorage struct {
 	MaxPoolBytes       int64          `json:"max_pool_bytes"`
 	MaxFileBytes       int64          `json:"max_file_bytes"`
 	MaxFilesPerMessage int            `json:"max_files_per_message"`
+	Busy               bool           `json:"busy"`
 	Job                *AttachmentJob `json:"job,omitempty"`
 }
 
 func (s *Service) AttachmentStorage(ctx context.Context) (AttachmentStorage, error) {
-	a, ctx, release, err := s.acquire(ctx)
+	a, ctx, release, err := s.acquireAttachmentScope(ctx)
 	if err != nil {
 		return AttachmentStorage{}, err
 	}
@@ -65,6 +66,10 @@ func (s *Service) AttachmentStorage(ctx context.Context) (AttachmentStorage, err
 		return AttachmentStorage{}, err
 	}
 	a.attachmentJobMu.Lock()
+	result.Busy = a.attachmentClearing || len(a.attachment) > 0
+	if a.attachmentJob != nil && a.attachmentJob.snapshot().State == "running" {
+		result.Busy = true
+	}
 	if job := a.attachmentJob; job != nil && job.owner == owner {
 		view := job.snapshot()
 		result.Job = &view
@@ -77,7 +82,7 @@ func (s *Service) AttachmentStorage(ctx context.Context) (AttachmentStorage, err
 // context authorizes admission only. Shutdown, explicit cancellation or a
 // fifteen-minute job deadline ends work while retaining verified chunks.
 func (s *Service) StartAttachmentFetch(ctx context.Context, messageID, attachmentID string) (AttachmentJob, error) {
-	a, ctx, release, err := s.acquire(ctx)
+	a, ctx, release, err := s.acquireAttachmentScope(ctx)
 	if err != nil {
 		return AttachmentJob{}, err
 	}
@@ -104,6 +109,10 @@ func (s *Service) StartAttachmentFetch(ctx context.Context, messageID, attachmen
 		return AttachmentJob{}, ErrBusy
 	}
 	jobCtx, cancel := context.WithTimeout(a.ctx, 15*time.Minute)
+	var stopSession func() bool
+	if s.attachmentSession != nil {
+		stopSession = context.AfterFunc(s.attachmentSession.ctx, cancel)
+	}
 	job := &attachmentJob{owner: owner, cancel: cancel, view: AttachmentJob{ID: hex.EncodeToString(nonce[:]), Message: messageID, Attachment: attachmentID, State: "running", Total: ref.Size}}
 	a.attachmentJob = job
 	view := job.snapshot()
@@ -111,13 +120,16 @@ func (s *Service) StartAttachmentFetch(ctx context.Context, messageID, attachmen
 	go func() {
 		defer release() // This admitted lease also joins the worker at shutdown.
 		defer cancel()
+		if stopSession != nil {
+			defer stopSession()
+		}
 		var failure error
 		defer func() {
 			panicked := recover() != nil
 			job.mu.Lock()
 			defer job.mu.Unlock()
 			job.view.State = "failed"
-			if jobCtx.Err() != nil || job.view.Cancelling {
+			if jobCtx.Err() != nil || job.view.Cancelling || s.attachmentSession != nil && s.attachmentSession.ctx.Err() != nil {
 				job.view.State = "cancelled"
 			} else if failure == nil && !panicked {
 				job.view.State = "complete"
@@ -134,7 +146,7 @@ func (s *Service) StartAttachmentFetch(ctx context.Context, messageID, attachmen
 }
 
 func (s *Service) CancelAttachmentFetch(ctx context.Context, id string) (AttachmentJob, error) {
-	a, _, release, err := s.acquire(ctx)
+	a, _, release, err := s.acquireAttachmentScope(ctx)
 	if err != nil {
 		return AttachmentJob{}, err
 	}
@@ -158,7 +170,7 @@ func (s *Service) CancelAttachmentFetch(ctx context.Context, id string) (Attachm
 // Messages and their authenticated references remain. The explicit caller must
 // warn that people can no longer fetch sent files whose local copy is removed.
 func (s *Service) ClearAttachments(ctx context.Context) error {
-	a, ctx, release, err := s.acquire(ctx)
+	a, ctx, release, err := s.acquireAttachmentScope(ctx)
 	if err != nil {
 		return err
 	}
@@ -166,6 +178,10 @@ func (s *Service) ClearAttachments(ctx context.Context) error {
 	owner := s.options.Identity.NostrPublicKey().Hex()
 	a.attachmentJobMu.Lock()
 	if a.attachmentClearing {
+		a.attachmentJobMu.Unlock()
+		return ErrBusy
+	}
+	if job := a.attachmentJob; job != nil && job.owner != owner && job.snapshot().State == "running" {
 		a.attachmentJobMu.Unlock()
 		return ErrBusy
 	}
@@ -184,11 +200,17 @@ func (s *Service) ClearAttachments(ctx context.Context) error {
 		job.mu.Unlock()
 	}
 	a.attachmentJobMu.Unlock()
-	unlock, err := acquireAttachment(ctx, a)
-	if err != nil {
-		return err
+	wait, stopWait := context.WithTimeout(ctx, 2*time.Second)
+	defer stopWait()
+	select {
+	case a.attachment <- struct{}{}:
+		defer func() { <-a.attachment }()
+	case <-wait.Done():
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return ErrBusy
 	}
-	defer unlock()
 	tx, err := a.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
