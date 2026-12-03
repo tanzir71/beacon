@@ -7,6 +7,8 @@
   let token = new URLSearchParams(location.hash.slice(1)).get('join') || '';
   history.replaceState(null, '', location.pathname + location.search);
   let session, busy = false, sending = false, peers = [], selected = '', view = 'reachable', timer, controller, version = 0, snapshot = '';
+  let observedAt = 0, observedHere = 0;
+  const serverNow = () => observedAt + (performance.now()-observedHere)/1000;
   const validKey = key => /^[a-f0-9]{64}$/.test(key);
   const endpoint = name => '/_beacon/phone/api/' + name;
   async function request(path, payload, signal) {
@@ -43,14 +45,15 @@
     refresh();
   }
   function peerName(peer) {return peer?.name || peer?.public_key.slice(0,12) || copy.computer;}
+  function peerPath(peer) {return peer?.on_computer ? copy.computer : ['beacon','internet'].includes(peer?.path) && Number.isSafeInteger(peer.expires_at) && peer.expires_at > serverNow() ? copy['path-'+peer.path] : copy.noPath;}
   function renderPeers() {
-    const current = JSON.stringify(peers);
+    const current = JSON.stringify(peers.map(peer => [peer,peerPath(peer)]));
     if (people.dataset.snapshot === current) return;
     people.dataset.snapshot = current;
     people.replaceChildren(...peers.map(peer => {
       const row = document.createElement('button'), title = document.createElement('strong'), detail = document.createElement('span');
       row.type = 'button';row.className = 'phone-person';row.dataset.peer = peer.public_key;
-      title.textContent = peerName(peer);detail.textContent = peer.on_computer ? copy.computer : copy.noPath;
+      title.textContent = peerName(peer);detail.textContent = peerPath(peer);
       row.append(title,detail);row.addEventListener('click',() => show('chat',peer.public_key));return row;
     }));
   }
@@ -79,16 +82,19 @@
   async function refresh() {
     clearTimeout(timer);controller?.abort();const current = ++version;
     if (!session || document.hidden) return;
+    renderPeers();element('chat-path').textContent = peerPath(peers.find(peer => peer.public_key === selected));
     controller = new AbortController();const signal = controller.signal;
     try {
+      const requestedAt = performance.now();
       const data = await request('people',undefined,signal);
       if (current !== version) return;
-      if (!Array.isArray(data.people) || data.people.length > 201 || !data.people.every(peer => validKey(peer.public_key) && typeof peer.name === 'string' && typeof peer.on_computer === 'boolean' && typeof peer.host === 'boolean')) throw new Error(copy.errorSession);
+      if (!Number.isSafeInteger(data.observed_at) || !Array.isArray(data.people) || data.people.length > 201 || !data.people.every(peer => validKey(peer.public_key) && typeof peer.name === 'string' && typeof peer.on_computer === 'boolean' && typeof peer.host === 'boolean')) throw new Error(copy.errorSession);
+      observedAt = data.observed_at+1;observedHere = requestedAt;
       peers = data.people;renderPeers();
       if (!selected && peers.length) selected = peers[0].public_key;
       const peer = peers.find(peer => peer.public_key === selected);
       element('chat-title').textContent = peerName(peer);
-      element('chat-path').textContent = peer?.on_computer ? copy.computer : copy.noPath;
+      element('chat-path').textContent = peerPath(peer);
       if (view === 'chat' && selected) {
         const data = await request('messages?peer='+encodeURIComponent(selected),undefined,signal);
         if (current !== version) return;
@@ -98,6 +104,8 @@
     } catch(error) {
       if (current !== version) return;
       if (error.status === 401) clearSession();
+      peers = peers.map(peer => ({...peer,path:undefined,expires_at:undefined}));renderPeers();
+      if (session) element('chat-path').textContent = peerPath(peers.find(peer => peer.public_key === selected));
       if (error.name !== 'AbortError') status.textContent = error.message;
     } finally {if (current === version && session) timer = setTimeout(refresh,1500);}
   }

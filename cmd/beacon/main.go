@@ -584,9 +584,10 @@ func serveCommandContextWithReady(
 	boundHost, _, _ := net.SplitHostPort(listener.Addr().String())
 	boundIP, _ := netip.ParseAddr(boundHost)
 	phoneUI := phone.New(phone.Options{Store: peers.events,
-		Scope:    phone.LANScope{Port: mainPort, Bound: boundIP, Preferred: func() netip.Addr { return discoveryManager.Snapshot().LANIP }},
-		HostName: func() string { return liveConfiguration.Load().People.DisplayName },
-		Language: func() string { return liveConfiguration.Load().People.Language },
+		Scope:       phone.LANScope{Port: mainPort, Bound: boundIP, Preferred: func() netip.Addr { return discoveryManager.Snapshot().LANIP }},
+		HostName:    func() string { return liveConfiguration.Load().People.DisplayName },
+		Language:    func() string { return liveConfiguration.Load().People.Language },
+		RemotePeers: peers.phoneRemotePeers,
 	})
 	if stateDirectory != "" {
 		bundleOptions = &application.BundleOptions{Identity: peers.identity, Directory: bundleDirectory, Events: peers.events, Contacts: peers.contacts,

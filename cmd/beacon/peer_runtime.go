@@ -64,6 +64,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 	runtime.events = events.NewService(events.Options{
 		Identity: key, DatabasePath: filepath.Join(directory, "messages.db"),
 		Paths:         runtime.messagePaths,
+		PhonePaths:    runtime.phoneMessagePaths,
 		Policy:        runtime.deliveryPolicy,
 		PeerAvailable: peerAvailable,
 		Mailboxes:     runtime.mailboxSources,
@@ -74,6 +75,9 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		Receive: runtime.events.Receive, Records: runtime.contacts,
 		ReceiveVia: func(ctx context.Context, family, sender string, payload []byte) error {
 			return runtime.events.ReceivePeerVia(ctx, events.PathKind(family), sender, payload)
+		},
+		ReceiveHosted: func(ctx context.Context, family, host string, payload []byte) ([]byte, error) {
+			return runtime.events.ReceiveHosted(ctx, events.PathKind(family), host, payload)
 		},
 		AllowOutbound: runtime.peerPathsAllowed,
 		AllowWAN:      runtime.peerInternetPathsAllowed,

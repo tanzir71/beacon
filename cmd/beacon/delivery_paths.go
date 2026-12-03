@@ -21,9 +21,18 @@ import (
 
 // messagePaths supplies current peer families. Events combines the direct
 // Internet offer with its independently owned WSS backend under one lane.
-func (runtime *peerRuntime) messagePaths(ctx context.Context, _ string) ([]events.DeliveryPath, error) {
+func (runtime *peerRuntime) messagePaths(ctx context.Context, recipient string) ([]events.DeliveryPath, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if runtime.events != nil && runtime.events.Ready() {
+		if _, err := nostr.PubKeyFromHex(recipient); err == nil {
+			if route, err := runtime.events.HostedRouteHint(ctx, recipient); err != nil {
+				return nil, err
+			} else if route.ExpiresAt > 0 {
+				return runtime.phoneMessagePaths(ctx, runtime.identity.NostrPublicKey().Hex(), recipient)
+			}
+		}
 	}
 	paths := make([]events.DeliveryPath, 0, 3)
 	for _, kind := range []events.PathKind{events.PathBeacon, events.PathInternet} {

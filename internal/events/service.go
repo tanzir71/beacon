@@ -365,6 +365,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		CREATE TABLE IF NOT EXISTS phone_sessions(digest TEXT PRIMARY KEY,guest TEXT NOT NULL,expires INTEGER NOT NULL,record TEXT NOT NULL);
 		CREATE INDEX IF NOT EXISTS phone_sessions_guest ON phone_sessions(guest);
 		CREATE INDEX IF NOT EXISTS phone_sessions_expiry ON phone_sessions(expires);
+		CREATE TABLE IF NOT EXISTS hosted_routes(public TEXT PRIMARY KEY,host TEXT NOT NULL,expires INTEGER NOT NULL,record TEXT NOT NULL);
 		CREATE TABLE IF NOT EXISTS phone_messages(owner TEXT NOT NULL,id TEXT NOT NULL,peer TEXT NOT NULL,
 		created INTEGER NOT NULL,status TEXT NOT NULL,outgoing INTEGER NOT NULL,record TEXT NOT NULL,wrapped BLOB NOT NULL,
 		next INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,
@@ -387,7 +388,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	err = tx.QueryRowContext(ctx, "SELECT proof FROM owner WHERE singleton=1").Scan(&proof)
 	if errors.Is(err, sql.ErrNoRows) {
 		var count int
-		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)+(SELECT count(*) FROM receipt_completions)+(SELECT count(*) FROM internet_sources)+(SELECT count(*) FROM internet_seen)+(SELECT count(*) FROM offline_imports)+(SELECT count(*) FROM mailbox_events)+(SELECT count(*) FROM phone_guests)+(SELECT count(*) FROM phone_sessions)+(SELECT count(*) FROM phone_messages)").Scan(&count); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)+(SELECT count(*) FROM receipt_completions)+(SELECT count(*) FROM internet_sources)+(SELECT count(*) FROM internet_seen)+(SELECT count(*) FROM offline_imports)+(SELECT count(*) FROM mailbox_events)+(SELECT count(*) FROM phone_guests)+(SELECT count(*) FROM phone_sessions)+(SELECT count(*) FROM phone_messages)+(SELECT count(*) FROM hosted_routes)").Scan(&count); err != nil {
 			return err
 		}
 		if count != 0 {
@@ -414,6 +415,9 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 	if err := s.validatePhoneMessages(ctx, tx); err != nil {
+		return err
+	}
+	if err := s.validateHostedRoutes(ctx, tx); err != nil {
 		return err
 	}
 	verifier := newStartupVerifierWith(ctx, s.verifySignature)

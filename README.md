@@ -20,8 +20,8 @@ supervisor for sites, links, encrypted events and the interface, with one
 configuration, installation identity and HTTP entry point. Development tests
 exercise authenticated LAN messages, recipient persistence before acknowledgment,
 offline retry and the Home/Sites/People/Messages shell. These capabilities are
-not released. Internet delivery, phone joining, lighthouses, remote sites and the
-complete offline workflow remain unfinished. No Beacon milestone or binary
+not released. Complete Internet/phone/lighthouse qualification, remote sites and
+the complete offline workflow remain unfinished. No Beacon milestone or binary
 release is complete. See [STATE.md](STATE.md) for verification and open criteria.
 
 The application has four equal services: sites, links, events and interface.
@@ -337,10 +337,13 @@ opens a conversation with the host; messages use the phone's signing identity,
 and the desktop can reply from its private Joined phones list. Conversations
 between identities held on this computer commit locally and say "On this
 computer" after recipient confirmation. Keys, conversations, queued messages
-and receipt work survive a restart. This local GP-3 flow has focused browser
-smoke evidence; authenticated remote routing for phone identities and complete
-B3/network qualification remain unfinished. See
-[ADR-104](docs/adr/104-phone-owned-messages.md).
+and receipt work survive a restart. Phones can also message an already connected
+Beacon host, receive its reply and exchange messages with a phone on another host
+using phone-signed host bindings. The phone screen lists fresh public connections
+without exposing the operator's private contact names. Local and connected-host
+flows have focused browser/native smoke evidence; phone WSS/mailbox/offline
+integration and complete B3/network qualification remain unfinished. See
+[ADR-105](docs/adr/105-authenticated-hosted-phone-routing.md).
 
 Hosting runs local app code with the computer user's privileges, not inside a
 security sandbox. Site folders are never written. Exposure beyond the LAN,

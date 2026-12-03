@@ -10,8 +10,12 @@ import (
 )
 
 func (r *serviceScope) openPeerStream(ctx context.Context, id peer.ID, family string) (network.Stream, error) {
+	return r.openPeerProtocol(ctx, id, family, deliveryProtocol)
+}
+
+func (r *serviceScope) openPeerProtocol(ctx context.Context, id peer.ID, family string, selectedProtocol protocol.ID) (network.Stream, error) {
 	if family == "" {
-		return r.h.NewStream(network.WithNoDial(network.WithAllowLimitedConn(ctx, "introduced relay circuit"), "message requires a current introduced connection"), id, deliveryProtocol)
+		return r.h.NewStream(network.WithNoDial(network.WithAllowLimitedConn(ctx, "introduced relay circuit"), "message requires a current introduced connection"), id, selectedProtocol)
 	}
 	connections := r.h.Network().ConnsToPeer(id)
 	for _, limited := range []bool{false, true} {
@@ -25,7 +29,7 @@ func (r *serviceScope) openPeerStream(ctx context.Context, id peer.ID, family st
 				continue
 			}
 			stop := watchStream(ctx, stream)
-			selected, err := msmux.SelectOneOf([]protocol.ID{deliveryProtocol}, stream)
+			selected, err := msmux.SelectOneOf([]protocol.ID{selectedProtocol}, stream)
 			stop()
 			if err == nil {
 				err = stream.SetProtocol(selected)

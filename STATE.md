@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 106, focused smoke checks only
+**Latest implementation checkpoint:** iteration 107, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6031,6 +6031,37 @@ known failures are not promoted to complete by this policy change.
   offline export/recovery integration and full B3/network acceptance remain open.
   No full gate, broad tests, push, Actions, tag, release or publication was run.
 
+### 107: Authenticated Native Hosted Phone Routing (smoke checked)
+
+- Added the separate hosted-events protocol over existing admitted private
+  connections. The phone signs its host binding with the pinned SDK; SDK
+  seal/rumor author and recipient checks remain exact. The direct native stream
+  still rejects foreign authors. No new identity substitution, service, network
+  host, dependency, address grant, dial, connection or budget bypass is added.
+- Added bounded encrypted, authenticated, transactional host-binding persistence
+  and startup verification. Current claims authorize host routing; expired
+  claims are only inert ciphertext hints on independently admitted connections.
+  Fresh signed replies renew them after offline periods. Originals and receipts
+  require their exact signed confirmation/consumption proofs; a historical
+  host's bare ACK cannot retire original or control work.
+- Phone Reachable now includes fresh public connected peers and own
+  conversations, retaining private host contact names. Per-connection/family
+  freshness, signed binding expiry and conservative server/monotonic time govern
+  positive labels. Failed refreshes clear remote path evidence.
+- Focused encrypted Events binding/expiry/restart/replay/control smoke passed in
+  0.197s. Two real composed native runtimes passed phone-to-remote-host, desktop
+  reply and cross-host phone-to-phone delivery/isolation with shared admission
+  and unchanged direct author denial (0.788s). The actual two-app, independent-QR,
+  390x844 dark browser flow passed local GP-3 and remote desktop send/receive,
+  own phone author, signed Delivered/Beacon evidence, private-name withholding,
+  reload/logout and existing no-worker/install/external/operator/overflow checks.
+  Screenshot inspected. Actual phone HTTP smoke passed in 0.515s; real slow-body
+  UI cancellation in 0.600s. ADR-105 records the precise development scope.
+- Phone WSS retained recovery, mailbox fetch/delegation and encrypted bundle
+  export/import still require implementation. WAN/circuit/NAT/maximum-capacity
+  and field acceptance are unqualified. Full B3/network/release and later
+  milestones remain open; no full gate, broad tests or external publication ran.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6261,19 +6292,20 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-104, next implementing authenticated hosted
-phone routing and its guarded return/recovery paths, then the remaining peer
-sites, saved copies/shelves and later milestones. Phone-owned messages, durable
-receipt/control queues, local Reachable now/Chat and actual GP-3 now have scoped
-smoke proof (iteration 106). Remote phone networking, offline integration and
-complete B3/network qualification remain open. Preserve independent phone identity;
+Continue the full handover from ADR-105, next integrating phone-owned work and
+host claims into encrypted offline export/import and guarded mailbox/WSS recovery,
+then the remaining peer sites, saved copies/shelves and later milestones.
+Phone-owned messages/queues, local GP-3 and authenticated connected-host native
+routing now have scoped smoke proof (iteration 107), including actual remote
+browser send/reply and native phone-to-phone isolation. Phone WSS/mailbox/offline
+integration and complete B3/network qualification remain open. Preserve independent phone identity;
 do not substitute the desktop key or weaken secured peer-author checks. Spoken
 invitations and direct/forwarded cautious mailbox permissions retain their scoped
 evidence. Broader B2/B5 and original native/default-scheduling acceptance remain
 open.
 Preserve source revocation, queue/offline ownership, recipient-proof priority and
 all resource/byte/signature/retry/circuit limits. Reconnect/renewal, capacity,
-NAT/platform and field acceptance remain unqualified. Remote guest routing, peer sites,
+NAT/platform and field acceptance remain unqualified. Remaining phone recovery, peer sites,
 saved copies/shelves and later handover milestones are still unfinished. Use
 minimal smoke checks only and preserve the publication hold.
 The older context below records earlier checkpoints and does not supersede this

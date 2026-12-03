@@ -365,6 +365,7 @@ func (s *Service) offerPaths(ctx context.Context, a *invocation, m Message, peer
 	attemptCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	attemptCtx = context.WithValue(attemptCtx, internetOriginalOfferKey{}, true)
+	attemptCtx = context.WithValue(attemptCtx, originalOfferIDKey{}, m.ID)
 	paths, err := s.deliveryPaths(attemptCtx, peer)
 	if err != nil {
 		return err

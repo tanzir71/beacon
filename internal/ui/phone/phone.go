@@ -40,6 +40,7 @@ type Store interface {
 	PhoneSend(context.Context, string, string, string, string) (events.Message, error)
 	PhoneMessages(context.Context, string, string) ([]events.Message, error)
 	PhonePeers(context.Context, string) ([]events.PhonePeer, error)
+	HostedRoute(context.Context, string) (events.HostedRoute, error)
 }
 
 type Options struct {
@@ -47,6 +48,8 @@ type Options struct {
 	Scope    LANScope
 	HostName func() string
 	Language func() string
+	// Public, fresh authenticated connections only; never saved private names.
+	RemotePeers func(context.Context) ([]events.PhonePeer, error)
 }
 
 type Handler struct {

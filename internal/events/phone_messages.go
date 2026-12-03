@@ -269,10 +269,13 @@ func (s *Service) PhoneMessages(ctx context.Context, credential, peer string) ([
 // PhonePeer contains only the host and this identity's own conversations.
 // A retained key is an on-computer delivery fact, not an online-browser claim.
 type PhonePeer struct {
-	PublicKey  string `json:"public_key"`
-	Name       string `json:"name"`
-	OnComputer bool   `json:"on_computer"`
-	Host       bool   `json:"host"`
+	PublicKey  string   `json:"public_key"`
+	Name       string   `json:"name"`
+	OnComputer bool     `json:"on_computer"`
+	Host       bool     `json:"host"`
+	Path       PathKind `json:"path,omitempty"`
+	ObservedAt int64    `json:"observed_at,omitempty"`
+	ExpiresAt  int64    `json:"expires_at,omitempty"`
 }
 
 func (s *Service) PhonePeers(ctx context.Context, credential string) ([]PhonePeer, error) {

@@ -68,6 +68,9 @@ type Options struct {
 	Receive func(ctx context.Context, sender string, payload []byte) error
 	// ReceiveVia adds the authenticated connection family at the same boundary.
 	ReceiveVia func(ctx context.Context, family, sender string, payload []byte) error
+	// ReceiveHosted is a distinct secured host-forwarding boundary. The Events
+	// owner verifies the phone-authored host binding and SDK author/recipient.
+	ReceiveHosted func(ctx context.Context, family, securedHost string, payload []byte) ([]byte, error)
 	// PeerAvailable receives a best-effort local hint once per newly observed
 	// authenticated connection. A full/unread channel never blocks Links.
 	PeerAvailable chan<- string
@@ -363,6 +366,49 @@ func (s *Service) Peers() []Peer {
 	return s.peersLocked(time.Now())
 }
 
+// PrivatePeerFamilies returns independent fresh observations per connection,
+// so a newer LAN answer cannot refresh an older Internet family's evidence.
+// It observes current admission and performs no I/O or discovery.
+func (s *Service) PrivatePeerFamilies(maxAge time.Duration) []Peer {
+	s.mu.Lock()
+	r := s.scope
+	s.mu.Unlock()
+	result := []Peer{}
+	if r == nil || r.ctx.Err() != nil || maxAge <= 0 {
+		return result
+	}
+	maxAge = min(maxAge, peerFreshness)
+	r.mu.Lock()
+	observed := make(map[string]Peer, len(r.observed))
+	for id, peer := range r.observed {
+		observed[id] = peer
+	}
+	r.mu.Unlock()
+	now := time.Now()
+	for _, conn := range r.h.Network().Conns() {
+		peer, ok := observed[conn.ID()]
+		if !ok || conn.IsClosed() || now.Sub(peer.LastSeen) < 0 || now.Sub(peer.LastSeen) >= maxAge || !r.gater.privateConnectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr()) {
+			continue
+		}
+		peer.Addresses = append([]string(nil), peer.Addresses...)
+		peer.Families = []string{peer.Family}
+		result = append(result, peer)
+	}
+	if r.ctx.Err() != nil {
+		return []Peer{}
+	}
+	sort.Slice(result, func(i, j int) bool {
+		if result[i].Family != result[j].Family {
+			return result[i].Family < result[j].Family
+		}
+		if result[i].NostrPublicKey != result[j].NostrPublicKey {
+			return result[i].NostrPublicKey < result[j].NostrPublicKey
+		}
+		return result[i].LastSeen.After(result[j].LastSeen)
+	})
+	return result
+}
+
 func (s *Service) peersLocked(now time.Time) []Peer {
 	result := []Peer{}
 	if s.scope == nil || s.scope.ctx.Err() != nil {
@@ -569,6 +615,7 @@ func (s *Service) Run(ctx context.Context) error {
 			_ = discovery.Close()
 		}
 		h.RemoveStreamHandler(deliveryProtocol)
+		h.RemoveStreamHandler(hostedProtocol)
 		h.RemoveStreamHandler(recordExchangeProtocol)
 		h.RemoveStreamHandler(spokenProtocol)
 		_ = h.Close()
@@ -592,6 +639,7 @@ func (s *Service) Run(ctx context.Context) error {
 	if err := s.prepareRecordExchange(r); err != nil {
 		return err
 	}
+	s.prepareHosted(r)
 	s.prepareMailbox(r)
 	s.prepareSpoken(r)
 	if err := s.prepareObservation(r); err != nil {

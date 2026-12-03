@@ -77,6 +77,7 @@ func (s *Service) retryPhone(ctx context.Context, a *invocation) error {
 	attemptCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	attemptCtx = context.WithValue(attemptCtx, internetOriginalOfferKey{}, true)
+	attemptCtx = context.WithValue(attemptCtx, originalOfferIDKey{}, id)
 	paths, err := codec.deliveryPaths(attemptCtx, entry.peer)
 	if err != nil {
 		return err
@@ -222,6 +223,7 @@ func (s *Service) retryPhoneControl(ctx context.Context, a *invocation, completi
 	attemptCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	paths, err := codec.deliveryPaths(attemptCtx, recipient)
+	attemptCtx = context.WithValue(attemptCtx, hostedControlKey{}, hostedControlRef{id: id, kind: offer.Kind, generation: offer.Generation, completion: completion})
 	if err != nil {
 		return err
 	}

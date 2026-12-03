@@ -4,8 +4,9 @@
 supervises sites, links, events and the interface. `/` opens Reachable now;
 `/_beacon/` keeps the interface available when a site is pinned to `/`.
 These routes describe implemented development behavior, not a completed release.
-Internet delivery, remote routing for phone identities and remote-site access
-remain unfinished. The LAN phone Join and local messaging flow below is implemented.
+Complete Internet delivery, phone WSS/mailbox/offline integration and remote-site
+access remain unfinished. LAN phone Join, local messaging and native
+connected-host phone routing below are implemented with focused smoke evidence.
 
 The dashboard uses this API, and local tools may use it as an integration surface. It is available beneath `/_beacon/` on every active Beacon HTTP or HTTPS listener.
 
@@ -21,7 +22,7 @@ field can select another identity. No-store responses include no session secret.
 |---|---|---|
 | `POST` | `join` | Strict `{token,name}` JSON; returns its public identity, expiry, CSRF token and server observation time; sets the guest cookie. |
 | `GET`, `HEAD` | `session` | The cookie's own public session projection. |
-| `GET`, `HEAD` | `people` | Host and this phone's own conversation peers. `on_computer` means the identity's key is held here, not that its browser is online. Host contacts are not exposed. |
+| `GET`, `HEAD` | `people` | Host, this phone's own conversation peers and fresh public authenticated connections. `on_computer` means its key is held here, not that its browser is online. Remote `path`/`observed_at`/`expires_at` are per-family evidence, at most 60 seconds old and capped by any signed host binding's expiry. Top-level `observed_at` supports conservative clock-independent expiry. Private host contacts/names are not exposed. |
 | `GET`, `HEAD` | `messages?peer=<public-key>` | This phone's newest 200 conversation messages, in chronological order, with actual stored delivery evidence. |
 | `POST` | `messages` | Strict `{recipient,body}` JSON; signs and durably queues as the cookie's phone. Returns 201 with the queued message. Body: at most 4,096 UTF-8 bytes; request: at most 40 KiB to accommodate JSON escaping. |
 | `POST` | `logout` | Strict `{}` JSON; revokes the cookie's session and removes the cookie. Retains the identity and messages. |
@@ -31,7 +32,11 @@ session's `X-Beacon-Phone-CSRF`. Join/Logout JSON remains bounded to 4 KiB. All
 requests retain the UI's admission/cancellation scope. Guest dashboard mutations
 return 403; joining grants neither operator nor PIN authority. `computer` path
 evidence identifies local commits between held identities and authorizes no
-network I/O. Remote hosted identity routing remains unfinished.
+network I/O. Native hosted identity routing uses the separate secured
+`/beacon/hosted-events/1.0.0` protocol, phone-signed expiring host bindings and SDK
+recipient receipts. It opens no new connection or dial; historical bindings are
+only ciphertext hints for already admitted hosts. Phone WSS/mailbox/offline
+integration remains unfinished. See ADR-105 for the scope and limits.
 
 ## Read-only endpoints
 

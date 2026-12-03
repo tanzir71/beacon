@@ -88,7 +88,7 @@ func queuePhoneCompletion(ctx context.Context, codec *Service, entry *phoneEntry
 	return packet, nil
 }
 
-func (s *Service) receivePhonePacket(ctx context.Context, expected *invocation, owner, author string, payload []byte, arrival PathKind) ([]byte, error) {
+func (s *Service) receivePhonePacket(ctx context.Context, expected *invocation, owner, author string, payload []byte, arrival PathKind, checkpoints ...func(*sql.Tx) error) ([]byte, error) {
 	if len(payload) == 0 || len(payload) > MaxPayloadBytes {
 		return nil, ErrStore
 	}
@@ -204,6 +204,13 @@ func (s *Service) receivePhonePacket(ctx context.Context, expected *invocation, 
 	}
 	if err := codec.savePhoneEntry(ctx, tx, &entry, insert); err != nil {
 		return nil, err
+	}
+	for _, checkpoint := range checkpoints {
+		if checkpoint != nil {
+			if err := checkpoint(tx); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err

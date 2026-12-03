@@ -146,7 +146,7 @@ func (s *Service) readReceiptOutbox(ctx context.Context, tx *sql.Tx, id string) 
 	return s.readControlOutbox(ctx, tx, id, false)
 }
 
-func (s *Service) readControlOutbox(ctx context.Context, tx *sql.Tx, id string, completion bool) (receiptOutbox, error) {
+func (s *Service) readControlOutbox(ctx context.Context, q phoneQuery, id string, completion bool) (receiptOutbox, error) {
 	var encrypted string
 	var pending int
 	var next int64
@@ -154,7 +154,7 @@ func (s *Service) readControlOutbox(ctx context.Context, tx *sql.Tx, id string, 
 	if completion {
 		query = "SELECT record,pending,next FROM receipt_completions WHERE id=?"
 	}
-	if err := tx.QueryRowContext(ctx, query, id).Scan(&encrypted, &pending, &next); err != nil {
+	if err := q.QueryRowContext(ctx, query, id).Scan(&encrypted, &pending, &next); err != nil {
 		return receiptOutbox{}, err
 	}
 	return s.decryptControlOutbox(ctx, id, encrypted, pending, next, completion)
@@ -457,6 +457,7 @@ func (s *Service) retryControl(ctx context.Context, a *invocation, completion bo
 	}
 	attemptCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
+	attemptCtx = context.WithValue(attemptCtx, hostedControlKey{}, hostedControlRef{id: offer.id, kind: offer.Kind, generation: offer.generation, completion: completion})
 	sources, err := s.internetReturnSources(attemptCtx, a, offer)
 	if err != nil {
 		if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
