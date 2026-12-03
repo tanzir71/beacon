@@ -29,10 +29,12 @@ import (
 // private control proofs select version 3; hosted phone bindings select version 4.
 // Original resource bounds apply to all.
 const (
-	Version             = 1
-	MaxFileBytes        = 32 << 20
-	MaxTotalBytes       = 128 << 20
-	MaxArchiveBytes     = 160 << 20
+	Version         = 1
+	MaxFileBytes    = 32 << 20
+	MaxTotalBytes   = 128 << 20
+	MaxArchiveBytes = 160 << 20
+	// Browser upload data plus base64/JSON fits the strict 40 KiB mutation bound.
+	MaxUploadChunkBytes = 24 << 10
 	MaxFiles            = 4096 // Includes manifest.json.
 	MaxEventBytes       = 1 << 20
 	maxManifestBytes    = 2 << 20

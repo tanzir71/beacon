@@ -16,6 +16,8 @@ type BundleActions struct {
 	Export func(context.Context, bool, bool, string, string) (string, error)
 	Import func(context.Context, string, string) (string, error)
 	Cancel func(context.Context, string) error
+	Upload func(context.Context, int64, string) (string, error)
+	Append func(context.Context, string, int64, []byte) (int64, error)
 }
 
 func (dashboard *handler) serveBundleMutation(response http.ResponseWriter, request *http.Request) {
@@ -31,6 +33,10 @@ func (dashboard *handler) serveBundleMutation(response http.ResponseWriter, requ
 		fields = []string{"archive_path", "passphrase"}
 	case root + "cancel":
 		fields = []string{"id"}
+	case root + "upload":
+		fields = []string{"size", "passphrase"}
+	case root + "upload/chunk":
+		fields = []string{"id", "offset", "data"}
 	default:
 		http.NotFound(response, request)
 		return
@@ -47,21 +53,51 @@ func (dashboard *handler) serveBundleMutation(response http.ResponseWriter, requ
 		ArchivePath string `json:"archive_path"`
 		ID          string `json:"id"`
 		Destination string `json:"destination"`
+		Size        int64  `json:"size"`
+		Offset      int64  `json:"offset"`
+		Data        []byte `json:"data"`
 	}
 	if !dashboard.decodeSeedMutation(response, request, &payload, fields) {
 		return
 	}
 	fail := func(err error, code int) { http.Error(response, localizedDiagnostic(request, err), code) }
 	unavailable := func() { fail(bundle.ErrJobUnavailable, http.StatusServiceUnavailable) }
-	if path != root+"cancel" {
+	if path != root+"cancel" && path != root+"upload/chunk" {
 		if err := bundle.ValidatePassphrase(payload.Passphrase); err != nil {
 			fail(err, http.StatusBadRequest)
 			return
 		}
 	}
 	var id string
+	var offset int64
 	var err error
 	switch path {
+	case root + "upload":
+		if payload.Size < 1 || payload.Size > bundle.MaxArchiveBytes {
+			fail(bundle.ErrJobChunkRange, http.StatusBadRequest)
+			return
+		}
+		if dashboard.bundles.Upload == nil {
+			unavailable()
+			return
+		}
+		id, err = dashboard.bundles.Upload(request.Context(), payload.Size, payload.Passphrase)
+	case root + "upload/chunk":
+		if payload.Offset < 0 || len(payload.Data) < 1 || len(payload.Data) > bundle.MaxUploadChunkBytes {
+			fail(bundle.ErrJobChunkRange, http.StatusBadRequest)
+			return
+		}
+		decoded, decodeErr := hex.DecodeString(payload.ID)
+		if decodeErr != nil || len(decoded) != 16 || hex.EncodeToString(decoded) != payload.ID {
+			fail(bundle.ErrJobNotFound, http.StatusNotFound)
+			return
+		}
+		if dashboard.bundles.Append == nil {
+			unavailable()
+			return
+		}
+		id = payload.ID
+		offset, err = dashboard.bundles.Append(request.Context(), id, payload.Offset, payload.Data)
 	case root + "export":
 		if payload.Destination != "" && (!filepath.IsAbs(payload.Destination) || len(payload.Destination) > 4096) {
 			fail(bundle.ErrJobDestination, http.StatusBadRequest)
@@ -106,13 +142,14 @@ func (dashboard *handler) serveBundleMutation(response http.ResponseWriter, requ
 		if errors.Is(err, bundle.ErrJobNotFound) {
 			code = http.StatusNotFound
 		}
-		if errors.Is(err, bundle.ErrJobDestination) {
+		if errors.Is(err, bundle.ErrJobDestination) || errors.Is(err, bundle.ErrJobChunkRange) {
 			code = http.StatusBadRequest
 		}
 		fail(err, code)
 		return
 	}
 	dashboard.serveJSONStatus(response, request, struct {
-		ID string `json:"id"`
-	}{id}, http.StatusAccepted)
+		ID     string `json:"id"`
+		Offset int64  `json:"offset,omitempty"`
+	}{id, offset}, http.StatusAccepted)
 }

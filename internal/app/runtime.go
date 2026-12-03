@@ -114,6 +114,11 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 				return job.ID, err
 			},
 			Cancel: runtime.CancelBundle,
+			Upload: func(ctx context.Context, size int64, passphrase string) (string, error) {
+				job, err := runtime.UploadBundle(ctx, size, passphrase)
+				return job.ID, err
+			},
+			Append: runtime.AppendBundleUpload,
 		}
 		current.PeerSites = dashboard.PeerSiteActions{List: runtime.sharedPeerSites, Share: runtime.sharePeerSite, Stop: runtime.stopPeerSite, Catalog: runtime.remoteSiteCatalog, Open: runtime.openRemoteSite, Remote: runtime.remoteSites}
 		current.Drill = dashboard.DrillActions{

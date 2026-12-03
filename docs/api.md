@@ -106,6 +106,35 @@ reports committed changed bindings, including a prefix before a later stage
 fails. Equal replay does not change a route or rearm consumed work. USB-confirmed
 messages expose `first_path:"bundle"` and the USB presentation path. See ADR-106.
 
+## Private encrypted offline files
+
+All bundle endpoints require the local loopback operator capability. Mutations
+also require the current UI invocation's CSRF, exact Origin and strict JSON
+within the unchanged 40 KiB mutation limit. The root owns the single transfer job
+across UI replacement and request disconnects. No passphrase, message body,
+contact content or private workspace path appears in job status.
+
+| Method | Path beneath `/_beacon/api/bundle` | Contract |
+|---|---|---|
+| `GET`, `HEAD` | empty | Availability, enabled message/book owners, current-job presence, archive/read/upload/passphrase limits. |
+| `POST` | `/export` | `{messages,address_book,passphrase,destination?}`; accepts an export job. Empty destination keeps the encrypted result in private storage for download. |
+| `POST` | `/import` | `{archive_path,passphrase}`; CLI-selected absolute input file, never modified. |
+| `POST` | `/upload` | `{size,passphrase}`; starts a browser import job for a nonempty encrypted file up to 160 MiB. No filename/path input. |
+| `POST` | `/upload/chunk` | `{id,offset,data}`; base64 data at most 24 KiB decoded, at the exact next offset. Returns 202 `{id,offset}` acknowledging the next written offset. |
+| `POST` | `/cancel` | `{id}`; requests cancellation, with terminal state reported only after joined cleanup. |
+| `GET`, `HEAD` | `/jobs/current` or `/jobs/{id}` | Root-owned current status; `phase:"uploading"` includes `result.upload_bytes` and `result.uploaded_bytes`. |
+| `GET`, `HEAD` | `/jobs/{id}/chunk?offset=N&size=N` | Completed encrypted export data (base64) and exact total; at most 1 MiB per read. |
+
+An upload holds the existing single-job admission. One worker owns the private,
+exclusive `incoming.age` file and sequential writes; concurrent chunks are
+refused. Upload idle expiry is five minutes. Cancellation, expiry, malformed
+input and shutdown join the worker and remove its temporary workspace. Browser
+refresh recovers progress/cancel controls; an interrupted upload is restarted by
+selecting the file again. Completion of the last upload chunk applies nothing:
+the existing age and signed-archive verifier must finish before Events/Contacts
+consume content. Archive cache hits still invoke idempotent owners. Import alone
+does not fabricate sender receipt confirmation. See ADR-112.
+
 ## Read-only endpoints
 
 | Method | Path | Result |

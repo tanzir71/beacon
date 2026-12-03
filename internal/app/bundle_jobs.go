@@ -92,6 +92,8 @@ type BundleTransferResult struct {
 	Sites           int                            `json:"sites"`
 	Bytes           int64                          `json:"bytes"`
 	Saved           bool                           `json:"saved,omitempty"`
+	UploadBytes     int64                          `json:"upload_bytes,omitempty"`
+	UploadedBytes   int64                          `json:"uploaded_bytes,omitempty"`
 }
 
 // BundleJobStatus contains no request, passphrase, message body or private book.
@@ -137,6 +139,7 @@ type bundleJobs struct {
 	sourceGate  chan struct{}
 	sources     *scanner.Options // protected by sourceGate
 	destination string           // active output protection, retained until worker join
+	upload      *bundleUpload
 }
 
 func newBundleJobs(options *BundleOptions) (*bundleJobs, error) {
@@ -196,6 +199,10 @@ func (r *Runtime) ImportBundle(ctx context.Context, request BundleImportRequest)
 }
 
 func (j *bundleJobs) admit(ctx context.Context, operation, destination string, work func(context.Context, string, string) error) (BundleJobStatus, error) {
+	return j.admitWithUpload(ctx, operation, destination, nil, work)
+}
+
+func (j *bundleJobs) admitWithUpload(ctx context.Context, operation, destination string, upload *bundleUpload, work func(context.Context, string, string) error) (BundleJobStatus, error) {
 	if err := ctx.Err(); err != nil {
 		return BundleJobStatus{}, err
 	}
@@ -233,6 +240,7 @@ func (j *bundleJobs) admit(ctx context.Context, operation, destination string, w
 	job := BundleJobStatus{ID: hex.EncodeToString(token[:]), Operation: operation, State: "running", Phase: "preparing"}
 	previous := j.workspace
 	j.workspace, j.last, j.busy = nil, job, true
+	j.upload = upload
 	jobCtx, cancel := context.WithCancel(j.ctx)
 	j.cancel = cancel
 	j.destination = destination
@@ -289,6 +297,7 @@ func (j *bundleJobs) run(ctx context.Context, cancel context.CancelFunc, id stri
 		}
 	}
 	j.last.diagnostic, j.cancel, j.busy = err, nil, false
+	j.upload = nil
 	j.destination = ""
 }
 
@@ -385,10 +394,14 @@ func (j *bundleJobs) export(ctx context.Context, _ string, request BundleExportR
 }
 
 func (j *bundleJobs) importFile(ctx context.Context, _ string, request BundleImportRequest) error {
-	var result BundleTransferResult
 	if _, err := j.prepare(ctx); err != nil {
 		return err
 	}
+	return j.applyImportFile(ctx, request)
+}
+
+func (j *bundleJobs) applyImportFile(ctx context.Context, request BundleImportRequest) error {
+	var result BundleTransferResult
 	j.update("verifying", result)
 	verified, err := bundle.ImportEncrypted(ctx, request.ArchivePath, filepath.Join(j.options.Directory, "cache"), request.Passphrase)
 	if err != nil {

@@ -179,9 +179,11 @@ actually joined. Each HTTP call retains its five-second bound. Import cache hits
 still invoke the real owners; partial failure counts describe committed work.
 From this computer's control link, Network > Offline files can also create an
 encrypted export, recover its progress after refresh, cancel it and download the
-finished file. Choose the contents and enter a single-line passphrase; accepted
-spaces are kept. Use the bundle command to import the file until browser uploads
-are available. Downloading leaves messages queued until a returned receipt is
+finished file. It can also receive an encrypted file selected in the browser.
+Choose the contents and enter a single-line passphrase; accepted spaces are kept.
+Uploads use bounded pieces inside the existing private import job. If interrupted,
+cancel that operation and choose the file again; refresh retains its progress.
+Downloading leaves messages queued until a returned receipt is
 imported. The browser's download notice does not claim the file was saved.
 
 The message selection also carries held phones' queued ciphertext and exact
@@ -194,7 +196,7 @@ do not restore phone keys. See
 [ADR-106](docs/adr/106-phone-owned-encrypted-offline-transfer.md).
 
 These controls cover encrypted message/contact files and their authenticated
-returns. Browser uploads, saved-copy serving, installer shelves and broader
+returns. Saved-copy serving, installer shelves and broader
 network/physical field qualification remain unfinished; no milestone is claimed.
 The bilingual website is a development preview, not a claim that
 planned messaging or off-grid features have shipped. `make landing` regenerates

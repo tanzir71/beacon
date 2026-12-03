@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 113, focused smoke checks only
+**Latest implementation checkpoint:** iteration 114, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6266,6 +6266,37 @@ known failures are not promoted to complete by this policy change.
   Only focused smoke checks ran; no full gate, broad matrix, dependency change,
   push, Actions, tag, release or publication occurred.
 
+### 114: Browser Encrypted Bundle Import (smoke checked)
+
+- Added browser-selected encrypted file import to the existing root-owned single
+  bundle job. Start takes size/passphrase, never a filesystem path or filename.
+  Sequential 24 KiB decoded uploads fit the unchanged 40 KiB strict mutation
+  boundary. All requests retain operator, current UI CSRF and Origin checks;
+  archive, read, encrypted-work and resource limits remain unchanged.
+- One worker owns exclusive private rooted writes, exact offset acknowledgments,
+  current progress and five-minute idle retirement. Refresh recovers status and
+  cancel controls. Interruption requires cancellation/reselection, without a false
+  resume claim. Cancel/failure/shutdown join I/O and remove temporary ciphertext.
+  Only the existing authenticated age/signed-archive importer then applies
+  Events, Contacts and phone/proof content, preserving idempotency and counts.
+- Added English/Banglish import form, file/passphrase validation, upload progress,
+  cancellation and input clearing in the lazy Offline files module. No secret
+  browser persistence, initial Home payload or remote request was added. Generated
+  demo remains labelled sample data; no feature milestone was promoted.
+- Focused owner smoke passed bounds/order/progress, partial cancellation, joined
+  workspace cleanup and late-chunk refusal (0.390s); catalog parity passed
+  (0.148s). Actual-main Chromium smoke imported six queued messages from 66,291
+  encrypted bytes, then re-imported without duplicates using six total bounded
+  chunk requests. Sender messages stayed Queued until a receipt is returned.
+  Operator refusal, CSRF, input clearing, local storage and no-external-request
+  checks passed. Inspected the dark 320px form without horizontal overflow.
+  Fixture isolation now waits for active restrictive policy rather than treating
+  a saved-setting 204 response as completed reload.
+- ADR-112 records the scope. Saved copies/shelves, safety/squares and full B7/
+  later acceptance remain unfinished. Only focused smoke checks ran; no full
+  gate, broad matrix, dependency change, push, Actions, tag, release or publication
+  occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6496,8 +6527,10 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-111, next implementing saved copies/shelves,
-browser import and the later milestones. The real private
+Continue the full handover from ADR-112, next implementing saved copies/shelves,
+safety/squares and the later milestones. Browser encrypted import now reaches
+the real root and Events/Contacts owners with focused actual-main proof
+(iteration 114). The real private
 publisher, session grants, contact authorization, per-site loopback gateways,
 launchers and fresh remote Home/Sites presentation now have focused actual
 application/CLI/browser proof (iterations 111–113), with measured native protocol
@@ -6598,8 +6631,9 @@ durable named sender state, mailbox-only/cautious routing and relayed client
 connections before promoting full mailbox delivery or changing Queued to In mailbox.
 Preserve the initial native QUIC startup/readiness/join failure as unqualified;
 later diagnostic passes do not establish its repair.
-Browser encrypted-file upload/import, ephemeral-session
-enabling, saved-copy/shelf work and physical/field qualification remain pending.
+Ephemeral-session enabling, saved-copy/shelf work and physical/field
+qualification remain pending. Browser encrypted-file upload/import has scoped
+owner and actual-main smoke proof; full B7 remains open.
 Do not substitute the 200-item UI query for a complete queue snapshot
 or skip application work because the archive cache already exists. Contact
 merging must preserve local trust/preferences. Other lighthouse roles,

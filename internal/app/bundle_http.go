@@ -14,14 +14,15 @@ import (
 )
 
 type bundleBrowserCapabilities struct {
-	Available          bool `json:"available"`
-	Messages           bool `json:"messages"`
-	AddressBook        bool `json:"address_book"`
-	HasJob             bool `json:"has_job"`
-	MaxArchiveBytes    int  `json:"max_archive_bytes"`
-	MaxChunkBytes      int  `json:"max_chunk_bytes"`
-	MinPassphraseRunes int  `json:"min_passphrase_runes"`
-	MaxPassphraseBytes int  `json:"max_passphrase_bytes"`
+	Available           bool `json:"available"`
+	Messages            bool `json:"messages"`
+	AddressBook         bool `json:"address_book"`
+	HasJob              bool `json:"has_job"`
+	MaxArchiveBytes     int  `json:"max_archive_bytes"`
+	MaxChunkBytes       int  `json:"max_chunk_bytes"`
+	MaxUploadChunkBytes int  `json:"max_upload_chunk_bytes"`
+	MinPassphraseRunes  int  `json:"min_passphrase_runes"`
+	MaxPassphraseBytes  int  `json:"max_passphrase_bytes"`
 }
 
 // Bind browser choices to configured owners and the same limits as CLI/jobs.
@@ -29,7 +30,8 @@ type bundleBrowserCapabilities struct {
 func (r *Runtime) bundleBrowserCapabilities() bundleBrowserCapabilities {
 	facts := bundleBrowserCapabilities{
 		MaxArchiveBytes: bundle.MaxArchiveBytes, MaxChunkBytes: MaxBundleChunkBytes,
-		MinPassphraseRunes: bundle.MinPassphraseRunes, MaxPassphraseBytes: bundle.MaxPassphraseBytes,
+		MaxUploadChunkBytes: MaxBundleUploadChunkBytes,
+		MinPassphraseRunes:  bundle.MinPassphraseRunes, MaxPassphraseBytes: bundle.MaxPassphraseBytes,
 	}
 	j := r.bundles
 	if j == nil {

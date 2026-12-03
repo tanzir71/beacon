@@ -15,4 +15,6 @@ var (
 	ErrJobArchivePath = i18n.Errorf("bundle.jobArchivePath")
 	// ErrJobDestination refuses output inside site sources or managed state.
 	ErrJobDestination = i18n.Errorf("bundle.jobDestination")
+	// ErrJobChunkRange refuses an invalid, oversized or out-of-order upload.
+	ErrJobChunkRange = i18n.Errorf("bundle.jobChunkRange")
 )

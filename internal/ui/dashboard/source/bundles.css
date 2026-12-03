@@ -1,5 +1,7 @@
 #network-bundles { min-width: 0; }
 .bundle-form { display: grid; gap: 12px; max-width: 38rem; }
+#bundle-import-form { margin-top: 28px; }
+.bundle-form input[type=file] { width: 100%; min-width: 0; min-height: 44px; }
 .bundle-form fieldset { min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--line-hairline); border-radius: 12px; }
 .bundle-choice { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
 .bundle-form .bundle-choice input { width: 20px; height: 20px; flex: 0 0 20px; margin: 0; }
