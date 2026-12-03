@@ -13,6 +13,9 @@ import (
 
 func TestProductInvariantTestsKeepTheirSpecifiedNames(t *testing.T) {
 	t.Parallel()
+	// Guard the implemented contracts, not a claim of full handover acceptance.
+	// I7's traffic-budget and I8's host-literal entry points are still recorded
+	// as missing in docs/handover-audit.md; add them when their coverage exists.
 	wanted := map[string]bool{
 		"TestDropFolderBecomesReachable":        false,
 		"TestAppFolderIsReadOnlyToUs":           false,
@@ -20,6 +23,12 @@ func TestProductInvariantTestsKeepTheirSpecifiedNames(t *testing.T) {
 		"TestOneBrokenAppDoesNotAffectOthers":   false,
 		"TestNoImplicitPublicExposure":          false,
 		"TestTrustStoreRequiresExplicitConsent": false,
+		"TestNoDialWithoutIntroduction":         false,
+		"TestWorksWithInternetPathAbsent":       false,
+		"TestServiceFailureIsContained":         false,
+		"TestMailboxStoresOnlyCiphertext":       false,
+		"TestShownStateMatchesStoredState":      false,
+		"TestMultipathDeliversOnce":             false,
 	}
 	fileSet := token.NewFileSet()
 	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, walkErr error) error {

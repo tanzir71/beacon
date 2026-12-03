@@ -56,10 +56,12 @@ function renderChatMessages() {
   peerInput.disabled = false;
   document.querySelector('#conversation-form button').disabled = false;
   const messages = conversations.get(selectedPeer);
+  const now = Date.now();
+  const liveMailboxes = (messages || []).map(message => message.status === 'in_mailbox' && /^[0-9a-f]{64}$/.test(message.mailbox) && Number.isSafeInteger(message.mailbox_expires_at) && message.mailbox_expires_at * 1000 > now);
   document.querySelector('#conversation-state').textContent = text(!selectedPeer ? 'chooseConversation' : conversationFailed || (!messages ? 'loading' : messages.length ? 'messages' : 'noMessages'));
   document.querySelector('#message-compose').hidden = !messages;
   document.querySelector('#message-send').disabled = sendingMessage;
-  const signature = JSON.stringify([ language, selectedPeer, messages, deliveryWordLanguage === language ]);
+  const signature = JSON.stringify([ language, selectedPeer, messages, deliveryWordLanguage === language, liveMailboxes ]);
   if (messageList.dataset.snapshot === signature) return;
   messageList.dataset.snapshot = signature;
   const atBottom = messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight < 80;
@@ -70,9 +72,9 @@ function renderChatMessages() {
     if (messageList.children[index] !== row.article) messageList.insertBefore(row.article, messageList.children[index] || null);
     row.body.textContent = message.body;
     renderMessageFiles(row, message);
-    const retained = message.status === 'in_mailbox' && /^[0-9a-f]{64}$/.test(message.mailbox) && Number.isSafeInteger(message.mailbox_expires_at) && message.mailbox_expires_at * 1000 > Date.now();
+    const retained = liveMailboxes[index];
     const status = message.status === 'in_mailbox' ? (retained ? 'in_mailbox' : 'queued') : message.status || 'unknown';
-    const family = deliveryWordLanguage === language && ['beacon', 'internet', 'bundle', 'computer'].includes(message.path) ? deliveryText(message.path) : message.path;
+    const family = message.status === 'in_mailbox' && !retained ? '' : deliveryWordLanguage === language && ['beacon', 'internet', 'bundle', 'computer'].includes(message.path) ? deliveryText(message.path) : message.path;
     const label = status === 'in_mailbox' ? deliveryText('inMailbox') : [ 'queued', 'delivered', 'failed' ].includes(status) ? text(status) : status;
     row.meta.textContent = [ `${text('from')}: ${message.from}`, `${text('at')}: ${deliveryTimestamp(message.created_at)}`, label, family ].filter(Boolean).join(' · ');
     row.mailbox.hidden = !retained || deliveryWordLanguage !== language;

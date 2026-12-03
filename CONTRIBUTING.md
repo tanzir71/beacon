@@ -26,12 +26,20 @@ Do not treat a relay acknowledgment as device delivery or silence as reach.
 
 ## Iterative Development
 
-Read STATE.md and run `make check` first. A red gate makes repair the entire
-iteration. Otherwise choose the lowest unmet criterion, write the failing test,
-make the smallest passing change, run the whole gate, record exact evidence,
-and commit one logical change, for example `feat(app): isolate services [U1]`.
-After three failing iterations record a blocker and work on an independent
-criterion. A flaky test is a failure; no retries disguised as acceptance.
+Read STATE.md and the current worktree first. The owner's current verification
+policy requires focused smoke checks only; it supersedes the earlier full-gate
+workflow. Choose an unmet criterion, establish a focused failing check when
+appropriate, implement the change, record exact bounded evidence and commit one
+logical change, for example `feat(app): isolate services [U1]`. Preserve existing
+assertions. Do not restart whole gates, stress/fuzz/platform matrices or unchanged
+timing retries unless the owner changes that policy. Known failures and missing
+native/field/release evidence remain open; a smoke is not full acceptance.
+
+`TestShownStateMatchesStoredState` needs Node as a test tool to execute the actual
+source and shipped chat renderers against encrypted-store transitions. It uses a
+small DOM shim, makes no network request and launches no browser. Node is not a
+runtime dependency of Beacon. The contract does not replace broader reach/site
+freshness or native interface acceptance.
 
 Preserve meaning of the hosting invariants while fitting reused code into
 internal/sites. Keep a move-only commit separate from behavior changes.

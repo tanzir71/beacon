@@ -93,7 +93,9 @@ func TestMultipathWorstCaseMetadataFitsOriginalEncryptedRecordBound(t *testing.T
 	}
 }
 
-func TestMultipathOffersConcurrentlyAndPersistsFirstDeviceConfirmation(t *testing.T) {
+// I12: both available lanes receive the same encrypted event, the later copy
+// adds path evidence without another conversation entry or a changed first path.
+func TestMultipathDeliversOnce(t *testing.T) {
 	a, b := newIdentity(t), newIdentity(t)
 	receiver := NewService(Options{Identity: b, DatabasePath: filepath.Join(t.TempDir(), "receiver.db")})
 	start(t, receiver)
@@ -166,6 +168,15 @@ func TestMultipathOffersConcurrentlyAndPersistsFirstDeviceConfirmation(t *testin
 	})
 	if got := messages(t, receiver, a); len(got) != 1 || got[0].ID != message.ID {
 		t.Fatal("multipath duplicated recipient presentation", got)
+	}
+	value = messages(t, sender, b)[0]
+	for _, path := range value.Paths {
+		if path.Offers != 1 || path.Outcomes.Delivered != 1 || len(path.Recent) != 1 || path.Recent[0].Status != "delivered" {
+			t.Fatal("both completed paths must remain in delivery details", path)
+		}
+	}
+	if value.FirstPath != PathInternet || value.Path != "internet" {
+		t.Fatal("the second copy replaced the first confirmed path", value)
 	}
 	stop()
 	reopened := NewService(Options{Identity: a, DatabasePath: path})

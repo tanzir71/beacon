@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 152, focused smoke checks only
+**Latest implementation checkpoint:** iteration 153, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7768,311 +7768,68 @@ known failures are not promoted to complete by this policy change.
   push, PR, Actions, product signing/tag, release or publication. All full-goal
   acceptance and standing holds remain; no milestone promoted to complete.
 
+### 153: Honest Stored Delivery Labels and Named Multipath Contract (smoke checked)
+
+- Added `TestShownStateMatchesStoredState`: eight actual encrypted messages,
+  forty deterministic randomized/interleaved evidence transitions, real mailbox
+  commits and recipient receipts, late callback merging and store reopen.
+  SQL retry indexes and decrypted state must match independent expectations.
+  Sixty snapshots execute both complete source and shipped chat modules with
+  real catalogs in a small persistent DOM shim; no network/browser/fuzz loop.
+- The new check failed on a real expiry bug: a cached mailbox message could show
+  Queued with its old delivery path. The render-cache key also omitted freshness.
+  Both source and shipped UI now re-evaluate live retention on render and clear
+  expired/invalid mailbox paths. Unchanged cached responses cannot preserve stale
+  mailbox labels/disclosures. No new runtime dependency or product endpoint.
+- Existing concurrent encrypted dual delivery/deduplication/first-path assertions
+  now live in exact `TestMultipathDeliversOnce`, with stronger one-offer/per-path
+  history and first-arrival preservation checks. No assertion-free wrapper or
+  weakened existing policy/receipt assertion. The corrected focused pair passed
+  (0.575s); final Events/policy group passed (0.821s), name/product-copy checks
+  (0.310s) and embedded UI budget (0.035s). ADR-151 records controls, failure,
+  evidence and limitations. Current next-work text now follows the full audit
+  instead of retaining obsolete missing-software claims; history is preserved.
+- Name inventory now guards twelve implemented contracts. The remaining exact
+  traffic-budget and host-literal contracts are still missing, with full broader
+  I11/I12/native/field acceptance unclaimed. Fixed update and optional-runtime
+  download host URLs require explicit reconciliation in that source audit.
+  CONTRIBUTING now reflects the owner's smoke-only policy and test-only Node use.
+- No broad gate, unchanged timing retry, browser/platform/installer matrix,
+  physical field run, push, PR, Actions, product signing/tag, release, publication
+  or remote configuration. Full U1/B0–B9 goal and standing holds remain active.
+
 ## Next Target
 
-Reconcile the four required named invariant contracts with meaningful flows
-and prepare S7 default/retention material for human approval. Continue using the
-complete `docs/handover-audit.md` inventory to distinguish software gaps from
-human, physical-network, platform and publication acceptance.
-Desktop operator/CLI, phones, recipient-private offline file bytes, selected-phone
-host quota recovery and first-run read-only import now have scoped smoke proof.
-Preserve sealed references and current source/policy budgets; never equate chat
-receipts with file availability.
-Continue focused smoke checks only.
+Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
+inventory is docs/handover-audit.md; bounded implementation, missing software and
+external acceptance remain distinct. No broad milestone is complete.
 
-Continue the full handover from ADR-137. Reach now merges fresh owned Internet
-protocol answers with native observations (iteration 130) and connects approved
-audience-bound lighthouse topology to actual native Country/provider/abroad
-answers (iteration 131). Actual admitted failed-attempt evidence now supplies
-filtered reach (iteration 132). Actual-main WSS/native receipt/deduplication and
-local source-loss fallback now have one native/browser smoke (iteration 133).
-Established outgoing domestic/provider sockets now use Beacon family/policy and
-survive Internet-disabled mode without a Links restart (iteration 134). New
-outgoing TCP/QUIC and persisted reconnects now use the same trusted Beacon
-classification with an independently live observer and bound local IP (iteration
-135). Incoming TCP/QUIC now bind actual secured identity, independently signed
-source IP, current session consent and exact local endpoint to trusted Beacon
-scope (iteration 136). Approved v3 observation lighthouses now support bounded
-Beacon-only cold startup, production provider-internal observation and actual
-owned candidate publication (iteration 137). Independently introduced relays and
-exact trusted circuit destinations now support Beacon-only messages/replies,
-HTTP selection and distinct Reach evidence (iteration 138). Explicit public-role
-control serving, trusted AutoNAT callbacks and directory service now work with
-Internet disabled (iteration 139). Personal-source handoff from existing
-public-control sockets now has focused current-epoch TCP/QUIC/HTTP and cancellation
-proof (iteration 140). Beacon-only standard direct upgrades now have focused
-TCP/QUIC service-level proof with original retry/deadline ownership (iteration
-141). Three command-owned runtimes now have focused Internet-only initial
-exchange, outage queue and later approved off-link Beacon recovery proof with
-unchanged client policy (iteration 142). Continue desktop/install and remaining
-network/field integration; do not generalize these steps into physical NAT
-traversal or full support.
-Continue
-B2/B5/GP-5/GP-8/different-network/NAT/platform,
-desktop/install, field and release requirements. All four role controls, mapping
-and spoken-invite software owners already exist; their broader qualification
-remains open. CLI area organization is implemented, independently of that wider
-acceptance. Keep the full goal and existing holds intact.
-Executable/installer app-icon wiring,
-Linux package launchers and macOS bundle metadata now have focused actual-resource,
-cross-build and GoReleaser build-hook smoke evidence (iteration 129). Native
-Windows per-user install/health/startup/uninstall now has focused actual Inno/
-binary proof, with owned cleanup and foreign-files/user Apps preservation
-(iteration 143). Actual frozen Dropserve/native per-user coexistence now preserves
-the running legacy owner, default state/config, task, registration and file hashes
-through Beacon install/uninstall (iteration 144). Administrative firewall/all-user
-coexistence, certificate trust, Windows/macOS/Linux desktop interaction and other
-native lifecycle work remain open.
-Continue network/lighthouse roles, B5/B6 path-loss/WAN/platform qualification,
-desktop/install, field and release acceptance as part of the full goal.
-Bounded native site downloads and
-WebSocket upgrades now have actual two-main command-site/CLI/gateway smoke
-evidence (iteration 128), with exact grant/source revocation, separate control
-limits, finite site byte/time limits and owned streaming lifetimes. Continue
-remaining B5/B6/S5 path-loss/WAN/platform qualification, lighthouse roles,
-desktop/install, field and release acceptance. These remain part of the full goal.
-Automatic saved-provider lookup and
-verified opening now have focused actual-main/CLI/browser evidence (iteration
-127), with exact signer/site/scope, current keeper nonces, no new dialing and
-owned cancellable work.
-Public static-site Keep and separately
-confirmed public copy offers/redistribution now have focused three-main native/
-CLI/browser evidence (iteration 126), with no silent contact addition, original
-signer/as-of verification and scope-owned revocation/cancellation. Contact saved-copy redistribution now
-has focused three-main native/CLI/browser evidence (iteration 125), preserving
-original signer/as-of with the host offline and explicit session consent on the
-keeper. Per-site public Square consent, signed
-listings, non-contact native access and separately scoped gateways now have
-focused actual-main/CLI/browser evidence (iteration 124). Retain wider Squares/S5/network,
-desktop/install, field and release acceptance as open. Squares dashboard/CLI and
-backend retain iterations 122–123 evidence. Cautious controls retain scoped evidence (iteration
-121). Runtime Safety,
-managed-state/source exclusion, kernel state ownership, quiesced typed panic wipe
-and provider copy retain scoped evidence (iteration 120).
-Private first-run backup/restore retains its scoped evidence (iteration 119).
-Installer shelf pack/import/clear,
-restart recovery, Join downloads and dashboard status now have focused actual
-application/CLI/browser evidence (iteration 118). Retain release
-shelf production, saved-copy redistribution, network/field and remaining milestone
-work as open. Root-owned Keep jobs, persistent manifest parts/native downloads,
-cancellation/restart recovery and labelled offline gateways have actual app/CLI/
-browser smoke evidence (iteration 117). Browser encrypted import now reaches
-the real root and Events/Contacts owners with focused actual-main proof
-(iteration 114). The real private
-publisher, session grants, contact authorization, per-site loopback gateways,
-launchers and fresh remote Home/Sites presentation now have focused actual
-application/CLI/browser proof (iterations 111–113), with measured native protocol
-selection and safe ordered read fallback. Complete B5/B6/S5 acceptance,
-including WebSocket/large-download qualification, remains unfinished.
-Phone-owned queues, local GP-3, connected-host native routing and encrypted
-offline import/export now have scoped smoke proof (iteration 108), including
-actual remote browser send/reply, native phone-to-phone isolation and complete
-isolated desktop/phone proof retirement through root-owned encrypted jobs.
-Guarded hosted mailbox recovery now has actual cautious-mode phone-to-phone
-HTTP/native proof under the unchanged production quotas (iteration 109).
-Owned WSS phone delivery/recovery now has focused real TLS/WSS proof, including
-joining after connection, retained recovery and complete return retirement with
-restart (iteration 110). Complete B3/B7/network qualification remains open.
-Preserve independent phone identity;
-do not substitute the desktop key or weaken secured peer-author checks. Spoken
-invitations and direct/forwarded cautious mailbox permissions retain their scoped
-evidence. Broader B2/B5 and original native/default-scheduling acceptance remain
-open.
-Preserve source revocation, queue/offline ownership, recipient-proof priority and
-all resource/byte/signature/retry/circuit limits. Reconnect/renewal, capacity,
-NAT/platform and field acceptance remain unqualified. Remaining peer sites,
-saved copies/shelves and later handover milestones are still unfinished. Use
-minimal smoke checks only and preserve the publication hold.
-The older context below records earlier checkpoints and does not supersede this
-current target or claim their remaining criteria are complete.
+1. Implement the remaining exact TestTrafficBudgetHolds and
+   TestNoHostLiteralsOutsideSeedLists contracts with substantive coverage. Keep
+   the 5,000-record/hostile-exchange and whole-wire evidence limits explicit.
+   Reconcile fixed update and optional-runtime download URLs with the host-literal
+   rule rather than exempting entire code areas or obscuring host strings.
+2. Prepare concrete S7 default-relay/retention evidence and a reviewable proposal
+   for the required three to five signed, visible, editable endpoints. Current
+   empty development defaults are not S7 fulfillment; approval remains required
+   before changing them. Reconcile S5's exact large-stream/WebSocket scope too.
+3. Preserve the outstanding native/platform/field requirements: real Mac offline
+   trust execution, Windows default-scheduling blocker exit evidence, desktop/
+   administrative trust and lifecycle scope, complete NAT/route/ISP/SIM and
+   different-network GP-5/GP-8 acceptance, and broader fresh reach/site/interface
+   evidence. Cross-builds and local-topology smokes cannot establish those results.
+4. Keep human lighthouses/first signed seed, two-SIM results, Banglish read-aloud,
+   signing secrets and publication configuration tracked under the full handover.
+   Prepare concrete reviewable artifacts before requesting any missing decision.
+5. Signed distribution, installer shelves, release metadata/shipped feature
+   claims, main /docs and live-demo publication remain acceptance work. The
+   existing hold on pushes, Actions, product tags/signing, releases, publication
+   and remote configuration remains. Commit locally to main without a PR.
 
-Continue U1/B1 application acceptance with the remaining CLI/service integration.
-QUIC packet admission now applies before stateless responses, with native and
-Linux socket-path proof. Direct WAN admission/byte accounting and explicit-session
-rendezvous now have real transport, API and CLI integration and complete isolated
-gate acceptance. Native whole-suite stability and other lighthouse roles remain
-pending.
-The Events-owned WSS client now uses existing SDK protocol/crypto through the
-concrete guarded transport, with bounded readers/queues/publications, exact signed
-URLs, current-attempt handshake success and source-owned cancellation/join.
-Two real encrypted Events stores exchange ciphertext and authenticated recipient
-receipts and terminal consumption proofs over it with deduplication; ordinary
-public OK still cannot retire the receiver's return. The real app now installs
-this optional direct backend for explicitly reviewed custom signed sources.
-Source-bound SDK retained-set recovery now handles identical timestamps, missed
-live notifications, deduplicating publication and durable restart progress beyond
-the initial 200-result page. Deferred discovery now allows later terminal proofs
-to free full ordinary return queues without claiming unconsumed messages.
-Four-source scheduling, durable retry ownership and post-commit broadcast wakes
-now run within Events, sharing application connection capacity and Internet byte
-budgets and joining retiring clients on source/policy/store changes. The real app
-now installs a bounded OS idle/battery monitor for the conservative keepalive
-predicate, with actual Windows and controlled lifecycle/WSS proof. Positive Linux
-desktop/macOS and hardware-transition acceptance remains separate; unavailable
-facts stay unknown. Request/reply funding now preserves healthy streams while
-waiting for local byte allowance, with actual multi-window data/receipt/terminal
-progress. Maximum 10,000-entry encrypted catalog enumeration now uses bounded
-authenticated pages with local competing-source/Send and restart/corruption
-proof. Controlled four-source/four-peer traffic now completes eight original/
-receipt/terminal exchanges within shared windows while keeping every source
-connected and retiring all return work. Maximum journal startup now authenticates
-10,000 encrypted entries and 256 sources within the existing readiness bound,
-using one genuine message anchor. A distinct genuine 10,000-message/envelope/
-journal and 256-source fixture now proves full-store functional restart/backfill,
-capacity/privacy and final-signature rollback. Native zero-CGO readiness was
-observed near 18 seconds; startup latency still needs optimization/qualification.
-Continue the remaining real CLI/service integration, broader hostile/maximum-load
-fairness, pre-upgrade pressure and native wire measurement. Bundle now has signed
-and passphrase-encrypted archive APIs. Events now supplies a complete, bounded
-snapshot of queued originals and pending controls; use it rather than the public
-forwarding view. Links now supplies complete signed-record/saved-contact export
-and atomic preference-preserving merge through encrypted version-2 bundles,
-keeping decrypted claims out of the saved-copy cache. Events now consumes files
-with durable replay progress, truthful USB arrival, recipient/device confirmation
-and passive exact terminal proofs; full-backlog exchanges retire all work.
-Runtime now owns joined encrypted jobs and bounded private result reads. Stateful
-production commands bind their real owners through a private loopback operator
-API, fresh UI mutation nonces and guarded source/state configuration. Actual
-bundle export/import/status/cancel commands now use exact bounded stdin,
-exclusive root-owned destination publication and complete local file exchanges.
-Private browser export now has selection, progress/recovery, cancellation and
-bounded encrypted download with actual owner/recipient proof. The expiring
-Internet-path drill now has a real root owner/API/CLI/UI, automatic expiry and
-bounded actual reach evidence. The guarded rendezvous role now has the real
-network lighthouse API/CLI/UI and three-subnet production proof. Guarded
-observation, relay serving/client reservations, signed circuit routing, bounded
-fallback and standard direct-upgrade coordination now have native integration
-and focused smoke evidence. TCP listening-port reuse now has native Windows
-TCP/QUIC coordination and guarded wider-path proof. Separate session-controlled
-router mapping now has bounded backends, native owner lifecycle, real API/CLI
-and lazy UI with focused controlled-gateway smoke evidence. Continue NAT/transport
-and actual router/SSDP qualification, mailbox integration and routed observation burst
-qualification before full B5 acceptance. The callback now uses the SDK's minimal
-host rather than redundant Identify work, with lower observed native byte use;
-the original routed failure remains unqualified. The whole U1 CLI criterion is not
-promoted by these scoped checkpoints.
-Mailbox storage now has bounded encrypted persistence, signed named commit facts,
-expiry and paging/retirement. Session-enabled guarded TCP/QUIC serving, explicit
-recipient-authenticated RPCs and private role/API/CLI/UI controls now have focused
-native/browser smoke evidence. Continue automatic Events-owned sending/recovery,
-durable named sender state, mailbox-only/cautious routing and relayed client
-connections before promoting full mailbox delivery or changing Queued to In mailbox.
-Preserve the initial native QUIC startup/readiness/join failure as unqualified;
-later diagnostic passes do not establish its repair.
-Ephemeral-session enabling, saved-copy/shelf work and physical/field
-qualification remain pending. Browser encrypted-file upload/import has scoped
-owner and actual-main smoke proof; full B7 remains open.
-Do not substitute the 200-item UI query for a complete queue snapshot
-or skip application work because the archive cache already exists. Contact
-merging must preserve local trust/preferences. Other lighthouse roles,
-broader drill coverage, saved-copy serving, installer shelves and field proof
-remain required. Verified
-byte waits and catalog pages retain two-second started-body/operation bounds.
-Keep optional direct support/connection facts distinct from S7 retention/default
-approval and qualified mailbox contracts. Windows supplies offline
-native verification/configured DNS; Linux retains bounded numeric local resolver
-configuration and the existing DNS codec without hidden address-sort probes.
-macOS offline native verification/configuration and native-host proof remain
-required; retain its fail-closed default while continuing the other owners.
-Preserve zero discovery/crawling, empty defaults, exact source revocation and
-original payload/store/socket/traffic ceilings. Actual usage/reach presentation,
-S7 human approval, idle wire measurement and full I6/I7/B2 acceptance remain open.
-The B2 recipient receipt boundary now authenticates forwarded arrivals and
-preserves confirmation across late callbacks, replay and restart. Keep controls
-out of chat, bounded references private and receipt return/retry owned by the
-existing policy-admitted return worker and owned Internet clients. The bounded
-encrypted receipt outbox now commits atomically with messages and survives
-restart. Only actual sender consumption retires returns; ordinary public
-publication acceptance is insufficient. Authenticated terminal consumption and
-its durable replay cache and exact source-set recovery are implemented; the
-Internet client still needs sustained pressure/fairness and OS/wire qualification.
-Optional direct capability is implemented; mailbox retention remains unqualified.
-Composer/API/CLI now share Events' existing 4096-byte UTF-8 body bound, with
-pre-request draft rejection and actual two-app maximum-body delivery proof.
-Independent JSON, encrypted-packet, queue and store limits remain enforced.
-Network paths now exposes and changes the real message policy, with distinct
-saved/active/capability evidence, lazy UI and actual command/browser proof.
-Network reach now has a live LAN evidence API/CLI/card and the full six-state
-reducer. Internet and trusted native lighthouse positive/failed observation
-owners now run; full B5 route-loss/NAT/field proof remains open.
-QR invite/accept, private saved contacts, explicit safety
-comparison and saved-contact queued messaging now run through the real Links
-lifecycle, API, CLI and UI with original-image/browser/race/fuzz evidence.
-SMS now carries the existing signed record in one GSM7 message through real
-API/CLI/UI acceptance with transport off, unchanged explicit human comparison
-and software error/expiry proof. Carrier/physical-phone delivery remains a field
-check. Signed records now drive real LAN reconnects and queued encrypted delivery
-with backend provenance, one-use reservations and persistent jittered backoff;
-Network shows the live limits and sources. Durable self publication now renews
-on listener changes/six hours, and authenticated quota-limited LAN exchange
-learns current third-party records without importing local names or comparison
-flags. Signed seed format, encrypted approvals, exact revocable LAN routing and
-private operator review/import/enable/export/signing/co-signing now have native,
-browser and full isolated Linux proof. Preserve complete signer evidence, raw
-signed JSON, strict unsigned parsing, exact reviewed approval, fresh CSRF and
-loopback capability checks, keyed drafts/focus and the original initial Home
-budget. Metadata stays private even on GET/HEAD; current list claims do not
-establish live lighthouse services or human trust. Multipath dispatch now owns
-concurrent policy-selected lanes and encrypted first/all outcome evidence, with
-real Beacon API/CLI/UI integration and bounded recent history. Preserve current
-recipient-commit ACK semantics and raw legacy descriptors. The application installs
-the concrete guarded direct Internet backend; retention-qualified mailbox
-protocols and approved defaults remain open. Continue remaining message/
-network integration: S7's signed internet-list and production delivery contract,
-broader role/WAN qualification. Network now offers all four separately confirmed
-lighthouse services, router mapping and spoken invitations with scoped evidence;
-native trusted positive topology and filtered-attempt reach integration are
-implemented; broader acceptance remains unfinished.
-Full Internet
-multipath qualification remains open. Preserve UI-invocation CSRF ownership, fresh client
-status reads and lazy People assets under the original initial-load bounds.
-Preserve shared TCP/QUIC cleanup ownership and all original resource/traffic limits.
-Introduced connections now retain live source leases through actual connection
-cleanup; preserve exact one-use address claims and revocation after committed
-record changes, approval withdrawal, expiry and owner shutdown (ADR-084).
-Access/PIN, startup/launch/update, watcher/port and PHP/stream presentation now have
-scoped native/browser and whole isolated Linux evidence. Preserve upstream SDK/OS
-output as raw data; human Banglish review and native whole-suite acceptance remain
-open. Transport/message/bundle/SQLite/static
-diagnostics now retain selected copy while protocol defaults and validation
-policies stay intact. Service failures and detection explanations retain language
-bindings through snapshots, publication/cache, API/doctor and status pages;
-unchanged sharing refreshes retain focus. Config/state/identity and inspection
-errors retain bindings through commands, watcher, registration, doctor and
-Sites/UI publication, with file nonmutation evidence.
-Runtime/add-on descriptions, asynchronous terminal failures and nested
-preparation errors now retain selected copy through real API/browser boundaries;
-integrity diagnostics wrap with complete evidence at 320px. HTTPS/trust status,
-certificate errors, discovery/recovery diagnostics and Tailscale explanations now
-retain selected copy through native/API/browser boundaries. Trust errors cannot
-claim a running listener is off or reuse stale positive trust without a readable
-root, and the missing-client control uses machine state. Stored scanner/manifest/
-handler/port/add-on warnings already retain copy through publication/persistence.
-Doctor's owned copy, optional-site semantics, identity-file facts and four-service
-lifecycle probe now have native binary, live-runtime, read-only and language tests.
-Tray copy/mark/state selection and setup-language handoff now have scoped native
-tests and inspected artwork. Formatted command copy, saved/prefix command language
-and operation-error boundaries have native binary/API/race evidence.
-First-run, dashboard/help bindings, fallback, shared fonts/themes and Latin date
-output have scoped browser evidence; human Banglish read-aloud stays open.
-The landing favicon fix is ready locally; live verification waits for publication
-permission.
-Executable/installer app-icon wiring now has ADR-127's actual PE resource and
-bundle construction evidence. Real installer and desktop/OS interaction acceptance
-remain separate from icon decoding and cross-build metadata checks.
-S4 has actual-binary size/residency evidence and its scoped ADR;
-later Windows/macOS/load acceptance remains separate. Home uses
-fresh real LAN evidence within the core UI budget. The labelled demo and honest
-status ledger are ready locally; main /docs deployment and the live-demo URL
-must be verified after the owner permits publication. The CLI now organizes all
-specified areas and offers all four guarded roles, router mapping and spoken
-invites. Broader WAN qualification remains open. Keep shipped IDs empty until
-the required milestone evidence exists.
-Installer shelves and real signing/install/publication proofs remain release
-gaps. Preserve the hold on Actions, pushes, product tags and releases. Then finish
-B0 and B1 acceptance in ladder order; keep the native timing blocker open until
-its exit evidence is supplied, and run whole suites sequentially.
-Full production event/Internet qualification, guest identities, bundle integration
-and the later milestones remain unfinished. Never call a partial preview the
-full app or publish a milestone release without every required proof. No GitHub
-Actions, weakened limits or unchanged retries to claim a flaky check repaired.
+Use focused smoke checks only. Preserve existing assertions and known failures;
+do not restart gates, stress/fuzz/browser/platform matrices or unchanged timing
+retries. Recent phone identities, private attachment/offline bytes, selected-phone
+cleanup, prior-settings import, macOS adapter and stored delivery-label software
+are implemented with bounded evidence in their checkpoints; their broader
+qualification must be assessed from the inventory rather than obsolete targets.
+The active goal remains the complete handover, including all open acceptance.

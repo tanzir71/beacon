@@ -1,7 +1,7 @@
 # Handover implementation and acceptance audit
 
 Date: 2026-12-04. Baseline: `99b202a`, followed by consistency repairs and the
-iteration-152 macOS adapter. Scope: the full revision 1.2 handover, including revisions, invariants,
+iteration-152 macOS adapter and iteration-153 delivery contracts. Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 
 This inventory does **not** certify completion. `B` means implementation with
@@ -27,13 +27,19 @@ releases, publication and remote configuration remain in force.
    actual root wires the state option; constructors do no I/O. Focused portable
    owner smokes and an arm64 cross-build do not prove native macOS execution.
    The dedicated Mac smoke and full native acceptance remain pending; see ADR-150.
-2. **M — four required invariant entry points are missing.** Exact declarations
-   were not found for `TestTrafficBudgetHolds`,
-   `TestNoHostLiteralsOutsideSeedLists`, `TestShownStateMatchesStoredState` or
-   `TestMultipathDeliversOnce`. Existing policy, provenance, state, multipath and
-   literal-admission checks are useful, but cannot substitute silently for those
-   named contracts. `scripts/invariant_names_test.go` currently inventories only
-   I1–I5. Reconcile meaningful coverage and names without assertion-free wrappers.
+2. **B/M/P — two delivery contracts are reconciled; two names remain missing.**
+   Iteration 153 adds `TestShownStateMatchesStoredState`: forty deterministically
+   randomized transitions across eight encrypted messages, real mailbox commits
+   and recipient receipts, restart and sixty source/shipped-renderer snapshots.
+   It caught and fixed stale mailbox path/label caching. Existing real multipath
+   delivery/deduplication assertions now belong to `TestMultipathDeliversOnce`,
+   with stronger per-path detail/first-arrival checks. The inventory guards these
+   and other existing contracts without assertion-free wrappers. Exact
+   `TestTrafficBudgetHolds` and `TestNoHostLiteralsOutsideSeedLists` declarations
+   remain absent. Fixed update and optional-runtime download URLs also need
+   reconciliation with the no-host-literal rule; do not exclude whole packages
+   merely to make the forthcoming source check pass. Full I11 reach/site and I12
+   different-network acceptance remain wider than these delivery smokes.
 3. **M/E — S7 and the default list are still unfinished.** ADR-057/066 explicitly
    leave defaults empty and unapproved. No retention-qualified S7 proposal/ADR or
    human approval was found. The required default is three to five reviewed,
@@ -77,8 +83,8 @@ releases, publication and remote configuration remain in force.
 | I8 | Every Beacon behavior with internet absent; no hidden hosts | B/M/P: `TestWorksWithInternetPathAbsent`, drill/runtime and blocked-source tests; named host-literal entry point absent and all-behavior/platform scope unproven. |
 | I9 | Any of four services may fail independently | B: `TestServiceFailureIsContained` and actual supervisor/runtime owners. Recent features do not create another service. |
 | I10 | Relays/mailboxes/store never retain private plaintext | B/P: SDK NIP-17/44/59, `TestMailboxStoresOnlyCiphertext`, encrypted owner stores and recipient-private offline files. Hosted-phone plain HTTP is a disclosed architecture limitation; do not call it independent phone end-to-end encryption. |
-| I11 | Shown states/reach/URLs require true fresh stored facts | M/P: named randomized label/store test absent; delivery reducer, receipts, reach and gateway freshness checks exist. End-to-end scope remains bounded. |
-| I12 | All available allowed paths offered; second copy shown once | M/P: named test absent; multipath/receipt/dedup tests and ADR-140 actual-main recovery provide bounded evidence. Full GP-8 scope remains open. |
+| I11 | Shown states/reach/URLs require true fresh stored facts | B/P: named randomized encrypted-store/source-and-shipped label contract added at iteration 153; stale mailbox caching repaired. Existing reach/gateway freshness fragments remain distinct from broad native/end-to-end acceptance. |
+| I12 | All available allowed paths offered; second copy shown once | B/P: named real encrypted multipath/dedup/first-and-all-path contract reconciled at iteration 153; existing policy filtering and ADR-140 actual-main recovery remain bounded evidence. Full GP-8 scope stays open. |
 
 ## Golden paths
 
@@ -177,12 +183,12 @@ Numbers below follow each bullet in handover section 10, preserving its scope.
 | B2.3 | Two-way partition converges stores | B/P — SDK/reconciliation and runtime records; current full scope unaccepted. |
 | B2.4 | Third-party/store ciphertext only | B/P — mailbox/native/store and offline-file proof; hosted-phone HTTP limitation remains explicit. |
 | B2.5 | Wrong key cannot open DB | B — Events encrypted identity proof/checks. |
-| B2.6 | Randomized shown/stored state equality | M/P — required named I11 contract absent; reducer/receipt fragments exist. |
+| B2.6 | Randomized shown/stored state equality | B/P — iteration 153 named delivery contract checks sixty stored/source-and-shipped-renderer snapshots; broader native interface acceptance pending. |
 | B2.7 | Lazy chat / 100KB core | B — scoped module/complete initial-load checks. |
 | B2.8 | Browser chat/state/AA | B/P — scoped browser records, no whole current matrix claim. |
 | B2.9 | S7 and shipped signed editable defaults | M/E — no approved/retention-qualified default list. |
 | B2.10 | No-LAN WSS Internet receipt | B/P — actual/stub WSS records; macOS adapter now exists, native execution pending. |
-| B2.11 | Both-path offers, once-only chat, all path details | M/P — named I12 contract absent; actual multipath fragments recorded. |
+| B2.11 | Both-path offers, once-only chat, all path details | B/P — iteration 153 named contract retains real encrypted dual offers, once-only presentation and all/first path evidence; full different-network acceptance pending. |
 | B2.12 | Every other B2 behavior with relay blocked | B/P — blocked-path/drill/recovery checks; universal/current-platform scope not proven. |
 | B2.13 | Three modes and no relay in beacon mode | B — delivery/provenance/source guards and runtime smokes. |
 | B2.14 | At most 4 relay connections, no learned endpoints | B/P — shared connection/signed-list implementation; whole hostile wire qualification pending. |
@@ -248,7 +254,7 @@ resolver selection never falls back from a selected private domain to an unrelat
 default. Existing signed-source leases, per-attempt contexts, numeric DNS socket
 guards and fixed byte/connection caps remain mandatory. No default relay is added.
 
-Then reconcile the four named invariant contracts with meaningful existing flows,
+Then implement the remaining named traffic-budget and host-literal contracts,
 prepare the S7 proposal/retention evidence, and resolve exact S5/current acceptance
 records. Request human items only with concrete reviewable material. Do not
 restart extensive qualification loops, relabel isolated tests as field results,
