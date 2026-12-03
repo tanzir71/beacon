@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 130, focused smoke checks only
+**Latest implementation checkpoint:** iteration 131, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6821,6 +6821,38 @@ known failures are not promoted to complete by this policy change.
   smoke ran; no full gate, broad matrix, Actions, push, tag, release, publication
   or remote configuration change occurred. No milestone/shipped ID is promoted.
 
+### 131: Approved Native Lighthouse Reach Topology (smoke checked)
+
+- Added signed seed manifest v3: per-entry own-network/domestic/abroad assertions
+  are bound to one to eight signed audience prefixes and an introduced observer
+  in the same list. No IP geolocation guess, external lookup, user reach setting
+  or new dial authority. Existing v1/v2 canonical signatures and all wire/list/
+  entry/address/lifetime limits remain.
+- The existing seed worker now caches bounded opaque verified authorities before
+  connected-peer skips. Native Reach reads current actual per-connection Beacon
+  answers, exact live introduced Identify observation, current source/policy,
+  matching audience/secured endpoints and the same local source IP. TCP may
+  sustain its observation with fresh answers on that same immutable socket;
+  QUIC requires fresh Identify. Conflicts and unknown wider topology stay unknown.
+  Direct LAN stays LAN; a circuit cannot borrow its relay's first-hop LAN label.
+  Snapshot reads do no store, DNS, network or signature work and do not renew
+  answer ages. Validity includes observer age and source expiry/revocation.
+- Actual TCP/Noise/Identify/Beacon smoke produced Country only, My ISP only and
+  abroad-lighthouse Internet, with exact evidence, one approved dial, non-renewing
+  reads and synchronous policy/source withdrawal. Final Links smoke, including
+  the existing transport-only/stale-answer boundary, passed (0.671s). Signed-book
+  audience/signature/endpoint/forgery/expiry/revocation and v1/v2 compatibility
+  smoke passed (0.134s).
+- Private review/saved-list UI now exposes all signed audience and scope claims
+  before consent in English/Banglish. One actual app/API/CLI/store 320 px browser
+  flow passed (2.537s). Catalog parity and complete initial Home budget passed;
+  compact assets and the labelled demo are current. ADR-129 records the contract.
+- Actual failed-attempt evidence for filtered reach, full country/provider/WAN/
+  GP-5/GP-8/NAT/field/platform and release acceptance remain open. No full gate,
+  broad matrix, Actions, push, product tag, signing, release, publication or remote
+  configuration change occurred. The full goal stays active; no shipped ID or
+  milestone is promoted.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7051,10 +7083,11 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-128. Reach now merges fresh owned Internet
-protocol answers with native observations (iteration 130). Next implement trusted
-native topology/current lighthouse observation integration for Country/provider/
-filtered states, and continue actual-main WSS/WAN-loss, B2/B5/GP-8/NAT/platform,
+Continue the full handover from ADR-129. Reach now merges fresh owned Internet
+protocol answers with native observations (iteration 130) and connects approved
+audience-bound lighthouse topology to actual native Country/provider/abroad
+answers (iteration 131). Next connect actual failed-attempt evidence for filtered
+reach, and continue actual-main WSS/WAN-loss, B2/B5/GP-5/GP-8/NAT/platform,
 desktop/install, field and release requirements. All four role controls, mapping
 and spoken-invite software owners already exist; their broader qualification
 remains open. CLI area organization is implemented, independently of that wider
@@ -7233,8 +7266,9 @@ Independent JSON, encrypted-packet, queue and store limits remain enforced.
 Network paths now exposes and changes the real message policy, with distinct
 saved/active/capability evidence, lazy UI and actual command/browser proof.
 Network reach now has a live LAN evidence API/CLI/card and the full six-state
-reducer; wider observation owners and B5 route-loss/NAT/field proof
-remain unavailable. QR invite/accept, private saved contacts, explicit safety
+reducer. Internet and trusted native lighthouse positive observation owners now
+run; filtered-attempt observation and B5 route-loss/NAT/field proof remain open.
+QR invite/accept, private saved contacts, explicit safety
 comparison and saved-contact queued messaging now run through the real Links
 lifecycle, API, CLI and UI with original-image/browser/race/fuzz evidence.
 SMS now carries the existing signed record in one GSM7 message through real
@@ -7260,7 +7294,8 @@ protocols and approved defaults remain open. Continue remaining message/
 network integration: S7's signed internet-list and production delivery contract,
 broader role/WAN qualification. Network now offers all four separately confirmed
 lighthouse services, router mapping and spoken invitations with scoped evidence;
-native trusted topology/reach integration and broader acceptance remain unfinished.
+native trusted positive topology/reach integration is implemented; filtered
+attempt evidence and broader acceptance remain unfinished.
 Full Internet
 multipath qualification remains open. Preserve UI-invocation CSRF ownership, fresh client
 status reads and lazy People assets under the original initial-load bounds.

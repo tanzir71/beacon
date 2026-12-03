@@ -30,11 +30,13 @@
   add('h3', 'approvedTitle'); const list = add('div', 'list'); list.id = 'seed-lists'; add('p', 'empty');
   function validReview(value) {
     const internet = value?.internet_endpoints === undefined ? [] : value.internet_endpoints;
+    const from = value?.reach_from === undefined ? [] : value.reach_from;
     return value && /^[a-f0-9]{64}$/.test(value.key) && /^[a-f0-9]{64}$/.test(value.digest) && typeof value.name === 'string' &&
       ['valid', 'expired', 'future'].every(key => typeof value[key] === 'boolean') &&
       ['issued_at', 'expires_at'].every(key => Number.isInteger(value[key]) && value[key] > 0) &&
+      Array.isArray(from) && from.length <= 8 && from.every(prefix => typeof prefix === 'string' && prefix.length <= 64) &&
       Array.isArray(value.signers) && value.signers.length > 0 && value.signers.length <= 8 && value.signers.every(s => /^[a-f0-9]{64}$/.test(s.public_key) && typeof s.verified === 'boolean') &&
-      Array.isArray(value.entries) && Array.isArray(internet) && value.entries.length + internet.length > 0 && value.entries.length + internet.length <= 32 && internet.every(endpoint => typeof endpoint === 'string' && endpoint.startsWith('wss://') && endpoint.length <= 2048) && value.entries.every(e => /^[a-f0-9]{64}$/.test(e.public_key) && typeof e.peer_id === 'string' && typeof e.network_bucket === 'string' && Array.isArray(e.addresses) && e.addresses.length <= 8 && e.addresses.every(a => typeof a === 'string') && Array.isArray(e.roles) && e.roles.every(role => ['mailbox', 'observation', 'relay', 'rendezvous'].includes(role)));
+      Array.isArray(value.entries) && Array.isArray(internet) && value.entries.length + internet.length > 0 && value.entries.length + internet.length <= 32 && internet.every(endpoint => typeof endpoint === 'string' && endpoint.startsWith('wss://') && endpoint.length <= 2048) && value.entries.every(e => /^[a-f0-9]{64}$/.test(e.public_key) && typeof e.peer_id === 'string' && typeof e.network_bucket === 'string' && (e.reach_scope === undefined || ['own_network', 'domestic', 'abroad'].includes(e.reach_scope)) && Array.isArray(e.addresses) && e.addresses.length <= 8 && e.addresses.every(a => typeof a === 'string') && Array.isArray(e.roles) && e.roles.every(role => ['mailbox', 'observation', 'relay', 'rendezvous'].includes(role)));
   }
   function signers(parent, values) {
     parent.replaceChildren(...values.map(value => {
@@ -43,7 +45,7 @@
       key.textContent = value.public_key; row.append(status, key); return row;
     }));
   }
-  function entries(parent, values, internet = []) {
+  function entries(parent, values, internet = [], from = []) {
     parent.replaceChildren(...values.map(value => {
       const row = document.createElement('li');
       for (const [label, content] of [['computerKey', value.public_key], ['computerID', value.peer_id], ['addresses', value.addresses.join('\n')]]) {
@@ -52,11 +54,16 @@
       }
       const roles = document.createElement('p'); roles.textContent = say('roles', value.roles.map(role => say('role_' + role)).join(' · ')); row.append(roles);
       if (value.network_bucket) { const bucket = document.createElement('p'); bucket.textContent = say('networkGroup', value.network_bucket); row.append(bucket); }
+      if (value.reach_scope) { const scope = document.createElement('p'); scope.className = 'seed-reach-scope'; scope.textContent = say('reachScope', say('reach_' + value.reach_scope)); row.append(scope); }
       return row;
     }), ...internet.map(endpoint => {
       const row = document.createElement('li'), label = document.createElement('p'), code = document.createElement('code');
       row.className = 'seed-internet-address'; label.textContent = say('internetAddresses'); code.textContent = endpoint; row.append(label, code); return row;
     }));
+    if (from.length) {
+      const row = document.createElement('li'), label = document.createElement('p'), code = document.createElement('code'), help = document.createElement('p');
+      row.className = 'seed-reach-from'; label.textContent = say('reachFrom'); code.textContent = from.join('\n'); help.textContent = say('reachHelp'); row.append(label, code, help); parent.prepend(row);
+    }
   }
   const date = value => Number.isSafeInteger(value) && Number.isFinite(new Date(value * 1000).getTime()) ? timestamp(value) : say('dateUnavailable');
   const dates = value => say('dates', date(value.issued_at), date(value.expires_at));
@@ -69,7 +76,7 @@
       set(nodes.reviewName, review.name); set(nodes.reviewDates, dates(review));
       set(nodes.reviewStatus, `${current ? '✓' : '×'} ${say(current ? 'valid' : review.expired || review.expires_at <= Date.now() / 1000 ? 'expired' : review.future ? 'future' : 'invalid')}`);
       set(nodes.reviewSigners, say('signers')); set(nodes.rolesHelp, say('rolesHelp'));
-      signers(nodes.signers, review.signers); entries(nodes.entries, review.entries, review.internet_endpoints);
+      signers(nodes.signers, review.signers); entries(nodes.entries, review.entries, review.internet_endpoints, review.reach_from);
     }
     confirm.disabled = !current || busy || !operator();
     importButton.disabled = confirm.disabled || !confirm.checked;
@@ -117,7 +124,7 @@
       if (card.evidence !== `${value.digest}:${language}:${value.valid}`) {
         card.evidence = `${value.digest}:${language}:${value.valid}`;
         set(card.signerTitle, say('signers')); signers(card.signers, value.signers); set(card.help, say(value.expired ? 'expired' : value.future ? 'future' : 'rolesHelp'));
-        set(card.summary, value.internet_endpoints?.length ? say('introductions', value.entries.length, value.internet_endpoints.length) : say('computers', value.entries.length)); entries(card.entryList, value.entries, value.internet_endpoints);
+        set(card.summary, value.internet_endpoints?.length ? say('introductions', value.entries.length, value.internet_endpoints.length) : say('computers', value.entries.length)); entries(card.entryList, value.entries, value.internet_endpoints, value.reach_from);
       }
     });
     renderReview();

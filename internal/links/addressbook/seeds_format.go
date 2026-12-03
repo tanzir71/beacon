@@ -43,6 +43,7 @@ type SeedEntry struct {
 	Addresses     []string `json:"addresses"`
 	NetworkBucket string   `json:"network_bucket"`
 	Roles         []string `json:"roles"`
+	ReachScope    string   `json:"reach_scope,omitempty"`
 }
 
 // SeedManifest is the canonical content signed by every attached SDK proof.
@@ -54,6 +55,7 @@ type SeedManifest struct {
 	ExpiresAt         int64       `json:"expires_at"`
 	Entries           []SeedEntry `json:"entries"`
 	InternetEndpoints []string    `json:"internet_endpoints,omitempty"`
+	ReachFrom         []string    `json:"reach_from,omitempty"`
 }
 
 // SeedSignature is a detached Nostr event proof with fixed kind/domain/time.
@@ -89,6 +91,7 @@ type SeedReview struct {
 	Expired           bool         `json:"expired"`
 	Future            bool         `json:"future"`
 	InternetEndpoints []string     `json:"internet_endpoints,omitempty"`
+	ReachFrom         []string     `json:"reach_from,omitempty"`
 }
 
 func seedHash(data []byte) string { sum := sha256.Sum256(data); return hex.EncodeToString(sum[:]) }
@@ -100,10 +103,13 @@ func seedInFuture(issuedAt int64, now time.Time) bool {
 }
 
 func validSeedManifest(m SeedManifest) bool {
-	if (m.Version != 1 && m.Version != 2) || len(m.ID) < 1 || len(m.ID) > 64 || m.Name == "" || !validPetname(m.Name) || m.IssuedAt <= 0 || m.ExpiresAt <= m.IssuedAt || m.ExpiresAt-m.IssuedAt > int64(MaxSeedLifetime/time.Second) || len(m.Entries)+len(m.InternetEndpoints) < 1 || len(m.Entries)+len(m.InternetEndpoints) > MaxSeedEntries {
+	if (m.Version != 1 && m.Version != 2 && m.Version != 3) || len(m.ID) < 1 || len(m.ID) > 64 || m.Name == "" || !validPetname(m.Name) || m.IssuedAt <= 0 || m.ExpiresAt <= m.IssuedAt || m.ExpiresAt-m.IssuedAt > int64(MaxSeedLifetime/time.Second) || len(m.Entries)+len(m.InternetEndpoints) < 1 || len(m.Entries)+len(m.InternetEndpoints) > MaxSeedEntries {
 		return false
 	}
 	if m.Version == 1 && len(m.InternetEndpoints) != 0 || m.Version == 2 && (len(m.InternetEndpoints) == 0 || m.Entries == nil) {
+		return false
+	}
+	if !validSeedReach(m) {
 		return false
 	}
 	for index, endpoint := range m.InternetEndpoints {
@@ -154,9 +160,11 @@ func CreateSeedBundle(ctx context.Context, id *identity.Identity, m SeedManifest
 		return nil, ErrSeedBundle
 	}
 	m.Entries = slices.Clone(m.Entries)
-	if m.Version == 2 && m.Entries == nil {
+	if m.Version >= 2 && m.Entries == nil {
 		m.Entries = []SeedEntry{}
 	}
+	m.ReachFrom = slices.Clone(m.ReachFrom)
+	slices.Sort(m.ReachFrom)
 	m.InternetEndpoints = slices.Clone(m.InternetEndpoints)
 	for index, endpoint := range m.InternetEndpoints {
 		canonical, ok := canonicalInternetEndpoint(endpoint)
@@ -227,7 +235,7 @@ func decodeSeedBundle(wire []byte, now time.Time) (SeedBundle, SeedReview, error
 		return bundle, SeedReview{}, ErrSeedBundle
 	}
 	m := bundle.Manifest
-	review := SeedReview{ID: m.ID, Name: m.Name, IssuedAt: m.IssuedAt, ExpiresAt: m.ExpiresAt, Entries: m.Entries, Signers: []SeedSigner{}, Valid: true, Expired: now.Unix() >= m.ExpiresAt, Future: seedInFuture(m.IssuedAt, now), InternetEndpoints: m.InternetEndpoints}
+	review := SeedReview{ID: m.ID, Name: m.Name, IssuedAt: m.IssuedAt, ExpiresAt: m.ExpiresAt, Entries: m.Entries, Signers: []SeedSigner{}, Valid: true, Expired: now.Unix() >= m.ExpiresAt, Future: seedInFuture(m.IssuedAt, now), InternetEndpoints: m.InternetEndpoints, ReachFrom: m.ReachFrom}
 	keys := make([]string, 0, len(bundle.Signatures))
 	for i, proof := range bundle.Signatures {
 		if len(proof.PublicKey) != 64 || len(proof.EventID) != 64 || len(proof.Signature) != 128 || i > 0 && proof.PublicKey <= bundle.Signatures[i-1].PublicKey {

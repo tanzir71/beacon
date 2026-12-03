@@ -49,6 +49,7 @@ type seedRouter struct {
 	permits           func(ma.Multiaddr) bool
 	permitsIntroduced func(dialProvenance, ma.Multiaddr) bool
 	connected         func(peer.ID, string) bool
+	refreshReach      func([]addressbook.SeedRoute, time.Time)
 	dial              func(context.Context, addressbook.SeedRoute, *addressbook.DialReservation) error
 	cursor            int
 	nextCheck         time.Time
@@ -67,6 +68,9 @@ func (r *seedRouter) tick(ctx context.Context, now time.Time) error {
 	}
 	if len(routes) > addressbook.MaxSeedLists*addressbook.MaxSeedEntries {
 		return addressbook.ErrSeedBundle
+	}
+	if r.refreshReach != nil {
+		r.refreshReach(routes, now)
 	}
 	r.nextCheck = now.Add(time.Minute)
 	for offset := 0; offset < len(routes); offset++ {
@@ -129,6 +133,7 @@ func (s *Service) startSeedRouting(r *serviceScope) {
 	}
 	router := seedRouter{source: source, localID: r.localID, permits: r.gater.permitsRoute,
 		permitsIntroduced: r.gater.introducedRoute,
+		refreshReach:      r.refreshReachAuthorities,
 		connected: func(id peer.ID, public string) bool {
 			r.mu.Lock()
 			defer r.mu.Unlock()

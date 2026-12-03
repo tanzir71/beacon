@@ -146,9 +146,10 @@ type serviceScope struct {
 	requests      chan struct{}
 	found         chan peer.AddrInfo
 	peers         map[string]Peer
-	observed      map[string]Peer           // fresh stream evidence per live connection
-	httpPaths     map[string]httpPathChoice // invocation-only, never source authority
-	httpFailures  map[string]time.Time      // bounded failed-route retry allowance
+	observed      map[string]Peer                   // fresh stream evidence per live connection
+	reachLists    []*addressbook.SeedReachAuthority // immutable classification metadata, not dial permits
+	httpPaths     map[string]httpPathChoice         // invocation-only, never source authority
+	httpFailures  map[string]time.Time              // bounded failed-route retry allowance
 	datagrams     *datagramScope
 	failures      chan error
 	introductions map[peer.ID]*pendingIntroduction

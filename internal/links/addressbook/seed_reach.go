@@ -1,0 +1,125 @@
+package addressbook
+
+import (
+	"net/netip"
+	"slices"
+	"time"
+
+	ma "github.com/multiformats/go-multiaddr"
+	"github.com/tanzir71/beacon/internal/links/policy"
+)
+
+// MaxSeedReachFrom bounds curator-signed audience prefixes. These describe
+// where a relative topology assertion applies, never permission to dial a range.
+const MaxSeedReachFrom = 8
+
+func validSeedReach(m SeedManifest) bool {
+	if m.Version != 3 {
+		if len(m.ReachFrom) != 0 {
+			return false
+		}
+		for _, entry := range m.Entries {
+			if entry.ReachScope != "" {
+				return false
+			}
+		}
+		return true
+	}
+	if len(m.ReachFrom) == 0 || len(m.ReachFrom) > MaxSeedReachFrom {
+		return false
+	}
+	for i, raw := range m.ReachFrom {
+		prefix, err := netip.ParsePrefix(raw)
+		if err != nil || prefix.String() != raw || prefix != prefix.Masked() || prefix.Bits() == 0 || prefix.Addr().Is4In6() || !prefix.Addr().IsGlobalUnicast() || i > 0 && raw <= m.ReachFrom[i-1] {
+			return false
+		}
+	}
+	var scoped, observer bool
+	for _, entry := range m.Entries {
+		switch entry.ReachScope {
+		case "":
+		case "own_network", "domestic", "abroad":
+			scoped = true
+		default:
+			return false
+		}
+		observer = observer || slices.Contains(entry.Roles, "observation")
+	}
+	return scoped && observer
+}
+
+// SeedReachAuthority is immutable verified metadata from one currently approved
+// list. It grants no dial authority. Only the book can construct a usable value;
+// exported SeedRoute fields cannot manufacture or widen its signed claims.
+type SeedReachAuthority struct {
+	key, digest string
+	epoch       *seedEpoch
+	issuedAt    int64
+	expires     time.Time
+	from        []netip.Prefix
+	entries     map[string]SeedEntry
+}
+
+func newSeedReachAuthority(review SeedReview, epoch *seedEpoch) *SeedReachAuthority {
+	if !review.Valid || len(review.ReachFrom) == 0 {
+		return nil
+	}
+	a := &SeedReachAuthority{key: review.Key, digest: review.Digest, epoch: epoch, issuedAt: review.IssuedAt, expires: time.Unix(review.ExpiresAt, 0), entries: make(map[string]SeedEntry, len(review.Entries))}
+	for _, raw := range review.ReachFrom {
+		a.from = append(a.from, netip.MustParsePrefix(raw)) // Already strictly verified.
+	}
+	for _, entry := range review.Entries {
+		a.entries[entry.PublicKey] = cloneSeedEntry(entry)
+	}
+	return a
+}
+
+// ReachAuthority returns sealed metadata only for an unchanged book-issued route.
+// Reading this and classifying below perform no store, DNS or network I/O.
+func (r SeedRoute) ReachAuthority(now time.Time) *SeedReachAuthority {
+	a := r.reach
+	if !a.current(now) || r.epoch != a.epoch || r.ListKey != a.key || r.Digest != a.digest || r.ExpiresAt != a.expires.Unix() {
+		return nil
+	}
+	e, ok := a.entries[r.Entry.PublicKey]
+	if !ok || e.PeerID != r.Entry.PeerID || e.NetworkBucket != r.Entry.NetworkBucket || e.ReachScope != r.Entry.ReachScope || !slices.Equal(e.Addresses, r.Entry.Addresses) || !slices.Equal(e.Roles, r.Entry.Roles) {
+		return nil
+	}
+	return a
+}
+
+func (a *SeedReachAuthority) current(now time.Time) bool {
+	return a != nil && a.epoch != nil && a.epoch.ctx.Err() == nil && !seedInFuture(a.issuedAt, now) && now.Before(a.expires)
+}
+
+func (a *SeedReachAuthority) introduced(public string, address ma.Multiaddr) (SeedEntry, bool) {
+	entry, ok := a.entries[public]
+	if _, _, direct := policy.DirectEndpoint(address); !ok || !direct {
+		return SeedEntry{}, false
+	}
+	return entry, slices.Contains(entry.Addresses, address.String()+"/p2p/"+entry.PeerID)
+}
+
+// Classify binds a curator's relative scope to both actual secured endpoints
+// and an address reported by an introduced observation lighthouse in THIS list.
+// A subject's own bucket, another observer or a migrated endpoint is insufficient.
+// Callers must establish live authenticated answers and observer freshness first.
+func (a *SeedReachAuthority) Classify(target string, address ma.Multiaddr, observer string, observerAddress ma.Multiaddr, observedIP netip.Addr, now time.Time) (string, time.Time) {
+	if !a.current(now) || !observedIP.IsValid() {
+		return "", time.Time{}
+	}
+	entry, ok := a.introduced(target, address)
+	if !ok || entry.ReachScope == "" {
+		return "", time.Time{}
+	}
+	observing, ok := a.introduced(observer, observerAddress)
+	if !ok || !slices.Contains(observing.Roles, "observation") {
+		return "", time.Time{}
+	}
+	for _, prefix := range a.from {
+		if prefix.Contains(observedIP) {
+			return entry.ReachScope, a.expires
+		}
+	}
+	return "", time.Time{}
+}

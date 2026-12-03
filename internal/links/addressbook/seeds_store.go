@@ -54,6 +54,7 @@ type SeedRoute struct {
 	ExpiresAt int64
 	wire      []byte
 	epoch     *seedEpoch
+	reach     *SeedReachAuthority
 }
 
 func cloneSeedEntry(e SeedEntry) SeedEntry {
@@ -334,8 +335,9 @@ func (b *Book) SeedRoutes(ctx context.Context, now time.Time) ([]SeedRoute, erro
 		if epoch == nil || epoch.ctx.Err() != nil {
 			epoch = b.replaceSeedEpoch(seed.key, true)
 		}
+		reach := newSeedReachAuthority(review, epoch)
 		for _, entry := range review.Entries {
-			result = append(result, SeedRoute{Entry: cloneSeedEntry(entry), ListKey: seed.key, Digest: review.Digest, ExpiresAt: review.ExpiresAt, wire: bytes.Clone(seed.wire), epoch: epoch})
+			result = append(result, SeedRoute{Entry: cloneSeedEntry(entry), ListKey: seed.key, Digest: review.Digest, ExpiresAt: review.ExpiresAt, wire: bytes.Clone(seed.wire), epoch: epoch, reach: reach})
 		}
 	}
 	slices.SortFunc(result, func(a, b SeedRoute) int {
