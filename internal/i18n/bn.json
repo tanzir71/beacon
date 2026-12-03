@@ -1469,7 +1469,7 @@
   "paths.notSupported": "○ Pawa jacche na",
   "paths.internetUnavailable": "Internet diye pouchhano pawa jacche na. Shudhu internet bachhle message ekhanei opekkhay thakbe.",
   "paths.queue": "Shudhu jogajog thaklei message pouchhay na. Kothopokothone rakha pouchhanor fol dekhun.",
-  "paths.limits": "Ekhane message-er poth ar ekhonkar poridhi-r proman ache. Peer diye site ar file pathanor poth ekhono nei.",
+  "paths.limits": "Ekhane message-er poth ar reach-er notun proman dekhano hoy.",
   "paths.cautious": "Sabdhani mode-e shudhu Beacon mailbox chole. Porichitoder shorasori jogajog bondho thake.",
   "paths.mailboxOnly": "Shudhu mailbox diye pathale porichitoder shorasori jogajog bondho thake.",
   "paths.unavailable": "Delivery pother obostha pawa jacche na. Kono chalu poth dabi kora hocche na.",

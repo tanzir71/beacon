@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 127, focused smoke checks only
+**Latest implementation checkpoint:** iteration 130, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -36,7 +36,7 @@ known failures are not promoted to complete by this policy change.
 - [x] First run asks for a display name and creates the identity key; adding a site is optional.
 - [x] One configuration has sites, people, messages, network and safety sections; one state directory and HTTP port.
 - [x] One left-rail shell: Reachable now Home with On this computer and fresh On this network evidence; hosting controls under Sites; no launchpad.
-- [ ] The CLI is organised by sites, people, messages, network, bundle and global commands.
+- [x] The CLI is organised by sites, people, messages, network, bundle and global commands. Area/global dispatch is implemented; full network/platform qualification remains separate.
 - [x] One behavior-preserving commit moves reused code into the layout in section 7.3; gate green before and after.
 - [x] Product-controlled shipped strings, generated output, environment variables and owned state use Beacon identifiers; history and unchanged user inputs remain distinct from product copy.
 - [x] `beacon.json` and legacy-only site manifests are honoured, and neither is written.
@@ -6792,6 +6792,35 @@ known failures are not promoted to complete by this policy change.
   artifact smoke ran; no full gate, broad matrix, Actions, push, product tag,
   release, signing, installed trust/startup/firewall or publication occurred.
 
+### 130: Fresh Internet Reach Evidence And Current CLI Ledger (smoke checked)
+
+- Found that all four lighthouse roles, router mapping and spoken invites already
+  have implemented session/API/CLI/UI owners. Corrected stale remaining-role/CLI
+  organization wording. The actual all-four-role CLI/session smoke still passed
+  (0.914s). Full role/WAN/field qualification remains separate.
+- Fixed the actual Reach gap: root Network/API/CLI/drill observations now merge
+  Links' native evidence with Events' current owned WSS protocol answers. Only
+  matching EOSE, validated recipient-bound event, current positive publication OK
+  or the existing successful SDK Ping/Pong records an answer. Bare connection,
+  sent subscription, unrelated reply or local metadata read does not.
+- Existing four-client/source/policy/epoch ownership and all connection/traffic/
+  retry limits remain. Evidence expires after sixty seconds or earlier known
+  owner/source expiry; current denial, retirement, close and stop remove it.
+  Merge preserves each owner's original covered answers and validity instead of
+  renewing timestamps or borrowing another owner's coverage. Endpoint evidence
+  remains private and under the original 512-byte target bound.
+- Actual signed-book/guarded TLS/WSS/SDK/Events smoke passed independent source
+  close and policy withdrawal, silent/unrelated reply refusal, positive matching
+  response, non-renewing reads and real socket cleanup (0.237s). Reducer expiry/
+  fallback/no-resurrection smoke passed (0.042s); existing Reach CLI read passed.
+  Catalog parity and complete initial Home budget passed. Removed obsolete site/
+  file-unavailability copy and regenerated the labelled demo. ADR-128 records
+  evidence and the still-open actual-main WSS/browser/WAN-loss qualification.
+- Native trusted topology and Country/provider/filtered observation integration,
+  S7/GP-8/NAT/field/platform and full release acceptance remain open. Only focused
+  smoke ran; no full gate, broad matrix, Actions, push, tag, release, publication
+  or remote configuration change occurred. No milestone/shipped ID is promoted.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7022,7 +7051,15 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-127. Executable/installer app-icon wiring,
+Continue the full handover from ADR-128. Reach now merges fresh owned Internet
+protocol answers with native observations (iteration 130). Next implement trusted
+native topology/current lighthouse observation integration for Country/provider/
+filtered states, and continue actual-main WSS/WAN-loss, B2/B5/GP-8/NAT/platform,
+desktop/install, field and release requirements. All four role controls, mapping
+and spoken-invite software owners already exist; their broader qualification
+remains open. CLI area organization is implemented, independently of that wider
+acceptance. Keep the full goal and existing holds intact.
+Executable/installer app-icon wiring,
 Linux package launchers and macOS bundle metadata now have focused actual-resource,
 cross-build and GoReleaser build-hook smoke evidence (iteration 129). Native
 installer lifecycle and Windows/macOS/Linux desktop interaction remain open.
@@ -7221,9 +7258,9 @@ recipient-commit ACK semantics and raw legacy descriptors. The application insta
 the concrete guarded direct Internet backend; retention-qualified mailbox
 protocols and approved defaults remain open. Continue remaining message/
 network integration: S7's signed internet-list and production delivery contract,
-other explicit-session lighthouse/mapping roles, spoken formats and broader WAN
-qualification. Network now offers actual rendezvous services and end-to-end
-proof; the other roles remain unfinished before full lighthouse acceptance.
+broader role/WAN qualification. Network now offers all four separately confirmed
+lighthouse services, router mapping and spoken invitations with scoped evidence;
+native trusted topology/reach integration and broader acceptance remain unfinished.
 Full Internet
 multipath qualification remains open. Preserve UI-invocation CSRF ownership, fresh client
 status reads and lazy People assets under the original initial-load bounds.
@@ -7265,9 +7302,10 @@ S4 has actual-binary size/residency evidence and its scoped ADR;
 later Windows/macOS/load acceptance remains separate. Home uses
 fresh real LAN evidence within the core UI budget. The labelled demo and honest
 status ledger are ready locally; main /docs deployment and the live-demo URL
-must be verified after the owner permits publication. The lighthouse CLI offers
-rendezvous; other guarded roles, spoken invites and broader WAN qualification remain open
-before the whole CLI criterion can be ticked. Keep shipped IDs empty until the required milestone evidence exists.
+must be verified after the owner permits publication. The CLI now organizes all
+specified areas and offers all four guarded roles, router mapping and spoken
+invites. Broader WAN qualification remains open. Keep shipped IDs empty until
+the required milestone evidence exists.
 Installer shelves and real signing/install/publication proofs remain release
 gaps. Preserve the hold on Actions, pushes, product tags and releases. Then finish
 B0 and B1 acceptance in ladder order; keep the native timing blocker open until

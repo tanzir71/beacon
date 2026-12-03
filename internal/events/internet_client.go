@@ -67,6 +67,7 @@ type internetSession struct {
 	requests          sync.WaitGroup
 	publish           chan struct{}
 	ready             atomic.Bool
+	answeredAt        atomic.Int64 // Actual matching protocol response, never a local status read.
 	authSeen          atomic.Bool
 	mu                sync.Mutex
 	pending           map[*internetPending]struct{}
@@ -238,6 +239,9 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 				if err != nil && !errors.Is(err, internet.ErrAdmission) {
 					return err
 				}
+				if err == nil {
+					a.noteReachAnswer()
+				}
 				if c.options.History != nil && a.historyAvailable.Load() {
 					select {
 					case a.historyTrigger <- struct{}{}:
@@ -354,6 +358,9 @@ func (c *InternetClient) readInternet(a *internetSession) {
 			a.mu.Lock()
 			for pending := range a.pending {
 				if pending.id == message.EventID {
+					if message.OK {
+						a.noteReachAnswer()
+					}
 					select {
 					case pending.answer <- message.OK:
 					default:
@@ -388,6 +395,7 @@ func (c *InternetClient) readInternet(a *internetSession) {
 				return
 			}
 			item.packet = packet
+			a.noteReachAnswer()
 		case *nostr.AuthEnvelope:
 			if message.Challenge == nil || *message.Challenge == "" || len(*message.Challenge) > policy.Internet().WSChallengeBytes || !a.authSeen.CompareAndSwap(false, true) {
 				a.cancel(ErrDeliveryPaths)
@@ -410,6 +418,7 @@ func (c *InternetClient) readInternet(a *internetSession) {
 				return
 			}
 			a.ready.Store(false)
+			a.answeredAt.Store(0)
 			item.authClosed = true
 		case *nostr.EOSEEnvelope:
 			a.mu.Lock()
@@ -420,6 +429,7 @@ func (c *InternetClient) readInternet(a *internetSession) {
 				continue
 			}
 			item.subscription, item.eose = message.SubscriptionID, true
+			a.noteReachAnswer()
 		case *nostr.NoticeEnvelope:
 			continue
 		default:

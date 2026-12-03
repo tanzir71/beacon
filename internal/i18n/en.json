@@ -1469,7 +1469,7 @@
   "paths.notSupported": "○ Unavailable",
   "paths.internetUnavailable": "Internet delivery is unavailable. Selecting Internet only keeps messages queued here.",
   "paths.queue": "A connection alone does not mean a message was delivered. The conversation shows the stored delivery result.",
-  "paths.limits": "Message paths and current reach evidence are shown here. Site and file paths over peers are not available yet.",
+  "paths.limits": "Message paths and fresh reach evidence are shown here.",
   "paths.cautious": "Cautious mode allows only Beacon mailboxes. Direct contact connections remain blocked.",
   "paths.mailboxOnly": "Mailbox-only delivery blocks direct contact connections.",
   "paths.unavailable": "Delivery-path status is unavailable. No live paths are claimed.",
