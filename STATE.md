@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 142, focused smoke checks only
+**Latest implementation checkpoint:** iteration 143, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7224,6 +7224,34 @@ known failures are not promoted to complete by this policy change.
   Actions, push, tag, signing, release, publication or remote config change; the
   full goal remains active and no milestone or shipped ID is promoted.
 
+### 143: Native Windows Per-User Installer Lifecycle (smoke checked)
+
+- Per-user uninstall now uses the same administrative-mode check as firewall
+  installation; it does not attempt to delete a rule that installation never
+  owned. Administrative rule creation/removal remains configured. Beacon's
+  independent AppId is unchanged and differs from the actual Dropserve baseline.
+- Built current zero-CGO Windows amd64 GUI/tray and CLI binaries and compiled the
+  actual Inno Setup installer as an unsigned local development artifact. The
+  native current-user smoke installs into a path containing spaces, launches the
+  installed CLI, verifies health, creates its real startup task and silently
+  uninstalls, joining the server and removing installed/owned files and the task.
+- The smoke refuses existing Beacon processes, data, registrations, shortcuts or
+  task before mutation, resolves/checks known-folder targets and compares per-user
+  firewall state before/after. It preserves a user Apps marker and foreign
+  Dropserve directory canary hash. Cleanup removes only its marker/empty user
+  folders and verifies the absolute owned temporary boundary/prefix.
+- Final native smoke passed (6.576s); the existing uninstaller ownership check
+  passed (0.024s). Post-run reads found no remaining Beacon process, installation
+  registration, startup task, shortcut group or owned default data/fixture Apps
+  folder. ADR-141 records scope. No full gate, browser or OS matrix ran.
+- Default Beacon-owned data removal remains intentional. The Dropserve canary is
+  a foreign-files fixture, not an actual running legacy installation. The current
+  session is not elevated, so administrative/private-LAN firewall acceptance was
+  not invoked. Actual legacy coexistence, Windows desktop interaction, macOS/Linux
+  native lifecycle, broader network/field, S7/default and release requirements
+  remain open. No Actions, push, tag, signing, release, publication or remote
+  config change; the full goal stays active and no milestone is promoted.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7490,7 +7518,11 @@ acceptance. Keep the full goal and existing holds intact.
 Executable/installer app-icon wiring,
 Linux package launchers and macOS bundle metadata now have focused actual-resource,
 cross-build and GoReleaser build-hook smoke evidence (iteration 129). Native
-installer lifecycle and Windows/macOS/Linux desktop interaction remain open.
+Windows per-user install/health/startup/uninstall now has focused actual Inno/
+binary proof, with owned cleanup and foreign-files/user Apps preservation
+(iteration 143). Administrative firewall and actual legacy-product coexistence,
+plus Windows/macOS/Linux desktop interaction and other native lifecycle work,
+remain open.
 Continue network/lighthouse roles, B5/B6 path-loss/WAN/platform qualification,
 desktop/install, field and release acceptance as part of the full goal.
 Bounded native site downloads and

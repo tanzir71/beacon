@@ -6,18 +6,45 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $installerPath = (Resolve-Path -LiteralPath $Installer).Path
-$sandbox = Join-Path ([System.IO.Path]::GetTempPath()) ("beacon-installer-smoke-" + [Guid]::NewGuid().ToString('N'))
+$sandbox = Join-Path ([System.IO.Path]::GetTempPath()) ("beacon installer smoke " + [Guid]::NewGuid().ToString('N'))
 $installDirectory = Join-Path $sandbox 'installed'
 $appsDirectory = Join-Path $sandbox 'Apps'
 $statePath = Join-Path $sandbox 'state\state.json'
+$foreignDirectory = Join-Path $sandbox 'Dropserve'
+$foreignMarker = Join-Path $foreignDirectory 'existing-installation-proof.txt'
 $server = $null
-$ownedLocalDataDirectory = Join-Path $env:LOCALAPPDATA 'Beacon'
-$ownedRoamingDataDirectory = Join-Path $env:APPDATA 'Beacon'
-$defaultAppsContainer = Join-Path $env:USERPROFILE 'Beacon'
+$ownedLocalDataDirectory = [IO.Path]::GetFullPath((Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Beacon'))
+$ownedRoamingDataDirectory = [IO.Path]::GetFullPath((Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Beacon'))
+$defaultAppsContainer = [IO.Path]::GetFullPath((Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Beacon'))
 $defaultAppsDirectory = Join-Path $defaultAppsContainer 'Apps'
 $preservedAppMarker = Join-Path $defaultAppsDirectory 'uninstall-preservation-proof.txt'
 $ownedDataPrepared = $false
 $defaultAppsPrepared = $false
+
+foreach ($path in @($ownedLocalDataDirectory, $ownedRoamingDataDirectory, $defaultAppsContainer)) {
+    if ([IO.Path]::GetFileName($path) -ne 'Beacon' -or [IO.Path]::GetDirectoryName($path) -eq [IO.Path]::GetPathRoot($path)) {
+        throw "refusing an unexpected Beacon data target: $path"
+    }
+}
+if (Get-Process -Name beacon,beacon-cli -ErrorAction SilentlyContinue) {
+    throw 'installer smoke requires a clean runner; refusing to stop an existing Beacon process'
+}
+foreach ($folder in @('Programs', 'CommonPrograms')) {
+    $programs = [Environment]::GetFolderPath($folder)
+    if ($programs -and (Test-Path -LiteralPath (Join-Path $programs 'Beacon'))) {
+        throw 'installer smoke requires a clean runner; refusing to replace existing Beacon shortcuts'
+    }
+}
+foreach ($root in @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall')) {
+    if (Test-Path -LiteralPath (Join-Path $root '{49BAE7EA-599A-4F46-A24B-7905900A85E9}_is1')) {
+        throw 'installer smoke requires a clean runner; refusing to replace an existing Beacon installation'
+    }
+}
+& schtasks.exe /Query /TN Beacon *> $null
+if ($LASTEXITCODE -eq 0) {
+    throw 'installer smoke requires a clean runner; refusing to replace an existing Beacon Scheduled Task'
+}
+$firewallBefore = & netsh.exe advfirewall firewall show rule name=Beacon verbose 2>&1 | Out-String
 
 foreach ($path in @($ownedLocalDataDirectory, $ownedRoamingDataDirectory, $defaultAppsContainer)) {
     if (Test-Path -LiteralPath $path) {
@@ -27,10 +54,13 @@ foreach ($path in @($ownedLocalDataDirectory, $ownedRoamingDataDirectory, $defau
 
 New-Item -ItemType Directory -Force -Path $appsDirectory | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $appsDirectory 'hello') | Out-Null
+New-Item -ItemType Directory -Force -Path $foreignDirectory | Out-Null
+Set-Content -LiteralPath $foreignMarker -Value 'foreign Dropserve installation fixture' -Encoding utf8NoBOM
+$foreignHash = (Get-FileHash -LiteralPath $foreignMarker -Algorithm SHA256).Hash
 Set-Content -LiteralPath (Join-Path $appsDirectory 'hello\index.html') -Value '<h1>installed Beacon</h1>' -Encoding utf8NoBOM
 
 try {
-    $installArguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$installDirectory")
+    $installArguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$installDirectory`"")
     if ($CurrentUser) {
         $installArguments += '/CURRENTUSER'
     }
@@ -54,7 +84,7 @@ try {
 
     $stdoutPath = Join-Path $sandbox 'server.stdout.log'
     $stderrPath = Join-Path $sandbox 'server.stderr.log'
-    $server = Start-Process -FilePath $cliBinary -ArgumentList @('serve', '--root', $appsDirectory, '--state', $statePath, '--bind', '127.0.0.1') -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+    $server = Start-Process -FilePath $cliBinary -ArgumentList @('serve', '--root', "`"$appsDirectory`"", '--state', "`"$statePath`"", '--bind', '127.0.0.1') -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
     $healthy = $false
     $healthOutput = ''
     $deadline = [DateTime]::UtcNow.AddSeconds(20)
@@ -113,8 +143,11 @@ try {
     if ($LASTEXITCODE -eq 0) {
         throw 'uninstaller left the Beacon Scheduled Task'
     }
-    $firewallAfter = & netsh.exe advfirewall firewall show rule name=Beacon 2>&1 | Out-String
-    if ($firewallAfter -match 'Rule Name:\s+Beacon') {
+    $firewallAfter = & netsh.exe advfirewall firewall show rule name=Beacon verbose 2>&1 | Out-String
+    if ($CurrentUser -and $firewallAfter -ne $firewallBefore) {
+        throw 'per-user install/uninstall changed a firewall rule it did not own'
+    }
+    if (!$CurrentUser -and $firewallAfter -match 'Rule Name:\s+Beacon') {
         throw "uninstaller left the Beacon firewall rule: $firewallAfter"
     }
     foreach ($path in @($ownedLocalDataDirectory, $ownedRoamingDataDirectory)) {
@@ -125,8 +158,11 @@ try {
     if (!(Test-Path -LiteralPath $preservedAppMarker -PathType Leaf)) {
         throw "uninstaller removed the user's Apps folder or its contents: $preservedAppMarker"
     }
+    if (!(Test-Path -LiteralPath $foreignMarker -PathType Leaf) -or (Get-FileHash -LiteralPath $foreignMarker -Algorithm SHA256).Hash -ne $foreignHash) {
+        throw 'uninstaller altered the foreign Dropserve installation fixture'
+    }
 
-    Write-Output 'M10 installer smoke passed: silent install, healthz, complete owned-data cleanup, user Apps preservation, and silent uninstall.'
+    Write-Output 'M10 installer smoke passed: silent install, healthz, complete owned-data cleanup, user Apps and foreign Dropserve fixture preservation, and silent uninstall.'
 }
 finally {
     if ($null -ne $server -and !$server.HasExited) {
@@ -148,12 +184,15 @@ finally {
     }
     if ($defaultAppsPrepared -and (Test-Path -LiteralPath $preservedAppMarker -PathType Leaf)) {
         Remove-Item -LiteralPath $preservedAppMarker -Force -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath $defaultAppsDirectory -Force -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath $defaultAppsContainer -Force -ErrorAction SilentlyContinue
+        foreach ($path in @($defaultAppsDirectory, $defaultAppsContainer)) {
+            if ((Test-Path -LiteralPath $path -PathType Container) -and !(Get-ChildItem -LiteralPath $path -Force | Select-Object -First 1)) {
+                Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+            }
+        }
     }
     $temporaryRoot = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath())
     $resolvedSandbox = [System.IO.Path]::GetFullPath($sandbox)
-    if ($resolvedSandbox.StartsWith($temporaryRoot, [StringComparison]::OrdinalIgnoreCase) -and $resolvedSandbox -ne $temporaryRoot) {
+    if ($resolvedSandbox.StartsWith($temporaryRoot, [StringComparison]::OrdinalIgnoreCase) -and $resolvedSandbox -ne $temporaryRoot -and [IO.Path]::GetFileName($resolvedSandbox).StartsWith('beacon installer smoke ', [StringComparison]::Ordinal)) {
         Remove-Item -LiteralPath $resolvedSandbox -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
