@@ -82,6 +82,9 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 				if err == nil {
 					_, err = io.WriteString(stdout, commandText(stdout, "sites.squareCLIHelp"))
 				}
+				if err == nil {
+					_, err = io.WriteString(stdout, commandText(stdout, "sites.copyShareCLIHelp"))
+				}
 			}
 			if err != nil {
 				return fail(1, err)
@@ -122,6 +125,9 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		return 2
 	}
 	action := positional[0]
+	if area == "sites" && (action == "share-copy" || action == "unshare-copy" || action == "shared-copies" || action == "remote-copies" || action == "keep-copy") {
+		return copyDistributionCommand(positional, options, stdout, stderr)
+	}
 	if area == "sites" && strings.HasPrefix(action, "square-") {
 		return squareSiteCommand(positional, options, stdout, stderr)
 	}

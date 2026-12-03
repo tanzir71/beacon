@@ -1907,5 +1907,14 @@
   "squares.siteManage": "Site manage korun",
   "squares.siteExpired": "Listing-er meyad shesh",
   "sites.squareCLIHelp": "\nPublic site sharing:\n  beacon sites square-share SLUG SCOPE --confirm public [--state PATH]\n  beacon sites square-stop SLUG SCOPE [--state PATH]\n  beacon sites square-shared [--state PATH]\n  beacon messages squares open-site POST-ID [--state PATH]\n",
-  "sites.squareLauncher": "Public Square-er site · {0}"
+  "sites.squareLauncher": "Public Square-er site · {0}",
+  "sites.copyShareConsent": "Ei session-e saved copy contact-der shathe share kora confirm korun.",
+  "sites.copyShare": "Saved copy contact-der shathe share korun",
+  "sites.copyStopSharing": "Saved copy sharing thaman",
+  "sites.copySharing": "Ei session-e contact-der shathe share hocche",
+  "sites.copyShareConfirm": "Ei session-e {0}-er saved copy contact-der shathe share korben? Ashol host offline thakleo tara download kore rakhte parbe. Pouchhe jawa copy ferot neoa jay na.",
+  "sites.copyOffered": "Offer kora copy, {0}-er. Bola ashol publisher: {1}. Download-er shomoy jachai hobe.",
+  "sites.copyBrowseHelp": "Ei computer-e ashol publisher-er signature-shoho saved copy ache. Copy rakhlei sharing shuru hoy na.",
+  "sites.copyMore": "Aro saved copy",
+  "sites.copyShareCLIHelp": "\nSaved copy sharing:\n  beacon sites share-copy COPY-ID --confirm peers [--state PATH]\n  beacon sites unshare-copy COPY-ID [--state PATH]\n  beacon sites shared-copies [--state PATH]\n  beacon sites remote-copies --peer KEY [--after COPY-ID] [--state PATH]\n  beacon sites keep-copy COPY-ID --peer KEY [--state PATH]\n"
 }

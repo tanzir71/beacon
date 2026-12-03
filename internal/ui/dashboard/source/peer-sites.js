@@ -15,6 +15,8 @@
   const catalogs = new Map();
   let words, known = [], kept={available:false,sites:[],pending:[]}, shared = new Set(), sharedSignature = '', contactsSignature = '', selected = '', next = '', busy = false, timer, expiryTimer, controller, version = 0, browseVersion = 0, observed = 0, observedHere = 0;
   let publicShares=[],publicScopes=[],publicAllowed=false,squareItem=null;
+  let copyShares=new Map(),copyNext='';
+  const copyMore=document.createElement('button');copyMore.type='button';copyMore.className='mini-button';copyMore.id='remote-copy-more';copyMore.hidden=true;more.after(copyMore);
   const squareDialog=document.createElement('dialog');squareDialog.id='site-square-dialog';
   const squareTitle=document.createElement('h2'),squareHelp=document.createElement('p'),squareForm=document.createElement('form'),squareLabel=document.createElement('label'),squareScope=document.createElement('select'),squareSubmit=document.createElement('button'),squareClose=document.createElement('button'),squareGrants=document.createElement('div'),squareNote=document.createElement('p');
   squareTitle.id='site-square-title';squareDialog.setAttribute('aria-labelledby',squareTitle.id);squareScope.id='site-square-scope';squareLabel.htmlFor=squareScope.id;squareScope.required=true;squareSubmit.type='submit';squareClose.type='button';squareSubmit.className=squareClose.className='mini-button';squareNote.setAttribute('role','status');squareForm.append(squareTitle,squareHelp,squareLabel,squareScope,squareSubmit,squareGrants,squareNote,squareClose);squareDialog.append(squareForm);document.body.append(squareDialog);
@@ -37,6 +39,7 @@
   const saving=()=>kept.job && ['running','waiting','canceling'].includes(kept.job.state);
   const date=value=>new Intl.DateTimeFormat(text('dateLocale'),{numberingSystem:'latn',dateStyle:'medium',timeStyle:'short'}).format(new Date(value*1000));
   const validSaved=site=>validKey(site.id) && validKey(site.peer) && /^[a-z0-9][a-z0-9-]*$/.test(site.slug || '') && site.slug.length<=512 && typeof site.name==='string' && Number.isSafeInteger(site.as_of) && site.as_of>0 && typeof site.complete==='boolean';
+  const validOffer=site=>validKey(site.id)&&validKey(site.signer)&&/^[a-z0-9][a-z0-9-]*$/.test(site.slug||'')&&site.slug.length<=512&&typeof site.name==='string'&&Number.isSafeInteger(site.as_of)&&site.as_of>0&&Number.isSafeInteger(site.bytes)&&site.bytes>=0&&/^[a-f0-9]{32}$/.test(site.nonce||'');
   function latestCopies(){const result=new Map();for(const site of kept.sites.filter(site=>site.complete)){const old=result.get(pair(site));if(!old || old.as_of<site.as_of || old.as_of===site.as_of && old.id<site.id)result.set(pair(site),site)}return result}
   async function mutateCopy(action,payload){if(busy || !operator())return;lock(true);try{await checked(await postSharing(root+'/'+action,payload));await refresh()}catch(error){state.textContent=error.message}finally{lock(false)}}
   function keepSite(peer,slug){if(!saving())return mutateCopy('keep',{peer,slug})}
@@ -44,17 +47,19 @@
   function keepButton(peer,slug){const button=actionButton(pText('savedKeep'),'keep-copy');button.className='mini-button';button.disabled=busy || !kept.available || !!saving();button.addEventListener('click',()=>keepSite(peer,slug));return button}
   async function checked(response){if(!response.ok) throw new Error((await response.text()).trim() || pText('peerUnavailable'));return response.json()}
   async function loadWords(){const locale=language;if(!catalogs.has(locale)){const response=await fetch(new URL(`i18n/sites/${locale}.json`,assetBase),{credentials:'omit',redirect:'error'});if(!response.ok)throw new Error(text('unavailable'));catalogs.set(locale,await response.json())}if(locale===language)words=catalogs.get(locale)}
-  function lock(value){busy=value;select.disabled=view.disabled=more.disabled=value;for(const button of catalogList.querySelectorAll('button'))button.disabled=value || button.dataset.action==='keep-copy' && (!kept.available || !!saving());for(const button of document.querySelectorAll('[data-action="peer-share"]'))button.disabled=value || !operator();if(words)renderKnown()}
+  function lock(value){busy=value;select.disabled=view.disabled=more.disabled=copyMore.disabled=value;for(const button of catalogList.querySelectorAll('button'))button.disabled=value || button.dataset.action==='keep-copy' && (!kept.available || !!saving());for(const button of document.querySelectorAll('[data-action="peer-share"]'))button.disabled=value || !operator();if(words)renderKnown()}
   function row(site,ready,saved=false){
     const article=document.createElement('article'), details=document.createElement('div'), heading=document.createElement('h3'), meta=document.createElement('p');
-    article.className='home-site';article.style.flexWrap='wrap';article.dataset.peer=site.peer;article.dataset.slug=site.slug;heading.textContent=site.name || site.slug;
+    article.className='home-site';article.style.display='flex';article.style.flexWrap='wrap';article.dataset.peer=site.peer;article.dataset.slug=site.slug;heading.textContent=site.name || site.slug;
+    details.style.cssText='flex:1 1 200px;min-width:0';
     meta.textContent=[saved?pText('savedAsOf')+' '+date(site.as_of):ready?pText('remoteLive'):pText('remoteOffline'),site.scope || '',site.peer.slice(0,12)].filter(Boolean).join(' · ');details.append(heading,meta);article.append(details);
-    const actions=document.createElement('div');actions.style.display='flex';actions.style.flexWrap='wrap';actions.style.gap='8px';
+    const actions=document.createElement('div');actions.style.display='flex';actions.style.flexWrap='wrap';actions.style.gap='8px';actions.style.flex='1 1 100%';
     const open=actionButton(saved?pText('savedOpen'):ready?pText('remoteOpen'):pText('remoteCheck'),'remote-open');open.className='mini-button';open.addEventListener('click',()=>site.scope?openSquare(site):openSite(site.peer,site.slug,saved));actions.append(open);
     const copy=latestCopies().get(pair(site));
     if(!saved && copy){const stored=actionButton(pText('savedOpen'),'open-copy');stored.className='mini-button';stored.addEventListener('click',()=>openSite(site.peer,site.slug,true));actions.append(stored)}
     else if(!saved && !site.scope && site.type==='static')actions.append(keepButton(site.peer,site.slug));
     if(saved || copy){const remove=actionButton(pText('savedRemove'),'forget-copy');remove.className='mini-button';remove.disabled=busy || !!saving();remove.addEventListener('click',()=>{if(window.confirm(pText('savedForgetConfirm')))mutateCopy('forget',{id:saved?site.id:copy.id})});actions.append(remove)}
+    if(saved&&activeArea==='sites'){const shared=copyShares.has(site.id),share=actionButton(pText(shared?'copyStopSharing':'copyShare'),'share-copy');share.className='mini-button';share.disabled=busy;share.addEventListener('click',()=>{if(shared||window.confirm(pText('copyShareConfirm',site.name||site.slug)))mutateCopy(shared?'stop-copy':'share-copy',{id:site.id,...(shared?{}:{confirmed:true})})});actions.append(share);if(shared)meta.textContent+=' · '+pText('copySharing')}
     article.append(actions);return article;
   }
   function renderKnown(){
@@ -84,20 +89,29 @@
       const details=document.createElement('div');details.append(name,description);open.className='mini-button';open.addEventListener('click',()=>openSite(selected,site.slug));article.style.flexWrap='wrap';article.append(details,open);if(site.type==='static')article.append(keepButton(selected,site.slug));catalogList.append(article);
     }
   }
+  function renderOffers(copies,append=false){
+    if(!append)for(const element of catalogList.querySelectorAll('[data-copy-offer]'))element.remove();
+    for(const copy of copies){const article=document.createElement('article'),details=document.createElement('div'),name=document.createElement('h3'),description=document.createElement('p'),keep=actionButton(pText('savedKeep'),'keep-copy');article.className='home-site';article.dataset.copyOffer=copy.id;article.style.flexWrap='wrap';name.textContent=copy.name||copy.slug;description.textContent=pText('copyOffered',date(copy.as_of),copy.signer.slice(0,12));details.append(name,description);keep.className='mini-button';keep.disabled=busy||!kept.available||!!saving();keep.addEventListener('click',()=>mutateCopy('keep-copy',{provider:selected,id:copy.id}));article.append(details,keep);catalogList.append(article)}
+  }
+  function copyPage(data){if(!data||!Array.isArray(data.copies)||data.copies.length>32||!data.copies.every(validOffer)||data.next&&!validKey(data.next))throw new Error(pText('savedInvalid'));return data}
+  async function browseCopies(){if(busy||!operator()||!selected||!copyNext)return;lock(true);try{const data=copyPage(await checked(await postSharing(root+'/remote-copies',{provider:selected,after:copyNext})));copyNext=data.next||'';copyMore.hidden=!copyNext;renderOffers(data.copies,true)}catch(error){state.textContent=error.message}finally{lock(false)}}
+  copyMore.addEventListener('click',browseCopies);
   async function browse(peer,append=false){
     if(busy || !operator())return;if(!validKey(peer)){state.textContent=pText('remoteChoose');return}
     const current=++browseVersion;selected=peer;
     if(![...select.options].some(option=>option.value===peer)){const option=document.createElement('option');option.value=peer;option.textContent=peer.slice(0,16);select.append(option)}select.value=peer;
-    lock(true);state.textContent=pText('remoteChecking');if(!append)catalogList.replaceChildren();
+    lock(true);state.textContent=pText('remoteChecking');if(!append){catalogList.replaceChildren();copyNext='';copyMore.hidden=true}
     try{
-      const data=await checked(await postSharing(root+'/catalog',{peer,after:append?next:''}));if(current!==browseVersion)return;
+      const results=await Promise.allSettled([postSharing(root+'/catalog',{peer,after:append?next:''}).then(checked),...append?[]:[postSharing(root+'/remote-copies',{provider:peer,after:''}).then(checked).then(copyPage)]]);if(current!==browseVersion)return;
+      const data=results[0].status==='fulfilled'?results[0].value:{sites:[]};const saved=results[1]?.status==='fulfilled'?results[1].value:null;if(results[0].status==='rejected'&&!saved)throw results[0].reason;
       if(!Array.isArray(data.sites) || data.sites.length>32 || !data.sites.every(site=>typeof site.slug==='string' && /^[a-z0-9][a-z0-9-]*$/.test(site.slug) && typeof site.name==='string') || data.next && typeof data.next!=='string')throw new Error(pText('peerUnavailable'));
       next=data.next || '';more.hidden=!next;renderCatalog(data.sites,append);state.textContent=data.sites.length?pText('remoteOffered'):pText('remoteEmpty');
-    }catch(error){if(current===browseVersion){catalogList.replaceChildren();more.hidden=true;state.textContent=error.message}}
+      if(saved){copyNext=saved.next||'';copyMore.hidden=!copyNext;copyMore.textContent=pText('copyMore');renderOffers(saved.copies);if(saved.copies.length)state.textContent=pText('copyBrowseHelp')}
+    }catch(error){if(current===browseVersion){catalogList.replaceChildren();more.hidden=copyMore.hidden=true;state.textContent=error.message}}
     finally{if(current===browseVersion)lock(false)}
   }
   form.addEventListener('submit',event=>{event.preventDefault();browse(select.value)});more.addEventListener('click',()=>browse(selected,true));
-  select.addEventListener('change',()=>{browseVersion++;selected=select.value;catalogList.replaceChildren();more.hidden=true;state.textContent=''});
+  select.addEventListener('change',()=>{browseVersion++;selected=select.value;catalogList.replaceChildren();more.hidden=copyMore.hidden=true;copyNext='';state.textContent=''});
   async function refresh(){
     clearTimeout(timer);controller?.abort();const current=++version;
     try{
@@ -107,8 +121,9 @@
       if(document.hidden || !['home','sites'].includes(activeArea)){renderKnown();return}
       controller=new AbortController();const signal=controller.signal, requestedAt=performance.now();
       const requests=[apiFetch(root+'/remote',{cache:'no-store',signal}).then(checked),apiFetch(root+'/saved',{cache:'no-store',signal}).then(checked)];
-      if(activeArea==='sites')requests.push(apiFetch(root,{cache:'no-store',signal}).then(checked),apiFetch('/_beacon/api/contacts',{cache:'no-store',signal}).then(checked),apiFetch(root+'/squares',{cache:'no-store',signal}).then(checked).catch(()=>null),apiFetch('/_beacon/api/squares',{cache:'no-store',signal}).then(checked).catch(()=>null));
-      const [data,copies,grants,contacts,publicGrants,squares]=await Promise.all(requests);if(current!==version)return;
+      if(activeArea==='sites')requests.push(apiFetch(root,{cache:'no-store',signal}).then(checked),apiFetch('/_beacon/api/contacts',{cache:'no-store',signal}).then(checked),apiFetch(root+'/squares',{cache:'no-store',signal}).then(checked).catch(()=>null),apiFetch('/_beacon/api/squares',{cache:'no-store',signal}).then(checked).catch(()=>null),apiFetch(root+'/shared-copies',{cache:'no-store',signal}).then(checked).catch(()=>({copies:[]})));
+      const [data,copies,grants,contacts,publicGrants,squares,distributed]=await Promise.all(requests);if(current!==version)return;
+      if(distributed){if(!Array.isArray(distributed.copies)||distributed.copies.length>256||!distributed.copies.every(validOffer))throw new Error(pText('savedInvalid'));copyShares=new Map(distributed.copies.map(copy=>[copy.id,copy]))}
       if(publicGrants && squares){if(!Array.isArray(publicGrants.sites)||publicGrants.sites.length>256||!publicGrants.sites.every(site=>validKey(site.post_id)&&typeof site.slug==='string'&&typeof site.scope==='string')||!Array.isArray(squares.scopes)||squares.scopes.length>8||!squares.scopes.every(scope=>/^(network|provider|area):[a-z0-9-]+$/.test(scope)))throw new Error(pText('peerUnavailable'));publicShares=publicGrants.sites;publicScopes=squares.scopes;publicAllowed=squares.enabled&&squares.allowed&&squares.available;if(squareDialog.open)renderSquare()}
       else if(activeArea==='sites'){publicShares=[];publicScopes=[];publicAllowed=false;if(squareDialog.open){renderSquare();squareNote.textContent=pText('peerUnavailable')}}
       if(!Number.isSafeInteger(data.observed_at) || !Array.isArray(data.sites) || data.sites.length>256 || !data.sites.every(validSite))throw new Error(pText('peerUnavailable'));

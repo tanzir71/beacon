@@ -25,7 +25,18 @@ type Progress struct {
 // Download owns no dial or worker. Its caller supplies a cancellable root job
 // and the existing admitted native transport. Every verified byte persists.
 func (s *Store) Download(ctx context.Context, peer, slug string, roundTrip RoundTrip, progress func(Progress)) (SavedSite, error) {
-	if roundTrip == nil || !ValidHash(peer) || slug == "" || len(slug) > 512 || scanner.Slug(slug) != slug {
+	return s.download(ctx, peer, peer, slug, "/_beacon/snapshots/"+slug, nil, roundTrip, progress)
+}
+
+func (s *Store) DownloadCopy(ctx context.Context, provider string, offer Offer, roundTrip RoundTrip, progress func(Progress)) (SavedSite, error) {
+	if !offer.Valid() {
+		return SavedSite{}, ErrInvalid
+	}
+	return s.download(ctx, provider, offer.Signer, offer.Slug, offer.Path(), &offer, roundTrip, progress)
+}
+
+func (s *Store) download(ctx context.Context, provider, peer, slug, root string, expected *Offer, roundTrip RoundTrip, progress func(Progress)) (SavedSite, error) {
+	if roundTrip == nil || !ValidHash(provider) || !ValidHash(peer) || slug == "" || len(slug) > 512 || scanner.Slug(slug) != slug {
 		return SavedSite{}, ErrInvalid
 	}
 	report := func(p Progress) {
@@ -34,11 +45,11 @@ func (s *Store) Download(ctx context.Context, peer, slug string, roundTrip Round
 		}
 	}
 	request := func(method, path string, limit int) (*http.Response, []byte, error) {
-		r, err := http.NewRequestWithContext(ctx, method, "http://"+peer+path, nil)
+		r, err := http.NewRequestWithContext(ctx, method, "http://"+provider+path, nil)
 		if err != nil {
 			return nil, nil, err
 		}
-		response, err := roundTrip(ctx, peer, r)
+		response, err := roundTrip(ctx, provider, r)
 		if err != nil {
 			return nil, nil, errors.Join(ErrTransferUnavailable, err)
 		}
@@ -58,7 +69,6 @@ func (s *Store) Download(ctx context.Context, peer, slug string, roundTrip Round
 		}
 		return response, data, nil
 	}
-	root := "/_beacon/snapshots/" + slug
 	report(Progress{Phase: "capture"})
 	_, wire, err := request(http.MethodPost, root, 4096)
 	if err != nil {
@@ -98,6 +108,9 @@ func (s *Store) Download(ctx context.Context, peer, slug string, roundTrip Round
 	if publication.State != "ready" || !ValidHash(publication.ID) || publication.ManifestBytes < 1 || publication.ManifestBytes > MaxManifestBytes || publication.ContentBytes < 0 || publication.ContentBytes > MaxTotalBytes {
 		return SavedSite{}, ErrInvalid
 	}
+	if expected != nil && (publication.ID != expected.ID || publication.Job != expected.Nonce) {
+		return SavedSite{}, ErrInvalid
+	}
 	proof, localErr := s.transferProof(ctx, publication.ID)
 	if localErr != nil && !errors.Is(localErr, ErrMissing) {
 		return SavedSite{}, localErr
@@ -134,6 +147,9 @@ func (s *Store) Download(ctx context.Context, peer, slug string, roundTrip Round
 		copy = savedSite(proof, false)
 	}
 	if copy.Bytes != publication.ContentBytes {
+		return SavedSite{}, ErrInvalid
+	}
+	if expected != nil && (copy.Peer != expected.Signer || copy.Slug != expected.Slug || copy.Name != expected.Name || copy.AsOf != expected.AsOf || copy.Bytes != expected.Bytes) {
 		return SavedSite{}, ErrInvalid
 	}
 	missing, err := s.Missing(ctx, copy.ID)

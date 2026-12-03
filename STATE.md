@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 124, focused smoke checks only
+**Latest implementation checkpoint:** iteration 125, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6633,6 +6633,40 @@ known failures are not promoted to complete by this policy change.
   acceptance stays open. Only focused smoke checks ran; no full gate, broad
   matrix, push, Actions, product tag, release or publication occurred.
 
+### 125: Contact Saved-copy Redistribution (smoke checked)
+
+- Added explicit per-copy session sharing and stop controls for complete saved
+  copies, with sorted native contact catalogs and immutable copy/nonce transfer
+  paths. Keeping local bytes does not publish them. The inert grant table belongs
+  to Sites; stop/forget/replacement/invalidation/exit revoke it, and restart does
+  not restore consent. Existing native contact/source/traffic bounds remain.
+- Downloads now separate the connected keeper from the original signed publisher.
+  A root-owned Keep job pins the offer ID/nonce, verifies the original SDK manifest
+  and all bytes, preserves signer/as-of evidence and does not add a signer contact.
+  Existing encrypted progress/backoff/cancellation remain; a keeper's older copy
+  cannot silently delete a newer local copy. Chunk reads require membership in
+  the complete authenticated manifest and cannot expose unrelated cached hashes.
+- Added matching private API/CLI and lazy English/Banglish Sites controls. Contact
+  browsing can show saved offers independently of live offers. Offer metadata is
+  labelled unverified until download; verified results keep the existing labelled
+  saved origin, as-of launcher and CSP sandbox. Demo assets were regenerated.
+- Actual three-main native smoke passed original host offline, explicit consent,
+  catalog/transfer through the keeper, CLI, unchanged signer/as-of, no added signer
+  contact, saved gateway/launcher, stop, new nonce and restart revocation (2.109s).
+  Existing store resume/integrity smoke passed with chunk scope checks (0.204s),
+  and existing Keep CLI/gateway smoke passed after refactoring (1.202s). Catalog
+  parity and the initial Home budget passed. One actual three-main browser flow
+  passed cancel/confirm, native download, saved/as-of opening, script sandbox and
+  retained receiver bytes after stop. Final English/dark 390px output was
+  inspected with readable title/actions and no overflow/outside requests/errors.
+- Screenshot review fixed a saved-card layout squeezed by the added action. An
+  empty include-hidden app list now serializes as [] so keepers without local
+  folders show the correct empty state. ADR-123 records the boundary and evidence.
+- Public-scope Keep/offer/redistribution and automatic saved-provider lookup/
+  fallback remain next. Wider full-handover criteria stay open. Only focused
+  smoke checks ran; no full gate, broad matrix, push, Actions, product tag, release
+  or publication occurred. No full milestone is promoted.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6863,11 +6897,15 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-122. Per-site public Square consent, signed
+Continue the full handover from ADR-123. Contact saved-copy redistribution now
+has focused three-main native/CLI/browser evidence (iteration 125), preserving
+original signer/as-of with the host offline and explicit session consent on the
+keeper. Next finish public-scope Keep/offer/redistribution with ADR-122's exact
+scope authority, then automatic saved-provider lookup/fallback over admitted
+paths. These remain part of the full goal. Per-site public Square consent, signed
 listings, non-contact native access and separately scoped gateways now have
-focused actual-main/CLI/browser evidence (iteration 124). Next implement explicit
-saved-copy redistribution over peers, including separate public-scope authority;
-public gateways currently offer live reads only. Retain wider Squares/S5/network,
+focused actual-main/CLI/browser evidence (iteration 124). Public gateways currently
+offer live reads only. Retain wider Squares/S5/network,
 desktop/install, field and release acceptance as open. Squares dashboard/CLI and
 backend retain iterations 122–123 evidence. Cautious controls retain scoped evidence (iteration
 121). Runtime Safety,

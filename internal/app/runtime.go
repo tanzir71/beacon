@@ -23,6 +23,7 @@ import (
 	"github.com/tanzir71/beacon/internal/sites/indexer"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
 	beaconr "github.com/tanzir71/beacon/internal/sites/server"
+	"github.com/tanzir71/beacon/internal/sites/snapshot"
 	"github.com/tanzir71/beacon/internal/ui"
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
@@ -55,6 +56,7 @@ type siteInvocation struct {
 	ctx      context.Context
 	backend  *beaconr.Server
 	gateways *gateway.Manager
+	copies   *snapshot.Distributor
 	mu       sync.Mutex
 	closing  bool
 	requests sync.WaitGroup
@@ -67,6 +69,7 @@ type sitesService struct {
 	runMu     sync.Mutex
 	current   atomic.Pointer[siteInvocation]
 	peerSites gateway.Options
+	copies    snapshot.DistributionOptions
 }
 
 // Runtime owns the application supervisor and one stable shared HTTP handler.
@@ -150,6 +153,11 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		current.PeerSites.SquareList = runtime.sharedSquareSites
 		current.PeerSites.SquareShare = runtime.shareSquareSite
 		current.PeerSites.SquareStop = runtime.stopSquareSite
+		current.PeerSites.CopyList = runtime.sharedCopies
+		current.PeerSites.CopyShare = runtime.shareCopy
+		current.PeerSites.CopyStop = runtime.stopCopy
+		current.PeerSites.CopyCatalog = runtime.remoteCopies
+		current.PeerSites.KeepFrom = runtime.keepCopyFrom
 		current.Squares.OpenSite = runtime.openSquareSite
 		current.Safety = dashboard.SafetyActions{Snapshot: runtime.safety.Snapshot, Backup: runtime.safety.Backup, Wipe: runtime.safety.Request, Start: runtime.safety.Start}
 		current.Drill = dashboard.DrillActions{
@@ -186,6 +194,9 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		}
 		return resources, err
 	}, publish: runtime.ui.Publish, peerSites: options.PeerSites}
+	if runtime.saved != nil {
+		runtime.sites.copies = snapshot.DistributionOptions{Copy: runtime.saved.proofID, Chunk: runtime.saved.chunk, Has: runtime.saved.has}
+	}
 	wait := ServiceFunc(func(ctx context.Context) error { <-ctx.Done(); return nil })
 	if options.Links == nil {
 		options.Links = wait
@@ -463,7 +474,7 @@ func (service *sitesService) Run(ctx context.Context) (runErr error) {
 		return err
 	}
 	gateways := gateway.New(ctx, service.peerSites)
-	active := &siteInvocation{ctx: ctx, backend: backend, gateways: gateways}
+	active := &siteInvocation{ctx: ctx, backend: backend, gateways: gateways, copies: snapshot.NewDistributor(ctx, service.copies)}
 	defer func() {
 		service.current.CompareAndSwap(active, nil)
 		active.mu.Lock()
@@ -474,6 +485,7 @@ func (service *sitesService) Run(ctx context.Context) (runErr error) {
 		stopped = true
 		service.publish(indexer.Snapshot{})
 		publishMu.Unlock()
+		active.copies.Close()
 		runErr = i18n.Join(runErr, backend.Close())
 		gateways.Close()
 		active.requests.Wait()

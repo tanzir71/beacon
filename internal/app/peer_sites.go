@@ -3,9 +3,11 @@ package app
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/peerhttp"
+	"github.com/tanzir71/beacon/internal/sites/snapshot"
 )
 
 func (r *Runtime) sharedPeerSites(ctx context.Context) ([]peerhttp.Site, error) {
@@ -58,6 +60,7 @@ func (r *Runtime) retireSavedSite(id string) {
 	}
 	defer a.requests.Done()
 	a.gateways.DropSaved(id)
+	a.copies.Stop(id)
 }
 
 func (r *Runtime) sharePeerSite(ctx context.Context, slug string, confirmed bool) error {
@@ -90,5 +93,9 @@ func (r *Runtime) PeerSiteHTTP(w http.ResponseWriter, request *http.Request) {
 	ctx, cancel := context.WithCancel(request.Context())
 	stop := context.AfterFunc(a.ctx, cancel)
 	defer func() { stop(); cancel() }()
+	if request.URL.Path == snapshot.CopiesPath || strings.HasPrefix(request.URL.Path, snapshot.CopiesPath+"/") {
+		a.copies.ServeHTTP(w, request.WithContext(ctx))
+		return
+	}
 	a.backend.PeerHTTP(w, request.WithContext(ctx))
 }

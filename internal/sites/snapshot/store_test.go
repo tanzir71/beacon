@@ -105,6 +105,13 @@ func TestSavedSiteStoreResumeSmoke(t *testing.T) {
 	}
 	store = open()
 	var read []byte
+	if _, err := store.ReadChunk(t.Context(), kept.ID, Hash([]byte("not in this signed manifest"))); !errors.Is(err, ErrMissing) {
+		t.Fatal("unrelated hash escaped copy scope", err)
+	}
+	chunk, err := store.ReadChunk(t.Context(), kept.ID, first)
+	if err != nil || Hash(chunk) != first {
+		t.Fatal("complete copy chunk failed verification", err)
+	}
 	for int64(len(read)) < int64(len(content)) {
 		data, err := store.ReadFile(t.Context(), kept.ID, "index.html", int64(len(read)), ChunkBytes)
 		if err != nil {

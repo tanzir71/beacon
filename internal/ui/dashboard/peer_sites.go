@@ -27,6 +27,11 @@ type PeerSiteActions struct {
 	SquareList  func(context.Context) ([]squares.SharedSite, error)
 	SquareShare func(context.Context, string, string, bool) (squares.Post, error)
 	SquareStop  func(context.Context, string, string) error
+	CopyList    func(context.Context) (snapshot.Offers, error)
+	CopyShare   func(context.Context, string, bool) (snapshot.Offer, error)
+	CopyStop    func(context.Context, string) error
+	CopyCatalog func(context.Context, string, string) (snapshot.Offers, error)
+	KeepFrom    func(context.Context, string, string) (snapshot.KeepJob, error)
 }
 
 func (h *handler) servePeerSites(w http.ResponseWriter, r *http.Request) {
@@ -39,6 +44,9 @@ func (h *handler) servePeerSites(w http.ResponseWriter, r *http.Request) {
 	}
 	var err error
 	switch r.URL.Path {
+	case root + "/shared-copies", root + "/share-copy", root + "/stop-copy", root + "/remote-copies", root + "/keep-copy":
+		h.serveCopyDistribution(w, r)
+		return
 	case root + "/squares", root + "/squares/share", root + "/squares/stop":
 		if r.URL.RawQuery != "" {
 			w.WriteHeader(http.StatusBadRequest)

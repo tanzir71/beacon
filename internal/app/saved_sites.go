@@ -153,6 +153,21 @@ func (s *savedSites) keep(ctx context.Context, peer, slug string) (snapshot.Keep
 	if err != nil || !accepted {
 		return snapshot.KeepJob{}, i18n.Errorf("sites.savedUnavailable")
 	}
+	return s.beginKeep(ctx, peer, peer, slug, nil)
+}
+
+func (s *savedSites) keepOffer(ctx context.Context, provider string, offer snapshot.Offer) (snapshot.KeepJob, error) {
+	if s == nil || !snapshot.ValidHash(provider) || !offer.Valid() {
+		return snapshot.KeepJob{}, snapshot.ErrInvalid
+	}
+	accepted, err := s.contact(ctx, provider)
+	if err != nil || !accepted {
+		return snapshot.KeepJob{}, i18n.Errorf("sites.savedUnavailable")
+	}
+	return s.beginKeep(ctx, provider, offer.Signer, offer.Slug, &offer)
+}
+
+func (s *savedSites) beginKeep(ctx context.Context, provider, peer, slug string, offer *snapshot.Offer) (snapshot.KeepJob, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closing || s.ctx == nil || s.ctx.Err() != nil {
@@ -166,14 +181,18 @@ func (s *savedSites) keep(ctx context.Context, peer, slug string) (snapshot.Keep
 		return snapshot.KeepJob{}, err
 	}
 	job := snapshot.KeepJob{ID: hex.EncodeToString(token[:]), Peer: peer, Slug: slug, State: "running", Phase: "capture"}
+	if offer != nil {
+		job.Provider = provider
+		job.CopyID = offer.ID
+	}
 	work, cancel := context.WithCancel(s.ctx)
 	s.cancel = cancel
 	s.state.Job = &job
 	s.wg.Add(1)
-	go s.run(work, cancel, job.ID, peer, slug)
+	go s.run(work, cancel, job.ID, peer, slug, provider, offer)
 	return job, nil
 }
-func (s *savedSites) run(ctx context.Context, cancel context.CancelFunc, id, peer, slug string) {
+func (s *savedSites) run(ctx context.Context, cancel context.CancelFunc, id, peer, slug, provider string, offer *snapshot.Offer) {
 	defer s.wg.Done()
 	defer cancel()
 	err := func() (err error) {
@@ -188,11 +207,11 @@ func (s *savedSites) run(ctx context.Context, cancel context.CancelFunc, id, pee
 		}
 		var copy snapshot.SavedSite
 		for step := 0; ; step++ {
-			accepted, contactErr := s.contact(ctx, peer)
+			accepted, contactErr := s.contact(ctx, provider)
 			if contactErr != nil || !accepted {
 				return i18n.Errorf("sites.savedUnavailable")
 			}
-			copy, err = store.Download(ctx, peer, slug, s.roundTrip, func(progress snapshot.Progress) {
+			progress := func(progress snapshot.Progress) {
 				s.mu.Lock()
 				s.state.Job.State = "running"
 				s.state.Job.Phase = progress.Phase
@@ -200,7 +219,12 @@ func (s *savedSites) run(ctx context.Context, cancel context.CancelFunc, id, pee
 				s.state.Job.Done = progress.Done
 				s.state.Job.Total = progress.Total
 				s.mu.Unlock()
-			})
+			}
+			if offer == nil {
+				copy, err = store.Download(ctx, peer, slug, s.roundTrip, progress)
+			} else {
+				copy, err = store.DownloadCopy(ctx, provider, *offer, s.roundTrip, progress)
+			}
 			if !errors.Is(err, snapshot.ErrTransferUnavailable) || ctx.Err() != nil {
 				break
 			}
@@ -223,6 +247,11 @@ func (s *savedSites) run(ctx context.Context, cancel context.CancelFunc, id, pee
 			}
 			for _, old := range previous {
 				if old.Peer == peer && old.Slug == slug && old.ID != copy.ID {
+					// A keeper may offer an older signed version. Retain an already
+					// newer local copy instead of silently replacing it with that one.
+					if offer != nil && (old.AsOf > copy.AsOf || old.AsOf == copy.AsOf && old.ID > copy.ID) {
+						continue
+					}
 					if err := store.Forget(ctx, old.ID); err != nil {
 						return err
 					}
@@ -316,6 +345,52 @@ func (s *savedSites) has(peer, slug, id string) bool {
 		}
 	}
 	return false
+}
+
+func (s *savedSites) proofID(ctx context.Context, id string) (snapshot.Verified, error) {
+	ctx, release, err := s.lease(ctx)
+	if err != nil {
+		return snapshot.Verified{}, err
+	}
+	defer release()
+	s.mu.Lock()
+	found := false
+	for _, site := range s.state.Sites {
+		if site.ID == id && site.Complete && !s.bad[id] {
+			found = true
+			break
+		}
+	}
+	s.mu.Unlock()
+	if !found {
+		return snapshot.Verified{}, snapshot.ErrMissing
+	}
+	store, err := s.open(ctx)
+	if err != nil {
+		return snapshot.Verified{}, err
+	}
+	proof, err := store.Copy(ctx, id)
+	if err != nil && ctx.Err() == nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+		s.markBad(id)
+	}
+	return proof, err
+}
+
+func (s *savedSites) chunk(ctx context.Context, id, hash string) ([]byte, error) {
+	ctx, release, err := s.lease(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	store, err := s.open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	data, err := store.ReadChunk(ctx, id, hash)
+	if err != nil && ctx.Err() == nil && !errors.Is(err, snapshot.ErrMissing) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+		s.markBad(id)
+	}
+	return data, err
 }
 func (s *savedSites) markBad(id string) { s.mu.Lock(); s.bad[id] = true; s.mu.Unlock() }
 func (s *savedSites) read(ctx context.Context, id, path string, offset int64, size int) ([]byte, error) {

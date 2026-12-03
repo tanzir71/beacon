@@ -730,7 +730,7 @@ func (dashboard *handler) serveAppRestart(response http.ResponseWriter, request 
 
 func (dashboard *handler) visibleApps(includeHidden bool) []indexer.Entry {
 	if includeHidden {
-		return append([]indexer.Entry(nil), dashboard.apps...)
+		return append([]indexer.Entry{}, dashboard.apps...)
 	}
 	visible := make([]indexer.Entry, 0, len(dashboard.apps))
 	for _, application := range dashboard.apps {

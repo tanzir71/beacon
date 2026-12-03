@@ -552,6 +552,31 @@ func (s *Store) Copy(ctx context.Context, id string) (Verified, error) {
 	return proof, nil
 }
 
+// ReadChunk serves only a chunk authenticated by this complete manifest. An
+// unrelated cached hash is never reachable through another copy's grant.
+func (s *Store) ReadChunk(ctx context.Context, id, hash string) ([]byte, error) {
+	if !ValidHash(id) || !ValidHash(hash) {
+		return nil, ErrInvalid
+	}
+	ctx, release, err := s.enter(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	record, proof, err := s.manifest(ctx, s.db, id)
+	if err != nil {
+		return nil, err
+	}
+	if !record.Complete {
+		return nil, ErrMissing
+	}
+	size, found := proof.Chunks[hash]
+	if !found {
+		return nil, ErrMissing
+	}
+	return s.chunk(ctx, s.db, hash, size)
+}
+
 // ReadFile returns at most one response-sized verified range, even across chunk
 // boundaries. The caller applies browser MIME/sandbox/total-response policy.
 func (s *Store) ReadFile(ctx context.Context, id, path string, offset int64, size int) ([]byte, error) {

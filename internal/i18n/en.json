@@ -1907,5 +1907,14 @@
   "squares.siteManage": "Manage site",
   "squares.siteExpired": "Listing expired",
   "sites.squareCLIHelp": "\nPublic site sharing:\n  beacon sites square-share SLUG SCOPE --confirm public [--state PATH]\n  beacon sites square-stop SLUG SCOPE [--state PATH]\n  beacon sites square-shared [--state PATH]\n  beacon messages squares open-site POST-ID [--state PATH]\n",
-  "sites.squareLauncher": "Public Square site · {0}"
+  "sites.squareLauncher": "Public Square site · {0}",
+  "sites.copyShareConsent": "Confirm sharing this saved copy with your contacts for this session.",
+  "sites.copyShare": "Share saved copy with contacts",
+  "sites.copyStopSharing": "Stop sharing saved copy",
+  "sites.copySharing": "Shared with contacts for this session",
+  "sites.copyShareConfirm": "Share the saved copy of {0} with your saved contacts for this session? They can download and keep it while the original host is offline. Already received copies cannot be recalled.",
+  "sites.copyOffered": "Offered copy, dated {0}. Claimed original publisher: {1}. Verified when downloaded.",
+  "sites.copyBrowseHelp": "This computer holds these saved copies with the original publisher’s signature. Keeping one does not start sharing it.",
+  "sites.copyMore": "More saved copies",
+  "sites.copyShareCLIHelp": "\nSaved copy distribution:\n  beacon sites share-copy COPY-ID --confirm peers [--state PATH]\n  beacon sites unshare-copy COPY-ID [--state PATH]\n  beacon sites shared-copies [--state PATH]\n  beacon sites remote-copies --peer KEY [--after COPY-ID] [--state PATH]\n  beacon sites keep-copy COPY-ID --peer KEY [--state PATH]\n"
 }
