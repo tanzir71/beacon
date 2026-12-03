@@ -144,6 +144,9 @@ func (g *lanGater) permitsRoute(address ma.Multiaddr) bool {
 	if source := g.establishedNativeSource(address); source != nil {
 		return g.nativeSourcePolicy(source) || source.restricted && g.mailboxAllowed()
 	}
+	if session := g.outgoingSession(address); session != nil && session.pending != nil {
+		return session.check() == nil
+	}
 	return g.permitsWAN(address) || g.mailboxRoute(address)
 }
 

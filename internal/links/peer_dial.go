@@ -21,6 +21,7 @@ type peerSocketSource struct {
 	cancel     context.CancelFunc
 	restricted bool
 	attempt    *reachDialAttempt
+	pending    *nativeDialRoute
 	native     atomic.Pointer[nativeConnection]
 }
 
@@ -40,6 +41,7 @@ type peerDialSession struct {
 	authErr     error
 	startup     func()
 	releaseOnce sync.Once
+	pending     *nativeDialRoute
 }
 
 type peerDialKey struct{}
@@ -56,12 +58,16 @@ func (g *lanGater) registerPeerDial(ctx context.Context, id peer.ID, address ma.
 	owned, cancel := context.WithCancel(lifetime)
 	session := &peerDialSession{g: g, id: id, key: peerSocketKey{endpoint, protocol}, address: address, lease: lease,
 		dialCtx: ctx, ctx: owned, cancelRoot: cancel}
+	if !g.permits(address) {
+		session.pending = g.bindNativeDial(owned, lease.proof.PublicKey, address)
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.outgoing == nil {
 		g.outgoing = make(map[peerSocketKey]*peerDialSession)
 	}
 	if g.outgoing[session.key] != nil || len(g.outgoing) >= MaxConnections+maxRequests {
+		session.pending.close()
 		cancel()
 		return nil, ErrBusy
 	}
@@ -99,7 +105,7 @@ func (s *peerDialSession) authorize(ctx context.Context) (*peerSocketSource, err
 		s.startup = nil
 		return nil, err
 	}
-	source := &peerSocketSource{ctx: lease, cancel: cancel, restricted: restrictedRole(s.lease.proof), attempt: &s.attempt}
+	source := &peerSocketSource{ctx: lease, cancel: cancel, restricted: restrictedRole(s.lease.proof), attempt: &s.attempt, pending: s.pending}
 	s.source.Store(source)
 	return source, s.check()
 }
@@ -114,6 +120,15 @@ func (s *peerDialSession) check() error {
 		}
 		if !s.g.nativeSourcePolicy(source) && !(source.restricted && s.g.mailboxAllowed()) {
 			return ErrDialPolicy
+		}
+		return nil
+	}
+	if s.pending != nil {
+		if !s.g.nativeDialCurrent(s.pending) {
+			return ErrDialPolicy
+		}
+		if source := s.source.Load(); source != nil {
+			return source.ctx.Err()
 		}
 		return nil
 	}
@@ -147,6 +162,7 @@ func (s *peerDialSession) cancel() {
 // replacement source lease for the same socket address.
 func (s *peerDialSession) release() {
 	s.releaseOnce.Do(func() {
+		s.pending.close()
 		s.cancel()
 		s.finishStartup()
 		s.g.mu.Lock()
@@ -175,7 +191,7 @@ func (g *lanGater) connectionAllowed(id peer.ID, address ma.Multiaddr) bool {
 	if g.permits(address) {
 		return g.ordinaryLANAllowed() || g.restrictedConnectionContext(id, address) != nil || g.mailboxAllowed() && g.publicMailbox()
 	}
-	if session := g.outgoingSession(address); session != nil && session.id == id && session.source.Load() != nil && session.source.Load().native.Load() != nil {
+	if session := g.outgoingSession(address); session != nil && session.id == id && session.source.Load() != nil && (session.source.Load().native.Load() != nil || session.pending != nil) {
 		return session.check() == nil
 	}
 	if !g.permitsWAN(address) && g.restrictedConnectionContext(id, address) == nil && !(g.mailboxAllowed() && g.publicMailbox()) {

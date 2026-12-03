@@ -3,6 +3,7 @@ package links
 import (
 	"context"
 	"net/netip"
+	"time"
 
 	"github.com/libp2p/go-libp2p/core/peer"
 	ma "github.com/multiformats/go-multiaddr"
@@ -39,6 +40,10 @@ func (g *lanGater) introducedRoute(proof dialProvenance, address ma.Multiaddr) b
 	ordinary := g.ordinaryWANAllowed() && endpoint.Addr().IsGlobalUnicast()
 	if g.permits(address) {
 		ordinary = g.ordinaryLANAllowed()
+	} else if endpoint.Addr().IsGlobalUnicast() && (proof.Source == dialSignedRecord || proof.Source == dialApprovedSeed) {
+		if _, known := g.nativeBeaconProof(proof.PublicKey, address, time.Now()); known {
+			ordinary = g.ordinaryLANAllowed()
+		}
 	}
 	return ordinary || restrictedRole(proof) && (proof.Source == dialSignedRecord || proof.Source == dialApprovedSeed) && g.mailboxAllowed() && (g.permits(address) || endpoint.Addr().IsGlobalUnicast())
 }
@@ -130,6 +135,9 @@ func (g *lanGater) packetSourceAllowed(source *peerSocketSource) bool {
 	}
 	if source.native.Load() != nil {
 		return g.nativeSourcePolicy(source) || source.restricted && g.mailboxAllowed()
+	}
+	if source.pending != nil {
+		return g.nativeDialCurrent(source.pending)
 	}
 	return g.ordinaryWANAllowed() || source.restricted && g.mailboxAllowed()
 }

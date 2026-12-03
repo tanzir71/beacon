@@ -100,6 +100,13 @@ func (d *peerTCPDialer) dialNative(ctx context.Context, family, target string, c
 			return nil
 		}
 	}
+	var required net.IP
+	if session, ok := ctx.Value(peerDialKey{}).(*peerDialSession); ok && session.pending != nil {
+		required = net.IP(session.pending.localIP.AsSlice())
+		if native.LocalAddr == nil || !native.LocalAddr.(*net.TCPAddr).IP.Equal(required) {
+			native.LocalAddr, native.Control = &net.TCPAddr{IP: required}, nil
+		}
+	}
 	// Reading the routing table cannot extend the operation or retain source
 	// authority that was withdrawn while the local snapshot was obtained.
 	if err := current(); err != nil {
@@ -134,6 +141,9 @@ func (d *peerTCPDialer) dialNative(ctx context.Context, family, target string, c
 		return nil, err
 	}
 	native.LocalAddr, native.Control = nil, nil
+	if required != nil {
+		native.LocalAddr = &net.TCPAddr{IP: required}
+	}
 	conn, err = native.DialContext(ctx, family, target)
 	recordFailure(err)
 	return conn, err

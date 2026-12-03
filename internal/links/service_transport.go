@@ -18,6 +18,7 @@ import (
 	"github.com/libp2p/go-libp2p/p2p/transport/tcp"
 	"github.com/libp2p/go-libp2p/p2p/transport/tcpreuse"
 	ma "github.com/multiformats/go-multiaddr"
+	"github.com/tanzir71/beacon/internal/links/policy"
 )
 
 // Only the direct-IP TCP and QUIC transports are wrapped. Neither implements
@@ -57,7 +58,7 @@ func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Mult
 	} else if current != lease {
 		return nil, ErrNoIntroduction
 	}
-	if err := t.gater.reserveDial(ctx, addr); err != nil {
+	if err := t.gater.reserveDial(ctx, addr, lease.proof); err != nil {
 		return nil, err
 	}
 	current, err := t.gater.authorization(id, addr)
@@ -73,6 +74,7 @@ func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Mult
 	var source context.Context
 	var cancelSource context.CancelFunc
 	var session *peerDialSession
+	stopPending := func() bool { return true }
 	handedOff := false
 	if !t.gater.permits(addr) {
 		session, err = t.gater.registerPeerDial(ctx, id, addr, lease)
@@ -85,6 +87,10 @@ func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Mult
 			}
 		}()
 		ctx = context.WithValue(ctx, peerDialKey{}, session)
+		if session.pending != nil {
+			stopPending = context.AfterFunc(session.pending.ctx, cancel)
+			defer func() { stopPending() }()
+		}
 		stopSession := context.AfterFunc(session.ctx, cancel)
 		defer stopSession()
 	} else if lease.receipt != nil {
@@ -148,8 +154,17 @@ func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Mult
 			_ = conn.Close()
 			return nil, ErrNoIntroduction
 		}
+		if session.pending != nil {
+			local, _, valid := policy.DirectEndpoint(conn.LocalMultiaddr())
+			if session.check() != nil || !valid || local.Addr() != session.pending.localIP {
+				_ = conn.Close()
+				return nil, ErrDialPolicy
+			}
+		}
 		session.established.Store(true)
 		admitted.native.Store(&nativeConnection{public: lease.proof.PublicKey, id: id, address: addr, conn: conn})
+		stopPending()
+		session.pending.close()
 		session.finishStartup()
 		bound, err := bindSourceConnection(admitted.ctx, conn, session.cancel, session.release)
 		handedOff = err == nil

@@ -1,6 +1,7 @@
 package addressbook
 
 import (
+	"context"
 	"net/netip"
 	"slices"
 	"time"
@@ -90,6 +91,16 @@ func (r SeedRoute) ReachAuthority(now time.Time) *SeedReachAuthority {
 
 func (a *SeedReachAuthority) current(now time.Time) bool {
 	return a != nil && a.epoch != nil && a.epoch.ctx.Err() == nil && !seedInFuture(a.issuedAt, now) && now.Before(a.expires)
+}
+
+// Context exposes only the live approval epoch of this sealed metadata. It
+// grants no socket permission; callers must still bind exact targets, current
+// observation, policy, source admission and all connection/traffic limits.
+func (a *SeedReachAuthority) Context(now time.Time) context.Context {
+	if !a.current(now) {
+		return nil
+	}
+	return a.epoch.ctx
 }
 
 func (a *SeedReachAuthority) introduced(public string, address ma.Multiaddr) (SeedEntry, bool) {

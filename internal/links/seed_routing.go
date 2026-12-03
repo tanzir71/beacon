@@ -87,7 +87,7 @@ func (r *seedRouter) tick(ctx context.Context, now time.Time) error {
 		for _, addr := range info.Addrs {
 			allowed := r.permits(addr)
 			if r.permitsIntroduced != nil {
-				allowed = r.permitsIntroduced(dialProvenance{Source: dialApprovedSeed, Mailbox: slices.Contains(route.Entry.Roles, "mailbox"), Relay: slices.Contains(route.Entry.Roles, "relay")}, addr)
+				allowed = r.permitsIntroduced(dialProvenance{Source: dialApprovedSeed, PublicKey: route.Entry.PublicKey, Mailbox: slices.Contains(route.Entry.Roles, "mailbox"), Relay: slices.Contains(route.Entry.Roles, "relay")}, addr)
 			}
 			if allowed {
 				permitted = true

@@ -38,6 +38,10 @@ func TestSignedSeedReachIsAudienceBoundExactAndRevocable(t *testing.T) {
 	}
 	route := routes[0]
 	authority := route.ReachAuthority(recordTime)
+	epoch := authority.Context(recordTime)
+	if epoch == nil || epoch.Err() != nil {
+		t.Fatal("verified metadata lacks its live approval epoch")
+	}
 	address := ma.StringCast(strings.TrimSuffix(m.Entries[0].Addresses[0], "/p2p/"+target.PeerID().String()))
 	public, audience := target.NostrPublicKey().Hex(), netip.MustParseAddr("198.51.100.5")
 	if got, until := authority.Classify(public, address, public, address, audience, recordTime); got != "domestic" || until.Unix() != m.ExpiresAt {
@@ -75,6 +79,9 @@ func TestSignedSeedReachIsAudienceBoundExactAndRevocable(t *testing.T) {
 	}
 	if _, err := book.SetSeedEnabled(t.Context(), review.Key, false, recordTime); err != nil {
 		t.Fatal(err)
+	}
+	if epoch.Err() == nil || authority.Context(recordTime) != nil {
+		t.Fatal("metadata exposed a stale approval epoch")
 	}
 	if got, _ := authority.Classify(public, address, public, address, audience, recordTime); got != "" || routes[0].ReachAuthority(recordTime) != nil {
 		t.Fatal("withdrawn source retained topology", got)

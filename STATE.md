@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 134, focused smoke checks only
+**Latest implementation checkpoint:** iteration 135, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6945,6 +6945,35 @@ known failures are not promoted to complete by this policy change.
   remains. No full gate, broad matrix, Actions, push, tag, signing, release,
   publication or remote configuration change; full goal and holds stay intact.
 
+### 135: New Native Beacon Connections And Persisted Reconnects (smoke checked)
+
+- Newly introduced outgoing domestic/provider TCP and QUIC connections can now
+  use Beacon permission while Internet delivery is disabled, using a current
+  independent introduced observer and exact audience-bound signed topology.
+  The original signed record/seed receipt, one-use admission, peer/destination
+  quotas, handshake limits and persisted retry scheduler still own each attempt.
+- Pending dials bind the observer's actual source IP and original freshness/list
+  expiry deadline. Observer/source/list withdrawal cancels the connection phase;
+  authenticated handoff retires those pending watches and uses the existing live
+  established-source policy. TCP fallback preserves that IP; QUIC refuses wildcard
+  or wrong-interface sockets before admission and raw writes. Metadata supplies
+  its sealed approval epoch for cancellation, without granting a dial itself.
+- The actual-network smoke first failed at secured admission; the gater now
+  recognizes the independently admitted pending source for that expected peer.
+  The final scenario opens new TCP/QUIC sockets after disabling Internet, delivers
+  private payloads only through Beacon, refuses a wrong-source UDP write, reconnects
+  a dropped TCP peer through the original 24-36 second persisted retry, cancels a
+  pending route when its actual observer closes and joins source cleanup after
+  list withdrawal. No clock, receipt, retry due time or transport result is faked.
+- Selected Links smokes passed (27.327s); exact signed topology/approval epoch
+  revocation passed (0.077s). The two existing source-cancellation/rate-credit and
+  post-introduction policy checks passed (0.096s). ADR-133 records the boundaries.
+  No broad gate, race/fuzz matrix, Actions, push, tag or publication was run.
+- Cold bootstrap without a live observer, incoming ephemeral-port identity/source
+  binding and circuit topology remain implementation work. This does not finish
+  B5 or the full handover; broader GP-5/GP-8/NAT/S7/default/platform/install/field
+  and release requirements remain open under the existing holds.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7175,16 +7204,18 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-132. Reach now merges fresh owned Internet
+Continue the full handover from ADR-133. Reach now merges fresh owned Internet
 protocol answers with native observations (iteration 130) and connects approved
 audience-bound lighthouse topology to actual native Country/provider/abroad
 answers (iteration 131). Actual admitted failed-attempt evidence now supplies
 filtered reach (iteration 132). Actual-main WSS/native receipt/deduplication and
 local source-loss fallback now have one native/browser smoke (iteration 133).
 Established outgoing domestic/provider sockets now use Beacon family/policy and
-survive Internet-disabled mode without a Links restart (iteration 134). Next
-complete new-connection/reconnect/cold-bootstrap, inbound and circuit topology
-authority; do not generalize the established-connection step into full support.
+survive Internet-disabled mode without a Links restart (iteration 134). New
+outgoing TCP/QUIC and persisted reconnects now use the same trusted Beacon
+classification with an independently live observer and bound local IP (iteration
+135). Next complete cold-bootstrap, inbound and circuit topology authority;
+do not generalize these outgoing-connection steps into full support.
 Continue
 B2/B5/GP-5/GP-8/different-network/NAT/platform,
 desktop/install, field and release requirements. All four role controls, mapping

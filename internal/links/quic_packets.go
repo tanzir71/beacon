@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"syscall"
 
+	ma "github.com/multiformats/go-multiaddr"
 	"golang.org/x/net/ipv4"
 )
 
@@ -40,6 +41,31 @@ func (c *admittedQUICPackets) permits(address *net.UDPAddr) bool {
 	return address != nil && address.Port > 0 && address.Port <= 65535 && address.Zone == "" && c.gater.onLinkIP(address.AddrPort().Addr().Unmap()) && (c.gater.ordinaryLANAllowed() || c.gater.mailboxLANPacket(netip.AddrPortFrom(address.AddrPort().Addr().Unmap(), uint16(address.Port))))
 }
 
+// The maintained SDK prefers the owned unicast listener for its chosen source
+// IP. A Beacon-only dial may not borrow a wildcard or another interface's socket.
+// This check runs before source/destination admission and before every raw write.
+func (c *admittedQUICPackets) nativeLocalRoute(address *net.UDPAddr) bool {
+	if address == nil {
+		return false
+	}
+	endpoint := address.AddrPort()
+	if endpoint.Addr().Is4In6() {
+		endpoint = netip.AddrPortFrom(endpoint.Addr().Unmap(), endpoint.Port())
+	}
+	c.gater.mu.Lock()
+	session := c.gater.outgoing[peerSocketKey{endpoint, ma.P_QUIC_V1}]
+	c.gater.mu.Unlock()
+	if session == nil || session.pending == nil {
+		return true
+	}
+	local, ok := c.udp.LocalAddr().(*net.UDPAddr)
+	if !ok {
+		return false
+	}
+	ip, valid := netip.AddrFromSlice(local.IP)
+	return valid && ip.Unmap() == session.pending.localIP
+}
+
 func (c *admittedQUICPackets) ReadFrom(buffer []byte) (int, net.Addr, error) {
 	n, _, _, address, err := c.ReadMsgUDP(buffer, nil)
 	return n, address, err
@@ -63,6 +89,9 @@ func (c *admittedQUICPackets) WriteTo(buffer []byte, address net.Addr) (int, err
 	}
 	if c.permits(remote) {
 		return c.udp.WriteTo(buffer, remote)
+	}
+	if !c.nativeLocalRoute(remote) {
+		return 0, ErrDialPolicy
 	}
 	source, admitted := c.gater.quicPacketSource(remote, true)
 	if !admitted || source.ctx.Err() != nil {
@@ -96,6 +125,9 @@ func (c *admittedQUICPackets) WriteTo(buffer []byte, address net.Addr) (int, err
 func (c *admittedQUICPackets) WriteMsgUDP(buffer, oob []byte, address *net.UDPAddr) (int, int, error) {
 	if c.permits(address) {
 		return c.udp.WriteMsgUDP(buffer, oob, address)
+	}
+	if !c.nativeLocalRoute(address) {
+		return 0, 0, ErrDialPolicy
 	}
 	segment, err := quicUDPSegmentSize(oob)
 	if err != nil {
@@ -169,6 +201,9 @@ func (c *admittedQUICPackets) writeWANQUICSegments(buffer, oob []byte, address *
 func (c *admittedQUICPackets) admitRead(address *net.UDPAddr, size int) bool {
 	if c.permits(address) {
 		return true
+	}
+	if !c.nativeLocalRoute(address) {
+		return false
 	}
 	source, admitted := c.gater.quicPacketSource(address, false)
 	if !admitted || source.ctx.Err() != nil {

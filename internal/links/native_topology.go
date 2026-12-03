@@ -84,41 +84,69 @@ func (g *lanGater) nativeSourceIsBeacon(source *peerSocketSource) bool {
 		return false
 	}
 	native := source.native.Load()
-	lists, observer := g.topologyLists.Load(), g.topologyObserver.Load()
-	if native == nil || lists == nil || observer == nil || observer.lifetime == nil || observer.lifetime.Err() != nil || native.conn.IsClosed() || native.conn.RemotePeer() != native.id || !native.address.Equal(native.conn.RemoteMultiaddr()) {
-		return false
-	}
-	observed := observer.identified
-	if observed.source.ctx.Err() != nil || observed.conn.IsClosed() || !observer.remote.Equal(observed.conn.RemoteMultiaddr()) {
+	if native == nil || native.conn.IsClosed() || native.conn.RemotePeer() != native.id || !native.address.Equal(native.conn.RemoteMultiaddr()) {
 		return false
 	}
 	local, _, valid := policy.DirectEndpoint(native.conn.LocalMultiaddr())
+	proof, known := g.nativeBeaconProof(native.public, native.address, time.Now())
+	return valid && known && local.Addr() == proof.localIP
+}
+
+type nativeBeaconProof struct {
+	localIP     netip.Addr
+	until       time.Time
+	observer    *nativeTopologyObserver
+	authorities [addressbook.MaxSeedLists]*addressbook.SeedReachAuthority
+	count       int
+}
+
+// Metadata can select a family and an owned source IP, but never replace the
+// independent signed record/seed receipt needed for a new socket attempt.
+func (g *lanGater) nativeBeaconProof(public string, address ma.Multiaddr, now time.Time) (nativeBeaconProof, bool) {
+	var proof nativeBeaconProof
+	lists, observer := g.topologyLists.Load(), g.topologyObserver.Load()
+	if public == "" || lists == nil || observer == nil || observer.lifetime == nil || observer.lifetime.Err() != nil {
+		return proof, false
+	}
+	observed := observer.identified
+	if observed.source.ctx.Err() != nil || observed.conn.IsClosed() || !observer.remote.Equal(observed.conn.RemoteMultiaddr()) {
+		return proof, false
+	}
 	observerLocal, _, observerValid := policy.DirectEndpoint(observed.conn.LocalMultiaddr())
 	endpoint, _, direct := policy.DirectEndpoint(observed.address)
-	if !valid || !observerValid || !direct || local.Addr() != observer.localIP || observerLocal.Addr() != observer.localIP {
-		return false
+	if !observerValid || !direct || observerLocal.Addr() != observer.localIP {
+		return proof, false
 	}
-	now, at := time.Now(), observed.at
+	at := observed.at
 	if _, protocol, _ := policy.DirectEndpoint(observer.remote); protocol == ma.P_TCP {
 		if answered := time.Unix(0, observer.answeredAt.Load()); answered.After(at) {
 			at = answered
 		}
 	}
 	if at.IsZero() || now.Sub(at) >= reach.FreshFor || at.After(now.Add(5*time.Second)) {
-		return false
+		return proof, false
 	}
+	proof.localIP, proof.until, proof.observer = observer.localIP, at.Add(reach.FreshFor), observer
 	var scope string
 	for _, authority := range lists.authorities {
-		value, _ := authority.Classify(native.public, native.address, observed.source.public, observer.remote, endpoint.Addr(), now)
+		value, expires := authority.Classify(public, address, observed.source.public, observer.remote, endpoint.Addr(), now)
 		if value == "" {
 			continue
 		}
 		if scope != "" && scope != value {
-			return false
+			return nativeBeaconProof{}, false
 		}
 		scope = value
+		if proof.count == len(proof.authorities) {
+			return nativeBeaconProof{}, false
+		}
+		proof.authorities[proof.count] = authority
+		proof.count++
+		if expires.Before(proof.until) {
+			proof.until = expires
+		}
 	}
-	return scope == string(reach.Domestic) || scope == string(reach.OwnNetwork)
+	return proof, scope == string(reach.Domestic) || scope == string(reach.OwnNetwork)
 }
 
 func (g *lanGater) nativeSourcePolicy(source *peerSocketSource) bool {

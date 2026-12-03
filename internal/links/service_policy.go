@@ -229,12 +229,18 @@ func (g *lanGater) InterceptAddrDial(id peer.ID, addr ma.Multiaddr) bool {
 // repeatedly before coalescing concurrent peer dials; those checks cannot spend
 // the actual dial budget. Waiting consumes the existing dial context, not a
 // retry or an unowned goroutine.
-func (g *lanGater) reserveDial(ctx context.Context, addr ma.Multiaddr) error {
-	if !g.permitsRoute(addr) {
+func (g *lanGater) reserveDial(ctx context.Context, addr ma.Multiaddr, introduced ...dialProvenance) error {
+	permitted := func() bool {
+		if len(introduced) == 1 {
+			return g.introducedRoute(introduced[0], addr)
+		}
+		return g.permitsRoute(addr)
+	}
+	if !permitted() {
 		return errLANOnly
 	}
 	for {
-		if !g.permitsRoute(addr) {
+		if !permitted() {
 			return ErrDialPolicy
 		}
 		if err := ctx.Err(); err != nil {

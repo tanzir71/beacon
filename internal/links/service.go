@@ -805,7 +805,7 @@ func (s *Service) introduceWithRecord(ctx context.Context, r *serviceScope, info
 			_, proof, _, _ = recordIntroduction(wire, time.Now())
 		} else if receipt != nil {
 			if route, err := receipt.SeedAuthority(time.Now()); err == nil {
-				proof = dialProvenance{Source: dialApprovedSeed, Mailbox: slices.Contains(route.Entry.Roles, lighthouse.Mailbox), Relay: slices.Contains(route.Entry.Roles, lighthouse.Relay)}
+				proof = dialProvenance{Source: dialApprovedSeed, PublicKey: route.Entry.PublicKey, Mailbox: slices.Contains(route.Entry.Roles, lighthouse.Mailbox), Relay: slices.Contains(route.Entry.Roles, lighthouse.Relay)}
 			}
 		}
 		for _, address := range info.Addrs {
