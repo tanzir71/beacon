@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 114, focused smoke checks only
+**Latest implementation checkpoint:** iteration 115, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6297,6 +6297,34 @@ known failures are not promoted to complete by this policy change.
   gate, broad matrix, dependency change, push, Actions, tag, release or publication
   occurred.
 
+### 115: Signed Static-site Publisher (smoke checked foundation)
+
+- Added a separate canonical signed saved-site manifest with full-file/chunk
+  BLAKE3, exact host/slug binding, sorted portable paths, static rendering flags
+  and signed as-of time. The existing ZIP/SHA-256 archive format is unchanged.
+  Promoted already-pinned BLAKE3 v1.4.1 to direct use: MIT, Go 1.22, unchanged
+  checksum/module version and unchanged product Go floor.
+- The actual Sites owner now admits one asynchronous static capture builder
+  under an exact current site grant. It reads regular source bytes through a
+  root, excludes hidden/local configuration data, refuses symlinks, detects
+  changed reads and writes bounded private content-addressed chunks. Original
+  offline file/path/size ceilings remain; completed publications share 128 MiB,
+  including manifests, plus one bounded staging capture and at most 256 jobs.
+- Added secured-only capture/status/manifest-part/chunk endpoints through the
+  existing contact/native HTTP boundary. They expose no filesystem paths or new
+  dashboard routes. Every chunk is rehashed before serving. Grant revocation
+  cancels serving/final writes; shutdown joins capture readers/workers and removes
+  private workspaces. Cleanup failures reach the existing Sites owner.
+- Focused snapshot smoke passed exact bytes, multi-chunk/full-file hashes,
+  metadata exclusion, signer/site binding, altered/duplicate manifest refusal,
+  stored-chunk tampering and joined cleanup (0.114s). Actual two-application
+  native smoke passed publication, signed manifest/chunk transfer, unshared-site
+  refusal and revocation (1.628s). No broad matrix or full gate ran.
+- ADR-113 records the foundation. Recipient SQLite/resumable storage, Keep a copy,
+  offline launcher/gateway fallback, shelves, safety/squares and full GP-6/B7
+  remain unfinished. Generated demo catalogs remain sample data. No push,
+  Actions, tag, release or publication occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6527,8 +6555,10 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-112, next implementing saved copies/shelves,
-safety/squares and the later milestones. Browser encrypted import now reaches
+Continue the full handover from ADR-113, next wiring SQLite-owned resumable saved
+site transfers, Keep a copy and offline launcher/gateway fallback to the actual
+signed static publisher (iteration 115), then shelves, safety/squares and later
+milestones. Browser encrypted import now reaches
 the real root and Events/Contacts owners with focused actual-main proof
 (iteration 114). The real private
 publisher, session grants, contact authorization, per-site loopback gateways,

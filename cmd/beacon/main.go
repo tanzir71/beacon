@@ -632,8 +632,10 @@ func serveCommandContextWithReady(
 			}
 			return application.SitesResources{
 				Options: beaconr.Options{
-					Scanner:   scanner.Options{Roots: live.Server.AppsRoots, Registered: live.Server.RegisteredApps, LazyStartCommands: globalLazyStart(live.Runtimes.LazyStart)},
-					IndexPath: indexPath, AsyncCommandStart: true, PHPHandler: phpHandler,
+					SnapshotIdentity:  peers.identity,
+					SnapshotDirectory: bundleDirectory,
+					Scanner:           scanner.Options{Roots: live.Server.AppsRoots, Registered: live.Server.RegisteredApps, LazyStartCommands: globalLazyStart(live.Runtimes.LazyStart)},
+					IndexPath:         indexPath, AsyncCommandStart: true, PHPHandler: phpHandler,
 					Supervisor: supervisor.Options{FirstPort: live.Server.AppPortRange[0], LastPort: live.Server.AppPortRange[1]},
 				},
 				Close: func() error {

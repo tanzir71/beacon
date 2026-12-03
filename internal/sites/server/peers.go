@@ -21,6 +21,7 @@ type peerSiteGrant struct {
 	kind             app.Kind
 	ctx              context.Context
 	cancel           context.CancelFunc
+	publication      *sitePublication
 }
 
 func (g *peerSiteGrant) matches(mount router.Mount) bool {
@@ -113,6 +114,10 @@ func (s *Server) SharedPeerSites(ctx context.Context) ([]peerhttp.Site, error) {
 // PeerHTTP is called only by the secured contact boundary, never the app's HTTP
 // router. It bypasses no dashboard/PIN route and mounts only this exact grant.
 func (s *Server) PeerHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/_beacon/snapshots/") {
+		s.peerSnapshotHTTP(w, r)
+		return
+	}
 	if r.URL.Path == "/_beacon/sites" {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.WriteHeader(http.StatusMethodNotAllowed)

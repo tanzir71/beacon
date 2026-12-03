@@ -59,7 +59,35 @@ four-second outer bound. No connection or dial authority is added.
 Saved-copy fallback, broader WAN/path-loss behavior, WebSocket/large-download
 qualification and full B6/S5 acceptance remain open. See ADR-109 through ADR-111.
 
+## Secured saved-site publication
+
+These paths exist only inside `/beacon/http/1.1`, behind the secured saved-contact
+and exact current per-site grant. They are never mounted on the dashboard router.
+The native exchange's original 8/64/256 KiB and two-second bounds still apply.
+
+| Method | Secured path | Result |
+|---|---|---|
+| `POST` | `/_beacon/snapshots/{slug}` | Empty body; 202 capture `{job,state}` for this current shared static site. |
+| `GET`, `HEAD` | `/_beacon/snapshots/{slug}/{job}` | `running`, `ready` or `failed`; ready adds signed event `id`, `manifest_bytes` and `content_bytes`. Errors disclose no paths or panic data. |
+| `GET`, `HEAD` | `/_beacon/snapshots/{slug}/{job}/manifest?offset=N&size=N` | At most 128 KiB of the canonical signed manifest; `X-Beacon-Snapshot-ID` and `X-Beacon-Snapshot-Bytes` bind the complete artifact. |
+| `GET`, `HEAD` | `/_beacon/snapshots/{slug}/{job}/chunk?hash=HEX` | One BLAKE3 chunk named by that exact signed manifest; at most 128 KiB. Stored bytes are rehashed before serving. |
+
+One joined builder runs at a time. Completed captures total at most 128 MiB,
+including manifests, with one additional bounded staging capture. Files retain
+the offline archive's 32 MiB/4,095-file/portable-path limits. A canonical Nostr
+kind-30078 event in `beacon/saved-site/v1` binds slug, name, static rendering flags,
+sorted paths, sizes, full-file and chunk BLAKE3 hashes and the signed as-of date.
+Receivers must verify the expected transport host and slug before trusting bytes.
+
+Captures are read-only static bytes, with no command/PHP execution, hidden files,
+local site manifests or symlinks. They remain immutable inside the current grant;
+stop/re-share starts a new grant/version. Revocation, changed mounts and shutdown
+cancel serving and join private workspace removal. This checkpoint supplies the
+publisher only: recipient persistence, Keep a copy, copy labels and offline
+gateway fallback remain open. See ADR-113.
+
 ## Phone guest endpoints
+
 
 The LAN-only `/_beacon/phone/` page and its bundled assets bypass the network PIN
 only within this namespace. Join uses a single-use, ten-minute fragment token;

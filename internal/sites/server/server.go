@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/identity"
 	"github.com/tanzir71/beacon/internal/links/discovery"
 	"github.com/tanzir71/beacon/internal/sites/app"
 	"github.com/tanzir71/beacon/internal/sites/indexer"
@@ -38,34 +39,39 @@ type liveServerConfig struct {
 
 // Server keeps immutable scan and handler snapshots behind atomic swaps.
 type Server struct {
-	router      *router.Router
-	http        http.Handler
-	snapshot    atomic.Pointer[snapshot]
-	watcher     *watcher.Watcher
-	options     Options
-	reconcileMu sync.Mutex
-	rebuilds    atomic.Uint64
-	events      *eventHub
-	supervisor  *supervisor.Manager
-	view        *ui.SiteView
-	liveConfig  atomic.Pointer[liveServerConfig]
-	activityMu  sync.Mutex
-	activityWG  sync.WaitGroup
-	closing     bool
-	logClients  chan struct{}
-	cancel      context.CancelFunc
-	workers     sync.WaitGroup
-	closeOnce   sync.Once
-	closeErr    error
-	failures    chan error
-	lastFailure atomic.Pointer[error]
-	peerMu      sync.Mutex
-	peerGrants  map[string]*peerSiteGrant
-	peerClosed  bool
+	router        *router.Router
+	http          http.Handler
+	snapshot      atomic.Pointer[snapshot]
+	watcher       *watcher.Watcher
+	options       Options
+	reconcileMu   sync.Mutex
+	rebuilds      atomic.Uint64
+	events        *eventHub
+	supervisor    *supervisor.Manager
+	view          *ui.SiteView
+	liveConfig    atomic.Pointer[liveServerConfig]
+	activityMu    sync.Mutex
+	activityWG    sync.WaitGroup
+	closing       bool
+	logClients    chan struct{}
+	cancel        context.CancelFunc
+	workers       sync.WaitGroup
+	closeOnce     sync.Once
+	closeErr      error
+	failures      chan error
+	lastFailure   atomic.Pointer[error]
+	peerMu        sync.Mutex
+	peerGrants    map[string]*peerSiteGrant
+	peerClosed    bool
+	snapshotGate  chan struct{}
+	snapshotBytes int64 // complete publication bytes, including manifests
+	snapshotJobs  int
 }
 
 // Options configures scanning and optional machine-state persistence.
 type Options struct {
+	SnapshotIdentity     *identity.Identity
+	SnapshotDirectory    string // dedicated private app state, never a source folder
 	Scanner              scanner.Options
 	IndexPath            string
 	DashboardTitle       string
@@ -121,6 +127,7 @@ func newWithManager(options Options, newManager func(supervisor.Options) *superv
 		events:     newEventHub(),
 		logClients: make(chan struct{}, 64),
 		cancel:     cancelWorkers, failures: make(chan error, 1),
+		snapshotGate: make(chan struct{}, 1),
 	}
 	defer func() {
 		if result == nil {

@@ -730,6 +730,10 @@ func safePath(name string) bool {
 	return true
 }
 
+// PortableSitePath applies the same inert-file path policy to native saved sites
+// as offline archives. It grants no filesystem access or publication authority.
+func PortableSitePath(name string) bool { return safePath(name) }
+
 func lowerHex(s string) bool {
 	if len(s) != 64 || s != strings.ToLower(s) {
 		return false

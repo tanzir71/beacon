@@ -20,6 +20,7 @@ import (
 	"github.com/tanzir71/beacon/internal/sites/gateway"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
 	beaconr "github.com/tanzir71/beacon/internal/sites/server"
+	"github.com/tanzir71/beacon/internal/sites/snapshot"
 	"github.com/tanzir71/beacon/internal/ui"
 )
 
@@ -45,7 +46,7 @@ func TestPeerSitesApplicationHTTPGrantSmoke(t *testing.T) {
 		}
 		app, err := application.NewRuntime(application.RuntimeOptions{
 			Sites: func(context.Context) (application.SitesResources, error) {
-				return application.SitesResources{Options: beaconr.Options{Scanner: scanner.Options{Roots: []string{root}}}}, nil
+				return application.SitesResources{Options: beaconr.Options{Scanner: scanner.Options{Roots: []string{root}}, SnapshotIdentity: peers.identity, SnapshotDirectory: filepath.Join(t.TempDir(), "captures")}}, nil
 			},
 			Links: application.ServiceFunc(peers.runLinks), Events: peers.events, UI: ui.ServiceOptions{},
 			PeerSites: gateway.Options{RoundTrip: peers.siteRoundTrip, Connected: peers.sitePeerConnected},
@@ -75,9 +76,9 @@ func TestPeerSitesApplicationHTTPGrantSmoke(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := host.identity.NostrPublicKey().Hex()
-	read := func(path string) (*http.Response, []byte) {
+	streamCall := func(method, path string) (*http.Response, []byte) {
 		t.Helper()
-		request, _ := http.NewRequestWithContext(ctx, "GET", "http://"+key+path, nil)
+		request, _ := http.NewRequestWithContext(ctx, method, "http://"+key+path, nil)
 		request.Header.Set("Cookie", "private-session")
 		request.Header.Set("Authorization", "private-authorization")
 		response, err := client.links.RoundTripPeerHTTP(ctx, "beacon", key, request)
@@ -88,6 +89,7 @@ func TestPeerSitesApplicationHTTPGrantSmoke(t *testing.T) {
 		body, _ := io.ReadAll(response.Body)
 		return response, body
 	}
+	read := func(path string) (*http.Response, []byte) { return streamCall(http.MethodGet, path) }
 	if response, _ := read("/shared/"); response.StatusCode != http.StatusForbidden {
 		t.Fatal("discovered peer treated as saved contact")
 	}
@@ -131,6 +133,39 @@ func TestPeerSitesApplicationHTTPGrantSmoke(t *testing.T) {
 	}
 	if response, _ := read("/private/"); response.StatusCode != http.StatusForbidden {
 		t.Fatal("one grant exposed a second site")
+	}
+	if response, _ := streamCall(http.MethodPost, "/_beacon/snapshots/private"); response.StatusCode != http.StatusForbidden {
+		t.Fatal("snapshot bypassed per-site publication")
+	}
+	response, body = streamCall(http.MethodPost, "/_beacon/snapshots/shared")
+	var publication snapshot.Publication
+	if response.StatusCode != http.StatusAccepted || json.Unmarshal(body, &publication) != nil || len(publication.Job) != 32 {
+		t.Fatal("native snapshot admission", response.StatusCode, string(body))
+	}
+	publicationPath := "/_beacon/snapshots/shared/" + publication.Job
+	deadline := time.Now().Add(3 * time.Second)
+	for publication.State == "running" {
+		if time.Now().After(deadline) {
+			t.Fatal("native snapshot did not finish")
+		}
+		time.Sleep(time.Millisecond)
+		response, body = read(publicationPath)
+		if response.StatusCode != http.StatusOK || json.Unmarshal(body, &publication) != nil {
+			t.Fatal("native snapshot status", response.StatusCode, string(body))
+		}
+	}
+	if publication.State != "ready" || bytes.Contains(body, []byte(root)) || bytes.Contains(body, []byte("Private local petname")) {
+		t.Fatal("native snapshot preparation", string(body))
+	}
+	response, body = read(publicationPath + "/manifest?offset=0&size=131072")
+	proof, err := snapshot.Verify(body, key, "shared")
+	if response.StatusCode != http.StatusOK || err != nil || proof.ID != publication.ID || len(proof.Manifest.Files) != 1 || response.Header.Get("X-Beacon-Snapshot-ID") != proof.ID {
+		t.Fatal("secured signed manifest", response.StatusCode, err)
+	}
+	chunkPath := publicationPath + "/chunk?hash=" + proof.Manifest.Files[0].Chunks[0]
+	response, body = read(chunkPath)
+	if response.StatusCode != http.StatusOK || string(body) != "<p>shared unchanged</p>" || snapshot.Hash(body) != proof.Manifest.Files[0].BLAKE3 {
+		t.Fatal("secured content-addressed chunk", response.StatusCode, string(body))
 	}
 	response, body = read("/_beacon/sites")
 	var catalog peerhttp.Catalog
@@ -208,6 +243,9 @@ func TestPeerSitesApplicationHTTPGrantSmoke(t *testing.T) {
 	}
 	if response, _ := read("/shared/"); response.StatusCode != http.StatusForbidden {
 		t.Fatal("stopped grant remained usable")
+	}
+	if response, _ := read(chunkPath); response.StatusCode != http.StatusForbidden {
+		t.Fatal("snapshot authority survived sharing revocation")
 	}
 	if content, err := os.ReadFile(filepath.Join(root, "shared", "index.html")); err != nil || string(content) != "<p>shared unchanged</p>" {
 		t.Fatal("site source changed", err)

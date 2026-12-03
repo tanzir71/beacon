@@ -78,6 +78,11 @@ Saved copies, broader WAN/path-loss behavior, WebSocket/large-download
 qualification and full B6 acceptance remain open. See
 [ADR-110](docs/adr/110-peer-site-browser-gateways.md) and
 [ADR-111](docs/adr/111-measured-site-path-selection.md).
+Shared static sites can now prepare signed BLAKE3 manifests and bounded file
+chunks through that same secured connection. Recipient storage, Keep a copy and
+offline gateway fallback are still being implemented; this publisher foundation
+does not yet make saved copies available in the browser. See
+[ADR-113](docs/adr/113-signed-static-site-publications.md).
 
 People supports signed QR/SMS invites and private saved contacts. In the installed
 app, open People from the computer's Beacon launcher, create an invite, and
