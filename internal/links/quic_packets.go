@@ -8,6 +8,7 @@ import (
 	"syscall"
 
 	ma "github.com/multiformats/go-multiaddr"
+	"github.com/tanzir71/beacon/internal/links/policy"
 	"golang.org/x/net/ipv4"
 )
 
@@ -55,15 +56,21 @@ func (c *admittedQUICPackets) nativeLocalRoute(address *net.UDPAddr) bool {
 	c.gater.mu.Lock()
 	session := c.gater.outgoing[peerSocketKey{endpoint, ma.P_QUIC_V1}]
 	c.gater.mu.Unlock()
-	if session == nil || session.pending == nil {
+	if session == nil {
 		return true
 	}
-	local, ok := c.udp.LocalAddr().(*net.UDPAddr)
-	if !ok {
-		return false
+	if session.pending != nil {
+		return c.localIP() == session.pending.localIP
 	}
-	ip, valid := netip.AddrFromSlice(local.IP)
-	return valid && ip.Unmap() == session.pending.localIP
+	if session.bootstrap != nil {
+		if source := session.source.Load(); source != nil {
+			if native := source.native.Load(); native != nil {
+				local, _, valid := policy.DirectEndpoint(native.conn.LocalMultiaddr())
+				return valid && c.localIP() == local.Addr()
+			}
+		}
+	}
+	return true
 }
 
 func (c *admittedQUICPackets) localIP() netip.Addr {

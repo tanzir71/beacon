@@ -103,6 +103,20 @@ func (a *SeedReachAuthority) Context(now time.Time) context.Context {
 	return a.epoch.ctx
 }
 
+// ObservationBootstrap permits only a bounded observation phase for the exact
+// original approved list/entry. Without an observed audience it conveys no
+// domestic scope or application permission. A socket still needs its receipt.
+func (a *SeedReachAuthority) ObservationBootstrap(listKey, digest, public string, address ma.Multiaddr, now time.Time) (context.Context, time.Time) {
+	if !a.current(now) || a.key != listKey || a.digest != digest {
+		return nil, time.Time{}
+	}
+	entry, exact := a.introduced(public, address)
+	if !exact || !slices.Contains(entry.Roles, "observation") || entry.ReachScope != "domestic" && entry.ReachScope != "own_network" {
+		return nil, time.Time{}
+	}
+	return a.epoch.ctx, a.expires
+}
+
 func (a *SeedReachAuthority) introduced(public string, address ma.Multiaddr) (SeedEntry, bool) {
 	entry, ok := a.entries[public]
 	if _, _, direct := policy.DirectEndpoint(address); !ok || !direct {
@@ -152,14 +166,27 @@ func (a *SeedReachAuthority) ClassifyPeerIP(target, peerID string, targetIP neti
 }
 
 func (a *SeedReachAuthority) classifyEntry(entry SeedEntry, observer string, observerAddress ma.Multiaddr, observedIP netip.Addr, now time.Time) (string, time.Time) {
+	if a.AcceptsObservation(observer, observerAddress, observedIP, now) {
+		return entry.ReachScope, a.expires
+	}
+	return "", time.Time{}
+}
+
+// AcceptsObservation binds an SDK Identify result to a current explicitly
+// approved observer/audience, including provider-internal addresses. It alone
+// grants neither target scope, listener reachability nor application permission.
+func (a *SeedReachAuthority) AcceptsObservation(observer string, observerAddress ma.Multiaddr, observedIP netip.Addr, now time.Time) bool {
+	if !a.current(now) || !observedIP.IsValid() {
+		return false
+	}
 	observing, ok := a.introduced(observer, observerAddress)
 	if !ok || !slices.Contains(observing.Roles, "observation") {
-		return "", time.Time{}
+		return false
 	}
 	for _, prefix := range a.from {
 		if prefix.Contains(observedIP) {
-			return entry.ReachScope, a.expires
+			return true
 		}
 	}
-	return "", time.Time{}
+	return false
 }

@@ -82,7 +82,15 @@ func (o *observationScope) rememberIdentify(value event.EvtPeerIdentificationCom
 		return
 	}
 	if !o.s.observationPrivateForTest && !manet.IsPublicAddr(value.ObservedAddr) {
-		return
+		approved := false
+		if lists := o.r.gater.topologyLists.Load(); lists != nil {
+			for _, authority := range lists.authorities {
+				approved = approved || authority.AcceptsObservation(source.public, value.Conn.RemoteMultiaddr(), endpoint.Addr(), time.Now())
+			}
+		}
+		if !approved {
+			return
+		}
 	}
 	if session := o.r.gater.outgoingSession(value.Conn.RemoteMultiaddr()); session == nil || session.id != source.id {
 		return
@@ -90,7 +98,19 @@ func (o *observationScope) rememberIdentify(value event.EvtPeerIdentificationCom
 	o.mu.Lock()
 	o.identified = &identifiedObservation{source: source, conn: value.Conn, address: value.ObservedAddr, at: time.Now()}
 	o.r.gater.rememberTopologyObserver(o.ctx, *o.identified)
+	_, trustedBeacon := o.r.gater.nativeBeaconProof(source.public, value.Conn.RemoteMultiaddr(), time.Now())
+	if trustedBeacon {
+		// Candidates still require an actual owned listening socket below. An
+		// Identify address is not an AutoNAT reachability/port-mapping result.
+		o.claimSource = o.identified
+	}
 	o.mu.Unlock()
+	if trustedBeacon && o.r.exchange != nil {
+		select {
+		case o.r.exchange.addressChanges <- struct{}{}:
+		default:
+		}
+	}
 	// Fresh Identify can make a session-approved incoming source eligible. Wake
 	// its existing bounded owner; the persisted dial scheduler still owns retries.
 	select {
@@ -133,6 +153,9 @@ func (o *observationScope) publicationCandidates() []ma.Multiaddr {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.ctx.Err() != nil || o.claimSource == nil || o.claimSource.source.ctx.Err() != nil || o.claimSource.conn.IsClosed() {
+		return nil
+	}
+	if !o.r.gater.ordinaryWANAllowed() && o.r.gater.connectionFamily(o.claimSource.conn.RemotePeer(), o.claimSource.conn.RemoteMultiaddr(), o.claimSource.conn.LocalMultiaddr()) != "beacon" {
 		return nil
 	}
 	return o.candidates(o.claimSource)

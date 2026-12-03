@@ -149,10 +149,15 @@ func (g *lanGater) permitsRoute(address ma.Multiaddr, local ...ma.Multiaddr) boo
 		return g.ordinaryLANAllowed() || g.mailboxRoute(address)
 	}
 	if source := g.establishedNativeSource(address, local...); source != nil {
-		return g.nativeSourcePolicy(source) || source.restricted && g.mailboxAllowed()
+		return !g.controlOnlySource(source) && g.nativeTransportAllowed(source)
 	}
 	if session := g.outgoingSession(address); session != nil && session.pending != nil {
 		return session.check() == nil
+	}
+	if session := g.outgoingSession(address); session != nil && session.bootstrap != nil {
+		if source := session.source.Load(); source == nil || source.native.Load() == nil {
+			return session.check() == nil // Raw connection phase, before SDK handoff.
+		}
 	}
 	return g.permitsWAN(address) || g.mailboxRoute(address)
 }

@@ -45,7 +45,14 @@ func (g *lanGater) introducedRoute(proof dialProvenance, address ma.Multiaddr) b
 			ordinary = g.ordinaryLANAllowed()
 		}
 	}
-	return ordinary || restrictedRole(proof) && (proof.Source == dialSignedRecord || proof.Source == dialApprovedSeed) && g.mailboxAllowed() && (g.permits(address) || endpoint.Addr().IsGlobalUnicast())
+	if ordinary || restrictedRole(proof) && (proof.Source == dialSignedRecord || proof.Source == dialApprovedSeed) && g.mailboxAllowed() && (g.permits(address) || endpoint.Addr().IsGlobalUnicast()) {
+		return true
+	}
+	if endpoint.Addr().IsGlobalUnicast() {
+		epoch, _ := g.bootstrapAuthority(proof, address, time.Now())
+		return epoch != nil
+	}
+	return false
 }
 
 func (g *lanGater) publicWANAllowed() bool {
@@ -113,7 +120,7 @@ func (g *lanGater) restrictedContext(id peer.ID, address ma.Multiaddr, mailboxOn
 		return nil
 	}
 	if session := g.outgoingSession(address); session != nil && session.id == id && (session.lease.proof.Mailbox || !mailboxOnly && session.lease.proof.Relay) && session.check() == nil {
-		if source := session.source.Load(); source != nil && source.ctx.Err() == nil {
+		if source := session.source.Load(); source != nil && source.ctx.Err() == nil && !g.controlOnlySource(source) {
 			return source.ctx
 		}
 	}
@@ -134,10 +141,13 @@ func (g *lanGater) packetSourceAllowed(source *peerSocketSource) bool {
 		return false
 	}
 	if source.native.Load() != nil {
-		return g.nativeSourcePolicy(source) || source.restricted && g.mailboxAllowed()
+		return g.nativeTransportAllowed(source)
 	}
 	if source.pending != nil {
 		return g.nativeDialCurrent(source.pending)
+	}
+	if source.bootstrap != nil {
+		return source.bootstrap.ctx.Err() == nil && source.bootstrap.epoch.Err() == nil && (g.ordinaryLANAllowed() || g.mailboxAllowed() || g.ordinaryWANAllowed())
 	}
 	if source.ingress != nil {
 		return g.incomingOrdinaryAllowed(source.ingress, source.remoteIP, source.localIP) || source.restricted && g.mailboxAllowed()

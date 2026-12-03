@@ -10,7 +10,6 @@ import (
 	"io"
 	"net/http"
 	"net/netip"
-	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -805,7 +804,7 @@ func (s *Service) introduceWithRecord(ctx context.Context, r *serviceScope, info
 			_, proof, _, _ = recordIntroduction(wire, time.Now())
 		} else if receipt != nil {
 			if route, err := receipt.SeedAuthority(time.Now()); err == nil {
-				proof = dialProvenance{Source: dialApprovedSeed, PublicKey: route.Entry.PublicKey, Mailbox: slices.Contains(route.Entry.Roles, lighthouse.Mailbox), Relay: slices.Contains(route.Entry.Roles, lighthouse.Relay)}
+				proof = seedProvenance(route)
 			}
 		}
 		for _, address := range info.Addrs {
@@ -884,6 +883,9 @@ func (s *Service) introduceWithRecord(ctx context.Context, r *serviceScope, info
 	stopDial()
 	if connectErr != nil && (ctx.Err() != nil || !peerConnected(r.h.Network(), info.ID)) {
 		return connectErr
+	}
+	if err := r.awaitObservationBootstrap(ctx, info.ID); err != nil {
+		return err
 	}
 	stream, err := r.h.NewStream(network.WithNoDial(network.WithAllowLimitedConn(ctx, "introduced relay circuit"), "authenticated peer introduction"), info.ID, deliveryProtocol)
 	if err != nil {
@@ -1077,6 +1079,9 @@ func transportNostrKey(key crypto.PubKey) (string, error) {
 }
 
 func (r *serviceScope) remember(conn network.Conn) (string, error) {
+	if r.gater.controlOnlyPeer(conn.RemotePeer(), conn.RemoteMultiaddr()) {
+		return "", ErrDialPolicy
+	}
 	key, err := transportNostrKey(conn.RemotePublicKey())
 	if err != nil {
 		return "", err

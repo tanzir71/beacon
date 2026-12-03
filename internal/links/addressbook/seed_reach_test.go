@@ -44,6 +44,12 @@ func TestSignedSeedReachIsAudienceBoundExactAndRevocable(t *testing.T) {
 	}
 	address := ma.StringCast(strings.TrimSuffix(m.Entries[0].Addresses[0], "/p2p/"+target.PeerID().String()))
 	public, audience := target.NostrPublicKey().Hex(), netip.MustParseAddr("198.51.100.5")
+	if epoch, until := authority.ObservationBootstrap(review.Key, review.Digest, public, address, recordTime); epoch == nil || until.Unix() != m.ExpiresAt {
+		t.Fatal("exact approved observer cannot bootstrap")
+	}
+	if epoch, _ := authority.ObservationBootstrap(review.Key, "another approval", public, address, recordTime); epoch != nil {
+		t.Fatal("another approval borrowed observation bootstrap")
+	}
 	if got, until := authority.Classify(public, address, public, address, audience, recordTime); got != "domestic" || until.Unix() != m.ExpiresAt {
 		t.Fatal("exact approved topology missing", got, until)
 	}
@@ -98,6 +104,9 @@ func TestSignedSeedReachIsAudienceBoundExactAndRevocable(t *testing.T) {
 	}
 	if epoch.Err() == nil || authority.Context(recordTime) != nil {
 		t.Fatal("metadata exposed a stale approval epoch")
+	}
+	if epoch, _ := authority.ObservationBootstrap(review.Key, review.Digest, public, address, recordTime); epoch != nil {
+		t.Fatal("withdrawn observer kept bootstrap permission")
 	}
 	if got, _ := authority.Classify(public, address, public, address, audience, recordTime); got != "" || routes[0].ReachAuthority(recordTime) != nil {
 		t.Fatal("withdrawn source retained topology", got)

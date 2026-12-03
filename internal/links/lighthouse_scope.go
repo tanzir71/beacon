@@ -179,7 +179,7 @@ func (g *lanGater) relayPeer(id peer.ID) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, session := range g.outgoing {
-		if session.id == id && session.lease.proof.Relay && session.established.Load() && session.source.Load() != nil && session.check() == nil {
+		if session.id == id && session.lease.proof.Relay && session.established.Load() && session.source.Load() != nil && !g.controlOnlySource(session.source.Load()) && session.check() == nil {
 			return true
 		}
 	}
@@ -194,7 +194,7 @@ func (g *lanGater) lighthousePeer(id peer.ID, observation bool) bool {
 		if observation {
 			role = session.lease.proof.Observation
 		}
-		if session.id == id && role && session.source.Load() != nil && session.check() == nil {
+		if session.id == id && role && session.source.Load() != nil && !g.controlOnlySource(session.source.Load()) && session.check() == nil {
 			return true
 		}
 	}

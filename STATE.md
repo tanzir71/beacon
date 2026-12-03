@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 136, focused smoke checks only
+**Latest implementation checkpoint:** iteration 137, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7008,6 +7008,41 @@ known failures are not promoted to complete by this policy change.
   implementation work, with the full GP-5/GP-8/NAT/S7/default/platform/install/
   field/release scope and existing external-action holds intact.
 
+### 137: Beacon-Only Cold Observation Bootstrap (smoke checked)
+
+- A configured Beacon-only client can now obtain its first observation without
+  previously enabling Internet delivery. Only the exact original approved v3
+  domestic/provider observation entry can supply a control-only attempt. The
+  SDK-secured target, original one-use seed receipt, approval epoch, destination/
+  handshake/byte quotas and persisted retry still own it. An unset wider-policy
+  callback remains LAN-only; subject signatures or arbitrary role claims cannot
+  substitute for explicit seed approval.
+- The connection phase has one original ten-second-or-earlier-list-expiry window.
+  Actual current Identify/audience/local-socket proof is required before Beacon
+  application use. Until then, peer readiness, private traffic, record exchange,
+  role selection and mailbox requests remain unavailable. Approval withdrawal or
+  expiry cancels native ownership. Successful qualification stops the short watch
+  and uses the existing continuously checked source; no clock or retry is reset.
+- Provider-internal Identify addresses now require their exact approved observer
+  and signed audience prefix under production policy. Trusted Identify also feeds
+  the existing owned-listening-socket candidate publication and wakes its existing
+  owner. Candidates do not claim AutoNAT reachability or create router mappings.
+  This fixes the actual initial smoke failure where the self record had only a
+  loopback address after cold observation. QUIC checks the actual owned socket IP.
+- Actual TCP/QUIC cold startup with Internet permission always false now reaches
+  Country and delivers privately through Beacon; cautious startup obtains control
+  evidence while refusing direct private delivery. A mismatched audience stays
+  control-only even with cached subject-signed role claims, supplies no positive
+  application evidence and joins on approval withdrawal. The cold tests use the
+  production private-address policy, without the earlier fixture exception.
+  Focused cold/incoming/established/source/metadata smokes passed (1.267s Links /
+  0.069s book); final cold/LAN-only/no-introduction checks passed (0.776s).
+  Existing ordinary and mailbox-only native smokes passed (7.855s). ADR-135 records
+  scope. No broad gate, matrix, Actions, push, release or publication occurred.
+- Circuit destination topology, native role/callback integration across Beacon
+  policy, broader GP-5/GP-8/NAT/default/S7/platform/install/field and release work
+  remain part of the full goal. No milestone or shipped ID is promoted.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7238,7 +7273,7 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-134. Reach now merges fresh owned Internet
+Continue the full handover from ADR-135. Reach now merges fresh owned Internet
 protocol answers with native observations (iteration 130) and connects approved
 audience-bound lighthouse topology to actual native Country/provider/abroad
 answers (iteration 131). Actual admitted failed-attempt evidence now supplies
@@ -7250,8 +7285,11 @@ outgoing TCP/QUIC and persisted reconnects now use the same trusted Beacon
 classification with an independently live observer and bound local IP (iteration
 135). Incoming TCP/QUIC now bind actual secured identity, independently signed
 source IP, current session consent and exact local endpoint to trusted Beacon
-scope (iteration 136). Next complete cold-bootstrap and circuit destination
-topology authority; do not generalize these steps into full network support.
+scope (iteration 136). Approved v3 observation lighthouses now support bounded
+Beacon-only cold startup, production provider-internal observation and actual
+owned candidate publication (iteration 137). Next complete circuit destination
+topology authority and native role/callback integration across Beacon-only
+policy; do not generalize these steps into full network support.
 Continue
 B2/B5/GP-5/GP-8/different-network/NAT/platform,
 desktop/install, field and release requirements. All four role controls, mapping

@@ -233,7 +233,7 @@ func (s *Service) mailboxConnection(ctx context.Context, r *serviceScope, public
 	var conn network.Conn
 	for _, limited := range []bool{false, true} {
 		for _, candidate := range r.h.Network().ConnsToPeer(info.ID) {
-			if candidate.IsClosed() || candidate.Stat().Limited != limited || !r.gater.connectionAllowed(info.ID, candidate.RemoteMultiaddr(), candidate.LocalMultiaddr()) {
+			if candidate.IsClosed() || candidate.Stat().Limited != limited || !r.gater.permitsRoute(candidate.RemoteMultiaddr(), candidate.LocalMultiaddr()) || !r.gater.connectionAllowed(info.ID, candidate.RemoteMultiaddr(), candidate.LocalMultiaddr()) {
 				continue
 			}
 			key, err := transportNostrKey(candidate.RemotePublicKey())
@@ -412,7 +412,7 @@ func (s *Service) mailboxRPC(ctx context.Context, public string, request mailbox
 	if err := stream.SetProtocol(selectedProtocol); err != nil {
 		return response, err
 	}
-	if stream.Conn().IsClosed() {
+	if stream.Conn().IsClosed() || !r.gater.permitsRoute(stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) {
 		return response, ErrNoIntroduction
 	}
 	if request.Version == 0 {
@@ -488,7 +488,7 @@ func (s *Service) RemoveFromMailbox(ctx context.Context, mailbox, id string) err
 func (g *lanGater) mailboxPeer(id peer.ID) bool {
 	g.mu.Lock()
 	for _, session := range g.outgoing {
-		if session.id == id && session.lease.proof.Mailbox && session.established.Load() && session.source.Load() != nil && session.check() == nil {
+		if session.id == id && session.lease.proof.Mailbox && session.established.Load() && session.source.Load() != nil && !g.controlOnlySource(session.source.Load()) && session.check() == nil {
 			g.mu.Unlock()
 			return true
 		}

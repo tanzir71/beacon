@@ -40,6 +40,12 @@ type dialProvenance struct {
 
 type provenanceKey struct{}
 
+func seedProvenance(route addressbook.SeedRoute) dialProvenance {
+	return dialProvenance{Source: dialApprovedSeed, RecordID: route.Digest, PublicKey: route.Entry.PublicKey, SeedListKey: route.ListKey,
+		Rendezvous: slices.Contains(route.Entry.Roles, "rendezvous"), Observation: slices.Contains(route.Entry.Roles, "observation"),
+		Relay: slices.Contains(route.Entry.Roles, "relay"), Mailbox: slices.Contains(route.Entry.Roles, "mailbox")}
+}
+
 func dialProvenanceFromContext(ctx context.Context) (dialProvenance, bool) {
 	proof, ok := ctx.Value(provenanceKey{}).(dialProvenance)
 	return proof, ok
@@ -113,7 +119,7 @@ func (g *lanGater) authorize(ctx context.Context, info peer.AddrInfo, source str
 			route, err = receipts[0].SeedAuthority(g.sourceNow())
 			if err == nil {
 				original, err = seedIntroduction(route)
-				verified = dialProvenance{Source: dialApprovedSeed, RecordID: route.Digest, PublicKey: route.Entry.PublicKey, SeedListKey: route.ListKey, Rendezvous: slices.Contains(route.Entry.Roles, "rendezvous"), Observation: slices.Contains(route.Entry.Roles, "observation"), Relay: slices.Contains(route.Entry.Roles, "relay"), Mailbox: slices.Contains(route.Entry.Roles, "mailbox")}
+				verified = seedProvenance(route)
 				until, approval = time.Unix(route.ExpiresAt, 0), receipts[0].SeedContext()
 			}
 		}
