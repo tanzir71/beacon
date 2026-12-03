@@ -600,10 +600,11 @@ func serveCommandContextWithReady(
 		}
 	}
 	handler, err = application.NewRuntime(application.RuntimeOptions{
-		Bundles:   bundleOptions,
-		Drill:     peers.drill,
-		PeerSites: gateway.Options{RoundTrip: peers.siteRoundTrip, Connected: peers.sitePeerConnected, ProbeAllowed: peers.activity.KeepaliveAllowed},
-		Events:    peers.events,
+		Bundles:     bundleOptions,
+		Drill:       peers.drill,
+		PeerSites:   gateway.Options{RoundTrip: peers.siteRoundTrip, Connected: peers.sitePeerConnected, ProbeAllowed: peers.activity.KeepaliveAllowed},
+		KeepContact: peers.contacts.Accepted,
+		Events:      peers.events,
 		Sites: func(siteContext context.Context) (application.SitesResources, error) {
 			live := liveConfiguration.Load()
 			var manager *runtimes.Manager

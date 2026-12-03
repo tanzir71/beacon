@@ -177,6 +177,9 @@ CREATE TABLE IF NOT EXISTS chunks(hash TEXT PRIMARY KEY,size INTEGER NOT NULL CH
 	if err != nil {
 		return err
 	}
+	if _, err := s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS incoming(key TEXT PRIMARY KEY,size INTEGER NOT NULL CHECK(size>=0),payload TEXT NOT NULL);`); err != nil {
+		return err
+	}
 	var pageSize int
 	if err := s.db.QueryRowContext(ctx, "PRAGMA page_size").Scan(&pageSize); err != nil {
 		return err
@@ -193,7 +196,7 @@ CREATE TABLE IF NOT EXISTS chunks(hash TEXT PRIMARY KEY,size INTEGER NOT NULL CH
 	err = tx.QueryRowContext(ctx, "SELECT CASE WHEN length(payload)<=1024 THEN payload ELSE '' END FROM owner WHERE singleton=1").Scan(&payload)
 	if errors.Is(err, sql.ErrNoRows) {
 		var count int
-		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM manifests)+(SELECT count(*) FROM chunks)").Scan(&count); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM manifests)+(SELECT count(*) FROM chunks)+(SELECT count(*) FROM incoming)").Scan(&count); err != nil {
 			return err
 		}
 		if count != 0 {
@@ -239,6 +242,9 @@ CREATE TABLE IF NOT EXISTS chunks(hash TEXT PRIMARY KEY,size INTEGER NOT NULL CH
 	if rowsErr != nil {
 		return rowsErr
 	}
+	if _, err := s.incomingList(ctx, tx); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -247,16 +253,16 @@ type storeReader interface {
 }
 
 func (s *Store) capacity(ctx context.Context, reader storeReader, manifestCount, chunkCount int, bytes int64) error {
-	var manifests, chunks int
+	var manifests, chunks, incoming int
 	var total, minManifest, maxManifest, minChunk, maxChunk int64
-	err := reader.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM manifests),(SELECT count(*) FROM chunks),
-(SELECT coalesce(sum(size),0) FROM manifests)+(SELECT coalesce(sum(size),0) FROM chunks),
+	err := reader.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM manifests),(SELECT count(*) FROM chunks),(SELECT count(*) FROM incoming),
+(SELECT coalesce(sum(size),0) FROM manifests)+(SELECT coalesce(sum(size),0) FROM chunks)+(SELECT coalesce(sum(size),0) FROM incoming),
 (SELECT coalesce(min(size),1) FROM manifests),(SELECT coalesce(max(size),1) FROM manifests),
-(SELECT coalesce(min(size),1) FROM chunks),(SELECT coalesce(max(size),1) FROM chunks)`).Scan(&manifests, &chunks, &total, &minManifest, &maxManifest, &minChunk, &maxChunk)
+(SELECT coalesce(min(size),1) FROM chunks),(SELECT coalesce(max(size),1) FROM chunks)`).Scan(&manifests, &chunks, &incoming, &total, &minManifest, &maxManifest, &minChunk, &maxChunk)
 	if err != nil {
 		return err
 	}
-	if manifests+manifestCount > policy.MaxPeers || chunks+chunkCount > maxStoredChunks || total+bytes > MaxTotalBytes || total < 0 || minManifest < 1 || maxManifest > MaxManifestBytes || minChunk < 1 || maxChunk > ChunkBytes {
+	if manifests+manifestCount > policy.MaxPeers || incoming > policy.MaxPeers || chunks+chunkCount > maxStoredChunks || total+bytes > MaxTotalBytes || total+bytes < 0 || minManifest < 1 || maxManifest > MaxManifestBytes || minChunk < 1 || maxChunk > ChunkBytes {
 		return ErrInvalid
 	}
 	return nil

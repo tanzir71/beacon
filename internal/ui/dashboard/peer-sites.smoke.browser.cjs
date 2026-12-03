@@ -15,6 +15,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
   try {
     let app;const deadline=Date.now()+25000;
     while(!app){assert.equal(exited,false,output);assert.ok(Date.now()<deadline,'fixture did not start');try{app=JSON.parse(await fs.readFile(path.join(directory,'session.json'),'utf8'))}catch(error){if(error.code!=='ENOENT')throw error;await delay(20)}}
+    const parentOrigins=new Set([new URL(app.URL).origin,new URL(app.Remote.URL).origin]);
     browser=await chromium.launch({headless:true});
     const context=await browser.newContext({viewport:{width:1280,height:900},colorScheme:'dark'});
     const errors=[],requests=[],external=[];
@@ -35,6 +36,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
     await viewer.locator('#remote-site-peer').selectOption(app.RemoteKey);
     await viewer.locator('#remote-site-browse').click();
     const offer=viewer.locator('#remote-site-catalog [data-slug="remote-demo"]');
+    await offer.getByRole('button',{name:'Keep a copy',exact:true}).click();
+    await viewer.locator('#remote-copy-state').filter({hasText:'Saved copy ready.'}).waitFor({timeout:15000});
     await offer.getByRole('button',{name:'Open site',exact:true}).click();
     await viewer.waitForURL(url=>url.pathname==='/_beacon/launch');
     assert.ok(Number(new URL(viewer.url()).port)>=7400 && Number(new URL(viewer.url()).port)<=7999);
@@ -54,18 +57,46 @@ const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
     await viewer.goto(app.URL+'/?lang=en#home');
     await viewer.locator('#home-remote-sites [data-slug="remote-demo"]').waitFor();
     assert.match(await viewer.locator('#home-remote-sites').innerText(),/Live site/);
-    const hostMenu=host.locator('.app-card .card-actions-toggle');
-    if(await hostMenu.getAttribute('aria-expanded')!=='true')await hostMenu.click();
-    await host.getByRole('button',{name:'Stop sharing with contacts',exact:true}).click();
+    await fs.writeFile(path.join(directory,'stop-host'),'stop');
+    const stopDeadline=Date.now()+15000;
+    while(true){assert.ok(Date.now()<stopDeadline,'host did not stop');try{await fs.stat(path.join(directory,'stop-host'));await delay(20)}catch(error){if(error.code!=='ENOENT')throw error;break}}
+    await host.close();
     await viewer.locator('nav a[href="#sites"]').click();
     const known=viewer.locator('#remote-sites-known [data-slug="remote-demo"]');
-    await known.getByRole('button',{name:'Open site',exact:true}).click();
-    await viewer.waitForFunction(()=>document.querySelector('#remote-sites-known')?.textContent.includes('not reachable'));
+    await known.getByRole('button',{name:/^(Open site|Open saved copy)$/}).first().click();
+    await viewer.waitForURL(url=>url.pathname==='/_beacon/launch');
+    assert.match(await viewer.locator('body').innerText(),/Saved copy, as of:/);
+    assert.doesNotMatch(await viewer.locator('body').innerText(),/Live site/);
+    await viewer.locator('#peer-site-open').click();
+    await viewer.getByRole('heading',{name:'Remote origin demo'}).waitFor();
+    assert.equal(await viewer.evaluate(()=>window.peerSiteLoaded),true);
+    await fs.writeFile(path.join(directory,'restart-viewer'),'restart');
+    const restartDeadline=Date.now()+15000;
+    while(true){assert.ok(Date.now()<restartDeadline,'viewer did not restart');try{await fs.stat(path.join(directory,'restart-viewer'));await delay(20)}catch(error){if(error.code!=='ENOENT')throw error;break}}
+    app=JSON.parse(await fs.readFile(path.join(directory,'session.json'),'utf8'));parentOrigins.add(new URL(app.URL).origin);
+    await viewer.goto(app.URL+'/?lang=en#operator='+app.Token);
+    const savedHome=viewer.locator('#home-remote-sites [data-slug="remote-demo"]');
+    await savedHome.getByRole('button',{name:'Open saved copy',exact:true}).waitFor();
+    assert.match(await savedHome.innerText(),/Saved copy, as of:/);
+    await savedHome.getByRole('button',{name:'Open saved copy',exact:true}).click();
+    await viewer.waitForURL(url=>url.pathname==='/_beacon/launch');
+    await viewer.setViewportSize({width:390,height:844});
+    await viewer.evaluate(()=>document.fonts.ready);
+    assert.equal(await viewer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    const savedScreenshot=path.join(directory,'saved-launcher-dark-390.png');await viewer.screenshot({path:savedScreenshot,fullPage:true});
+    const savedOrigin=new URL(viewer.url()).origin;
+    assert.match(await viewer.locator('body').innerText(),/Saved copy, as of:/);
+    await viewer.locator('#peer-site-open').click();
+    await viewer.getByRole('heading',{name:'Remote origin demo'}).waitFor();
+    await viewer.goto(app.URL+'/?lang=en#home');
+    viewer.once('dialog',dialog=>dialog.accept());
+    await savedHome.getByRole('button',{name:'Remove saved copy',exact:true}).click();
+    await savedHome.waitFor({state:'detached'});
     assert.equal(await viewer.locator('#home-remote-sites').isVisible(),false);
-    const parentOrigins=[new URL(app.URL).origin,new URL(app.Remote.URL).origin];
-    for(const request of requests){if(!parentOrigins.includes(new URL(request.url()).origin))assert.equal(request.headers()['x-beacon-operator'],undefined,'operator capability reached gateway')}
+    await assert.rejects(()=>context.request.get(savedOrigin+'/'));
+    for(const request of requests){if(!parentOrigins.has(new URL(request.url()).origin))assert.equal(request.headers()['x-beacon-operator'],undefined,'operator capability reached gateway')}
     assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
-    console.log(JSON.stringify({result:'passed',screenshot,checks:['UI share','browse','live launcher','separate gateway origin','sandbox storage refusal','Home reload freshness','revocation','no external requests','no operator forwarding']}));
+    console.log(JSON.stringify({result:'passed',screenshot,savedScreenshot,checks:['UI share','browse','Keep a copy','live launcher','separate gateway origin','sandbox storage refusal','host shutdown fallback','viewer restart recovery','labelled saved launcher at 390px','remove closes gateway','no external requests','no operator forwarding']}));
   } finally {
     if(browser)await browser.close();
     await fs.writeFile(path.join(directory,'stop'),'stop');

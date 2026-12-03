@@ -24,6 +24,7 @@ import (
 	"github.com/tanzir71/beacon/internal/platform/config"
 	"github.com/tanzir71/beacon/internal/platform/launch"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
+	"github.com/tanzir71/beacon/internal/sites/snapshot"
 	"github.com/tanzir71/beacon/internal/sites/supervisor"
 )
 
@@ -67,6 +68,9 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 				help = "contacts.spokenCLIHelp"
 			}
 			_, err := io.WriteString(stdout, commandText(stdout, help))
+			if err == nil && area == "sites" {
+				_, err = io.WriteString(stdout, commandText(stdout, "cli.siteCopiesHelp"))
+			}
 			if err != nil {
 				return fail(1, err)
 			}
@@ -131,9 +135,11 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		wantArgs = 2
 	case "sites remote-list":
 		allowed["--peer"], allowed["--after"] = true, true
-	case "sites remote-open":
+	case "sites remote-open", "sites open-copy", "sites keep", "sites discard-copy":
 		wantArgs = 2
 		allowed["--peer"] = true
+	case "sites cancel-copy", "sites forget-copy":
+		wantArgs = 2
 	case "network paths":
 		allowed["--mode"] = true
 	case "messages list":
@@ -146,7 +152,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		allowed["--peer"], allowed["--safety-number"] = true, true
 	case "people invite":
 		allowed["--format"] = true
-	case "sites list", "sites rescan", "sites shared", "people list", "people identity", "people phone-invite", "network status", "network reach":
+	case "sites list", "sites rescan", "sites shared", "sites copies", "people list", "people identity", "people phone-invite", "network status", "network reach":
 	default:
 		return fail(2, i18n.Errorf("cli.unknownCommandUseHelp", command))
 	}
@@ -159,11 +165,14 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 	if command == "sites share" && options["--confirm"] != "peers" {
 		return fail(2, i18n.Errorf("sites.peerConsent"))
 	}
-	if command == "sites logs" || command == "sites restart" || command == "sites open" || command == "sites share" || command == "sites unshare" || command == "sites remote-open" {
+	if command == "sites logs" || command == "sites restart" || command == "sites open" || command == "sites share" || command == "sites unshare" || command == "sites remote-open" || command == "sites open-copy" || command == "sites keep" || command == "sites discard-copy" {
 		slug := positional[1]
 		if slug == "" || len(slug) > 512 || scanner.Slug(slug) != slug {
 			return fail(2, i18n.Errorf("cli.chooseTheSiteSLowercaseURLSlugFromSites"))
 		}
+	}
+	if command == "sites cancel-copy" && !canonicalDrillJobID(positional[1]) || command == "sites forget-copy" && !snapshot.ValidHash(positional[1]) {
+		return fail(2, snapshot.ErrInvalid)
 	}
 	for key := range options {
 		if !allowed[key] {
@@ -171,7 +180,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		}
 	}
 	for _, key := range []string{"--peer", "--to"} {
-		if ((command == "messages list" || command == "people verify" || command == "sites remote-list" || command == "sites remote-open") && key == "--peer") || (command == "messages send" && key == "--to") {
+		if ((command == "messages list" || command == "people verify" || command == "sites remote-list" || command == "sites remote-open" || command == "sites open-copy" || command == "sites keep" || command == "sites discard-copy") && key == "--peer") || (command == "messages send" && key == "--to") {
 			decoded, err := hex.DecodeString(options[key])
 			if err != nil || len(decoded) != 32 {
 				return fail(2, i18n.Errorf("cli.requiresA64CharacterHexPublicKey", key))
@@ -211,9 +220,13 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 				var catalog peerhttp.Catalog
 				err = api.postJSON(ctx, "/_beacon/api/sites/peers/catalog", map[string]string{"peer": options["--peer"], "after": options["--after"]}, &catalog)
 				result = catalog
-			case "sites remote-open":
+			case "sites remote-open", "sites open-copy":
 				var site peerhttp.RemoteSite
-				err = api.postJSON(ctx, "/_beacon/api/sites/peers/open", map[string]string{"peer": options["--peer"], "slug": positional[1]}, &site)
+				path := "/_beacon/api/sites/peers/open"
+				if command == "sites open-copy" {
+					path += "-copy"
+				}
+				err = api.postJSON(ctx, path, map[string]string{"peer": options["--peer"], "slug": positional[1]}, &site)
 				if err == nil {
 					err = validatePeerLauncher(site, options["--peer"], positional[1])
 				}
@@ -225,6 +238,31 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 					}
 				}
 				result = site
+			case "sites copies":
+				var state snapshot.KeptState
+				err = api.get(ctx, "/_beacon/api/sites/peers/saved", &state)
+				result = state
+			case "sites keep":
+				var job snapshot.KeepJob
+				err = api.postJSONStatus(ctx, "/_beacon/api/sites/peers/keep", map[string]string{"peer": options["--peer"], "slug": positional[1]}, &job, http.StatusAccepted)
+				if err == nil && (!canonicalDrillJobID(job.ID) || job.Peer != options["--peer"] || job.Slug != positional[1]) {
+					err = snapshot.ErrInvalid
+				}
+				result = job
+			case "sites cancel-copy", "sites forget-copy", "sites discard-copy":
+				action := map[string]string{"sites cancel-copy": "cancel", "sites forget-copy": "forget", "sites discard-copy": "discard"}[command]
+				payload := map[string]string{"id": positional[1]}
+				if action == "discard" {
+					payload = map[string]string{"peer": options["--peer"], "slug": positional[1]}
+				}
+				var accepted struct {
+					ID string `json:"id"`
+				}
+				err = api.postJSONStatus(ctx, "/_beacon/api/sites/peers/"+action, payload, &accepted, http.StatusAccepted)
+				if err == nil && action != "discard" && accepted.ID != positional[1] {
+					err = snapshot.ErrInvalid
+				}
+				result = accepted
 			case "sites shared":
 				var raw json.RawMessage
 				err = api.get(ctx, "/_beacon/api/sites/peers", &raw)

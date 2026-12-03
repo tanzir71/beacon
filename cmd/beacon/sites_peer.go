@@ -9,6 +9,7 @@ import (
 
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/peerhttp"
+	"github.com/tanzir71/beacon/internal/sites/snapshot"
 )
 
 func (p *peerRuntime) servePeerHTTP(ctx context.Context, secured string, w http.ResponseWriter, request *http.Request) {
@@ -26,7 +27,8 @@ func (p *peerRuntime) servePeerHTTP(ctx context.Context, secured string, w http.
 
 func validatePeerLauncher(site peerhttp.RemoteSite, peer, slug string) error {
 	u, err := url.Parse(site.LauncherURL)
-	if err != nil || site.Peer != peer || site.Slug != slug || !site.Live || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.User != nil || u.Path != "/_beacon/launch" || u.RawPath != "" || u.RawQuery != "" || u.Fragment != "" || u.String() != site.LauncherURL {
+	available := site.Live || site.Saved && snapshot.ValidHash(site.SavedID) && site.SavedAt > 0
+	if err != nil || site.Peer != peer || site.Slug != slug || !available || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.User != nil || u.Path != "/_beacon/launch" || u.RawPath != "" || u.RawQuery != "" || u.Fragment != "" || u.String() != site.LauncherURL {
 		return i18n.Errorf("sites.peerUnavailable")
 	}
 	port, err := strconv.Atoi(u.Port())

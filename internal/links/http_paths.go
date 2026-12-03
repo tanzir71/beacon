@@ -31,10 +31,6 @@ type httpPath struct {
 
 func (r *serviceScope) httpPathCandidates(id peer.ID, attempted map[string]bool) []httpPath {
 	r.mu.Lock()
-	observed := make(map[string]Peer, len(r.observed))
-	for key, value := range r.observed {
-		observed[key] = value
-	}
 	failed := make(map[string]time.Time, len(r.httpFailures))
 	for connection, until := range r.httpFailures {
 		failed[connection] = until
@@ -43,8 +39,9 @@ func (r *serviceScope) httpPathCandidates(id peer.ID, attempted map[string]bool)
 	now := time.Now()
 	paths := make([]httpPath, 0, maxHTTPPathCandidates)
 	for _, conn := range r.h.Network().ConnsToPeer(id) {
-		proof, known := observed[conn.ID()]
-		if attempted[conn.ID()] || now.Before(failed[conn.ID()]) || !known || conn.IsClosed() || now.Before(proof.LastSeen) || now.Sub(proof.LastSeen) >= httpPathFreshness || !r.gater.privateConnectionAllowed(id, conn.RemoteMultiaddr()) {
+		// Label/measurement freshness is not source authority. A deliberate HTTP
+		// exchange may renew stale evidence on this still-admitted secured socket.
+		if attempted[conn.ID()] || now.Before(failed[conn.ID()]) || conn.IsClosed() || !r.gater.privateConnectionAllowed(id, conn.RemoteMultiaddr()) {
 			continue
 		}
 		address := conn.RemoteMultiaddr()

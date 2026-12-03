@@ -42,6 +42,24 @@ func (r *Runtime) remoteSites(context.Context) ([]peerhttp.RemoteSite, error) {
 	return a.gateways.Snapshot(), nil
 }
 
+func (r *Runtime) openSavedSite(ctx context.Context, peer, slug string) (peerhttp.RemoteSite, error) {
+	a := r.sites.acquire()
+	if a == nil {
+		return peerhttp.RemoteSite{}, i18n.Errorf("sites.peerUnavailable")
+	}
+	defer a.requests.Done()
+	return a.gateways.OpenSaved(ctx, peer, slug)
+}
+
+func (r *Runtime) retireSavedSite(id string) {
+	a := r.sites.acquire()
+	if a == nil {
+		return
+	}
+	defer a.requests.Done()
+	a.gateways.DropSaved(id)
+}
+
 func (r *Runtime) sharePeerSite(ctx context.Context, slug string, confirmed bool) error {
 	a := r.sites.acquire()
 	if a == nil {

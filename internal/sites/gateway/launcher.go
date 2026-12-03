@@ -14,7 +14,7 @@ import (
 
 var launcher = template.Must(template.New("peer-site").Parse(`<!doctype html><html lang="{{.Language}}"{{if .Theme}} data-beacon-theme="{{.Theme}}"{{end}}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{.Name}} · Beacon</title><style nonce="{{.Nonce}}">{{.CSS}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg-canvas);color:var(--text-primary)}main{max-width:680px;margin:10vh auto;padding:24px}header{display:flex;align-items:center;gap:12px;margin-bottom:40px}header svg{width:48px;height:48px}header span{font-size:20px;font-weight:600}h1{font-size:40px;line-height:1.15;overflow-wrap:anywhere;margin:12px 0 24px}p{color:var(--text-secondary);margin:12px 0}code{font-family:"JetBrains Mono",monospace;font-size:13px;overflow-wrap:anywhere;color:var(--text-primary)}.status{display:inline-block;font-weight:600;color:var(--text-primary)}.status[data-live="true"]{color:var(--signal-positive)}.actions{display:flex;gap:12px;flex-wrap:wrap;margin:28px 0}a{color:var(--text-accent)}.open,.refresh{display:inline-flex;align-items:center;justify-content:center;padding:12px 20px;border-radius:var(--radius-control);text-decoration:none;font-weight:600}.open{background:var(--signal-accent);color:var(--text-on-accent)}.refresh{background:var(--bg-selected);color:var(--text-primary)}a:focus-visible{outline:2px solid var(--signal-info);outline-offset:4px}.note{margin-top:40px;font-size:13px;line-height:18px}@media(max-width:480px){main{margin:24px auto;padding:20px}h1{font-size:28px}header{margin-bottom:28px}}
-</style></head><body><main><header>{{.Mark}}<span>Blackout Beacon</span></header><p>{{.Eyebrow}}</p><h1>{{.Name}}</h1><p class="status" data-live="{{.Live}}" role="status">{{.Status}}</p><p>{{.HostLabel}}<br><code>{{.Peer}}</code></p>{{if .Observed}}<p>{{.Confirmed}} {{.Observed}}</p>{{end}}<div class="actions">{{if .Live}}<a class="open" id="peer-site-open" href="/">{{.Open}}</a>{{end}}<a class="refresh" href="{{.RefreshURL}}">{{.Refresh}}</a></div><p class="note">{{.Disclosure}}</p></main></body></html>`))
+</style></head><body><main><header>{{.Mark}}<span>Blackout Beacon</span></header><p>{{.Eyebrow}}</p><h1>{{.Name}}</h1><p class="status" data-live="{{.Live}}" role="status">{{.Status}}</p><p>{{.HostLabel}}<br><code>{{.Peer}}</code></p>{{if .Observed}}<p>{{.Confirmed}} {{.Observed}}</p>{{end}}<div class="actions">{{if .Available}}<a class="open" id="peer-site-open" href="/">{{.Open}}</a>{{end}}<a class="refresh" href="{{.RefreshURL}}">{{.Refresh}}</a></div><p class="note">{{.Disclosure}}</p></main></body></html>`))
 
 func (m *Manager) launch(w http.ResponseWriter, r *http.Request, e *entry) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -32,8 +32,15 @@ func (m *Manager) launch(w http.ResponseWriter, r *http.Request, e *entry) {
 	locale := i18n.Select(r)
 	t := func(key string) string { return i18n.Text(locale, key) }
 	status := t("sites.remoteOffline")
+	disclosure := t("sites.remoteDisclosure")
+	confirmed := t("sites.remoteConfirmed")
 	if fact.Live {
 		status = t("sites.remoteLive")
+	}
+	if fact.Saved {
+		status = t("sites.savedLabel")
+		disclosure = t("sites.savedDisclosure")
+		confirmed = t("sites.savedAsOf")
 	}
 	nonceBytes := make([]byte, 18)
 	if _, err := rand.Read(nonceBytes); err != nil {
@@ -51,6 +58,9 @@ func (m *Manager) launch(w http.ResponseWriter, r *http.Request, e *entry) {
 	if fact.ObservedAt > 0 {
 		observed = time.Unix(fact.ObservedAt, 0).UTC().Format("02 Jan 2006 15:04:05 UTC")
 	}
+	if fact.Saved {
+		observed = time.Unix(fact.SavedAt, 0).UTC().Format("02 Jan 2006 15:04:05 UTC")
+	}
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'nonce-"+nonce+"'; font-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -62,10 +72,11 @@ func (m *Manager) launch(w http.ResponseWriter, r *http.Request, e *entry) {
 	data := struct {
 		Language, Theme, Nonce, Name, Peer, Eyebrow, Status, HostLabel, Confirmed, Observed, Open, Refresh, RefreshURL, Disclosure string
 		Live                                                                                                                       bool
+		Available                                                                                                                  bool
 		CSS                                                                                                                        template.CSS
 		Mark                                                                                                                       template.HTML
 	}{
-		Language: i18n.Language(locale), Theme: theme, Nonce: nonce, Name: fact.Name, Peer: fact.Peer, Eyebrow: t("sites.remoteLauncher"), Status: status, HostLabel: t("sites.remoteHostedBy"), Confirmed: t("sites.remoteConfirmed"), Observed: observed, Open: t("sites.remoteOpen"), Refresh: t("sites.remoteCheck"), RefreshURL: r.URL.RequestURI(), Disclosure: t("sites.remoteDisclosure"), Live: fact.Live,
+		Language: i18n.Language(locale), Theme: theme, Nonce: nonce, Name: fact.Name, Peer: fact.Peer, Eyebrow: t("sites.remoteLauncher"), Status: status, HostLabel: t("sites.remoteHostedBy"), Confirmed: confirmed, Observed: observed, Open: t("sites.remoteOpen"), Refresh: t("sites.remoteCheck"), RefreshURL: r.URL.RequestURI(), Disclosure: disclosure, Live: fact.Live, Available: fact.Live || fact.Saved,
 		// #nosec G203 -- only fixed embedded product resources are trusted markup.
 		CSS: template.CSS(css), Mark: template.HTML(mark),
 	}

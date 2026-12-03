@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -15,7 +16,10 @@ import (
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
 )
 
-type pathApplication struct{ URL, State, Config, Token string }
+type pathApplication struct {
+	URL, State, Config, Token string
+	Stop                      func() `json:"-"`
+}
 
 // Use the real command-owned application, saved operator credential, config
 // watcher and Links restart path; there are no replacement product callbacks.
@@ -48,17 +52,21 @@ func startPathApplicationConfigured(t *testing.T, directory string, configure fu
 	go func() {
 		done <- serveCommandContextWithReady(ctx, []string{"--config", configPath, "--state", statePath, "--listen", "0.0.0.0:0"}, &stdout, &stderr, "", func(address string) { ready <- address }, nil, nil, routerFactories...)
 	}()
-	t.Cleanup(func() {
-		cancel()
-		select {
-		case code := <-done:
-			if code != 0 {
-				t.Errorf("network fixture exit %d: %s", code, stderr.String())
+	var stopOnce sync.Once
+	stop := func() {
+		stopOnce.Do(func() {
+			cancel()
+			select {
+			case code := <-done:
+				if code != 0 {
+					t.Errorf("network fixture exit %d: %s", code, stderr.String())
+				}
+			case <-time.After(10 * time.Second):
+				t.Error("network application did not join")
 			}
-		case <-time.After(10 * time.Second):
-			t.Error("network application did not join")
-		}
-	})
+		})
+	}
+	t.Cleanup(stop)
 	var address string
 	select {
 	case address = <-ready:
@@ -70,7 +78,7 @@ func startPathApplicationConfigured(t *testing.T, directory string, configure fu
 		t.Fatal(err)
 	}
 	defer api.client.CloseIdleConnections()
-	return pathApplication{address, statePath, configPath, api.operator}
+	return pathApplication{address, statePath, configPath, api.operator, stop}
 }
 
 func TestDeliveryModeChangesReachRealWatcherAndTransport(t *testing.T) {

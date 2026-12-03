@@ -75,6 +75,14 @@ func TestSiteHTTPPathSelectionSmoke(t *testing.T) {
 	if len(paths) != 2 {
 		t.Fatal("missing independent secured TCP/QUIC paths", len(paths))
 	}
+	// A deliberate request may renew old reach evidence on an already admitted
+	// secured socket. Expired display evidence must not prevent that request.
+	client.scope.mu.Lock()
+	for id, evidence := range client.scope.observed {
+		evidence.LastSeen = time.Now().Add(-2 * time.Minute)
+		client.scope.observed[id] = evidence
+	}
+	client.scope.mu.Unlock()
 	public := fast.opts.Identity.NostrPublicKey().Hex()
 	get := func() string {
 		t.Helper()

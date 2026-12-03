@@ -57,7 +57,7 @@ Commands use the saved setup language. Put `--lang en` or `--lang bn-Latn` befor
 the command to override it, for example `beacon --lang bn-Latn people --help`.
 Command names, JSON fields and message content keep their original form.
 Implemented area commands include
-`beacon sites add|remove|list|rescan|logs|restart|open|shared|share|unshare|remote-list|remote-open`, `beacon people list|identity|invite|accept|verify|spoken`,
+`beacon sites add|remove|list|rescan|logs|restart|open|shared|share|unshare|remote-list|remote-open|keep|copies|open-copy|cancel-copy|forget-copy|discard-copy`, `beacon people list|identity|invite|accept|verify|spoken`,
 `beacon messages list|send` and `beacon network status|paths|reach`; use each area's `--help`
 for its arguments. Global status, doctor and version commands remain available.
 
@@ -74,19 +74,25 @@ flow is available through `sites remote-list --peer HEX` and
 the fixed sandbox; peer page markup stays unchanged. Native sites compare secured
 protocol response times on admitted connections, reuse a fresh choice and use
 ordered fallback for body-free reads. Form submissions are never replayed.
-Saved copies, broader WAN/path-loss behavior, WebSocket/large-download
+Broader WAN/path-loss behavior, WebSocket/large-download
 qualification and full B6 acceptance remain open. See
 [ADR-110](docs/adr/110-peer-site-browser-gateways.md) and
 [ADR-111](docs/adr/111-measured-site-path-selection.md).
-Shared static sites can now prepare signed BLAKE3 manifests and bounded file
-chunks through that same secured connection. Recipient storage, Keep a copy and
-offline gateway fallback are still being implemented; this publisher foundation
-does not yet make saved copies available in the browser. See
-[ADR-113](docs/adr/113-signed-static-site-publications.md).
-The recipient storage core now persists encrypted resumable data and verifies
-whole files before marking a copy complete. Connecting that store to Keep a copy
-and offline browsing remains next; see
-[ADR-114](docs/adr/114-encrypted-resumable-saved-site-store.md).
+Shared static sites offer signed BLAKE3 snapshots through that secured connection.
+Use **Keep a copy** in Sites or `sites keep SLUG --peer HEX`; `sites copies` shows
+progress. The app persists encrypted manifest parts and verified chunks, and
+verifies whole files before marking a copy ready. Cancellation preserves progress;
+after restarting the app, use **Continue saving** or run `keep` again to resume.
+Temporary transport loss uses the existing policy backoff during the current job.
+`sites cancel-copy JOB_ID` stops one job; `sites forget-copy COPY_ID` removes a
+retained copy, and `sites discard-copy SLUG --peer HEX` removes a partial manifest.
+Ready copies appear on Home after a restart. **Open saved copy** or
+`sites open-copy SLUG --peer HEX` opens a separate local origin through a launcher
+marked **Saved copy, as of** with its signed date. Ordinary open falls back there
+when the host is unavailable. Saved copies are read-only; forms cannot send to
+the host. Removing one closes its origin. See
+[ADR-115](docs/adr/115-keep-jobs-and-offline-site-gateways.md).
+Shelves and full B7/GP-6 acceptance remain unfinished.
 
 People supports signed QR/SMS invites and private saved contacts. In the installed
 app, open People from the computer's Beacon launcher, create an invite, and

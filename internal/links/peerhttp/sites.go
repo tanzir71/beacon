@@ -25,4 +25,7 @@ type RemoteSite struct {
 	ObservedAt  int64  `json:"observed_at,omitempty"`
 	ExpiresAt   int64  `json:"expires_at,omitempty"`
 	Live        bool   `json:"live"`
+	Saved       bool   `json:"saved"`
+	SavedID     string `json:"saved_id,omitempty"`
+	SavedAt     int64  `json:"saved_at,omitempty"`
 }

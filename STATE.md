@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 116, focused smoke checks only
+**Latest implementation checkpoint:** iteration 117, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6353,6 +6353,43 @@ known failures are not promoted to complete by this policy change.
   Only focused smoke checks ran; no full gate, broad matrix, push, Actions, tag,
   release or publication occurred.
 
+### 117: Keep Jobs and Labelled Offline Browsing (smoke checked)
+
+- Connected the real signed publisher, native transfer and encrypted SQLite
+  recipient store with a Root-owned Keep job. It persists partial manifest bytes,
+  authenticates the expected host/slug before trusting metadata, fetches only
+  missing signed chunks and verifies complete files before advertising a copy.
+  Constructors/default startup create no unused cache or network work.
+- Added private operator API and lazy English/Banglish Keep/progress/cancel/
+  explicit resume/open/remove controls, plus matching sites CLI commands. A
+  current job retries transport failures on the existing jittered policy ladder;
+  cancel interrupts I/O/backoff while retaining committed bytes. Restart preserves
+  progress and requires an explicit Continue. Root close joins workers/readers
+  before SQLite close; directory and original resource limits remain intact.
+- Sites now serves immutable verified copies through separate loopback origins
+  and owned launchers marked Saved copy, as of with the signed date/full host key.
+  Normal open falls back when live proof is unavailable; live read failures may
+  redirect to the labelled launcher rather than silently changing live content.
+  Saved GET/HEAD retains fixed sandbox/worker/credential policy; forms are refused.
+  Removal/replacement cancels/closes/joins the old gateway and returns its port.
+  A post-listener cache check prevents late forgotten origins from publishing.
+- Saved entries are excluded from network maintenance so they cannot starve live
+  freshness. Home reload discovers ready copies through the existing private lazy
+  hint. Deliberate native HTTP can renew old reach evidence on a still-admitted
+  secured socket, with exact source/policy checks and original time/traffic limits.
+- Actual application/CLI smoke passed save, restart with host stopped, separate
+  active live/copy origins, labelled saved HTML, read-only forms, waiting-job
+  cancellation and Forget closing the origin (1.447s). Store resume/encryption/
+  corruption smoke passed (0.207s), native path smoke with old display evidence
+  passed (0.288s), and catalog key/argument parity passed (0.043s). Browser smoke
+  passed Keep, host shutdown fallback, viewer restart, saved Home/open/removal,
+  sandbox storage refusal, zero outside requests/operator forwarding; the saved
+  launcher was inspected at 390px. ADR-115 records behavior and scope.
+- This is implementation evidence, not full B5/B6/S5/B7 or WAN/field acceptance.
+  Shelves, Safety/Squares, hardening and release/publication remain unfinished.
+  Only focused smoke checks ran; no full gate, broad matrix, push, Actions, tag,
+  release or publication occurred. No milestone/release criterion is promoted.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6583,11 +6620,11 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-114, next wiring root-owned Keep jobs,
-resumable manifest-part acquisition and actual native downloads to the verified
-encrypted SQLite core (iteration 116) and signed publisher (iteration 115).
-Then finish Keep/status/cancel/recovery controls and labelled offline gateways,
-shelves, safety/squares and later milestones. Browser encrypted import now reaches
+Continue the full handover from ADR-115. Root-owned Keep jobs, persistent manifest
+parts/native chunk downloads, cancellation/restart recovery and labelled offline
+gateways now have actual application/CLI/browser smoke evidence (iteration 117).
+Next implement installer shelves, Safety/Squares and remaining integration and
+later milestones. Browser encrypted import now reaches
 the real root and Events/Contacts owners with focused actual-main proof
 (iteration 114). The real private
 publisher, session grants, contact authorization, per-site loopback gateways,

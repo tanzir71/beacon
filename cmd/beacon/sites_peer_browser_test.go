@@ -34,20 +34,23 @@ func TestPeerSiteBrowserApplicationFixture(t *testing.T) {
 	app := startPathApplication(t)
 	remote := startPathApplicationConfigured(t, t.TempDir(), func(c *config.Config) { c.Server.AppsRoots = []string{root} })
 	remoteKey := acceptPeerSiteContacts(t, app, remote)
-	wire, err := json.Marshal(struct {
-		pathApplication
-		Remote    pathApplication
-		RemoteKey string
-	}{app, remote, remoteKey})
-	if err != nil {
-		t.Fatal(err)
+	publish := func() {
+		wire, err := json.Marshal(struct {
+			pathApplication
+			Remote    pathApplication
+			RemoteKey string
+		}{app, remote, remoteKey})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := control.WriteFile("session.tmp", wire, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := control.Rename("session.tmp", "session.json"); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := control.WriteFile("session.tmp", wire, 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := control.Rename("session.tmp", "session.json"); err != nil {
-		t.Fatal(err)
-	}
+	publish()
 	ticker := time.NewTicker(20 * time.Millisecond)
 	defer ticker.Stop()
 	deadline := time.NewTimer(180 * time.Second)
@@ -57,6 +60,20 @@ func TestPeerSiteBrowserApplicationFixture(t *testing.T) {
 		case <-deadline.C:
 			t.Fatal("peer-site browser did not request shutdown")
 		case <-ticker.C:
+			if _, err := control.Stat("stop-host"); err == nil {
+				remote.Stop()
+				if err := control.Remove("stop-host"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := control.Stat("restart-viewer"); err == nil {
+				app.Stop()
+				app = startPathApplicationIn(t, filepath.Dir(app.State))
+				publish()
+				if err := control.Remove("restart-viewer"); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if _, err := control.Stat("stop"); err == nil {
 				return
 			}

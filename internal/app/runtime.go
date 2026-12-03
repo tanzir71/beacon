@@ -33,14 +33,15 @@ type SitesResources struct {
 // RuntimeOptions connects the four areas without giving one another's lifetime.
 // Links and Events may be empty context-owned services during the U1 skeleton.
 type RuntimeOptions struct {
-	Sites     func(context.Context) (SitesResources, error)
-	UI        ui.ServiceOptions
-	Links     Service
-	Events    Service
-	Bundles   *BundleOptions
-	Drill     *drill.Controller
-	Backoff   Options
-	PeerSites gateway.Options
+	Sites       func(context.Context) (SitesResources, error)
+	UI          ui.ServiceOptions
+	Links       Service
+	Events      Service
+	Bundles     *BundleOptions
+	Drill       *drill.Controller
+	Backoff     Options
+	PeerSites   gateway.Options
+	KeepContact func(context.Context, string) (bool, error)
 }
 
 type siteInvocation struct {
@@ -77,6 +78,7 @@ type Runtime struct {
 	relay       http.Handler
 	bundles     *bundleJobs
 	drill       *drill.Controller
+	saved       *savedSites
 }
 
 // NewRuntime creates the application without scanning, binding or starting work.
@@ -89,6 +91,9 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 	runtime.bundles, err = newBundleJobs(options.Bundles)
 	if err != nil {
 		return nil, err
+	}
+	if runtime.bundles != nil {
+		runtime.saved = newSavedSites(options.Bundles, options.PeerSites.RoundTrip, options.KeepContact, runtime.bundles.checkDirectory)
 	}
 	var operator [32]byte
 	if _, err := rand.Read(operator[:]); err != nil {
@@ -120,7 +125,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 			},
 			Append: runtime.AppendBundleUpload,
 		}
-		current.PeerSites = dashboard.PeerSiteActions{List: runtime.sharedPeerSites, Share: runtime.sharePeerSite, Stop: runtime.stopPeerSite, Catalog: runtime.remoteSiteCatalog, Open: runtime.openRemoteSite, Remote: runtime.remoteSites}
+		current.PeerSites = dashboard.PeerSiteActions{List: runtime.sharedPeerSites, Share: runtime.sharePeerSite, Stop: runtime.stopPeerSite, Catalog: runtime.remoteSiteCatalog, Open: runtime.openRemoteSite, Remote: runtime.remoteSites, Saved: runtime.saved.status, Keep: runtime.saved.keep, Cancel: runtime.saved.cancelJob, Forget: runtime.saved.forget, OpenCopy: runtime.openSavedSite, Discard: runtime.saved.discard}
 		current.Drill = dashboard.DrillActions{
 			Start: func(ctx context.Context, seconds int) (string, error) {
 				job, err := runtime.drill.Begin(ctx, seconds)
@@ -141,6 +146,12 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		return current
 	}
 	runtime.ui = ui.NewService(options.UI)
+	if runtime.saved != nil {
+		runtime.saved.retire = runtime.retireSavedSite
+		options.PeerSites.Copy = runtime.saved.proof
+		options.PeerSites.HasCopy = runtime.saved.has
+		options.PeerSites.ReadCopy = runtime.saved.read
+	}
 	runtime.sites = &sitesService{factory: options.Sites, publish: runtime.ui.Publish, peerSites: options.PeerSites}
 	wait := ServiceFunc(func(ctx context.Context) error { <-ctx.Done(); return nil })
 	if options.Links == nil {
@@ -164,6 +175,10 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 	runtime.supervisor = supervisor
 	runtime.http = http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		if request.URL.Path == "/_beacon/api/status" && runtime.operatorAuthorized(request) {
+			if runtime.saved != nil && runtime.saved.hasContent.Load() {
+				response.Header().Set("X-Beacon-Peer-Sites", "1")
+				response.Header().Set("Cache-Control", "no-store")
+			}
 			if active := runtime.sites.acquire(); active != nil {
 				if active.gateways.Count() > 0 {
 					response.Header().Set("X-Beacon-Peer-Sites", "1")
@@ -273,6 +288,7 @@ func (runtime *Runtime) Start(ctx context.Context) error {
 	}
 	ctx, runtime.cancel = context.WithCancel(ctx)
 	runtime.bundles.start(ctx)
+	runtime.saved.start(ctx)
 	runtime.drill.Start(ctx)
 	runtime.done = make(chan struct{})
 	cancel := runtime.cancel
@@ -280,7 +296,7 @@ func (runtime *Runtime) Start(ctx context.Context) error {
 		defer close(runtime.done)
 		err := runtime.supervisor.Run(ctx)
 		cancel()
-		runtime.runErr = i18n.Join(err, runtime.bundles.close(), runtime.drill.Close())
+		runtime.runErr = i18n.Join(err, runtime.saved.close(), runtime.bundles.close(), runtime.drill.Close())
 	}()
 	return nil
 }
@@ -309,6 +325,9 @@ func (runtime *Runtime) Ready() bool { return runtime.ui.Ready() }
 
 // StartupReady is the initial publication barrier, not a network-reach claim.
 func (runtime *Runtime) StartupReady() bool {
+	if runtime.saved != nil && !runtime.saved.ready.Load() {
+		return false
+	}
 	if runtime.eventsReady != nil && !runtime.eventsReady() && runtime.supervisor.Snapshot()["events"].Failures == 0 {
 		return false
 	}

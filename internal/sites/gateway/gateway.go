@@ -22,6 +22,7 @@ import (
 	"github.com/tanzir71/beacon/internal/links/peerhttp"
 	"github.com/tanzir71/beacon/internal/links/policy"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
+	"github.com/tanzir71/beacon/internal/sites/snapshot"
 	"github.com/tanzir71/beacon/internal/sites/supervisor"
 )
 
@@ -35,6 +36,9 @@ type Options struct {
 	// Automatic probes use the existing cached OS idle/battery allowance. Nil
 	// suppresses background I/O; deliberate opens and browser requests still work.
 	ProbeAllowed func() bool
+	Copy         func(context.Context, string, string) (snapshot.Verified, error)
+	HasCopy      func(string, string, string) bool
+	ReadCopy     func(context.Context, string, string, int64, int) ([]byte, error)
 }
 
 type Manager struct {
@@ -55,6 +59,13 @@ type entry struct {
 	listener net.Listener
 	server   *http.Server
 	next     time.Time
+	copy     *snapshot.Verified
+	mu       sync.Mutex
+	closing  bool
+	users    sync.WaitGroup
+	done     chan struct{}
+	cancel   context.CancelFunc
+	once     sync.Once
 }
 
 func New(ctx context.Context, options Options) *Manager {
@@ -161,14 +172,14 @@ func (m *Manager) Open(ctx context.Context, peer, slug string) (peerhttp.RemoteS
 	m.mu.Unlock()
 	if existing != nil {
 		if !m.probe(ctx, existing) {
-			return peerhttp.RemoteSite{}, i18n.Errorf("sites.peerUnavailable")
+			return m.openSaved(ctx, peer, slug)
 		}
 		return m.fact(existing), nil
 	}
 	// An exact metadata lookup cannot crawl other pages or miss a late slug.
 	catalog, err := m.readCatalog(ctx, peer, "site="+url.QueryEscape(slug), "", slug)
 	if err != nil {
-		return peerhttp.RemoteSite{}, err
+		return m.openSaved(ctx, peer, slug)
 	}
 	var site peerhttp.Site
 	for _, candidate := range catalog.Sites {
@@ -178,15 +189,19 @@ func (m *Manager) Open(ctx context.Context, peer, slug string) (peerhttp.RemoteS
 		}
 	}
 	if site.Slug == "" {
-		return peerhttp.RemoteSite{}, i18n.Errorf("sites.peerUnavailable")
+		return m.openSaved(ctx, peer, slug)
 	}
 	provisional := &entry{RemoteSite: peerhttp.RemoteSite{Peer: peer, Site: site}}
+	return m.bind(ctx, provisional, key(peer, slug), true)
+}
+
+func (m *Manager) bind(ctx context.Context, provisional *entry, entryKey string, liveProbe bool) (peerhttp.RemoteSite, error) {
 	m.mu.Lock()
 	if m.closed || ctx.Err() != nil {
 		m.mu.Unlock()
 		return peerhttp.RemoteSite{}, i18n.Errorf("sites.peerUnavailable")
 	}
-	if other := m.entries[key(peer, slug)]; other != nil {
+	if other := m.entries[entryKey]; other != nil {
 		m.mu.Unlock()
 		return m.fact(other), nil
 	}
@@ -203,32 +218,39 @@ func (m *Manager) Open(ctx context.Context, peer, slug string) (peerhttp.RemoteS
 	_, port, _ := net.SplitHostPort(listener.Addr().String())
 	provisional.GatewayURL = "http://" + net.JoinHostPort(net.IPv4(127, 0, 0, 1).String(), port) + "/"
 	provisional.LauncherURL = provisional.GatewayURL + "_beacon/launch"
-	if !m.probe(ctx, provisional) {
+	if liveProbe && !m.probe(ctx, provisional) {
 		_ = listener.Close()
-		return peerhttp.RemoteSite{}, i18n.Errorf("sites.peerUnavailable")
+		return m.openSaved(ctx, provisional.Peer, provisional.Slug)
 	}
-	provisional.server = &http.Server{Handler: m.handler(provisional), ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 2 * time.Second, WriteTimeout: 6 * time.Second, IdleTimeout: 5 * time.Second, MaxHeaderBytes: policy.PeerHTTP().HeaderBytes, BaseContext: func(net.Listener) context.Context { return m.ctx }}
+	entryCtx, entryCancel := context.WithCancel(m.ctx)
+	provisional.cancel = entryCancel
+	provisional.done = make(chan struct{})
+	provisional.server = &http.Server{Handler: m.handler(provisional), ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 2 * time.Second, WriteTimeout: 6 * time.Second, IdleTimeout: 5 * time.Second, MaxHeaderBytes: policy.PeerHTTP().HeaderBytes, BaseContext: func(net.Listener) context.Context { return entryCtx }}
 	m.mu.Lock()
-	if m.closed || ctx.Err() != nil {
+	if m.closed || ctx.Err() != nil || provisional.copy != nil && (m.options.HasCopy == nil || !m.options.HasCopy(provisional.Peer, provisional.Slug, provisional.SavedID)) {
 		m.mu.Unlock()
+		entryCancel()
 		_ = listener.Close()
 		return peerhttp.RemoteSite{}, i18n.Errorf("sites.peerUnavailable")
 	}
-	if other := m.entries[key(peer, slug)]; other != nil {
+	if other := m.entries[entryKey]; other != nil {
 		m.mu.Unlock()
+		entryCancel()
 		_ = listener.Close()
 		return m.fact(other), nil
 	}
 	if len(m.entries) >= policy.MaxPeers {
 		m.mu.Unlock()
+		entryCancel()
 		_ = listener.Close()
 		return peerhttp.RemoteSite{}, i18n.Errorf("sites.peerBusy")
 	}
-	m.entries[key(peer, slug)] = provisional
+	m.entries[entryKey] = provisional
 	m.wg.Add(1)
 	m.mu.Unlock()
 	go func() {
 		defer m.wg.Done()
+		defer close(provisional.done)
 		err := provisional.server.Serve(listener)
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			m.offline(provisional)
@@ -259,11 +281,17 @@ func (m *Manager) offline(e *entry) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e.Live = false
+	if e.copy != nil {
+		e.Saved = false
+	}
 	e.ExpiresAt = 0
 	e.next = time.Now().Add(probeEvery)
 }
 
 func (m *Manager) probe(ctx context.Context, e *entry) bool {
+	if e.copy != nil {
+		return m.fact(e).Saved
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodHead, "http://"+e.Peer+"/"+e.Slug+"/", nil)
 	if err != nil {
 		return false
@@ -300,6 +328,7 @@ func (m *Manager) fact(e *entry) peerhttp.RemoteSite {
 	closed := m.closed
 	m.mu.Unlock()
 	fact.Live = fact.Live && !closed && fact.ExpiresAt > time.Now().Unix() && m.options.Connected != nil && m.options.Connected(fact.Peer)
+	fact.Saved = fact.Saved && !closed && m.options.HasCopy != nil && m.options.HasCopy(fact.Peer, fact.Slug, fact.SavedID)
 	if !fact.Live {
 		fact.ExpiresAt = 0
 	}
@@ -337,7 +366,7 @@ func (m *Manager) maintain() {
 		m.mu.Lock()
 		var due *entry
 		for _, e := range m.entries {
-			if !time.Now().Before(e.next) && (due == nil || e.next.Before(due.next)) {
+			if e.copy == nil && !time.Now().Before(e.next) && (due == nil || e.next.Before(due.next)) {
 				due = e
 			}
 		}
@@ -363,8 +392,7 @@ func (m *Manager) Close() {
 		}
 		m.mu.Unlock()
 		for _, e := range entries {
-			_ = e.server.Close()
-			_ = e.listener.Close()
+			e.close()
 		}
 		m.wg.Wait()
 	})
@@ -395,6 +423,12 @@ func (m *Manager) handler(e *entry) http.Handler {
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, _ error) {
 			m.offline(e)
 			peerhttp.Protect(w.Header())
+			if r.Method == http.MethodGet || r.Method == http.MethodHead {
+				if saved, err := m.openSaved(r.Context(), e.Peer, e.Slug); err == nil && saved.Saved {
+					http.Redirect(w, r, saved.LauncherURL, http.StatusSeeOther)
+					return
+				}
+			}
 			http.Error(w, i18n.Text(i18n.Select(r), "sites.remoteOffline"), http.StatusBadGateway)
 		},
 	}
@@ -405,6 +439,15 @@ func (m *Manager) handler(e *entry) http.Handler {
 			return
 		}
 		defer release()
+		e.mu.Lock()
+		if e.closing {
+			e.mu.Unlock()
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		e.users.Add(1)
+		e.mu.Unlock()
+		defer e.users.Done()
 		r = r.WithContext(ctx)
 		w.Header().Set("Cache-Control", "no-store")
 		expected := strings.TrimSuffix(strings.TrimPrefix(e.GatewayURL, "http://"), "/")
@@ -424,6 +467,10 @@ func (m *Manager) handler(e *entry) http.Handler {
 		peerhttp.Protect(w.Header())
 		if !peerhttp.ValidPath(r.URL.Path) || peerhttp.WorkerRequest(r.Header) || strings.HasPrefix(r.URL.Path, "/_beacon/") {
 			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if e.copy != nil {
+			m.serveSaved(w, r, e)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, int64(policy.PeerHTTP().RequestBytes))

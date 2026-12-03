@@ -4,8 +4,8 @@
 supervises sites, links, events and the interface. `/` opens Reachable now;
 `/_beacon/` keeps the interface available when a site is pinned to `/`.
 These routes describe implemented development behavior, not a completed release.
-Complete Internet/network qualification and peer-site path/saved-copy integration
-remain unfinished. LAN phone Join, local messaging, native connected-host routing and
+Complete Internet/network qualification and peer-site WebSocket/large-download
+acceptance remain unfinished. LAN phone Join, local messaging, native connected-host routing and
 owned WSS/mailbox phone recovery have focused smoke evidence.
 
 The dashboard uses this API, and local tools may use it as an integration surface. It is available beneath `/_beacon/` on every active Beacon HTTP or HTTPS listener.
@@ -23,7 +23,13 @@ JSON. PIN/phone credentials cannot grant peer publication.
 | `POST` | `/_beacon/api/sites/peers/stop` | `{slug}`; revokes that grant and its in-flight serving authority. |
 | `GET`, `HEAD` | `/_beacon/api/sites/peers/remote` | `{sites,observed_at}`; opened gateways with current local evidence, without network I/O. |
 | `POST` | `/_beacon/api/sites/peers/catalog` | `{peer,after}`; one secured offered-site page, with an empty cursor for the first page. |
-| `POST` | `/_beacon/api/sites/peers/open` | `{peer,slug}`; exact metadata lookup, live response proof and a per-site loopback browser origin. |
+| `POST` | `/_beacon/api/sites/peers/open` | `{peer,slug}`; live response proof and a per-site loopback origin, or an explicitly labelled verified saved copy when live proof is unavailable. |
+| `GET`, `HEAD` | `/_beacon/api/sites/peers/saved` | `{available,sites,pending,job?}`; cached local metadata/progress without network I/O. |
+| `POST` | `/_beacon/api/sites/peers/keep` | `{peer,slug}`; 202 root-owned `KeepJob` for one saved contact's shared static site. |
+| `POST` | `/_beacon/api/sites/peers/cancel` | `{id:JOB_ID}`; 202 after cancellation requested; downloaded progress remains. |
+| `POST` | `/_beacon/api/sites/peers/forget` | `{id:COPY_ID}`; removes one retained manifest and unreferenced chunks, closes its origin; 202 `{id}`. |
+| `POST` | `/_beacon/api/sites/peers/discard` | `{peer,slug}`; removes the pair's unverified partial manifest; 202 `{id:""}`. |
+| `POST` | `/_beacon/api/sites/peers/open-copy` | `{peer,slug}`; revalidates complete bytes and opens the latest retained signed snapshot through its own labelled launcher. |
 
 Default LAN/local visibility alone never serves a peer. Grants capture the path,
 kind and configured visibility without changing site files; changed mounts and
@@ -38,7 +44,9 @@ live-site assertion. Other peer requests dispatch only that exact granted mount.
 Headers/request/response bounds are 8/64/256 KiB; credentials, cookies and hop
 metadata are stripped, service workers are refused and the sandbox is fixed.
 Opened gateways return `{peer,slug,name,type,gateway_url,launcher_url,observed_at,
-expires_at,live}`. URLs use numeric `127.0.0.1` on distinct ports in 7400–7999;
+expires_at,live,saved?,saved_id?,saved_at?}`. Saved evidence uses the signed as-of
+Unix time and immutable snapshot ID, separately from live evidence. URLs use
+numeric `127.0.0.1` on distinct ports in 7400–7999;
 the launcher is `/_beacon/launch` and the peer site lives at `/`. These origins
 receive no dashboard/operator credentials. Their lifecycle belongs to Sites;
 shutdown closes all listeners and joins outstanding operations. Live evidence
@@ -56,8 +64,8 @@ never replayed after an ambiguous exchange. Each native HTTP attempt is bounded
 to the existing two-second operation policy; selection plus fallback has a
 four-second outer bound. No connection or dial authority is added.
 
-Saved-copy fallback, broader WAN/path-loss behavior, WebSocket/large-download
-qualification and full B6/S5 acceptance remain open. See ADR-109 through ADR-111.
+Broader WAN/path-loss behavior, WebSocket/large-download qualification and full
+B6/S5 acceptance remain open. See ADR-109 through ADR-111 and ADR-115.
 
 ## Secured saved-site publication
 
@@ -82,13 +90,21 @@ Receivers must verify the expected transport host and slug before trusting bytes
 Captures are read-only static bytes, with no command/PHP execution, hidden files,
 local site manifests or symlinks. They remain immutable inside the current grant;
 stop/re-share starts a new grant/version. Revocation, changed mounts and shutdown
-cancel serving and join private workspace removal. This checkpoint supplies the
-publisher only: recipient persistence, Keep a copy, copy labels and offline
-gateway fallback remain open. An encrypted SQLite recipient-store core now
-retains authenticated metadata, verified chunks and an atomic completion fact,
-with restart/resume and bounded reads. It is not yet wired to an application
-Keep action or browser gateway; no new public/operator API is claimed by that
-store checkpoint. See ADR-113 and ADR-114.
+cancel serving and join private workspace removal. The recipient Keep job now
+resumes encrypted manifest parts and verified chunks in SQLite. Job phases are
+`capture`, `manifest`, `files`, `verifying` and `waiting`; states are `running`,
+`waiting`, `canceling`, `completed`, `canceled` or `failed`. `done`/`total` count
+the current phase's actual unique transfer bytes. Capture metadata cannot mark a
+copy complete; the expected host/slug signature and all file hashes must verify.
+One root job runs at a time. Current-session transport loss waits on the existing
+policy retry ladder; a restart preserves progress but requires explicit Continue.
+
+Live and saved origins remain distinct in one Sites invocation. A live gateway's
+failed body-free read may redirect to the owned saved-copy launcher; it never
+silently substitutes saved markup under a live origin. Saved gateways allow only
+GET/HEAD, retain the fixed sandbox/worker/credential policy and bound reads to
+the unchanged response ceiling. Copy removal retires and joins its gateway.
+See ADR-113 through ADR-115. Shelves and full B7 acceptance remain open.
 
 ## Phone guest endpoints
 

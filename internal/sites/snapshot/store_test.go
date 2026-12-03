@@ -38,7 +38,26 @@ func TestSavedSiteStoreResumeSmoke(t *testing.T) {
 		return store
 	}
 	store := open()
-	kept, err := store.Begin(t.Context(), capture.Proof.Wire, capture.Proof.Signer, "resume")
+	staged, err := store.StartIncoming(t.Context(), capture.Proof.Signer, "resume", capture.Proof.ID, len(capture.Proof.Wire))
+	if err != nil {
+		t.Fatal(err)
+	}
+	half := len(capture.Proof.Wire) / 2
+	if _, err := store.AppendIncoming(t.Context(), staged.Peer, staged.Slug, staged.ID, 0, capture.Proof.Wire[:half]); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store = open()
+	staged, err = store.StartIncoming(t.Context(), staged.Peer, staged.Slug, staged.ID, staged.Total)
+	if err != nil || !bytes.Equal(staged.Data, capture.Proof.Wire[:half]) {
+		t.Fatal("manifest restart lost bytes", err)
+	}
+	if _, err := store.AppendIncoming(t.Context(), staged.Peer, staged.Slug, staged.ID, half, capture.Proof.Wire[half:]); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := store.PromoteIncoming(t.Context(), capture.Proof.Signer, "resume")
 	if err != nil || kept.Complete {
 		t.Fatal("resumable admission", kept, err)
 	}

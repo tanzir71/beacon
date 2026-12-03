@@ -8,11 +8,12 @@
   form.append(label,select,view);
   const catalogList = document.createElement('div'), more = document.createElement('button'), knownList = document.createElement('div');
   catalogList.id = 'remote-site-catalog';knownList.id = 'remote-sites-known';more.type = 'button';more.className = 'mini-button';more.hidden = true;
-  section.append(title,help,form,state,catalogList,more,knownList);document.querySelector('.sites-toolbar').after(section);
+  const copyState=document.createElement('p'),copyCancel=document.createElement('button');copyState.id='remote-copy-state';copyState.setAttribute('role','status');copyCancel.id='remote-copy-cancel';copyCancel.type='button';copyCancel.className='mini-button';copyCancel.hidden=true;
+  section.append(title,help,form,state,catalogList,more,copyState,copyCancel,knownList);document.querySelector('.sites-toolbar').after(section);
   const home = document.createElement('section');home.id='home-remote-sites';home.className='surface';home.hidden=true;
   const homeTitle=document.createElement('h2'), homeList=document.createElement('div');homeTitle.id='home-remote-title';home.setAttribute('aria-labelledby',homeTitle.id);homeList.setAttribute('data-remote-list','');homeList.setAttribute('aria-live','polite');home.append(homeTitle,homeList);document.querySelector('#area-home').append(home);
   const catalogs = new Map();
-  let words, known = [], shared = new Set(), sharedSignature = '', contactsSignature = '', selected = '', next = '', busy = false, timer, expiryTimer, controller, version = 0, browseVersion = 0, observed = 0, observedHere = 0;
+  let words, known = [], kept={available:false,sites:[],pending:[]}, shared = new Set(), sharedSignature = '', contactsSignature = '', selected = '', next = '', busy = false, timer, expiryTimer, controller, version = 0, browseVersion = 0, observed = 0, observedHere = 0;
   const pText = (key,...args) => (words?.[key] || key).replace(/\{(\d+)\}/g,(match,i) => i < args.length ? String(args[i]) : match);
   const validKey = value => /^[a-f0-9]{64}$/.test(value || '');
   function operator(){try{return /^[a-f0-9]{64}$/i.test(sessionStorage.getItem('beacon.operator') || '')}catch{return false}}
@@ -27,24 +28,43 @@
   }
   const serverNow = () => observed + 1 + (performance.now()-observedHere)/1000;
   const live = site => site.live === true && Number.isSafeInteger(site.expires_at) && site.expires_at > serverNow();
+  const pair=site=>site.peer+'/'+site.slug;
+  const saving=()=>kept.job && ['running','waiting','canceling'].includes(kept.job.state);
+  const date=value=>new Intl.DateTimeFormat(text('dateLocale'),{numberingSystem:'latn',dateStyle:'medium',timeStyle:'short'}).format(new Date(value*1000));
+  const validSaved=site=>validKey(site.id) && validKey(site.peer) && /^[a-z0-9][a-z0-9-]*$/.test(site.slug || '') && site.slug.length<=512 && typeof site.name==='string' && Number.isSafeInteger(site.as_of) && site.as_of>0 && typeof site.complete==='boolean';
+  function latestCopies(){const result=new Map();for(const site of kept.sites.filter(site=>site.complete)){const old=result.get(pair(site));if(!old || old.as_of<site.as_of || old.as_of===site.as_of && old.id<site.id)result.set(pair(site),site)}return result}
+  async function mutateCopy(action,payload){if(busy || !operator())return;lock(true);try{await checked(await postSharing(root+'/'+action,payload));await refresh()}catch(error){state.textContent=error.message}finally{lock(false)}}
+  function keepSite(peer,slug){if(!saving())return mutateCopy('keep',{peer,slug})}
+  copyCancel.addEventListener('click',()=>{if(kept.job && saving())mutateCopy('cancel',{id:kept.job.id})});
+  function keepButton(peer,slug){const button=actionButton(pText('savedKeep'),'keep-copy');button.className='mini-button';button.disabled=busy || !kept.available || !!saving();button.addEventListener('click',()=>keepSite(peer,slug));return button}
   async function checked(response){if(!response.ok) throw new Error((await response.text()).trim() || pText('peerUnavailable'));return response.json()}
   async function loadWords(){const locale=language;if(!catalogs.has(locale)){const response=await fetch(new URL(`i18n/sites/${locale}.json`,assetBase),{credentials:'omit',redirect:'error'});if(!response.ok)throw new Error(text('unavailable'));catalogs.set(locale,await response.json())}if(locale===language)words=catalogs.get(locale)}
-  function lock(value){busy=value;select.disabled=view.disabled=more.disabled=value;for(const button of catalogList.querySelectorAll('button'))button.disabled=value;for(const button of document.querySelectorAll('[data-action="peer-share"]'))button.disabled=value || !operator()}
-  function row(site,ready){
+  function lock(value){busy=value;select.disabled=view.disabled=more.disabled=value;for(const button of catalogList.querySelectorAll('button'))button.disabled=value || button.dataset.action==='keep-copy' && (!kept.available || !!saving());for(const button of document.querySelectorAll('[data-action="peer-share"]'))button.disabled=value || !operator();if(words)renderKnown()}
+  function row(site,ready,saved=false){
     const article=document.createElement('article'), details=document.createElement('div'), heading=document.createElement('h3'), meta=document.createElement('p');
-    article.className='home-site';article.dataset.peer=site.peer;article.dataset.slug=site.slug;heading.textContent=site.name || site.slug;
-    meta.textContent=[ready?pText('remoteLive'):pText('remoteOffline'),site.peer.slice(0,12)].join(' · ');details.append(heading,meta);article.append(details);
-    const open=actionButton(ready?pText('remoteOpen'):pText('remoteCheck'),'remote-open');open.className='mini-button';open.addEventListener('click',()=>openSite(site.peer,site.slug));article.append(open);return article;
+    article.className='home-site';article.style.flexWrap='wrap';article.dataset.peer=site.peer;article.dataset.slug=site.slug;heading.textContent=site.name || site.slug;
+    meta.textContent=[saved?pText('savedAsOf')+' '+date(site.as_of):ready?pText('remoteLive'):pText('remoteOffline'),site.peer.slice(0,12)].join(' · ');details.append(heading,meta);article.append(details);
+    const actions=document.createElement('div');actions.style.display='flex';actions.style.flexWrap='wrap';actions.style.gap='8px';
+    const open=actionButton(saved?pText('savedOpen'):ready?pText('remoteOpen'):pText('remoteCheck'),'remote-open');open.className='mini-button';open.addEventListener('click',()=>openSite(site.peer,site.slug,saved));actions.append(open);
+    const copy=latestCopies().get(pair(site));
+    if(!saved && copy){const stored=actionButton(pText('savedOpen'),'open-copy');stored.className='mini-button';stored.addEventListener('click',()=>openSite(site.peer,site.slug,true));actions.append(stored)}
+    else if(!saved && site.type==='static')actions.append(keepButton(site.peer,site.slug));
+    if(saved || copy){const remove=actionButton(pText('savedRemove'),'forget-copy');remove.className='mini-button';remove.disabled=busy || !!saving();remove.addEventListener('click',()=>{if(window.confirm(pText('savedForgetConfirm')))mutateCopy('forget',{id:saved?site.id:copy.id})});actions.append(remove)}
+    article.append(actions);return article;
   }
   function renderKnown(){
     clearTimeout(expiryTimer);
-    knownList.replaceChildren(...known.map(site=>row(site,live(site))));
-    const current=known.filter(live);home.hidden=current.length===0;home.querySelector('h2').textContent=pText('remoteTitle');home.querySelector('[data-remote-list]').replaceChildren(...current.map(site=>row(site,true)));
-    const expires=current.map(site=>site.expires_at-serverNow());if(expires.length && !document.hidden)expiryTimer=setTimeout(renderKnown,Math.max(1,Math.min(...expires)*1000));
+    const records=new Map();for(const site of known.filter(site=>!site.saved_id))records.set(pair(site),{site,ready:live(site),saved:false});
+    for(const site of latestCopies().values()){const old=records.get(pair(site));if(!old?.ready)records.set(pair(site),{site,ready:true,saved:true})}
+    const cards=[...records.values()];knownList.replaceChildren(...cards.map(item=>row(item.site,item.ready,item.saved)));
+    for(const site of [...kept.sites.filter(site=>!site.complete),...kept.pending]){const article=document.createElement('article'),label=document.createElement('p'),resume=actionButton(pText('savedContinue'),'resume-copy'),remove=actionButton(pText('savedRemove'),'forget-copy');article.className='home-site';article.style.flexWrap='wrap';label.textContent=pText('savedInProgress')+' · '+(site.name || site.slug);resume.className=remove.className='mini-button';resume.disabled=remove.disabled=busy || !!saving();resume.addEventListener('click',()=>keepSite(site.peer,site.slug));remove.addEventListener('click',()=>{if(window.confirm(pText('savedForgetConfirm')))mutateCopy(site.complete===undefined?'discard':'forget',site.complete===undefined?{peer:site.peer,slug:site.slug}:{id:site.id})});article.append(label,resume,remove);knownList.append(article)}
+    const current=cards.filter(item=>item.ready);home.hidden=current.length===0;home.querySelector('h2').textContent=pText('remoteTitle');home.querySelector('[data-remote-list]').replaceChildren(...current.map(item=>row(item.site,true,item.saved)));
+    const expires=cards.filter(item=>item.ready && !item.saved).map(item=>item.site.expires_at-serverNow());if(expires.length && !document.hidden)expiryTimer=setTimeout(renderKnown,Math.max(1,Math.min(...expires)*1000));
+    const job=kept.job;copyCancel.hidden=!saving();copyCancel.disabled=busy || job?.state==='canceling';copyCancel.textContent=pText('savedCancel');copyState.textContent=!job?'':pText(job.state==='completed'?'savedComplete':job.state==='failed'?'savedFailed':job.state==='canceled'?'savedCanceled':job.state==='canceling'?'savedWorking':job.state==='waiting'?'savedWaiting':job.phase==='capture'?'savedCapture':job.phase==='verifying'?'savedVerifying':job.total?'savedProgress':'savedWorking',job.done,job.total);
   }
-  async function openSite(peer,slug){
+  async function openSite(peer,slug,copy=false){
     if(busy || !operator())return;lock(true);state.textContent=pText('remoteChecking');
-    try{const site=await checked(await postSharing(root+'/open',{peer,slug}));if(!validSite(site) || site.peer!==peer || site.slug!==slug || !site.live)throw new Error(pText('peerUnavailable'));location.assign(launcher(site).href)}
+    try{const site=await checked(await postSharing(root+(copy?'/open-copy':'/open'),{peer,slug}));if(!validSite(site) || site.peer!==peer || site.slug!==slug || !(site.live || site.saved && validKey(site.saved_id) && Number.isSafeInteger(site.saved_at) && site.saved_at>0))throw new Error(pText('peerUnavailable'));location.assign(launcher(site).href)}
     catch(error){state.textContent=error.message;await refresh()}finally{lock(false)}
   }
   function renderCatalog(sites,append=false){
@@ -52,7 +72,7 @@
     for(const site of sites){
       const article=document.createElement('article'), name=document.createElement('h3'), description=document.createElement('p'), open=actionButton(pText('remoteOpen'),'remote-open');
       article.className='home-site';article.dataset.slug=site.slug;name.textContent=site.name || site.slug;description.textContent=pText('remoteOffered');
-      const details=document.createElement('div');details.append(name,description);open.className='mini-button';open.addEventListener('click',()=>openSite(selected,site.slug));article.append(details,open);catalogList.append(article);
+      const details=document.createElement('div');details.append(name,description);open.className='mini-button';open.addEventListener('click',()=>openSite(selected,site.slug));article.style.flexWrap='wrap';article.append(details,open);if(site.type==='static')article.append(keepButton(selected,site.slug));catalogList.append(article);
     }
   }
   async function browse(peer,append=false){
@@ -74,14 +94,16 @@
     try{
       await loadWords();if(current!==version)return;
       section.hidden=activeArea!=='sites';title.textContent=pText('remoteTitle');help.textContent=pText('remoteHelp');label.textContent=pText('remotePeer');view.textContent=pText('remoteBrowse');more.textContent=pText('remoteMore');
-      if(!operator()){state.textContent=pText('remoteOperator');known=[];renderKnown();return}
+      if(!operator()){state.textContent=pText('remoteOperator');known=[];kept={available:false,sites:[],pending:[]};renderKnown();return}
       if(document.hidden || !['home','sites'].includes(activeArea)){renderKnown();return}
       controller=new AbortController();const signal=controller.signal, requestedAt=performance.now();
-      const requests=[apiFetch(root+'/remote',{cache:'no-store',signal}).then(checked)];
+      const requests=[apiFetch(root+'/remote',{cache:'no-store',signal}).then(checked),apiFetch(root+'/saved',{cache:'no-store',signal}).then(checked)];
       if(activeArea==='sites')requests.push(apiFetch(root,{cache:'no-store',signal}).then(checked),apiFetch('/_beacon/api/contacts',{cache:'no-store',signal}).then(checked));
-      const [data,grants,contacts]=await Promise.all(requests);if(current!==version)return;
+      const [data,copies,grants,contacts]=await Promise.all(requests);if(current!==version)return;
       if(!Number.isSafeInteger(data.observed_at) || !Array.isArray(data.sites) || data.sites.length>256 || !data.sites.every(validSite))throw new Error(pText('peerUnavailable'));
       observed=data.observed_at;observedHere=requestedAt;known=data.sites;
+      if(typeof copies.available!=='boolean' || !Array.isArray(copies.sites) || copies.sites.length>256 || !copies.sites.every(validSaved) || !Array.isArray(copies.pending) || copies.pending.length>256 || !copies.pending.every(site=>validKey(site.peer) && validKey(site.id) && /^[a-z0-9][a-z0-9-]*$/.test(site.slug || '') && Number.isSafeInteger(site.received) && Number.isSafeInteger(site.total) && site.received>=0 && site.received<=site.total) || copies.job && (!/^[a-f0-9]{32}$/.test(copies.job.id) || !['running','waiting','canceling','completed','failed','canceled'].includes(copies.job.state) || !Number.isSafeInteger(copies.job.done) || !Number.isSafeInteger(copies.job.total) || copies.job.done<0 || copies.job.total<copies.job.done))throw new Error(pText('savedInvalid'));kept=copies;
+      for(const button of catalogList.querySelectorAll('[data-action="keep-copy"]'))button.disabled=busy || !kept.available || !!saving();
       if(grants){
         if(!Array.isArray(grants.sites))throw new Error(pText('peerUnavailable'));
         shared=new Set(grants.sites.map(site=>site.slug));const signature=JSON.stringify([...shared]);if(signature!==sharedSignature){sharedSignature=signature;window.beaconSites?.render()}
@@ -91,8 +113,8 @@
         const signature=JSON.stringify([language,contacts.contacts.map(c=>[c.public_key,c.name])]);if(signature!==contactsSignature){contactsSignature=signature;const blank=document.createElement('option');blank.value='';blank.textContent=pText('remoteChoose');select.replaceChildren(blank,...contacts.contacts.map(contact=>{const option=document.createElement('option');option.value=contact.public_key;option.textContent=contact.name || contact.public_key.slice(0,16);return option}));if(selected && ![...select.options].some(o=>o.value===selected)){const option=document.createElement('option');option.value=selected;option.textContent=selected.slice(0,16);select.append(option)}select.value=selected}
       }
       renderKnown();
-    }catch(error){if(current===version && error.name!=='AbortError'){known=[];renderKnown();state.textContent=error.message}}
-    finally{if(current===version && !document.hidden && ['home','sites'].includes(activeArea))timer=setTimeout(refresh,15000)}
+    }catch(error){if(current===version && error.name!=='AbortError'){known=[];kept={available:false,sites:[],pending:[]};renderKnown();state.textContent=error.message}}
+    finally{if(current===version && !document.hidden && ['home','sites'].includes(activeArea))timer=setTimeout(refresh,saving()?2000:15000)}
   }
   async function toggleShare(item){
     if(busy || !operator())return;const stopping=shared.has(item.slug);if(!stopping && !window.confirm(pText('remoteConfirm',item.name || item.slug)))return;

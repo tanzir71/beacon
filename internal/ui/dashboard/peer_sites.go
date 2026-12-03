@@ -7,15 +7,22 @@ import (
 
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/peerhttp"
+	"github.com/tanzir71/beacon/internal/sites/snapshot"
 )
 
 type PeerSiteActions struct {
-	List    func(context.Context) ([]peerhttp.Site, error)
-	Share   func(context.Context, string, bool) error
-	Stop    func(context.Context, string) error
-	Catalog func(context.Context, string, string) (peerhttp.Catalog, error)
-	Open    func(context.Context, string, string) (peerhttp.RemoteSite, error)
-	Remote  func(context.Context) ([]peerhttp.RemoteSite, error)
+	List     func(context.Context) ([]peerhttp.Site, error)
+	Share    func(context.Context, string, bool) error
+	Stop     func(context.Context, string) error
+	Catalog  func(context.Context, string, string) (peerhttp.Catalog, error)
+	Open     func(context.Context, string, string) (peerhttp.RemoteSite, error)
+	Remote   func(context.Context) ([]peerhttp.RemoteSite, error)
+	Saved    func(context.Context) (snapshot.KeptState, error)
+	Keep     func(context.Context, string, string) (snapshot.KeepJob, error)
+	Cancel   func(context.Context, string) error
+	Forget   func(context.Context, string) error
+	OpenCopy func(context.Context, string, string) (peerhttp.RemoteSite, error)
+	Discard  func(context.Context, string, string) error
 }
 
 func (h *handler) servePeerSites(w http.ResponseWriter, r *http.Request) {
@@ -28,6 +35,69 @@ func (h *handler) servePeerSites(w http.ResponseWriter, r *http.Request) {
 	}
 	var err error
 	switch r.URL.Path {
+	case root + "/saved":
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		if h.peerSites.Saved == nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		state, err := h.peerSites.Saved(r.Context())
+		if err != nil {
+			http.Error(w, localizedDiagnostic(r, err), http.StatusServiceUnavailable)
+			return
+		}
+		h.serveJSON(w, r, state)
+		return
+	case root + "/keep", root + "/cancel", root + "/forget", root + "/discard":
+		if r.Method != http.MethodPost {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		var body struct {
+			Peer string `json:"peer"`
+			Slug string `json:"slug"`
+			ID   string `json:"id"`
+		}
+		fields := []string{"id"}
+		if r.URL.Path == root+"/keep" || r.URL.Path == root+"/discard" {
+			fields = []string{"peer", "slug"}
+		}
+		if !h.decodeSeedMutation(w, r, &body, fields) {
+			return
+		}
+		if r.URL.Path == root+"/keep" {
+			if h.peerSites.Keep == nil {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			job, err := h.peerSites.Keep(r.Context(), body.Peer, body.Slug)
+			if err != nil {
+				http.Error(w, localizedDiagnostic(r, err), http.StatusConflict)
+				return
+			}
+			h.serveJSONStatus(w, r, job, http.StatusAccepted)
+			return
+		}
+		if r.URL.Path == root+"/discard" && h.peerSites.Discard != nil {
+			err = h.peerSites.Discard(r.Context(), body.Peer, body.Slug)
+		} else if r.URL.Path == root+"/cancel" && h.peerSites.Cancel != nil {
+			err = h.peerSites.Cancel(r.Context(), body.ID)
+		} else if r.URL.Path == root+"/forget" && h.peerSites.Forget != nil {
+			err = h.peerSites.Forget(r.Context(), body.ID)
+		} else {
+			err = snapshot.ErrMissing
+		}
+		if err != nil {
+			http.Error(w, localizedDiagnostic(r, err), http.StatusConflict)
+			return
+		}
+		h.serveJSONStatus(w, r, struct {
+			ID string `json:"id"`
+		}{body.ID}, http.StatusAccepted)
+		return
 	case root + "/remote":
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
@@ -48,7 +118,7 @@ func (h *handler) servePeerSites(w http.ResponseWriter, r *http.Request) {
 			ObservedAt int64                 `json:"observed_at"`
 		}{sites, time.Now().Unix()})
 		return
-	case root + "/catalog", root + "/open":
+	case root + "/catalog", root + "/open", root + "/open-copy":
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")
 			w.WriteHeader(http.StatusMethodNotAllowed)
@@ -60,14 +130,20 @@ func (h *handler) servePeerSites(w http.ResponseWriter, r *http.Request) {
 			After string `json:"after"`
 		}
 		fields := []string{"peer", "after"}
-		if r.URL.Path == root+"/open" {
+		if r.URL.Path != root+"/catalog" {
 			fields = []string{"peer", "slug"}
 		}
 		if !h.decodeSeedMutation(w, r, &body, fields) {
 			return
 		}
 		var result any
-		if r.URL.Path == root+"/open" {
+		if r.URL.Path == root+"/open-copy" {
+			if h.peerSites.OpenCopy == nil {
+				err = snapshot.ErrMissing
+			} else {
+				result, err = h.peerSites.OpenCopy(r.Context(), body.Peer, body.Slug)
+			}
+		} else if r.URL.Path == root+"/open" {
 			if h.peerSites.Open == nil {
 				err = i18n.Errorf("sites.peerUnavailable")
 			} else {
