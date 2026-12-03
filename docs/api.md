@@ -4,7 +4,7 @@
 supervises sites, links, events and the interface. `/` opens Reachable now;
 `/_beacon/` keeps the interface available when a site is pinned to `/`.
 These routes describe implemented development behavior, not a completed release.
-Complete Internet delivery, phone WSS/mailbox/offline integration and remote-site
+Complete Internet delivery, phone WSS/mailbox recovery and remote-site
 access remain unfinished. LAN phone Join, local messaging and native
 connected-host phone routing below are implemented with focused smoke evidence.
 
@@ -35,8 +35,19 @@ evidence identifies local commits between held identities and authorizes no
 network I/O. Native hosted identity routing uses the separate secured
 `/beacon/hosted-events/1.0.0` protocol, phone-signed expiring host bindings and SDK
 recipient receipts. It opens no new connection or dial; historical bindings are
-only ciphertext hints for already admitted hosts. Phone WSS/mailbox/offline
-integration remains unfinished. See ADR-105 for the scope and limits.
+only ciphertext hints for already admitted hosts. Phone WSS/mailbox recovery
+remains unfinished. See ADR-105 for the scope and limits.
+
+The operator's existing encrypted bundle message selection includes all held
+phones' queued originals and pending SDK controls alongside desktop work. Import
+authenticates for every held recipient and preserves per-identity conversations
+and terminal/receipt/original priority. Version-4 `hosted-identities.json` is
+encrypted transient metadata: the phone signs its host binding, and that host
+must sign the verified archive. Keys, names, cookies and CSRF values are absent;
+bindings/proofs never enter the saved-copy cache. Job result `phone_bindings`
+reports committed changed bindings, including a prefix before a later stage
+fails. Equal replay does not change a route or rearm consumed work. USB-confirmed
+messages expose `first_path:"bundle"` and the USB presentation path. See ADR-106.
 
 ## Read-only endpoints
 

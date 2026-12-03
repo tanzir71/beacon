@@ -166,6 +166,15 @@ spaces are kept. Use the bundle command to import the file until browser uploads
 are available. Downloading leaves messages queued until a returned receipt is
 imported. The browser's download notice does not claim the file was saved.
 
+The message selection also carries held phones' queued ciphertext and exact
+delivery returns. Import delivers to each held identity's own conversation;
+returned signed receipts show the USB path. Encrypted version-4 files include
+phone-signed host bindings endorsed by the archive signer, with no phone key,
+name or session secret. Those bindings and delivery proofs stay out of the
+saved-copy cache. Replaying a file does not rearm consumed work. Public bindings
+do not restore phone keys. See
+[ADR-106](docs/adr/106-phone-owned-encrypted-offline-transfer.md).
+
 These controls cover encrypted message/contact files and their authenticated
 returns. Browser uploads, saved-copy serving, installer shelves and broader
 network/physical field qualification remain unfinished; no milestone is claimed.
@@ -341,9 +350,10 @@ and receipt work survive a restart. Phones can also message an already connected
 Beacon host, receive its reply and exchange messages with a phone on another host
 using phone-signed host bindings. The phone screen lists fresh public connections
 without exposing the operator's private contact names. Local and connected-host
-flows have focused browser/native smoke evidence; phone WSS/mailbox/offline
-integration and complete B3/network qualification remain unfinished. See
-[ADR-105](docs/adr/105-authenticated-hosted-phone-routing.md).
+flows have focused browser/native smoke evidence. Encrypted offline files now
+carry phone-owned work and return proofs; phone WSS/mailbox recovery and complete
+B3/network qualification remain unfinished. See
+[ADR-106](docs/adr/106-phone-owned-encrypted-offline-transfer.md).
 
 Hosting runs local app code with the computer user's privileges, not inside a
 security sandbox. Site folders are never written. Exposure beyond the LAN,

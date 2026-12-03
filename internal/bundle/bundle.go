@@ -26,7 +26,8 @@ import (
 )
 
 // Version is the original signed-archive format. Address books select version 2;
-// private control proofs select version 3. Original resource bounds apply to all.
+// private control proofs select version 3; hosted phone bindings select version 4.
+// Original resource bounds apply to all.
 const (
 	Version             = 1
 	MaxFileBytes        = 32 << 20
@@ -43,6 +44,9 @@ const (
 	controlProofVersion = 3
 	controlProofName    = "delivery-proofs.json"
 	controlProofDomain  = "beacon/offline-bundle/v3"
+	hostedVersion       = 4
+	hostedName          = "hosted-identities.json"
+	hostedDomain        = "beacon/offline-bundle/v4"
 )
 
 // Site contains explicitly selected static bytes, not filesystem references.
@@ -65,6 +69,9 @@ type Content struct {
 	// ControlProofs is private owner-produced terminal-consumption metadata.
 	// It requires encrypted export and is never written to the saved-copy cache.
 	ControlProofs []byte
+	// HostedIdentities contains public signed phone/host bindings endorsed by
+	// this archive signer. Private metadata: encrypted export only, never cache.
+	HostedIdentities []byte
 	// CreatedAt is the snapshot's as-of time. Zero selects the current time.
 	// Set it explicitly to reproduce a stable bundle ID across exports.
 	CreatedAt time.Time
@@ -89,8 +96,9 @@ type Result struct {
 	AlreadyImported  bool
 	// AddressBook is authenticated transient data, returned even for a cached
 	// archive. It is never written to the saved-copy cache or applied here.
-	AddressBook   []byte
-	ControlProofs []byte // Authenticated transient owner data, even on cache hits.
+	AddressBook      []byte
+	ControlProofs    []byte // Authenticated transient owner data, even on cache hits.
+	HostedIdentities []byte // No keys/sessions; owner verifies phone/host signatures.
 }
 
 type entry struct {
@@ -151,6 +159,15 @@ func exportArchive(ctx context.Context, destination string, id *identity.Identit
 			return err
 		}
 		version, domain = controlProofVersion, controlProofDomain
+	}
+	if len(content.HostedIdentities) > 0 {
+		if encrypt == nil {
+			return i18n.Errorf("bundle.errorHostedIdentitiesRequireEncryption")
+		}
+		if err := add(hostedName, content.HostedIdentities); err != nil {
+			return err
+		}
+		version, domain = hostedVersion, hostedDomain
 	}
 	for _, data := range content.CiphertextEvents {
 		if err := ctx.Err(); err != nil {
@@ -376,6 +393,9 @@ func importArchive(ctx context.Context, zr *zip.Reader, cacheRoot string, encryp
 	if verified.Version == controlProofVersion && !encrypted {
 		return zero, i18n.Errorf("bundle.errorControlProofsRequireEncryption")
 	}
+	if verified.Version == hostedVersion && !encrypted {
+		return zero, i18n.Errorf("bundle.errorHostedIdentitiesRequireEncryption")
+	}
 	if len(files) != len(verified.Entries)+1 {
 		return zero, i18n.Errorf("bundle.errorBundleUnexpectedOrMissingEntries")
 	}
@@ -406,6 +426,10 @@ func importArchive(ctx context.Context, zr *zip.Reader, cacheRoot string, encryp
 		}
 		if e.Path == controlProofName {
 			result.ControlProofs = data
+			continue
+		}
+		if e.Path == hostedName {
+			result.HostedIdentities = data
 			continue
 		}
 		if strings.HasPrefix(e.Path, "events/") {
@@ -513,7 +537,7 @@ func validateManifest(data []byte) (manifest, error) {
 	if err := strictJSON([]byte(proof.Content), &m); err != nil {
 		return m, err
 	}
-	if (m.Version != Version && m.Version != addressBookVersion && m.Version != controlProofVersion) || len(m.Entries) == 0 || len(m.Entries) >= MaxFiles {
+	if (m.Version != Version && m.Version != addressBookVersion && m.Version != controlProofVersion && m.Version != hostedVersion) || len(m.Entries) == 0 || len(m.Entries) >= MaxFiles {
 		return m, i18n.Errorf("bundle.errorBundleUnsupportedVersionOrEntryCount")
 	}
 	domain := manifestDomain
@@ -522,6 +546,9 @@ func validateManifest(data []byte) (manifest, error) {
 	}
 	if m.Version == controlProofVersion {
 		domain = controlProofDomain
+	}
+	if m.Version == hostedVersion {
+		domain = hostedDomain
 	}
 	if proof.Tags[0][1] != domain {
 		return m, i18n.Errorf("bundle.errorBundleIncorrectManifestDomainOrKind")
@@ -532,6 +559,7 @@ func validateManifest(data []byte) (manifest, error) {
 	previous := ""
 	hasAddressBook := false
 	hasControlProofs := false
+	hasHosted := false
 	for _, e := range m.Entries {
 		parts := strings.SplitN(e.Path, "/", 3)
 		valid := len(parts) == 2 && parts[0] == "events" && len(parts[1]) == 69 && strings.HasSuffix(parts[1], ".json") && lowerHex(strings.TrimSuffix(parts[1], ".json"))
@@ -539,8 +567,11 @@ func validateManifest(data []byte) (manifest, error) {
 		if m.Version >= addressBookVersion && e.Path == addressBookName && e.Size > 0 {
 			valid, hasAddressBook = true, true
 		}
-		if m.Version == controlProofVersion && e.Path == controlProofName && e.Size > 0 {
+		if m.Version >= controlProofVersion && e.Path == controlProofName && e.Size > 0 {
 			valid, hasControlProofs = true, true
+		}
+		if m.Version == hostedVersion && e.Path == hostedName && e.Size > 0 {
+			valid, hasHosted = true, true
 		}
 		if !valid || !safePath(e.Path) || e.Path <= previous || seen[strings.ToLower(e.Path)] || e.Size < 0 || e.Size > MaxFileBytes || !lowerHex(e.SHA256) || (strings.HasPrefix(e.Path, "events/") && e.Size > MaxEventBytes) {
 			return m, i18n.Errorf("bundle.errorBundleInvalidManifestEntry")
@@ -559,7 +590,7 @@ func validateManifest(data []byte) (manifest, error) {
 			return m, i18n.Errorf("bundle.errorBundleManifestTotalTooLarge")
 		}
 	}
-	if m.Version == addressBookVersion && !hasAddressBook || m.Version == controlProofVersion && !hasControlProofs {
+	if m.Version == addressBookVersion && !hasAddressBook || m.Version == controlProofVersion && !hasControlProofs || m.Version == hostedVersion && !hasHosted {
 		return m, i18n.Errorf("bundle.errorBundleInvalidManifestEntry")
 	}
 	for name := range seen {

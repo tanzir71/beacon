@@ -1168,6 +1168,7 @@
   "bundle.errorPassphrase": "Bundle-er jonno faka noy emon passphrase bachho: kom pokkhe %d-ti okkhor, beshi hole %d UTF-8 byte",
   "bundle.errorAddressBookRequiresEncryption": "Address book pathate passphrase diye encrypt kora bundle dorkar",
   "bundle.errorControlProofsRequireEncryption": "Delivery-r proman pathate passphrase diye encrypt kora bundle dorkar",
+  "bundle.errorHostedIdentitiesRequireEncryption": "Phone identity-r binding pathate passphrase diye encrypt kora bundle dorkar",
   "bundle.errorEncryptionSettings": "Ei bundle-er passphrase poddhoti ekhane chole na",
   "bundle.errorEncrypt": "Bundle-ta encrypt koro: %w",
   "bundle.errorDecrypt": "Bundle-ta decrypt kore jachai koro: %w",

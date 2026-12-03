@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 107, focused smoke checks only
+**Latest implementation checkpoint:** iteration 108, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6062,6 +6062,36 @@ known failures are not promoted to complete by this policy change.
   and field acceptance are unqualified. Full B3/network/release and later
   milestones remain open; no full gate, broad tests or external publication ran.
 
+### 108: Phone-Owned Encrypted Offline Transfer (smoke checked)
+
+- Extended the existing Events snapshot/import to queued originals and both
+  control classes for held phones, using the same shared limits and bounded
+  signature/preflight workers. SDK-authenticated ownership selects each inbox;
+  terminal/receipt/original priority and per-archive transactional progress apply
+  across actors. No key/session import, separate store/worker or identity swap.
+- Phone recipients now retain their own SDK-signed passive USB-consumption
+  proofs. Export/apply handles desktop and phone proofs; retirement verifies the
+  exact owner/packet/recipient/message/lane and commits across actors atomically.
+  The public delivery projection labels first Bundle confirmation as USB.
+- Added encrypted-only archive version 4 with transient public phone/host
+  assertions, no names/keys/session credentials and no saved-copy cache writes.
+  Both the phone signature and verified archive host signer must authenticate;
+  canonical bounded metadata is checked before route mutation. Equal replay and
+  older claims are no-ops; expired claims remain non-dialing hints only.
+  Root-owned jobs include this metadata with selected work and report truthful
+  committed phone-binding counts. Versions 1-3 retain their contracts.
+- Actual four-service root jobs completed an isolated five-encrypted-file
+  exchange with desktop/phone/phone-to-phone messages, USB receipts, complete
+  control retirement, an Events restart and cached replay without duplicates or
+  rearmed work (10.343s). Private profile/session data never serialized; metadata
+  stayed out of caches and actual jobs learned endorsed return bindings.
+  Focused wrong-signer/tamper/idempotent metadata smoke passed in 0.132s; raw
+  refusal/transient-cache metadata smoke in 0.060s. Native remote phone smoke
+  remains passing (0.498s); catalog parity passed (0.028s). ADR-106 records scope.
+- Phone WSS/mailbox recovery, peer sites, saved copies/shelves, browser import
+  and broader B3/B7/network/field/release acceptance remain open. No full gate,
+  broad tests, dependency change, push, Actions, tag or publication was run.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6292,13 +6322,15 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-105, next integrating phone-owned work and
-host claims into encrypted offline export/import and guarded mailbox/WSS recovery,
+Continue the full handover from ADR-106, next integrating guarded phone mailbox
+and WSS retained recovery,
 then the remaining peer sites, saved copies/shelves and later milestones.
-Phone-owned messages/queues, local GP-3 and authenticated connected-host native
-routing now have scoped smoke proof (iteration 107), including actual remote
-browser send/reply and native phone-to-phone isolation. Phone WSS/mailbox/offline
-integration and complete B3/network qualification remain open. Preserve independent phone identity;
+Phone-owned queues, local GP-3, connected-host native routing and encrypted
+offline import/export now have scoped smoke proof (iteration 108), including
+actual remote browser send/reply, native phone-to-phone isolation and complete
+isolated desktop/phone proof retirement through root-owned encrypted jobs.
+Phone WSS/mailbox recovery and complete B3/B7/network qualification remain open.
+Preserve independent phone identity;
 do not substitute the desktop key or weaken secured peer-author checks. Spoken
 invitations and direct/forwarded cautious mailbox permissions retain their scoped
 evidence. Broader B2/B5 and original native/default-scheduling acceptance remain

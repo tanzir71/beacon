@@ -1168,6 +1168,7 @@
   "bundle.errorPassphrase": "bundle: choose a nonblank passphrase with at least %d characters and at most %d UTF-8 bytes",
   "bundle.errorAddressBookRequiresEncryption": "bundle: address book transfers need a passphrase-encrypted bundle",
   "bundle.errorControlProofsRequireEncryption": "bundle: delivery confirmations need a passphrase-encrypted bundle",
+  "bundle.errorHostedIdentitiesRequireEncryption": "bundle: phone identity bindings need a passphrase-encrypted bundle",
   "bundle.errorEncryptionSettings": "bundle: this file uses unsupported passphrase settings",
   "bundle.errorEncrypt": "bundle: encrypt the archive: %w",
   "bundle.errorDecrypt": "bundle: decrypt and authenticate the archive: %w",

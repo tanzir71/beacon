@@ -37,6 +37,8 @@ type BundleEvents interface {
 	ImportOffline(context.Context, string, [][]byte) (events.OfflineImportResult, error)
 	ExportOfflineProofs(context.Context) ([]byte, error)
 	ApplyOfflineProofs(context.Context, []byte) (int, error)
+	ExportOfflineHosted(context.Context) ([]byte, error)
+	ImportOfflineHosted(context.Context, string, []byte) (int, error)
 }
 
 // BundleContacts keeps private address-book operations with the Links owner.
@@ -85,6 +87,7 @@ type BundleTransferResult struct {
 	Events          events.OfflineImportResult     `json:"events"`
 	Contacts        addressbook.OfflineMergeResult `json:"contacts"`
 	Proofs          int                            `json:"proofs"`
+	PhoneBindings   int                            `json:"phone_bindings,omitempty"`
 	Packets         int                            `json:"packets"`
 	Sites           int                            `json:"sites"`
 	Bytes           int64                          `json:"bytes"`
@@ -330,6 +333,12 @@ func (j *bundleJobs) export(ctx context.Context, _ string, request BundleExportR
 			return err
 		}
 		result.Packets = len(content.CiphertextEvents)
+		if len(content.CiphertextEvents) > 0 || len(content.ControlProofs) > 0 {
+			content.HostedIdentities, err = j.options.Events.ExportOfflineHosted(ctx)
+			if err != nil {
+				return err
+			}
+		}
 	}
 	if request.AddressBook {
 		content.AddressBook, err = j.options.Contacts.ExportOffline(ctx)
@@ -388,6 +397,16 @@ func (j *bundleJobs) importFile(ctx context.Context, _ string, request BundleImp
 	result.BundleID, result.Signer, result.CreatedAt = verified.BundleID, verified.Signer, verified.CreatedAt
 	result.AlreadyImported, result.Packets, result.Sites = verified.AlreadyImported, len(verified.CiphertextEvents), len(verified.Sites)
 	j.update("applying", result)
+	if len(verified.HostedIdentities) > 0 {
+		if j.options.Events == nil {
+			return ErrBundleUnavailable
+		}
+		result.PhoneBindings, err = j.options.Events.ImportOfflineHosted(ctx, verified.Signer, verified.HostedIdentities)
+		j.update("applying", result)
+		if err != nil {
+			return err
+		}
+	}
 	applyProofs := func() error {
 		if len(verified.ControlProofs) == 0 {
 			return nil

@@ -69,6 +69,10 @@ func (s *Service) heldPhone(ctx context.Context, q phoneQuery, public string) (*
 }
 
 func (s *Service) decodePhoneEntry(ctx context.Context, entry *phoneEntry) error {
+	return s.decodePhoneEntryWith(ctx, entry, s.verifySignature)
+}
+
+func (s *Service) decodePhoneEntryWith(ctx context.Context, entry *phoneEntry, signature func(nostr.Event) bool) error {
 	m, err := s.decrypt(ctx, entry.id, entry.record)
 	owner := s.options.Identity.NostrPublicKey().Hex()
 	if err != nil || entry.created != m.CreatedAt || entry.status != m.Status || entry.next < 0 || entry.attempts < 0 || entry.attempts > 16 || entry.outgoing != 0 && entry.outgoing != 1 || entry.outgoing == 1 && (m.From != owner || m.To != entry.peer) || entry.outgoing == 0 && (m.To != owner || m.From != entry.peer) {
@@ -78,7 +82,7 @@ func (s *Service) decodePhoneEntry(ctx context.Context, entry *phoneEntry) error
 	if err != nil {
 		return ErrStore
 	}
-	if _, err := s.storedWrap(to, entry.payload, s.verifySignature); err != nil {
+	if _, err := s.storedWrap(to, entry.payload, signature); err != nil {
 		return err
 	}
 	entry.message = m
@@ -93,7 +97,7 @@ func (s *Service) decodePhoneEntry(ctx context.Context, entry *phoneEntry) error
 			}
 			continue
 		}
-		value, err := s.decryptControlOutbox(ctx, entry.id, cipher, pending, next, completion)
+		value, err := s.decryptControlOutboxWith(ctx, entry.id, cipher, pending, next, completion, signature)
 		if err != nil || s.validateControlMessageBinding(value, completion, messageControlBinding(m, entry.outgoing)) != nil {
 			return ErrStore
 		}

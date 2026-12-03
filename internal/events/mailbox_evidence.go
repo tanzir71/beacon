@@ -86,6 +86,9 @@ func hasLiveMailbox(m Message, kind PathKind, now time.Time) bool {
 
 func (s *Service) mailboxPresentation(m Message, now time.Time) Message {
 	if m.Status != "queued" {
+		if m.Status == "delivered" && m.FirstPath == PathBundle {
+			m.Path = string(PathBundle)
+		}
 		return m
 	}
 	for _, fact := range m.Mailboxes {

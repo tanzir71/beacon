@@ -136,6 +136,9 @@ func (s *Service) ExportOfflineProofs(ctx context.Context) ([]byte, error) {
 			}
 		}
 	}
+	if err := s.exportPhoneOfflineProofs(ctx, a, len(stored), proofs, verifier.verify); err != nil {
+		return nil, err
+	}
 	if err := verifier.finish(); err != nil {
 		return nil, err
 	}
@@ -234,6 +237,8 @@ func (s *Service) ApplyOfflineProofs(ctx context.Context, wire []byte) (int, err
 	}
 	a.evidence.Lock()
 	defer a.evidence.Unlock()
+	a.phoneEvidence.Lock()
+	defer a.phoneEvidence.Unlock()
 	tx, err := a.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
@@ -306,6 +311,11 @@ func (s *Service) ApplyOfflineProofs(ctx context.Context, wire []byte) (int, err
 			return 0, err
 		}
 	}
+	phoneCount, err := s.applyPhoneOfflineProofs(ctx, a, tx, proofs, total)
+	if err != nil {
+		return 0, err
+	}
+	count += phoneCount
 	if err := tx.Commit(); err != nil {
 		return 0, err
 	}

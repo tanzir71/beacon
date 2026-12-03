@@ -49,6 +49,7 @@ type offlinePacket struct {
 	priority  int
 	wrap      nostr.Event
 	rumor     nostr.Event
+	codec     *Service
 }
 
 func acquireOffline(ctx context.Context, a *invocation) (func(), error) {
@@ -82,7 +83,11 @@ func (s *Service) ImportOffline(ctx context.Context, archiveID string, packets [
 	if !canonicalEventID(archiveID) || len(packets) > MaxOfflinePackets {
 		return result, ErrStore
 	}
-	items, err := s.prepareOfflinePackets(ctx, packets)
+	codecs, err := s.offlinePhoneCodecs(ctx, a, a.db)
+	if err != nil {
+		return result, err
+	}
+	items, err := s.prepareOfflinePackets(ctx, packets, codecs)
 	if err != nil {
 		return result, err
 	}
@@ -129,7 +134,7 @@ func (s *Service) ImportOffline(ctx context.Context, archiveID string, packets [
 		next := progress
 		next.Next = index + 1
 		checkpoint := func(tx *sql.Tx) error { return s.writeOfflineProgress(ctx, tx, next) }
-		if items[index].recipient != s.options.Identity.NostrPublicKey().Hex() {
+		if items[index].codec == nil {
 			tx, err := a.db.BeginTx(ctx, nil)
 			if err != nil {
 				return result, err
@@ -140,8 +145,14 @@ func (s *Service) ImportOffline(ctx context.Context, archiveID string, packets [
 				return result, err
 			}
 			result.Skipped++
-		} else {
+		} else if items[index].recipient == s.options.Identity.NostrPublicKey().Hex() {
 			if _, _, err := s.consumePreparedEvent(ctx, a, nil, items[index].payload, a, PathBundle, "", items[index].wrap, items[index].rumor, checkpoint); err != nil {
+				return result, err
+			}
+			result.Processed++
+		} else {
+			item := items[index]
+			if _, err := s.consumePreparedPhone(ctx, a, item.codec, item.rumor.PubKey.Hex(), item.payload, PathBundle, item.wrap, item.rumor, checkpoint); err != nil {
 				return result, err
 			}
 			result.Processed++
@@ -155,7 +166,7 @@ func (s *Service) ImportOffline(ctx context.Context, archiveID string, packets [
 
 // At most four SDK operations run at once. Every worker joins before any SQL
 // work or return, including failure/cancellation; no partial preflight is applied.
-func (s *Service) prepareOfflinePackets(ctx context.Context, packets [][]byte) ([]offlinePacket, error) {
+func (s *Service) prepareOfflinePackets(ctx context.Context, packets [][]byte, codecs map[string]*Service) ([]offlinePacket, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	items := make([]offlinePacket, len(packets))
@@ -170,7 +181,7 @@ func (s *Service) prepareOfflinePackets(ctx context.Context, packets [][]byte) (
 				if index >= len(packets) {
 					return
 				}
-				item, err := s.prepareOfflinePacket(ctx, packets[index])
+				item, err := s.prepareOfflinePacket(ctx, packets[index], codecs)
 				if err != nil {
 					failed.Do(func() { firstErr = err; cancel() })
 					return
@@ -186,18 +197,19 @@ func (s *Service) prepareOfflinePackets(ctx context.Context, packets [][]byte) (
 	return items, ctx.Err()
 }
 
-func (s *Service) prepareOfflinePacket(ctx context.Context, packet []byte) (offlinePacket, error) {
+func (s *Service) prepareOfflinePacket(ctx context.Context, packet []byte, codecs map[string]*Service) (offlinePacket, error) {
 	var event nostr.Event
 	if len(packet) == 0 || len(packet) > MaxPayloadBytes || json.Unmarshal(packet, &event) != nil || event.Kind != nostr.KindGiftWrap || len(event.Tags) != 1 || len(event.Tags[0]) != 2 || event.Tags[0][0] != "p" || !canonicalEventID(event.Tags[0][1]) {
 		return offlinePacket{}, ErrStore
 	}
 	item := offlinePacket{id: event.ID.Hex(), recipient: event.Tags[0][1], payload: packet, priority: 3}
-	if item.recipient == s.options.Identity.NostrPublicKey().Hex() {
-		rumor, err := s.unwrap(ctx, event)
-		if err != nil || !hasRecipient(rumor.Tags, s.options.Identity.NostrPublicKey()) {
+	if codec := codecs[item.recipient]; codec != nil {
+		rumor, err := codec.unwrap(ctx, event)
+		if err != nil || !hasRecipient(rumor.Tags, codec.options.Identity.NostrPublicKey()) {
 			return offlinePacket{}, ErrStore
 		}
 		item.wrap, item.rumor, item.priority = event, rumor, 2
+		item.codec = codec
 		if isReceiptCompletion(rumor) {
 			item.priority = 0
 		} else if isReceipt(rumor) {

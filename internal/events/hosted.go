@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"fiatjaf.com/nostr"
+	"github.com/tanzir71/beacon/internal/identity"
 )
 
 const (
@@ -94,15 +95,8 @@ func (s *Service) prepareHosted(ctx context.Context, a *invocation, author, reci
 	packet := hostedPacket{Version: 1, Author: author, Recipient: recipient, Payload: bytes.Clone(payload)}
 	host := s.options.Identity.NostrPublicKey().Hex()
 	if author != host {
-		// Stable within an hour, renewed by actual outgoing work. The key is
-		// retained after browser logout so pending messages can still complete.
-		issued := time.Now().Truncate(time.Hour).Unix()
-		content, err := json.Marshal(hostedClaim{Version: 1, Host: host, ExpiresAt: issued + int64(hostedRouteLifetime/time.Second)})
+		event, err := s.hostedPhoneClaim(ctx, key)
 		if err != nil {
-			return nil, err
-		}
-		event := nostr.Event{Kind: nostr.KindApplicationSpecificData, CreatedAt: nostr.Timestamp(issued), Tags: nostr.Tags{{"d", hostedRouteDomain}}, Content: string(content)}
-		if err := key.Signer().SignEvent(ctx, &event); err != nil {
 			return nil, err
 		}
 		packet.Claim = &event
@@ -112,6 +106,18 @@ func (s *Service) prepareHosted(ctx context.Context, a *invocation, author, reci
 		return nil, ErrStore
 	}
 	return wire, nil
+}
+
+func (s *Service) hostedPhoneClaim(ctx context.Context, key *identity.Identity) (nostr.Event, error) {
+	// Stable within an hour, renewed by actual outgoing/explicit export work.
+	issued := time.Now().Truncate(time.Hour).Unix()
+	content, err := json.Marshal(hostedClaim{Version: 1, Host: s.options.Identity.NostrPublicKey().Hex(), ExpiresAt: issued + int64(hostedRouteLifetime/time.Second)})
+	if err != nil {
+		return nostr.Event{}, err
+	}
+	event := nostr.Event{Kind: nostr.KindApplicationSpecificData, CreatedAt: nostr.Timestamp(issued), Tags: nostr.Tags{{"d", hostedRouteDomain}}, Content: string(content)}
+	err = key.Signer().SignEvent(ctx, &event)
+	return event, err
 }
 
 // ReceiveHosted is only for the separately admitted secured host protocol.
@@ -184,6 +190,9 @@ func (s *Service) saveHostedRoute(ctx context.Context, tx *sql.Tx, event nostr.E
 		}
 		if event.CreatedAt == old.CreatedAt && event.ID != old.ID {
 			return errReceipt
+		}
+		if event.ID == old.ID {
+			return nil
 		}
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err

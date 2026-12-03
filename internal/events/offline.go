@@ -42,6 +42,9 @@ func (s *Service) OfflineEvents(ctx context.Context) ([][]byte, error) {
 			return nil, err
 		}
 	}
+	if err := s.offlinePhonePackets(ctx, a, tx, packets, verifier.verify); err != nil {
+		return nil, err
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

@@ -116,6 +116,18 @@ func (s *Service) receivePhonePacket(ctx context.Context, expected *invocation, 
 	if rumor.PubKey.Hex() != author || !hasRecipient(rumor.Tags, id.NostrPublicKey()) {
 		return nil, errReceipt
 	}
+	return s.consumePreparedPhone(ctx, a, codec, author, payload, arrival, wrap, rumor, checkpoints...)
+}
+
+// Only invocation-owned SDK-authenticated packets enter this boundary. Offline
+// preflight reuses its exact result, preserving one transaction for data and
+// progress without a second decryption or any transport callback.
+func (s *Service) consumePreparedPhone(ctx context.Context, a *invocation, codec *Service, author string, payload []byte, arrival PathKind, wrap, rumor nostr.Event, checkpoints ...func(*sql.Tx) error) ([]byte, error) {
+	id := codec.options.Identity
+	owner := id.NostrPublicKey().Hex()
+	if rumor.PubKey.Hex() != author || !hasRecipient(rumor.Tags, id.NostrPublicKey()) {
+		return nil, errReceipt
+	}
 	a.phoneEvidence.Lock()
 	defer a.phoneEvidence.Unlock()
 	tx, err := a.db.BeginTx(ctx, nil)
@@ -146,6 +158,12 @@ func (s *Service) receivePhonePacket(ctx context.Context, expected *invocation, 
 		var receipt nostr.Event
 		if json.Unmarshal(item.Packet, &receipt) != nil || receipt.ID.Hex() != body.ReceiptID {
 			return nil, errReceipt
+		}
+		if arrival == PathBundle && len(item.OfflineProof) == 0 {
+			item.OfflineProof, err = codec.prepareOfflineProof(ctx, body, wrap.ID.Hex(), entry.message.From)
+			if err != nil {
+				return nil, err
+			}
 		}
 		item.Pending = false
 		item.Next = 0
@@ -189,6 +207,9 @@ func (s *Service) receivePhonePacket(ctx context.Context, expected *invocation, 
 		entry, err = codec.phoneEntry(ctx, tx, owner, rumor.ID.Hex())
 		if errors.Is(err, sql.ErrNoRows) {
 			family, _ := arrival.policy()
+			if arrival == PathBundle {
+				family = string(PathBundle)
+			}
 			entry = phoneEntry{message: Message{ID: rumor.ID.Hex(), From: author, To: owner, Body: rumor.Content, CreatedAt: int64(rumor.CreatedAt), Status: "delivered", Path: family}, peer: author, payload: bytes.Clone(payload)}
 			insert = true
 		} else if err != nil {
