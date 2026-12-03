@@ -18,6 +18,7 @@ import (
 )
 
 const mailboxProtocol protocol.ID = "/beacon/mailbox/1.0.0"
+const hostedMailboxProtocol protocol.ID = "/beacon/mailbox-hosted/1.0.0"
 
 // MailboxBackend belongs to Events. Readiness is local and performs no I/O;
 // operations honor the native Run's captured permission/request context.
@@ -28,14 +29,21 @@ type MailboxBackend interface {
 	DeleteMailbox(context.Context, string, string) error
 }
 
+type hostedMailboxBackend interface {
+	HostedMailboxPage(context.Context, string, []byte, string) (policy.MailboxPage, error)
+	DeleteHostedMailbox(context.Context, string, []byte, []policy.MailboxDelete) error
+}
+
 type mailboxReadiness struct{ ready func() bool }
 
 type mailboxRequest struct {
-	Version   int             `json:"version"`
-	Operation string          `json:"operation"`
-	Payload   json.RawMessage `json:"payload,omitempty"`
-	After     string          `json:"after,omitempty"`
-	ID        string          `json:"id,omitempty"`
+	Version   int                    `json:"version"`
+	Operation string                 `json:"operation"`
+	Payload   json.RawMessage        `json:"payload,omitempty"`
+	After     string                 `json:"after,omitempty"`
+	ID        string                 `json:"id,omitempty"`
+	Hosted    json.RawMessage        `json:"hosted,omitempty"`
+	Deletes   []policy.MailboxDelete `json:"deletes,omitempty"`
 }
 
 type mailboxResponse struct {
@@ -46,8 +54,8 @@ type mailboxResponse struct {
 	Deleted    bool                      `json:"deleted,omitempty"`
 }
 
-// Refuse duplicate/unknown fields before invoking persistence. No request may
-// choose a fetch/delete recipient; that key comes from the secure connection.
+// Refuse duplicate/unknown fields before invoking persistence. Legacy recipients
+// come from the secured connection; hosted recipients must sign that exact host.
 func decodeMailboxRequest(data []byte) (mailboxRequest, error) {
 	var request mailboxRequest
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -59,7 +67,7 @@ func decodeMailboxRequest(data []byte) (mailboxRequest, error) {
 	for decoder.More() {
 		token, err := decoder.Token()
 		key, ok := token.(string)
-		if err != nil || !ok || seen[key] || key != "version" && key != "operation" && key != "payload" && key != "after" && key != "id" {
+		if err != nil || !ok || seen[key] || key != "version" && key != "operation" && key != "payload" && key != "after" && key != "id" && key != "hosted" && key != "deletes" {
 			return request, ErrRecordExchange
 		}
 		seen[key] = true
@@ -74,7 +82,24 @@ func decodeMailboxRequest(data []byte) (mailboxRequest, error) {
 	if _, err := decoder.Token(); err != io.EOF {
 		return request, ErrRecordExchange
 	}
-	if json.Unmarshal(data, &request) != nil || request.Version != 1 {
+	if json.Unmarshal(data, &request) != nil || request.Version != 1 && request.Version != 2 {
+		return request, ErrRecordExchange
+	}
+	if request.Version == 2 {
+		// Closed canonical group format rejects nested aliases/unknown fields.
+		canonical, err := json.Marshal(request)
+		if err != nil || !bytes.Equal(canonical, data) || seen["payload"] || seen["id"] || !seen["hosted"] || hostedClaimCount(request.Hosted) == 0 {
+			return request, ErrRecordExchange
+		}
+		if request.Operation == "page" && !seen["deletes"] {
+			return request, nil
+		}
+		if request.Operation == "delete" && !seen["after"] && len(request.Deletes) > 0 && len(request.Deletes) <= policy.MailboxPageEvents {
+			return request, nil
+		}
+		return request, ErrRecordExchange
+	}
+	if seen["hosted"] || seen["deletes"] {
 		return request, ErrRecordExchange
 	}
 	switch request.Operation {
@@ -102,61 +127,84 @@ func (s *Service) prepareMailbox(r *serviceScope) {
 	}
 	// Only this captured native epoch installs/advertises the handler. A later
 	// Session.Enable cannot revive the former host after its grant is revoked.
-	r.h.SetStreamHandler(mailboxProtocol, func(stream network.Stream) {
-		if !r.gater.publicMailbox() || !r.gater.permitsRoute(stream.Conn().RemoteMultiaddr()) || !r.gater.connectionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) || !s.exchangeBudget.request(stream.Conn().RemotePeer(), time.Now()) || !r.admit() {
-			_ = stream.Reset()
-			return
+	serve := func(hosted bool) func(network.Stream) {
+		return func(stream network.Stream) {
+			if !r.gater.publicMailbox() || !r.gater.permitsRoute(stream.Conn().RemoteMultiaddr()) || !r.gater.connectionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) || !s.exchangeBudget.request(stream.Conn().RemotePeer(), time.Now()) || !r.admit() {
+				_ = stream.Reset()
+				return
+			}
+			defer r.release()
+			ctx, cancel := context.WithTimeout(r.ctx, requestTimeout)
+			stopGrant := context.AfterFunc(r.gater.lighthouse.Context, cancel)
+			watch := watchStream(ctx, stream)
+			defer func() { watch(); stopGrant(); cancel() }()
+			if err := stream.SetDeadline(time.Now().Add(requestTimeout)); err != nil {
+				_ = stream.Reset()
+				return
+			}
+			remote, err := transportNostrKey(stream.Conn().RemotePublicKey())
+			if err != nil {
+				_ = stream.Reset()
+				return
+			}
+			data, release, err := r.exchange.readFrame(stream)
+			if err != nil {
+				_ = stream.Reset()
+				return
+			}
+			defer release()
+			request, err := decodeMailboxRequest(data)
+			if err != nil || (request.Version == 2) != hosted || !r.gater.publicMailbox() {
+				_ = stream.Reset()
+				return
+			}
+			response := mailboxResponse{Version: request.Version, Operation: request.Operation}
+			if hosted {
+				backend, ok := s.opts.Mailbox.(hostedMailboxBackend)
+				count := hostedClaimCount(request.Hosted)
+				if !ok || count == 0 || !s.exchangeBudget.spend(stream.Conn().RemotePeer(), time.Now(), true, 0, count) {
+					_ = stream.Reset()
+					return
+				}
+				if request.Operation == "page" {
+					var value policy.MailboxPage
+					value, err = backend.HostedMailboxPage(ctx, remote, request.Hosted, request.After)
+					response.Page = &value
+				} else {
+					err = backend.DeleteHostedMailbox(ctx, remote, request.Hosted, request.Deletes)
+					response.Deleted = err == nil
+				}
+			} else {
+				switch request.Operation {
+				case "store":
+					var value policy.MailboxAcceptance
+					value, err = s.opts.Mailbox.StoreMailbox(ctx, request.Payload)
+					response.Acceptance = &value
+				case "page":
+					var value policy.MailboxPage
+					value, err = s.opts.Mailbox.MailboxPage(ctx, remote, request.After)
+					response.Page = &value
+				case "delete":
+					err = s.opts.Mailbox.DeleteMailbox(ctx, remote, request.ID)
+					response.Deleted = err == nil
+				}
+			}
+			if err != nil || ctx.Err() != nil || !r.gater.publicMailbox() {
+				_ = stream.Reset()
+				return
+			}
+			encoded, err := json.Marshal(response)
+			if err != nil || r.exchange.writeFrame(stream, encoded) != nil {
+				_ = stream.Reset()
+				return
+			}
+			_ = stream.Close()
 		}
-		defer r.release()
-		ctx, cancel := context.WithTimeout(r.ctx, requestTimeout)
-		stopGrant := context.AfterFunc(r.gater.lighthouse.Context, cancel)
-		watch := watchStream(ctx, stream)
-		defer func() { watch(); stopGrant(); cancel() }()
-		if err := stream.SetDeadline(time.Now().Add(requestTimeout)); err != nil {
-			_ = stream.Reset()
-			return
-		}
-		remote, err := transportNostrKey(stream.Conn().RemotePublicKey())
-		if err != nil {
-			_ = stream.Reset()
-			return
-		}
-		data, release, err := r.exchange.readFrame(stream)
-		if err != nil {
-			_ = stream.Reset()
-			return
-		}
-		defer release()
-		request, err := decodeMailboxRequest(data)
-		if err != nil || !r.gater.publicMailbox() {
-			_ = stream.Reset()
-			return
-		}
-		response := mailboxResponse{Version: 1, Operation: request.Operation}
-		switch request.Operation {
-		case "store":
-			var value policy.MailboxAcceptance
-			value, err = s.opts.Mailbox.StoreMailbox(ctx, request.Payload)
-			response.Acceptance = &value
-		case "page":
-			var value policy.MailboxPage
-			value, err = s.opts.Mailbox.MailboxPage(ctx, remote, request.After)
-			response.Page = &value
-		case "delete":
-			err = s.opts.Mailbox.DeleteMailbox(ctx, remote, request.ID)
-			response.Deleted = err == nil
-		}
-		if err != nil || ctx.Err() != nil || !r.gater.publicMailbox() {
-			_ = stream.Reset()
-			return
-		}
-		encoded, err := json.Marshal(response)
-		if err != nil || r.exchange.writeFrame(stream, encoded) != nil {
-			_ = stream.Reset()
-			return
-		}
-		_ = stream.Close()
-	})
+	}
+	r.h.SetStreamHandler(mailboxProtocol, serve(false))
+	if _, ok := s.opts.Mailbox.(hostedMailboxBackend); ok {
+		r.h.SetStreamHandler(hostedMailboxProtocol, serve(true))
+	}
 	r.gater.mailboxReady.Store(&mailboxReadiness{ready: s.opts.Mailbox.Ready})
 }
 
@@ -354,16 +402,28 @@ func (s *Service) mailboxRPC(ctx context.Context, public string, request mailbox
 	defer func() { _ = stream.Reset() }()
 	watch := watchStream(op, stream)
 	defer watch()
-	if _, err := msmux.SelectOneOf([]protocol.ID{mailboxProtocol}, stream); err != nil {
+	selectedProtocol := mailboxProtocol
+	if request.Version == 2 {
+		selectedProtocol = hostedMailboxProtocol
+	}
+	if _, err := msmux.SelectOneOf([]protocol.ID{selectedProtocol}, stream); err != nil {
 		return response, err
 	}
-	if err := stream.SetProtocol(mailboxProtocol); err != nil {
+	if err := stream.SetProtocol(selectedProtocol); err != nil {
 		return response, err
 	}
 	if stream.Conn().IsClosed() {
 		return response, ErrNoIntroduction
 	}
-	request.Version = 1
+	if request.Version == 0 {
+		request.Version = 1
+	}
+	if request.Version == 2 {
+		count := hostedClaimCount(request.Hosted)
+		if count == 0 || !s.exchangeBudget.spend(conn.RemotePeer(), time.Now(), false, 0, count) {
+			return response, ErrExchangeQuota
+		}
+	}
 	encoded, err := json.Marshal(request)
 	if err != nil {
 		return response, err
@@ -378,7 +438,7 @@ func (s *Service) mailboxRPC(ctx context.Context, public string, request mailbox
 	defer release()
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(&response) != nil || response.Version != 1 || response.Operation != request.Operation {
+	if decoder.Decode(&response) != nil || response.Version != request.Version || response.Operation != request.Operation {
 		return response, ErrRecordExchange
 	}
 	if decoder.Decode(new(any)) != io.EOF {

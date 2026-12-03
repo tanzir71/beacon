@@ -60,6 +60,14 @@ func (runtime *peerRuntime) messagePaths(ctx context.Context, recipient string) 
 }
 
 func (runtime *peerRuntime) deliverToMailbox(ctx context.Context, recipient string, payload []byte) (events.DeliveryResult, error) {
+	return runtime.deliverMailbox(ctx, recipient, payload, false)
+}
+
+func (runtime *peerRuntime) deliverToHostedMailbox(ctx context.Context, recipient string, payload []byte) (events.DeliveryResult, error) {
+	return runtime.deliverMailbox(ctx, recipient, payload, true)
+}
+
+func (runtime *peerRuntime) deliverMailbox(ctx context.Context, recipient string, payload []byte, hosted bool) (events.DeliveryResult, error) {
 	if !runtime.allowLAN || !runtime.deliveryPolicy().Allows("beacon", true) {
 		return events.DeliveryResult{}, events.ErrNoPath
 	}
@@ -72,6 +80,9 @@ func (runtime *peerRuntime) deliverToMailbox(ctx context.Context, recipient stri
 		return events.DeliveryResult{}, events.ErrDeliveryPaths
 	}
 	for _, mailbox := range targets {
+		if hosted && !runtime.links.HostedMailboxSupported(ctx, mailbox) {
+			continue
+		}
 		if ctx.Err() != nil || !runtime.deliveryPolicy().Allows("beacon", true) {
 			return events.DeliveryResult{}, events.ErrNoPath
 		}
@@ -97,7 +108,7 @@ func (runtime *peerRuntime) mailboxSources(ctx context.Context) ([]events.Mailbo
 	}
 	sources := make([]events.MailboxSource, 0, len(targets))
 	for _, mailbox := range targets {
-		sources = append(sources, events.MailboxSource{Kind: events.PathBeaconMailbox, PublicKey: mailbox,
+		source := events.MailboxSource{Kind: events.PathBeaconMailbox, PublicKey: mailbox,
 			Fetch: func(ctx context.Context, after string) (policy.MailboxPage, error) {
 				if !runtime.allowLAN || !runtime.deliveryPolicy().Allows("beacon", true) {
 					return policy.MailboxPage{}, events.ErrNoPath
@@ -110,7 +121,22 @@ func (runtime *peerRuntime) mailboxSources(ctx context.Context) ([]events.Mailbo
 				}
 				return runtime.links.RemoveFromMailbox(ctx, mailbox, id)
 			},
-		})
+		}
+		if runtime.links.HostedMailboxSupported(ctx, mailbox) {
+			source.FetchHosted = func(ctx context.Context, claims []byte, after string) (policy.MailboxPage, error) {
+				if !runtime.allowLAN || !runtime.deliveryPolicy().Allows("beacon", true) {
+					return policy.MailboxPage{}, events.ErrNoPath
+				}
+				return runtime.links.FetchHostedMailbox(ctx, mailbox, claims, after)
+			}
+			source.RemoveHosted = func(ctx context.Context, claims []byte, items []policy.MailboxDelete) error {
+				if !runtime.allowLAN || !runtime.deliveryPolicy().Allows("beacon", true) {
+					return events.ErrNoPath
+				}
+				return runtime.links.RemoveHostedMailbox(ctx, mailbox, claims, items)
+			}
+		}
+		sources = append(sources, source)
 	}
 	return sources, nil
 }

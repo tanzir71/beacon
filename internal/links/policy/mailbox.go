@@ -33,3 +33,10 @@ type MailboxPage struct {
 	Next   string            `json:"next"`
 	More   bool              `json:"more"`
 }
+
+// MailboxDelete binds cleanup to a durably consumed envelope and its actual
+// recipient. A hosted batch never exceeds the unchanged page event bound.
+type MailboxDelete struct {
+	Recipient string `json:"recipient"`
+	Event     string `json:"event"`
+}

@@ -4,7 +4,7 @@
 supervises sites, links, events and the interface. `/` opens Reachable now;
 `/_beacon/` keeps the interface available when a site is pinned to `/`.
 These routes describe implemented development behavior, not a completed release.
-Complete Internet delivery, phone WSS/mailbox recovery and remote-site
+Complete Internet delivery, phone WSS recovery and remote-site
 access remain unfinished. LAN phone Join, local messaging and native
 connected-host phone routing below are implemented with focused smoke evidence.
 
@@ -35,8 +35,12 @@ evidence identifies local commits between held identities and authorizes no
 network I/O. Native hosted identity routing uses the separate secured
 `/beacon/hosted-events/1.0.0` protocol, phone-signed expiring host bindings and SDK
 recipient receipts. It opens no new connection or dial; historical bindings are
-only ciphertext hints for already admitted hosts. Phone WSS/mailbox recovery
-remains unfinished. See ADR-105 for the scope and limits.
+only ciphertext hints for already admitted hosts. Introduced hosted-capable
+mailboxes also carry phone originals and signed return controls under the
+existing delivery policy. The phone's `in_mailbox` status requires that exact
+mailbox's signed retention proof; `delivered` still requires the recipient's
+signed receipt. Phone WSS recovery remains unfinished. See ADR-105 and ADR-107
+for the scope and limits.
 
 The operator's existing encrypted bundle message selection includes all held
 phones' queued originals and pending SDK controls alongside desktop work. Import
@@ -304,6 +308,17 @@ circuit. Forwarding requires an independently introduced relay and the mailbox's
 current signed record/key; the relay's identity or acceptance cannot substitute
 for mailbox retention or recipient delivery. RPCs create no fallback connection.
 Private-message permission stays separate. See ADR-100.
+
+Hosted phone recovery uses the separate `/beacon/mailbox-hosted/1.0.0` protocol,
+with canonical version-2 `{version,operation,hosted,after?}` page requests and
+`{version,operation,hosted,deletes}` cleanup requests. `hosted` contains current
+phone-signed host authorizations (at most eight), bound to the secured requesting
+host. `deletes` contains at most four `{recipient,event}` pairs, all validated
+before an atomic delete. Claims spend the existing record quota; phone groups
+share the same four source clocks, 20-second interval, two-second operation bound
+and page/traffic limits. Support is read from the authenticated existing SDK
+connection, without probing/dialing. Legacy sources remain desktop-only; no
+phone-selected key grants access. See ADR-107.
 
 ## Private lighthouse lists
 

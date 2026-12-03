@@ -230,9 +230,20 @@ func (s *Service) StoreMailbox(ctx context.Context, payload []byte) (policy.Mail
 // MailboxPage returns only one authenticated recipient's still-live ciphertext.
 // The transport supplies its secured remote key, never a caller-selected key.
 func (s *Service) MailboxPage(ctx context.Context, recipient, after string) (policy.MailboxPage, error) {
+	return s.mailboxPageFor(ctx, []string{recipient}, after)
+}
+
+func (s *Service) mailboxPageFor(ctx context.Context, recipients []string, after string) (policy.MailboxPage, error) {
 	page := policy.MailboxPage{Events: []policy.MailboxEnvelope{}, Next: after}
-	if !canonicalEventID(recipient) || after != "" && !canonicalEventID(after) {
+	if len(recipients) == 0 || len(recipients) > MaxPhoneGuests+1 || after != "" && !canonicalEventID(after) {
 		return page, ErrMailboxPacket
+	}
+	args := make([]any, 0, len(recipients)+3)
+	for _, recipient := range recipients {
+		if !canonicalEventID(recipient) {
+			return page, ErrMailboxPacket
+		}
+		args = append(args, recipient)
 	}
 	a, ctx, release, err := s.acquire(ctx)
 	if err != nil {
@@ -240,17 +251,19 @@ func (s *Service) MailboxPage(ctx context.Context, recipient, after string) (pol
 	}
 	defer release()
 	now := time.Now()
-	rows, err := a.db.QueryContext(ctx, "SELECT id,size,expires,record FROM mailbox_events WHERE recipient=? AND id>? AND expires>? ORDER BY id LIMIT ?", recipient, after, now.Unix(), policy.MailboxPageEvents+1)
+	args = append(args, after, now.Unix(), policy.MailboxPageEvents+1)
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(recipients)), ",")
+	rows, err := a.db.QueryContext(ctx, "SELECT id,recipient,size,expires,record FROM mailbox_events WHERE recipient IN ("+placeholders+") AND id>? AND expires>? ORDER BY id LIMIT ?", args...)
 	if err != nil {
 		return page, err
 	}
 	defer func() { _ = rows.Close() }()
 	scanned := 0
 	for rows.Next() {
-		var id, record string
+		var id, recipient, record string
 		var size int
 		var expires int64
-		if err := rows.Scan(&id, &size, &expires, &record); err != nil {
+		if err := rows.Scan(&id, &recipient, &size, &expires, &record); err != nil {
 			return page, err
 		}
 		scanned++

@@ -1699,7 +1699,7 @@
   "phone.reachable": "Ekhon reachable",
   "phone.computerHelp": "Ei computer-e thaka identity-r message ekhanei thake.",
   "phone.computer": "Ei computer-e",
-  "phone.noPath": "Ekhon delivery path nei",
+  "phone.noPath": "Ekhon sorasori connection nei",
   "phone.messages": "Messages",
   "phone.profile": "Apnar phone",
   "phone.navigation": "Phone navigation",

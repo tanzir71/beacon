@@ -1699,7 +1699,7 @@
   "phone.reachable": "Reachable now",
   "phone.computerHelp": "Messages to identities held on this computer stay here.",
   "phone.computer": "On this computer",
-  "phone.noPath": "No current delivery path",
+  "phone.noPath": "No direct connection right now",
   "phone.messages": "Messages",
   "phone.profile": "Your phone",
   "phone.navigation": "Phone navigation",

@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 108, focused smoke checks only
+**Latest implementation checkpoint:** iteration 109, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6092,6 +6092,45 @@ known failures are not promoted to complete by this policy change.
   and broader B3/B7/network/field/release acceptance remain open. No full gate,
   broad tests, dependency change, push, Actions, tag or publication was run.
 
+### 109: Guarded Phone Mailbox Recovery (smoke checked)
+
+- Added a separate hosted-mailbox protocol with canonical bounded page/delete
+  requests. Each phone's current SDK-signed authorization must name the exact
+  secured requesting host; expired routing hints grant no read/delete rights.
+  Legacy mailbox requests retain their desktop-only recipient boundary. Whole
+  authorization and cleanup batches validate before SQL mutation; deletes bind
+  each event to its actual recipient and commit atomically.
+- Phone groups share the existing four Events-owned mailbox source clocks,
+  20-second interval and two-second operation bound. At most eight signed claims
+  fit the unchanged per-frame record limit and spend the existing directional
+  record quotas. At most four bounded cursors cover all held phones; only one
+  page of committed cleanup IDs/owners is retained. No per-phone network worker,
+  new source capacity, shortened poll window or extra dial was added.
+- Production path selection reads authenticated SDK support on current signed
+  mailbox connections. Hosted-capable sources carry phone originals and return
+  controls, including cautious/mailbox-only operation. Whole pages authenticate
+  before consumption; held keys commit their own messages/receipts before any
+  deletion. Failed cleanup retains exact ownership. Terminal return work can
+  retire on its exact verified mailbox retention proof; ordinary receipts still
+  require recipient-signed consumption. The no-connection copy describes direct
+  reach without denying possible mailbox delivery.
+- Focused core smoke passed (0.275s), covering nine-phone group rotation,
+  wrong-secured-host refusal, atomic foreign-recipient cleanup refusal,
+  invalid-page refusal, commit-before-delete, cleanup retry, actual signed
+  receipt/terminal consumption and desktop inbox isolation. Existing desktop
+  recovery smoke passed (0.181s); catalog key/argument parity passed (0.040s).
+- One actual three-application HTTP/native cautious-mode phone-to-phone smoke
+  passed (61.265s): disconnected recipient's named In mailbox commitment,
+  recipient phone commit, signed Delivered/Beacon-mailbox receipt, separate
+  desktop inboxes and no ordinary contact dialing. It used the unchanged
+  production request window/recovery clocks. Initial fixture JSON used `to`
+  instead of the documented strict `recipient` field and was refused; correcting
+  that test input required no product relaxation. ADR-107 records this scope.
+- Phone WSS recovery, peer sites, saved copies/shelves, browser import and
+  broader B3/B7/network/field/release acceptance remain open. Only focused smoke
+  checks ran; no full gate, broad matrix, dependency change, push, Actions, tag,
+  release or publication occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6322,14 +6361,16 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-106, next integrating guarded phone mailbox
-and WSS retained recovery,
+Continue the full handover from ADR-107, next integrating guarded phone
+WSS retained recovery,
 then the remaining peer sites, saved copies/shelves and later milestones.
 Phone-owned queues, local GP-3, connected-host native routing and encrypted
 offline import/export now have scoped smoke proof (iteration 108), including
 actual remote browser send/reply, native phone-to-phone isolation and complete
 isolated desktop/phone proof retirement through root-owned encrypted jobs.
-Phone WSS/mailbox recovery and complete B3/B7/network qualification remain open.
+Guarded hosted mailbox recovery now has actual cautious-mode phone-to-phone
+HTTP/native proof under the unchanged production quotas (iteration 109).
+Phone WSS recovery and complete B3/B7/network qualification remain open.
 Preserve independent phone identity;
 do not substitute the desktop key or weaken secured peer-author checks. Spoken
 invitations and direct/forwarded cautious mailbox permissions retain their scoped

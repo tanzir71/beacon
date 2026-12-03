@@ -249,6 +249,12 @@ func (s *Service) retryPhoneControl(ctx context.Context, a *invocation, completi
 			}
 			if completion && result.result.Acknowledged {
 				item.Pending, item.Next = false, 0
+			} else if completion && result.result.Retained != nil {
+				// A terminal creates no ACK loop. Only the exact mailbox's SDK
+				// retention proof, rather than bare forwarding acceptance, retires it.
+				if _, err := codec.mailboxOfferFact(result.kind, recipient, offer.Packet, *result.result.Retained, result.at); err == nil {
+					item.Pending, item.Next = false, 0
+				}
 			} else if !completion && result.result.Retained != nil {
 				fact, err := codec.mailboxOfferFact(result.kind, recipient, offer.Packet, *result.result.Retained, result.at)
 				if err != nil {

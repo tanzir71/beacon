@@ -16,6 +16,10 @@ type MailboxSource struct {
 	PublicKey string
 	Fetch     func(context.Context, string) (policy.MailboxPage, error)
 	Remove    func(context.Context, string) error
+	// Hosted callbacks share this source's request clock; their signed actor
+	// groups fit the existing per-frame record bound, never per-phone workers.
+	FetchHosted  func(context.Context, []byte, string) (policy.MailboxPage, error)
+	RemoveHosted func(context.Context, []byte, []policy.MailboxDelete) error
 }
 
 // Three recovery operations/minute leave room under the unchanged four-request
@@ -23,9 +27,13 @@ type MailboxSource struct {
 const mailboxRecoveryInterval = 20 * time.Second
 
 type mailboxRecoveryState struct {
-	cursor string
-	next   time.Time
-	remove []string // At most one page of IDs; only durably consumed packets.
+	cursor       string
+	next         time.Time
+	remove       []string // At most one page of IDs; only durably consumed packets.
+	removeOwners map[string]string
+	members      []string
+	cursors      []string
+	group        int
 }
 
 func mailboxSourceKey(source MailboxSource) string {
@@ -46,7 +54,7 @@ func (s *Service) mailboxSources(ctx context.Context) ([]MailboxSource, error) {
 	for _, source := range sources {
 		family, mailbox := source.Kind.policy()
 		key := mailboxSourceKey(source)
-		if !mailbox || !canonicalEventID(source.PublicKey) || source.Fetch == nil || source.Remove == nil || seen[key] {
+		if !mailbox || !canonicalEventID(source.PublicKey) || source.Fetch == nil || source.Remove == nil || (source.FetchHosted == nil) != (source.RemoveHosted == nil) || seen[key] {
 			return nil, ErrDeliveryPaths
 		}
 		seen[key] = true
@@ -69,6 +77,10 @@ func (s *Service) mailboxSources(ctx context.Context) ([]MailboxSource, error) {
 // Validate the entire bounded page before consuming anything or accepting a
 // cursor. Remote commitment, outer envelope and secured source must all agree.
 func (s *Service) validMailboxPage(source MailboxSource, after string, page policy.MailboxPage, now time.Time) bool {
+	return s.validMailboxPageMembers(source, after, page, now, map[string]bool{s.options.Identity.NostrPublicKey().Hex(): true})
+}
+
+func (s *Service) validMailboxPageMembers(source MailboxSource, after string, page policy.MailboxPage, now time.Time, members map[string]bool) bool {
 	if len(page.Events) > policy.MailboxPageEvents || page.Next != "" && !canonicalEventID(page.Next) || page.Next < after || page.More && page.Next <= after {
 		return false
 	}
@@ -79,7 +91,7 @@ func (s *Service) validMailboxPage(source MailboxSource, after string, page poli
 			return false
 		}
 		event, recipient, _, err := s.mailboxPacket(envelope.Payload, now, s.verifySignature)
-		if err != nil || recipient != s.options.Identity.NostrPublicKey().Hex() || event.ID.Hex() <= previous || !validMailboxAcceptance(envelope.Acceptance, source.PublicKey, recipient, event.ID.Hex(), now, true, s.verifySignature) {
+		if err != nil || !members[recipient] || event.ID.Hex() <= previous || !validMailboxAcceptance(envelope.Acceptance, source.PublicKey, recipient, event.ID.Hex(), now, true, s.verifySignature) {
 			return false
 		}
 		previous = event.ID.Hex()
@@ -99,6 +111,17 @@ func (s *Service) recoverMailbox(ctx context.Context, a *invocation, source Mail
 	}
 	op, stop := context.WithTimeout(ctx, 2*time.Second)
 	defer stop()
+	if source.FetchHosted != nil && a.phones.available.Load() && s.recoverHostedMailbox(op, a, source, state, now) {
+		return
+	}
+	// A source without the new protocol still serves the computer. Phone cleanup
+	// can be rediscovered after a later supported fetch; never delete as the host.
+	if len(state.removeOwners) > 0 {
+		state.remove = slices.DeleteFunc(state.remove, func(id string) bool {
+			return state.removeOwners[id] != "" && state.removeOwners[id] != s.options.Identity.NostrPublicKey().Hex()
+		})
+		state.removeOwners = nil
+	}
 	if len(state.remove) > 0 {
 		if source.Remove(op, state.remove[0]) == nil {
 			state.remove = state.remove[1:]

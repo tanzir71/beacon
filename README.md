@@ -351,9 +351,13 @@ Beacon host, receive its reply and exchange messages with a phone on another hos
 using phone-signed host bindings. The phone screen lists fresh public connections
 without exposing the operator's private contact names. Local and connected-host
 flows have focused browser/native smoke evidence. Encrypted offline files now
-carry phone-owned work and return proofs; phone WSS/mailbox recovery and complete
-B3/network qualification remain unfinished. See
-[ADR-106](docs/adr/106-phone-owned-encrypted-offline-transfer.md).
+carry phone-owned work and return proofs. Introduced hosted-capable mailboxes
+also recover phone messages using current phone-signed authorizations, under the
+same shared source/traffic limits and cautious-mode permissions. Named In mailbox
+requires a signed storage commitment; Delivered requires the recipient's signed
+receipt. Phone WSS recovery and complete B3/network qualification remain
+unfinished. See [ADR-106](docs/adr/106-phone-owned-encrypted-offline-transfer.md)
+and [ADR-107](docs/adr/107-phone-mailbox-recovery.md).
 
 Hosting runs local app code with the computer user's privileges, not inside a
 security sandbox. Site folders are never written. Exposure beyond the LAN,

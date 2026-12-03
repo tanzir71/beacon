@@ -44,6 +44,16 @@ func (runtime *peerRuntime) phoneMessagePaths(ctx context.Context, author, recip
 			return runtime.deliverHosted(ctx, kind, author, to, payload)
 		}})
 	}
+	if runtime.allowLAN && runtime.deliveryPolicy().Allows("beacon", true) {
+		if targets, err := runtime.links.MailboxTargets(ctx); err == nil {
+			for _, mailbox := range targets {
+				if runtime.links.HostedMailboxSupported(ctx, mailbox) {
+					paths = append(paths, events.DeliveryPath{Kind: events.PathBeaconMailbox, Deliver: runtime.deliverToHostedMailbox})
+					break
+				}
+			}
+		}
+	}
 	return paths, nil
 }
 
