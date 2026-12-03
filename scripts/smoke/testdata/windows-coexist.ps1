@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory = $true)][string]$DropserveInstaller
 )
 
-# One native per-user integration smoke, using actual separately built installers.
+# Test-only native per-user fixture, using actual separately built installers.
 # Refuse any pre-existing product owner before creating disposable installations.
 $ErrorActionPreference = 'Stop'
 $sandbox = [IO.Path]::GetFullPath((Join-Path ([IO.Path]::GetTempPath()) ('beacon coexist smoke ' + [guid]::NewGuid().ToString('N'))))

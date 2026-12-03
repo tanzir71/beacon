@@ -21,6 +21,9 @@ import (
 const maxPreviousConfigBytes = 256 << 10
 const maxPreviousFolders = 128
 
+// Existing installation input identifier only; never an owned output or label.
+const previousProductDirectory = "Dropserve"
+
 var errPrevious = i18n.Errorf("setup.importInvalid")
 var errPreviousChanged = i18n.Errorf("setup.importChanged")
 var errPreviousBoundary = i18n.Errorf("setup.importBoundary")
@@ -59,7 +62,7 @@ func previousDefaultPath() string {
 	if err != nil {
 		return ""
 	}
-	path := filepath.Join(root, "Dropserve", "config.toml")
+	path := filepath.Join(root, previousProductDirectory, "config.toml")
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > maxPreviousConfigBytes {
 		return ""
@@ -124,8 +127,7 @@ func reviewPrevious(ctx context.Context, path string) (*previousPlan, error) {
 		return nil, errPrevious
 	}
 	configuration := config.Default()
-	configuration.Server.AppsRoots = []string{filepath.Join(homeDir, "Dropserve", "Apps")}
-	configuration.Dashboard.Title, configuration.Discovery.MDNSName = "Dropserve", "dropserve"
+	configuration.Server.AppsRoots = []string{filepath.Join(homeDir, previousProductDirectory, "Apps")}
 	configuration.Updates.Check = true
 	var wire struct {
 		Server    config.Server    `toml:"server"`

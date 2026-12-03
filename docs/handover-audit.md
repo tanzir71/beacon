@@ -1,0 +1,254 @@
+# Handover implementation and acceptance audit
+
+Date: 2026-12-04. Baseline: `99b202a`, followed by the consistency repairs in this
+commit. Scope: the full revision 1.2 handover, including revisions, invariants,
+golden paths, architecture, spikes, interface, landing, ladder and distribution.
+
+This inventory does **not** certify completion. `B` means implementation with
+bounded recorded evidence; `P` means an owner/artifact exists but the specified
+scope still needs proof; `M` means an observed missing or contradictory item;
+`E` means external/human/publication acceptance remains. None means a milestone
+is complete. A directory or test name is a locator, not a passing command.
+
+The owner's smoke-only direction supersedes running extensive gates, matrices,
+fuzz/soak loops or unchanged timing retries during ongoing work. It does not
+convert known failures or absent field/release evidence into successful results.
+The local-main/no-PR workflow and hold on pushes, Actions, tags, product signing,
+releases, publication and remote configuration remain in force.
+
+## Findings that change the next work
+
+1. **M — macOS public-relay WSS support is absent.**
+   `internal/links/internet/transport.go: Supported` admits Windows/Linux only;
+   `resolver_system.go` refuses other systems, and `offlineSystemRoots` refuses
+   native macOS verification to prevent unguarded certificate network fetches.
+   Native peer links are a separate path. This is missing software, not merely
+   a missing Mac test. Implement bounded local resolver discovery and offline
+   native trust without using network-capable `SystemCertPool` verification.
+2. **M — four required invariant entry points are missing.** Exact declarations
+   were not found for `TestTrafficBudgetHolds`,
+   `TestNoHostLiteralsOutsideSeedLists`, `TestShownStateMatchesStoredState` or
+   `TestMultipathDeliversOnce`. Existing policy, provenance, state, multipath and
+   literal-admission checks are useful, but cannot substitute silently for those
+   named contracts. `scripts/invariant_names_test.go` currently inventories only
+   I1–I5. Reconcile meaningful coverage and names without assertion-free wrappers.
+3. **M/E — S7 and the default list are still unfinished.** ADR-057/066 explicitly
+   leave defaults empty and unapproved. No retention-qualified S7 proposal/ADR or
+   human approval was found. The required default is three to five reviewed,
+   signed, editable endpoints unless the owner explicitly changes that decision.
+   Empty defaults are a safe development state, not completion of this criterion.
+4. **P/E — the NAT/route/field and platform scope is wider than current smokes.**
+   `scripts/lab/README.md` explicitly distinguishes routed-subnet experiments
+   from the requested NAT matrix. ADR-139/140 record local native upgrades and
+   off-link recovery, not physical operator/ISP/SIM results. The recorded Windows
+   default-scheduling timing blocker remains open; historical isolated Linux
+   gate results cannot close it.
+5. **E — release/publication acceptance remains unproved.** `docs/status.json`
+   has an empty shipped list; `docs/releases.json` is `null`. Those are honest
+   checked-in states. Read-only GitHub requests separately found remote main at
+   `4c52a11a4d4078711d4000349140873eb5a56bb0` and an empty release collection;
+   repository metadata reports Pages present, but its source configuration and
+   current live content were not verified. The [remote record](measurements/handover-remote-2026-12-04.json)
+   preserves those exact limits. Current local implementation is not that remote
+   commit. Current holds forbid creating missing external outcomes.
+6. **Repaired — copy checks and security documentation had drifted.** The focused
+   product-copy check failed on new compatibility literals, a duplicated snapshot
+   manifest name, active ADR branding and installer smoke fixtures. Input names
+   are now centralized; the exact-constant exception is narrower than the former
+   whole-file filename exception. The coexistence-only script lives in existing
+   test-data scope, not product output. Active copy is Beacon-owned; original
+   input identifiers remain permitted only as reviewed read-only compatibility.
+   SECURITY.md now describes implemented development owners and their limits,
+   including hosted-phone HTTP, without claiming release/field qualification.
+
+## Invariants: explicit named contracts
+
+| ID | Required proof | Current evidence and limit |
+|---|---|---|
+| I1 | Folder reachable in under 2 seconds, no manifest/restart | B/P: `TestDropFolderBecomesReachable`, Sites watcher/server; Windows timing blocker prevents broad native acceptance. |
+| I2 | No writes/deletes/creation in a site tree | B: `TestAppFolderIsReadOnlyToUs`, scanner/static tests; ADR-118 state separation and ADR-148 import/source preservation. New preconfigured-source guard precedes lock creation. |
+| I3 | Every advertised interface address responds | B/P: `TestAdvertisedURLsAllRespond`; gateway/launcher and freshness owners, ADR-110/115/125. Full platform/field scope remains. |
+| I4 | Broken site cannot break another | B/P: `TestOneBrokenAppDoesNotAffectOthers`; actual native default-scheduling criterion remains open. |
+| I5 | Session-specific consent for beyond-LAN exposure/trust | B: sharing/HTTPS/router/lighthouse/Square consent owners and smokes; administrative/trust/OS interaction acceptance still open. |
+| I6 | Every WAN dial has introduction/user provenance | B/P: `TestNoDialWithoutIntroduction`, `TestRecordSchedulerHasProvenanceAcross10000Ticks`, address-book/internet guards; actual wire/field scope remains. |
+| I7 | Every traffic limit under adversarial input | M/P: named test absent; shared policy/credit/connection guards exist. 5,000-record hostile exchange and whole-wire idle-budget proof are not established here. |
+| I8 | Every Beacon behavior with internet absent; no hidden hosts | B/M/P: `TestWorksWithInternetPathAbsent`, drill/runtime and blocked-source tests; named host-literal entry point absent and all-behavior/platform scope unproven. |
+| I9 | Any of four services may fail independently | B: `TestServiceFailureIsContained` and actual supervisor/runtime owners. Recent features do not create another service. |
+| I10 | Relays/mailboxes/store never retain private plaintext | B/P: SDK NIP-17/44/59, `TestMailboxStoresOnlyCiphertext`, encrypted owner stores and recipient-private offline files. Hosted-phone plain HTTP is a disclosed architecture limitation; do not call it independent phone end-to-end encryption. |
+| I11 | Shown states/reach/URLs require true fresh stored facts | M/P: named randomized label/store test absent; delivery reducer, receipts, reach and gateway freshness checks exist. End-to-end scope remains bounded. |
+| I12 | All available allowed paths offered; second copy shown once | M/P: named test absent; multipath/receipt/dedup tests and ADR-140 actual-main recovery provide bounded evidence. Full GP-8 scope remains open. |
+
+## Golden paths
+
+| ID | Required end-to-end result | Current evidence and remaining scope |
+|---|---|---|
+| GP-1 | Install → name/identity → Reachable now | B/P: first-run/desktop/installer owners, ADR-117/141/142/148; broader native OS and signed distribution pending. |
+| GP-2 | Two Wi-Fi computers find each other <5s and message | B/P: signed LAN discovery and actual-command messaging smokes; simulated/local topology is not physical cross-device coverage. |
+| GP-3 | QR → phone name → browser message seen by host | B: ADR-102–108 and actual-command phone/file smokes; required physical-device/390×844 acceptance is not promoted by one 320px file smoke. |
+| GP-4 | SMS-sized code → contact | B: signed SMS introductions/address book and CLI/API flow; human safety-number verification remains a deliberate separate action. |
+| GP-5 | Cut international routes → Country only → NAT mailbox states | P/E: reach, topology, mailbox and route-loss pieces exist; no complete requested NAT/route/SIM acceptance record. |
+| GP-6 | Contact live site → host offline → labelled saved copy | B/P: ADR-110/115/123/125 native/browser evidence; S5/platform/field scope still bounded. |
+| GP-7 | Hotspot/USB to isolated node → own installer handed on | B/P/E: encrypted bundle jobs/CLI, shelves and phone links exist; physical hotspot/USB/new-computer signed-installer acceptance absent. |
+| GP-8 | Different networks, no lighthouse, Internet delivery then automatic Beacon fallback | B/P/E: ADR-140 actual-main WSS/native loss/recovery; local software topology does not prove different-network/ISP field behavior. |
+
+## Architecture and cross-cutting requirements
+
+| Handover section | Owner/artifact | Status and open scope |
+|---|---|---|
+| Revisions 1.1/1.2, 0.1, 1–3 | `cmd/beacon`, `internal/app`, README/ADRs/history | B: unified product and reused-code separation; no Python sidecar, DHT, telemetry or concealment claim. Full ladder acceptance remains open. |
+| 0.2 defaults | config, seed approval, Squares, language owners | B/M/E: Squares/config defaults exist; S7 default list remains missing; lighthouses are human-supplied. |
+| 6.1 | app supervisor and root runtime | B: four equal invocation-owned services, common identity/config/state/HTTP ownership and backoff/containment. |
+| 6.2 | `internal/identity`, first run, hosted owners | B: one installation key, protected storage, QR/safety-number verification and SDK recovery; phone identities are separately held keys. |
+| 6.3 | LAN, address book, signed records/seeds, exchange, lighthouse, invite owners | B/P/E: signed/name-private broadcast, legacy read-only listener, 6h/expiry publication, authenticated bounded exchange, optional private-subnet scanner and four lighthouse roles exist; physical/default-seed acceptance pending. |
+| 6.4 | native links, provenance/policy, router owner | B/P: LAN/IPv6/QUIC/TCP-Noise/relay/AutoNAT/DCUtR paths and explicit mapping; requested NAT matrix absent. |
+| 6.5 | `internal/links/policy`, transport credit, activity owner, Network view | B/P: 20/60/hour, 200/day, 32/512 connections, jitter/retries, signed broadcast and shared byte guards have scoped tests. Whole-wire idle and adversarial-system budgets remain unproven. |
+| 6.6 | Events SDK/store/relay/reconciliation/receipts/mailbox/files | B/P: pure-Go encrypted SQLite, signed SDK events, negentropy, message/device evidence, 50 MiB/14-day mailbox policy and resumable BLAKE3 file chunks. S7/macOS WSS/full I10–I12 acceptance pending. Optional Read is not claimed. |
+| 6.7 | native HTTP, Sites gateways, saved/distribution owners | B/P: distinct ports, credential stripping, sandbox, worker/size guards, launchers, visibility consent, signed BLAKE3 copies and redistribution; large-stream/WebSocket/platform scope needs S5 reconciliation. |
+| 6.8 | evidence-based reach and root topology | B/P: all labels and exact current facts, no public ping target; real ISP/country/filtered-route acceptance pending. |
+| 6.9 | Safety, access/PIN, delivery policy, identity, wipe owner | B/P: backup, typed/quiesced managed deletion, cautious mailbox policy and disclosures. OS trust/administrative and field scope pending. |
+| 6.10 | Events phone keys/sessions, LAN phone UI/API | B: one-use 10-minute invitations, own identity/CSRF, no worker/install prompt, host disclosure, text/files/offline operations; plain HTTP is explicitly limited. |
+| 6.11 | config/state, Events/address book/transfer SQLite | B: atomic local config/preferences, managed encrypted stores, ADR-018; no migration to an unrelated store or another product's data. |
+| 6.12 | delivery policy, multipath, measured native selector, shelves | B/M/P: automatic/internet/beacon/cautious filtering and runtime fallback, path details, four WSS cap and blocked-path tests; macOS WSS and full different-network proof missing. |
+| 7.1 | go.mod/go.sum and dependency ADRs | B/P: pinned pure-Go stack and documented SDK fixes; no new dependency in this audit. Cross-builds are not native execution proof. |
+| 7.2 | own skeleton/history, manifest compatibility, first-run import | B: local import now implemented with source/hash/output boundaries; prior repositories remain untouched. |
+| 7.3 | source layout and area/global command dispatch | B: required areas and commands are present; no second product shell. |
+| 8.1–8.3 | shared resources, lazy UI/catalogs, references/demo | B/P/E: bundled OFL fonts/tokens/Beam, words/shapes, themes, initial-load cap and scoped accessibility/browser evidence; whole current screen/keyboard/theme/language acceptance and Banglish read-aloud not certified here. |
+| 11 | gate/scripts/STATE/ADRs/local main history | B/P/E: changes committed on main without PR, source constraints retained; extensive fresh gate/fuzz work superseded by smoke-only policy and remote milestones held. |
+| 12 | tag-only workflow, release tooling, shelves | P/E: workflow/artifact contracts exist, but actual signed/attested archives, installers, SBOMs, metadata update and shelves for a release do not. |
+| 13 | human input | E: initial different-network lighthouses/seed, two-SIM results, Banglish review, default relay approval, signing secrets and any needed Pages configuration. |
+
+## Spikes and landing
+
+| Item | Evidence locator | Status |
+|---|---|---|
+| S1 shared identity | ADR-019, identity/native link owner | B: SDK secp256k1 installation identity; no new cryptographic construction. |
+| S2 embedded zero-CGO relay | ADR-018/021 and encrypted store | B/P: native/isolated evidence exists; current macOS native scope is not inferred from cross-builds. |
+| S3 negentropy | ADR-021 and Events reconciliation | B/P: bounded SDK/stream spike and later production paths; complete partition/current-platform scope not recertified here. |
+| S4 size/RSS | ADR-029, `docs/measurements/s4-2026-11-25.json` | B/P: measured historical cost/deltas; not a measurement of every later loaded current build. |
+| S5 ReverseProxy/WebSocket/large downloads | gateway/native HTTP owners, ADR-110/111/115/125 | P: partial native/browser results; a matching full-scope spike/acceptance proof must be reconciled explicitly. |
+| S6 lookup | ADR-016 and landing language sources | B/P: recorded browser-origin CORS evidence; no current /docs publication verification here. |
+| S7 default public relays and retention | ADR-057/066 and empty development defaults | M/E: proposal, real retention evidence, approval and shipped list absent. |
+| 9.1 order/copy/languages | scripts/landing, docs/index/en, authoritative companion copy | B: recorded generated-page/copy checks; no feature promoted in this audit. |
+| 9.2 precedence/privacy/lookup | landing generator/JS, ADR-016 | B/P: query/storage/country/fallback and no-lookup cases have recorded browser tests; live origin/publication scope remains separate. |
+| 9.3 OS/phone downloads/checksums | release generator, same-origin metadata, null releases | B/E: no-release buttons and phone sharing are implemented; real release download/SHA evidence absent. |
+| 9.4 truthful features | docs/status.json, landing status validator | B/E: all shipped IDs remain empty and Coming labels are required; actual shipping is held. |
+| 9.5 budget/themes/fonts/privacy/screenshots | landing size/resource/accessibility sources and records | B/P/E: recorded local budget/AA/320px checks; both current pages reference existing SVG/ICO favicons, with a root ICO fallback. Live favicon/cache and matching shipped screenshots depend on publication/release evidence. |
+| 9.6 labelled same-origin demo | scripts/demo and docs/demo | B/E: generated sample-data demo exists; required live publication still unverified. |
+
+## Milestone criteria index
+
+Numbers below follow each bullet in handover section 10, preserving its scope.
+
+| Criterion | Required result | Current status / evidence boundary |
+|---|---|---|
+| U1.1 | Four equal services | B — supervisor/runtime and containment tests. |
+| U1.2 | Name/key first, optional folder, no hosting-first setup | B — first-run and ADR-117/148. |
+| U1.3 | One canonical config/state/port | B — config schema/root runtime. |
+| U1.4 | Reachable now/Home/Sites, no launchpad | B — shell/Home sources, ADR-027. |
+| U1.5 | Area/global CLI | B — main/area dispatch and focused command smokes. |
+| U1.6 | Behavior-only move commit; green before/after | P — historical STATE/Git evidence; not re-proven by current smokes. |
+| U1.7 | Beacon-owned identifiers/copy | B — focused audit check repaired; exact read-only input constants remain distinct from output. |
+| U1.8 | Current/legacy manifests honored, neither written | B — app manifest owners and source-preservation checks. |
+| U1.9 | Four independent panic failures | B — named I9 test and supervisor. |
+| U1.10 | I1–I5 unchanged and passing | P — source checks retained; native timing blocker not closed. |
+| U1.11 | Historical docs, ADR-015, revision record | B — history/handover tests and STATE. |
+| B0.1 | Full clean-checkout gate including zero-CGO targets | P — isolated Linux historical passes; current/native unqualified acceptance absent. |
+| B0.2 | Product/install IDs and actual prior-install preservation | B/P — ADR-141/142 native per-user proof; all-user/admin/trust scope pending. |
+| B0.3 | Landing key parity/current generated pages | B — generator/parity records. |
+| B0.4 | HTML/150KB/resources | B — local checks recorded; no new broad run. |
+| B0.5 | Browser lookup/precedence/privacy | B — stubbed/no-request cases recorded. |
+| B0.6 | Both locales/themes AA and 320px | B/P — historical matrix; whole current product not inferred from it. |
+| B0.7 | Empty-release links are not dead | B — null metadata/Coming behavior retained. |
+| B0.8 | ADR-015/016/017 | B — artifacts present. |
+| B0.9 | Manual live Pages 200 | E — new main /docs tree not verified; publication held. |
+| B1.1 | S1/S4, footprint deltas | B/P — ADR-019/029; latest loaded footprint needs qualification. |
+| B1.2 | Owner-only unique/restart-stable key | B — identity tests and actual first-run owners. |
+| B1.3 | Simulated LAN discovery <5s | B/P — LAN tests/records, not physical all-platform proof. |
+| B1.4 | Signed/name-private/tamper-dropped broadcast | B — LAN datagrams and ADR-026. |
+| B1.5 | Read-only legacy discovery/listing | B — listener and API legacy flag; no legacy sends. |
+| B1.6 | 60s empty-list zero WAN dials and no hidden hosts | B/M/P — historical idle checks; required host-literal test absent and whole current wire scope pending. |
+| B1.7 | I9 includes Links | B — supervisor integration. |
+| B1.8 | Every string en/bn-Latn | B/P/E — catalog parity/scoped UI checks; human review/current full surface pending. |
+| B1.9 | Network group and live demo | B/E — local Home/demo; live publication absent. |
+| B2.1 | S2/S3 ADRs | B/P — ADR-021, exact qualification limits above. |
+| B2.2 | LAN queued/delivered/offline return <5s | B/P — actual runtime/delivery tests; whole requested scope remains bounded. |
+| B2.3 | Two-way partition converges stores | B/P — SDK/reconciliation and runtime records; current full scope unaccepted. |
+| B2.4 | Third-party/store ciphertext only | B/P — mailbox/native/store and offline-file proof; hosted-phone HTTP limitation remains explicit. |
+| B2.5 | Wrong key cannot open DB | B — Events encrypted identity proof/checks. |
+| B2.6 | Randomized shown/stored state equality | M/P — required named I11 contract absent; reducer/receipt fragments exist. |
+| B2.7 | Lazy chat / 100KB core | B — scoped module/complete initial-load checks. |
+| B2.8 | Browser chat/state/AA | B/P — scoped browser records, no whole current matrix claim. |
+| B2.9 | S7 and shipped signed editable defaults | M/E — no approved/retention-qualified default list. |
+| B2.10 | No-LAN WSS Internet receipt | B/P/M — actual/stub WSS records; macOS default adapter absent. |
+| B2.11 | Both-path offers, once-only chat, all path details | M/P — named I12 contract absent; actual multipath fragments recorded. |
+| B2.12 | Every other B2 behavior with relay blocked | B/P — blocked-path/drill/recovery checks; universal/current-platform scope not proven. |
+| B2.13 | Three modes and no relay in beacon mode | B — delivery/provenance/source guards and runtime smokes. |
+| B2.14 | At most 4 relay connections, no learned endpoints | B/P — shared connection/signed-list implementation; whole hostile wire qualification pending. |
+| B2.15 | Delivery card/message path presentation | B — lazy Network/Chat owners and scoped browser evidence. |
+| B3.1 | Single-use 10-minute QR | B — phone invitation/session tests. |
+| B3.2 | Own identity and every dashboard mutation refused | B/P — API/cookie/CSRF/native file smokes; universal API surface proof not inferred from one denial. |
+| B3.3 | Host storage/read disclosure | B — Join copy, ADR-145, actual browser. |
+| B3.4 | No service worker | B — phone shell/plain HTTP design and refusal guards. |
+| B3.5 | 390×844 join/name/Home/send | B/P — recorded phone flows; recent 320px file proof is additional, not a replacement. |
+| B4.1 | SMS ≤160 GSM-7, single-error detection, expiry | B — signed SMS codec and ADR-049. |
+| B4.2 | Bad/expired records never dial | B — address-book/provenance checks. |
+| B4.3 | 10,000 tagged scheduler ticks | B/P — named scheduler source exists; not re-executed in this audit. |
+| B4.4 | Durable book and once/backoff stale attempt | B — store/scheduler owners and recorded tests. |
+| B4.5 | Authenticated/quota peer exchange | B/P — record exchange, shared budgets; hostile-system qualification pending. |
+| B4.6 | Verified seed imports and visible signers | B — seed review/approval owner and ADR-052/053/057. |
+| B4.7 | QR contacts become verified only after safety number | B/P — contact/verification controls and recorded flow; physical verification is user action. |
+| B5.1 | Full named NAT matrix/direct ratio/≤15s symmetric relay | P/E — routed lab explicitly excludes this scope. |
+| B5.2 | 5,000 hostile records, every traffic limit | M/P — named I7 and whole requested proof absent. |
+| B5.3 | No bootstrap/DHT/hidden hosts | B/M/P — explicit transport configuration; required literal-test contract absent. |
+| B5.4 | Fastest sites/files, ordered fallback and GP-8 | B/P — measured selector/native files and ADR-140; different-network scope open. |
+| B5.5 | Every reach label/no fixed ping host | B/P — evidence reducer/topology; no live ISP proof. |
+| B5.6 | Filtered routes → Country only within one interval | P/E — local fixtures/role evidence are not the complete requested lab result. |
+| B5.7 | Session roles/mapping consent and relay/mailbox bounds | B — four role/router/policy owners, ADR-086–093/137. |
+| B5.8 | Cautious mode never directly dials contacts | B/P — policy/source guards and ADR-119; whole field scope not inferred. |
+| B5.9 | NAT mailbox queued → named mailbox → delivered | P/E — authenticated receipt/mailbox software exists; complete NAT scenario absent. |
+| B5.10 | Spoken PAKE via lighthouse/wrong-word privacy | B/P — maintained OPAQUE construction/role/CLI sources; broader network proof pending. |
+| B5.11 | Two-SIM operator test | E — human result absent. |
+| B6.1 | S5 ADR/full scope | P — exact spike/qualification still needs reconciliation. |
+| B6.2 | Distinct ports/credential/CSP/worker/response bounds | B/P — gateway/native HTTP checks; large/native platform scope pending. |
+| B6.3 | LAN refusal and per-session peers/Square consent | B — current grant/visibility owners and ADR-122/124. |
+| B6.4 | Fresh ≤60s Home or labelled saved copies | B — current evidence/launcher/saved-provider owners. |
+| B6.5 | Actual site appears/opens/offlines in one interval | B/P — actual-root/browser evidence; field/platform scope pending. |
+| B7.1 | Tampered manifest/chunk refused, as-of label mandatory | B — snapshots, encrypted saved store, launchers; ADR-114/115/125. |
+| B7.2 | Own platform installers match release SHA, Join links | B/E — shelf/phone software with inert fixtures; real signed release shelf absent. |
+| B7.3 | Encrypted USB message/book merge, repeat no changes | B/P — owner jobs/CLI/application records, plus recipient-private files; physical USB scope pending. |
+| B7.4 | Drill enforces stated duration/dials, auto ends/report | B/P — drill/policy/runtime owners and recorded smokes; wider field scope pending. |
+| B7.5 | Full GP-7 | P/E — physical installation/transport/release pieces absent. |
+| B8.1 | Typed wipe, no key/DB, honest limits | B/P — ADR-118 actual-main/browser managed deletion, not secure-erasure/OS-global cleanup. |
+| B8.2 | First-run code restores same identity | B — ADR-117 recovery; later setup changes retain focused recovery smoke. |
+| B8.3 | Square ≤3 hops/dedup/rate/mute | B/P — ADR-120/121 scoped backend/UI; whole network/platform scope bounded. |
+| B8.4 | Safety/provider page both languages | B/E — lazy Safety and catalog parity; human Banglish review pending. |
+| B9.1 | Four parsers fuzzed 60s each | P — some historical parser fuzz records exist; complete exact/current record not established; new broad runs excluded by owner policy. |
+| B9.2 | Vulnerability/static analysis, soak, idle/RSS budgets | P — historical gate/footprint records; current aggregate scope not established. |
+| B9.3 | Signed release, metadata workflow, installer shelves | E — held; actual artifacts absent. |
+| B9.4 | Real matching screenshots and truthful feature blocks | B/E — empty shipped ledger remains truthful; shipped screenshot/release acceptance pending. |
+
+## Next work and evidence policy
+
+First finish the macOS guarded WSS/DNS adapter. Apple documents local certificate
+and cached-only revocation options in its [security tool source](https://github.com/apple-oss-distributions/Security/blob/main/SecurityTool/macOS/security.c),
+and hostname/server-policy evaluation and PEM chain output in its
+[verification implementation](https://github.com/apple-oss-distributions/Security/blob/main/SecurityTool/macOS/verify_cert.c).
+Its [scutil manual](https://github.com/apple-oss-distributions/configd/blob/main/scutil.tproj/scutil.8)
+distinguishes default and supplemental DNS configurations. These identify a
+candidate implementation approach, not native execution or no-network proof.
+Certificate input ownership, process cancellation/output bounds, native trust
+overrides and all DNS socket provenance must be preserved before enabling it.
+The CLI candidate must use file inputs and explicit SSL-host policy, local-only
+issuer lookup and cached-only revocation, require a successful exit before using
+its PEM chain, and never use a URL operand. Temporary public certificate inputs
+must remain outside site trees; the current transport has no managed certificate
+workspace yet. Resolver selection must respect default versus hostname-matching
+supplemental configuration. Existing signed-source leases, per-attempt contexts,
+numeric DNS socket guards and fixed byte/connection caps remain mandatory.
+
+Then reconcile the four named invariant contracts with meaningful existing flows,
+prepare the S7 proposal/retention evidence, and resolve exact S5/current acceptance
+records. Request human items only with concrete reviewable material. Do not
+restart extensive qualification loops, relabel isolated tests as field results,
+add endpoints before approval, mark shipped IDs, publish or complete the full goal
+from this inventory.

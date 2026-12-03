@@ -10,7 +10,7 @@ $sandbox = Join-Path ([System.IO.Path]::GetTempPath()) ("beacon installer smoke 
 $installDirectory = Join-Path $sandbox 'installed'
 $appsDirectory = Join-Path $sandbox 'Apps'
 $statePath = Join-Path $sandbox 'state\state.json'
-$foreignDirectory = Join-Path $sandbox 'Dropserve'
+$foreignDirectory = Join-Path $sandbox 'PreviousServer'
 $foreignMarker = Join-Path $foreignDirectory 'existing-installation-proof.txt'
 $server = $null
 $ownedLocalDataDirectory = [IO.Path]::GetFullPath((Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Beacon'))
@@ -55,7 +55,7 @@ foreach ($path in @($ownedLocalDataDirectory, $ownedRoamingDataDirectory, $defau
 New-Item -ItemType Directory -Force -Path $appsDirectory | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $appsDirectory 'hello') | Out-Null
 New-Item -ItemType Directory -Force -Path $foreignDirectory | Out-Null
-Set-Content -LiteralPath $foreignMarker -Value 'foreign Dropserve installation fixture' -Encoding utf8NoBOM
+Set-Content -LiteralPath $foreignMarker -Value 'foreign installation fixture' -Encoding utf8NoBOM
 $foreignHash = (Get-FileHash -LiteralPath $foreignMarker -Algorithm SHA256).Hash
 Set-Content -LiteralPath (Join-Path $appsDirectory 'hello\index.html') -Value '<h1>installed Beacon</h1>' -Encoding utf8NoBOM
 
@@ -159,10 +159,10 @@ try {
         throw "uninstaller removed the user's Apps folder or its contents: $preservedAppMarker"
     }
     if (!(Test-Path -LiteralPath $foreignMarker -PathType Leaf) -or (Get-FileHash -LiteralPath $foreignMarker -Algorithm SHA256).Hash -ne $foreignHash) {
-        throw 'uninstaller altered the foreign Dropserve installation fixture'
+        throw 'uninstaller altered the foreign installation fixture'
     }
 
-    Write-Output 'M10 installer smoke passed: silent install, healthz, complete owned-data cleanup, user Apps and foreign Dropserve fixture preservation, and silent uninstall.'
+    Write-Output 'M10 installer smoke passed: silent install, healthz, complete owned-data cleanup, user Apps and foreign fixture preservation, and silent uninstall.'
 }
 finally {
     if ($null -ne $server -and !$server.HasExited) {

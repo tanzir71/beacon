@@ -16,7 +16,7 @@ it did not create. No firewall rule, exposure default, signing or trust exceptio
 is introduced.
 
 Beacon's installer AppId remains `{49BAE7EA-599A-4F46-A24B-7905900A85E9}`. The
-actual reused Dropserve baseline at `1c1e433` used
+actual reused hosting baseline at `1c1e433` used
 `{BC7032D9-0DC2-4CA8-B936-B0BF5E271450}`; the identifiers are distinct. No prior
 checkout, installation or history was changed.
 
@@ -37,7 +37,7 @@ CLI server on loopback and observes its real health command. It creates the real
 per-user startup task, then silently uninstalls. That stops the actual server,
 removes installed files and the Beacon task, and removes the script-created
 Beacon-owned local/roaming data. It preserves the user Apps marker and the hash
-of a separate foreign Dropserve directory canary. In per-user mode the existing
+of a separate foreign directory canary. In per-user mode the existing
 firewall query must be byte-identical before/after; administrative mode retains
 its separate exact-rule/removal checks.
 
@@ -57,7 +57,7 @@ Uninstall still removes the two Beacon-owned default data directories by design;
 this change does not redefine that behavior. Custom state/site directories and
 the default user Apps folder remain outside those uninstall-delete entries.
 
-The Dropserve canary is a foreign-files fixture, not a running legacy product
+The earlier-server canary is a foreign-files fixture, not a running legacy product
 installation. The separate AppIds and native canary result do not establish all
 coexistence, startup, certificate or administrative firewall behavior. This
 session is not elevated, so administrative installation was not invoked. Actual

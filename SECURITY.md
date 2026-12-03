@@ -6,10 +6,13 @@ impact. Do not publish an unpatched vulnerability in a public issue.
 
 ## Scope And Current Status
 
-Blackout Beacon is one app for people, messages and sites. U1 is in progress.
-Message encryption, mailbox delivery, panic wipe, phone identities and the
-internet-path safety model described below are not implemented yet. These are
-requirements, not current security guarantees. The app is not a public hosting
+Blackout Beacon is one app for people, messages and sites, under pre-1.0
+development. Current development builds implement encrypted messaging and local
+storage, mailbox receipt evidence, hosted phone identities/files, guarded network
+paths, identity recovery and quiesced panic wipe. Focused native/browser smoke
+evidence and its limits are recorded in the ADRs and `STATE.md`; broader platform,
+physical-network and release acceptance remains unfinished. Forward-secret
+sessions are not implemented. The app is not a public hosting
 platform, account service, anonymity network or state-adversary concealment tool.
 
 ## Message And Device Safety Requirements
@@ -18,7 +21,14 @@ Private messages use library-provided NIP-17, NIP-44 and NIP-59 constructions,
 with no forward secrecy in this ladder. Relays and mailboxes keep ciphertext
 only; local event storage is encrypted at rest. A six-digit PIN controls optional
 non-loopback access. A phone's identity key and messages are held on its nearby
-computer; the operator of that computer can read them. Join must disclose this.
+computer; the operator of that computer can read them and its stored files.
+Join discloses this. Phone browser sessions use ordinary HTTP on the LAN;
+local-network observers may read that browser traffic. The hosting computer is
+the Nostr encryption endpoint, rather than an independent phone key holder.
+Attachment references remain separate from verified file
+availability. Offline file bytes and their keys are encrypted for the intended
+recipient, independently of an archive passphrase. File cleanup preserves chat
+references and can prevent later fetching of a previously sent file.
 
 Key files require owner-only access. Backup and restore must reproduce the
 identity. A panic wipe requires typed confirmation and removes keys/database,

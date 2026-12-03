@@ -8,8 +8,8 @@ Scope: handover 0.2/7.2, U1/B0/B6; continues ADR-147's remaining software work.
 ## Review earlier settings without adopting another app's identity
 
 The earlier project's actual `internal/config/config.go` defines a per-user
-`Dropserve/config.toml`, collection roots, registered sites and shared hosting
-preferences. Its defaults include the user's `Dropserve/Apps` collection when
+settings file, collection roots, registered sites and shared hosting
+preferences. Its defaults include the user's earlier `Apps` collection when
 that setting is omitted. Beacon now has a bounded compatibility reader for that
 schema and those defaults; it does not import the old module, state or process.
 The earlier checkout was read only and remains clean.

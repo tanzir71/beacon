@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 150, focused smoke checks only
+**Latest implementation checkpoint:** iteration 151, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7702,11 +7702,51 @@ known failures are not promoted to complete by this policy change.
   gate, platform/browser matrix, native installation rerun, physical field test,
   Actions, push, product tags/signing, release, publication or remote config.
 
+### 151: Full-Scope Audit and Product-Copy Boundaries (smoke checked)
+
+- `docs/handover-audit.md` indexes all invariants, golden paths, spikes,
+  architecture/interface/landing/distribution requirements and each ladder
+  bullet. It records bounded evidence, missing code and external acceptance
+  separately; no broad milestone or full-goal completion is asserted.
+- Observed missing software includes macOS default public-relay WSS/DNS/trust
+  support and four exact required invariant test entry points. Existing policy,
+  state and multipath fragments are not substitute completion claims. S7 defaults,
+  retention/approval, NAT/SIM/platform/default-scheduling and publication/release
+  proof remain open. Apple's offline/local OS controls were researched as a
+  candidate adapter basis; no unsupported verifier or endpoint was enabled.
+- A focused product-copy check failed on compatibility input identifiers,
+  snapshot duplication, active documentation and installer fixtures. The input
+  directory now has one private constant; the check permits only exact private
+  input constant declarations and tightens the old manifest exception. Snapshot
+  filtering reuses full-fold manifest classification. Active copy uses Beacon
+  terminology; the actual coexistence harness moved to test-data scope without
+  changing its OS/process/health/file assertions. The separate generic canary
+  name is neutral. ADR-142's path/link is updated; no product code area is hidden.
+- SECURITY.md now states implemented development owners and honest scope,
+  including phone LAN HTTP and host-held data, forward-secrecy limits, file
+  availability and absent release qualification. Local landing SVG/ICO links and
+  files were rechecked; live verification still waits for publication.
+- Focused copy/docs checks passed (0.635s), import (0.203s), manifest diagnostics
+  (0.052s) and signed capture (0.084s). Both installer scripts parsed without
+  execution. ADR-149 records exact repairs and evidence. No full gate, unchanged
+  native timing retry, broad matrix or installation rerun; no milestone promoted.
+- No Actions, push, PR, tags, product signing, release, publication or remote
+  configuration changes. Full handover goal stays active.
+
+- Read-only GitHub metadata in iteration 151 confirms remote main is still
+  `4c52a11` and the release collection is empty. Pages is reported present;
+  source configuration and live content were not verified. The bounded record
+  is `docs/measurements/handover-remote-2026-12-04.json`; local implementation
+  commits remain separate from that remote state.
+
 ## Next Target
 
-Audit the complete handover against current owners and authoritative evidence.
-Identify/fix remaining concrete software gaps and distinguish pending human,
-physical-network and publication acceptance without promoting partial proof.
+Implement macOS's missing guarded public-relay WSS/DNS adapter without enabling
+network-capable native verification or bypassing source/traffic ownership.
+Then reconcile the four required named invariant contracts with meaningful flows
+and prepare S7 default/retention material for human approval. Continue using the
+complete `docs/handover-audit.md` inventory to distinguish software gaps from
+human, physical-network, platform and publication acceptance.
 Desktop operator/CLI, phones, recipient-private offline file bytes, selected-phone
 host quota recovery and first-run read-only import now have scoped smoke proof.
 Preserve sealed references and current source/policy budgets; never equate chat

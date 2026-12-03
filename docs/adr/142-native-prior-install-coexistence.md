@@ -1,4 +1,4 @@
-# ADR-142: Native Per-User Coexistence With Dropserve
+# ADR-142: Native Per-User Coexistence With The Earlier Server
 
 Status: focused native Windows per-user coexistence proved. Administrative,
 certificate-trust, broader OS/desktop and full milestone acceptance remain open.
@@ -6,7 +6,7 @@ Date: 2026-12-03
 Scope: B0/U1/B9; continues ADR-141.
 
 ADR-141 preserved a foreign-directory canary but did not run the prior product.
-The new smoke installs the actual frozen Dropserve baseline and keeps its actual
+The new smoke installs the actual frozen earlier-server baseline and keeps its actual
 installed server running while Beacon installs and uninstalls.
 
 ## Use the real prior product without changing its checkout
@@ -18,7 +18,7 @@ definition. No earlier checkout, module file, installer definition or history wa
 edited. Beacon uses the current actual binaries/installer from ADR-141. Both are
 unsigned local development artifacts; no release, signing or publication runs.
 
-`scripts/smoke/windows-coexist.ps1` accepts the two actual installer paths. It
+`scripts/smoke/testdata/windows-coexist.ps1` accepts the two actual installer paths. It
 checks their product metadata and refuses any pre-existing files, process,
 startup task, shortcut group or installation registration for either product.
 It creates disposable per-user installations under separate temporary paths
@@ -34,18 +34,18 @@ reach the correct live server.
 
 ## Preserve the original live owner
 
-Before installing Beacon, the smoke captures the installed Dropserve process ID,
+Before installing Beacon, the smoke captures the earlier server's process ID,
 uninstall registration, startup task XML and SHA-256 of all installed files and
 shortcuts, its actual loaded config, an existing local-data marker and its user
 site file. Both actual startup tasks coexist after Beacon installs.
 
-After silently uninstalling Beacon, the original Dropserve process is still
+After silently uninstalling Beacon, the original earlier-server process is still
 running and its default-state health command still returns `ok`. Its process ID,
 task XML, registration and every captured file hash remain unchanged. Its firewall
 query is also unchanged. Beacon's own process, installed files, task, registration
 and default owned data retire independently.
 
-The smoke then explicitly tears down its disposable Dropserve installation and
+The smoke then explicitly tears down its disposable earlier-server installation and
 joins all cleanup. User site cleanup removes only the script-created file and
 empty directories. Recursive deletion is confined to the verified absolute
 temporary boundary and owned invocation prefix. Success is printed only after
@@ -55,7 +55,7 @@ cleanup, so a teardown error cannot leave a misleading passing transcript.
 
 The final native flow passed in 10.983s, including joined cleanup and the explicit
 default-state/port separation check. Separate post-run reads found no remaining
-Beacon/Dropserve process, task, install registration, shortcut group, default data
+process for either product, task, install registration, shortcut group, default data
 directory or script-created user Apps folder. `git diff --check` passed. Only this
 focused coexistence smoke ran; no broad gate or OS/browser matrix ran.
 

@@ -106,7 +106,7 @@ func Build(ctx context.Context, parent string, id *identity.Identity, applicatio
 					if visited > 2*MaxFiles {
 						return ErrInvalid
 					}
-					if strings.HasPrefix(entry.Name(), ".") || strings.EqualFold(entry.Name(), "beacon.json") || strings.EqualFold(entry.Name(), "dropserve.json") {
+					if strings.HasPrefix(entry.Name(), ".") || app.IsManifestFileFold(entry.Name()) {
 						continue
 					}
 					relative := entry.Name()
