@@ -37,6 +37,9 @@ type Store interface {
 	JoinPhone(context.Context, string, string) (events.PhoneSession, error)
 	PhoneSession(context.Context, string) (events.PhoneSession, error)
 	RevokePhoneSession(context.Context, string, string) error
+	PhoneSend(context.Context, string, string, string, string) (events.Message, error)
+	PhoneMessages(context.Context, string, string) ([]events.Message, error)
+	PhonePeers(context.Context, string) ([]events.PhonePeer, error)
 }
 
 type Options struct {
@@ -174,12 +177,16 @@ func (h *Handler) ServeHTTP(response http.ResponseWriter, request *http.Request)
 		h.asset(response, request, strings.TrimPrefix(path, Prefix))
 		return
 	}
-	if path != Prefix+"api/join" && path != Prefix+"api/session" && path != Prefix+"api/logout" {
+	if path != Prefix+"api/join" && path != Prefix+"api/session" && path != Prefix+"api/logout" && path != Prefix+"api/messages" && path != Prefix+"api/people" {
 		http.NotFound(response, request)
 		return
 	}
 	if h.options.Store == nil {
 		h.fail(response, request, events.ErrUnavailable, http.StatusServiceUnavailable)
+		return
+	}
+	if path == Prefix+"api/messages" || path == Prefix+"api/people" {
+		h.serveMessages(response, request)
 		return
 	}
 	if path == Prefix+"api/session" {
@@ -275,7 +282,7 @@ func (h *Handler) sessionError(response http.ResponseWriter, request *http.Reque
 	if errors.Is(err, events.ErrPhoneSession) {
 		status = http.StatusUnauthorized
 	}
-	if errors.Is(err, events.ErrPhoneInvite) || errors.Is(err, events.ErrPhoneName) {
+	if errors.Is(err, events.ErrPhoneInvite) || errors.Is(err, events.ErrPhoneName) || errors.Is(err, events.ErrPhoneMessage) {
 		status = http.StatusBadRequest
 	}
 	if errors.Is(err, events.ErrPhoneFull) {
@@ -316,13 +323,17 @@ func (h *Handler) sessionJSON(response http.ResponseWriter, request *http.Reques
 	}{session, time.Now().Unix()}, status)
 }
 
-func (h *Handler) mutation(response http.ResponseWriter, request *http.Request, out any, fields []string) bool {
+func (h *Handler) mutation(response http.ResponseWriter, request *http.Request, out any, fields []string, maximum ...int64) bool {
 	media, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
 		h.fail(response, request, events.ErrPhoneSession, http.StatusUnsupportedMediaType)
 		return false
 	}
-	data, err := io.ReadAll(http.MaxBytesReader(response, request.Body, 4<<10))
+	limit := int64(4 << 10)
+	if len(maximum) == 1 {
+		limit = maximum[0]
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(response, request.Body, limit))
 	if err != nil {
 		status := http.StatusBadRequest
 		var oversized *http.MaxBytesError
@@ -374,8 +385,11 @@ func (h *Handler) mutation(response http.ResponseWriter, request *http.Request, 
 func (h *Handler) servePage(response http.ResponseWriter, request *http.Request) {
 	locale := h.locale(request)
 	copy := map[string]string{}
-	for _, key := range []string{"title", "intro", "disclosure", "name", "nameHelp", "start", "working", "joined", "unavailable", "leave", "errorInvite", "errorSession", "key", "javascript"} {
+	for _, key := range []string{"title", "intro", "disclosure", "name", "nameHelp", "start", "working", "joined", "unavailable", "leave", "errorInvite", "errorSession", "errorMessage", "key", "javascript", "reachable", "computerHelp", "computer", "noPath", "messages", "profile", "navigation", "back", "empty", "write", "send", "queued", "delivered", "failed", "inMailbox"} {
 		copy[key] = i18n.Text(locale, "phone."+key)
+	}
+	for _, key := range []string{"computer", "beacon", "internet", "bundle"} {
+		copy["path-"+key] = i18n.Text(locale, "delivery."+key)
 	}
 	words, err := json.Marshal(copy)
 	if err != nil {
@@ -411,6 +425,8 @@ func (h *Handler) asset(response http.ResponseWriter, request *http.Request, nam
 	case name == "style.css":
 		data, err = resources.Read("theme.css")
 		if err == nil {
+			data = bytes.ReplaceAll(data, []byte("/_beacon/anek-latin.woff2"), []byte(Prefix+"fonts/anek-latin.woff2"))
+			data = bytes.ReplaceAll(data, []byte("/_beacon/jetbrains-mono.woff2"), []byte(Prefix+"fonts/jetbrains-mono.woff2"))
 			var styles []byte
 			styles, err = assets.ReadFile(name)
 			data = append(data, styles...)

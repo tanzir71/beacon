@@ -3,16 +3,25 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{index .Copy "title"}}</title><link rel="stylesheet" href="/_beacon/phone/style.css"><script src="/_beacon/phone/app.js" defer></script></head>
 <body><main>
   <header><img src="/_beacon/phone/beam.svg" width="24" height="24" alt=""><strong>Blackout Beacon</strong></header>
-  <h1>{{index .Copy "title"}}</h1>
+  <div id="phone-intro"><h1>{{index .Copy "title"}}</h1>
   <p id="phone-host">{{.Host}}</p>
-  <p>{{index .Copy "intro"}}</p>
+  <p>{{index .Copy "intro"}}</p></div>
   <form id="phone-join" aria-describedby="phone-disclosure">
     <label for="phone-name">{{index .Copy "name"}}</label>
     <input id="phone-name" name="name" maxlength="80" required autocomplete="nickname" aria-describedby="phone-name-help">
     <p id="phone-name-help">{{index .Copy "nameHelp"}}</p>
     <button id="phone-start" type="submit" disabled>{{index .Copy "start"}}</button>
   </form>
-  <section id="phone-joined" hidden><h2 id="phone-identity"></h2><p>{{index .Copy "unavailable"}}</p><details><summary>{{index .Copy "key"}}</summary><code id="phone-key"></code></details><button id="phone-leave" type="button">{{index .Copy "leave"}}</button></section>
+  <section id="phone-joined" hidden>
+    <section id="phone-reachable" aria-labelledby="phone-reachable-title"><h1 id="phone-reachable-title">{{index .Copy "reachable"}}</h1><p>{{index .Copy "computerHelp"}}</p><div id="phone-people"></div></section>
+    <section id="phone-chat" hidden aria-labelledby="phone-chat-title">
+      <div class="phone-chat-heading"><button id="phone-back" type="button">{{index .Copy "back"}}</button><div><h1 id="phone-chat-title"></h1><p id="phone-chat-path"></p></div></div>
+      <p id="phone-empty">{{index .Copy "empty"}}</p><div id="phone-message-list" role="log" aria-live="polite" aria-label="{{index .Copy "messages"}}"></div>
+      <form id="phone-compose"><label for="phone-body">{{index .Copy "write"}}</label><div class="phone-compose-row"><textarea id="phone-body" maxlength="4096" rows="2" required></textarea><button id="phone-send" type="submit">{{index .Copy "send"}}</button></div><p id="phone-send-state" role="status" aria-live="polite"></p></form>
+    </section>
+    <section id="phone-profile" hidden><h1 id="phone-identity"></h1><details><summary>{{index .Copy "key"}}</summary><code id="phone-key"></code></details><button id="phone-leave" type="button">{{index .Copy "leave"}}</button></section>
+    <nav aria-label="{{index .Copy "navigation"}}"><button id="phone-home" type="button">{{index .Copy "reachable"}}</button><button id="phone-conversations" type="button">{{index .Copy "messages"}}</button><button id="phone-account" type="button">{{index .Copy "profile"}}</button></nav>
+  </section>
   <p id="phone-status" role="status" aria-live="polite"></p>
   <p id="phone-disclosure">{{index .Copy "disclosure"}}</p>
   <noscript><p>{{index .Copy "javascript"}}</p></noscript>

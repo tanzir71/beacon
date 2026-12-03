@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/tanzir71/beacon/internal/events"
 	"github.com/tanzir71/beacon/internal/invite"
 	"github.com/tanzir71/beacon/internal/links/addressbook"
 )
@@ -29,6 +30,7 @@ type ContactActions struct {
 	Invite        func(context.Context) (invite.Invitation, error)
 	SMSInvite     func(context.Context) (invite.Invitation, error)
 	PhoneInvite   func(context.Context) (invite.Invitation, error)
+	Phones        func(context.Context) ([]events.PhoneGuest, error)
 	SpokenTargets func(context.Context) ([]string, error)
 	SpokenOffer   func(context.Context, string) (invite.Invitation, error)
 	SpokenJoin    func(context.Context, string, string, string) error
@@ -42,6 +44,26 @@ func (dashboard *handler) serveContacts(response http.ResponseWriter, request *h
 	response.Header().Set("X-Content-Type-Options", "nosniff")
 	path := request.URL.Path
 	actions := dashboard.contacts
+	if path == "/_beacon/api/contacts/phones" {
+		if request.Method != http.MethodGet && request.Method != http.MethodHead {
+			response.Header().Set("Allow", "GET, HEAD")
+			response.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		phones := []events.PhoneGuest{}
+		if actions.Phones != nil {
+			var err error
+			phones, err = actions.Phones(request.Context())
+			if err != nil {
+				http.Error(response, localizedDiagnostic(request, err), http.StatusServiceUnavailable)
+				return
+			}
+		}
+		dashboard.serveJSON(response, request, struct {
+			Phones []events.PhoneGuest `json:"phones"`
+		}{phones})
+		return
+	}
 	if path == "/_beacon/api/contacts/phone-invite" {
 		if request.Method != http.MethodPost {
 			response.Header().Set("Allow", "POST")

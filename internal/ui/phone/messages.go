@@ -1,0 +1,78 @@
+package phone
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/tanzir71/beacon/internal/events"
+)
+
+func (h *Handler) serveMessages(response http.ResponseWriter, request *http.Request) {
+	credential, err := phoneCookie(request)
+	if err != nil {
+		h.sessionError(response, request, err)
+		return
+	}
+	if request.URL.Path == Prefix+"api/people" {
+		if !readMethod(response, request) {
+			return
+		}
+		peers, err := h.options.Store.PhonePeers(request.Context(), credential)
+		if err != nil {
+			h.sessionError(response, request, err)
+			return
+		}
+		for index := range peers {
+			if peers[index].Host && h.options.HostName != nil {
+				peers[index].Name = h.options.HostName()
+			}
+		}
+		h.json(response, request, struct {
+			People []events.PhonePeer `json:"people"`
+		}{peers}, http.StatusOK)
+		return
+	}
+	if request.Method == http.MethodGet || request.Method == http.MethodHead {
+		messages, err := h.options.Store.PhoneMessages(request.Context(), credential, request.URL.Query().Get("peer"))
+		if err != nil {
+			h.sessionError(response, request, err)
+			return
+		}
+		h.json(response, request, struct {
+			Messages []events.Message `json:"messages"`
+		}{messages}, http.StatusOK)
+		return
+	}
+	if request.Method != http.MethodPost {
+		response.Header().Set("Allow", "GET, HEAD, POST")
+		response.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	if !sameOrigin(request) {
+		h.fail(response, request, events.ErrPhoneSession, http.StatusForbidden)
+		return
+	}
+	if _, err := h.options.Store.PhoneSession(request.Context(), credential); err != nil {
+		h.sessionError(response, request, err)
+		return
+	}
+	var payload struct {
+		Recipient string `json:"recipient"`
+		Body      string `json:"body"`
+	}
+	// All 4,096 UTF-8 bytes must fit even when JSON escapes each byte. The
+	// content bound remains enforced by Events after the bounded strict decode.
+	if !h.mutation(response, request, &payload, []string{"recipient", "body"}, 40<<10) {
+		return
+	}
+	message, err := h.options.Store.PhoneSend(request.Context(), credential, request.Header.Get("X-Beacon-Phone-CSRF"), payload.Recipient, payload.Body)
+	if errors.Is(err, events.ErrPhoneSession) {
+		h.fail(response, request, err, http.StatusForbidden)
+		return
+	}
+	if err != nil {
+		h.sessionError(response, request, err)
+		return
+	}
+	h.json(response, request, message, http.StatusCreated)
+}

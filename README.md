@@ -332,9 +332,15 @@ People now creates a single-use phone join QR, also available with
 scan the QR within ten minutes and enter a name. The Join screen explains that
 keys/messages stay on the computer and its operator can read them. A phone gets
 its own identity and session, with reload and logout support; the QR does not
-unlock PIN-protected routes or dashboard controls. Phone messaging and Reachable
-now are still unfinished, so the joined screen currently reports messages
-unavailable. See [ADR-103](docs/adr/103-lan-phone-qr-and-http-session-interface.md).
+unlock PIN-protected routes or dashboard controls. The phone's Reachable now
+opens a conversation with the host; messages use the phone's signing identity,
+and the desktop can reply from its private Joined phones list. Conversations
+between identities held on this computer commit locally and say "On this
+computer" after recipient confirmation. Keys, conversations, queued messages
+and receipt work survive a restart. This local GP-3 flow has focused browser
+smoke evidence; authenticated remote routing for phone identities and complete
+B3/network qualification remain unfinished. See
+[ADR-104](docs/adr/104-phone-owned-messages.md).
 
 Hosting runs local app code with the computer user's privileges, not inside a
 security sandbox. Site folders are never written. Exposure beyond the LAN,

@@ -33,10 +33,15 @@ const (
 	PathInternetMailbox PathKind = "internet-mailbox"
 	// PathBundle is explicit offline arrival evidence, never a live offer lane.
 	PathBundle PathKind = "bundle"
+	// PathComputer is a commit between identities held on this computer. It
+	// never authorizes a peer socket or borrows an internet/Beacon path label.
+	PathComputer PathKind = "computer"
 )
 
 func (kind PathKind) policy() (family string, mailbox bool) {
 	switch kind {
+	case PathComputer:
+		return "computer", false
 	case PathBeacon, PathBundle:
 		return "beacon", false
 	case PathInternet:
@@ -212,6 +217,11 @@ func validPathEvidence(m Message) bool {
 }
 
 func (s *Service) deliveryPaths(ctx context.Context, peer string) ([]DeliveryPath, error) {
+	if path, known, err := s.computerPath(ctx, peer); err != nil {
+		return nil, err
+	} else if known {
+		return []DeliveryPath{path}, nil
+	}
 	var paths []DeliveryPath
 	if s.options.Paths != nil {
 		var err error
@@ -243,7 +253,7 @@ func (s *Service) deliveryPaths(ctx context.Context, peer string) ([]DeliveryPat
 	seen := make(map[PathKind]bool, len(paths))
 	for _, path := range paths {
 		family, _ := path.Kind.policy()
-		if family == "" || path.Kind == PathBundle || seen[path.Kind] || path.Deliver == nil {
+		if family == "" || path.Kind == PathBundle || path.Kind == PathComputer || seen[path.Kind] || path.Deliver == nil {
 			return nil, ErrDeliveryPaths
 		}
 		seen[path.Kind] = true

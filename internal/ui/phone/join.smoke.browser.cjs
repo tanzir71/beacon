@@ -1,4 +1,4 @@
-// One actual owner QR -> independent decoder -> plain-HTTP phone join at 390x844.
+// Actual owner QR -> independent decoder -> phone chat at 390x844.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
@@ -44,7 +44,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
     assert.match(await page.locator('#phone-disclosure').textContent(),/person who runs this computer can read your messages/);
     assert.equal(await page.evaluate(() => location.hash),'');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
-    if (process.env.BEACON_SCREENSHOT) await page.screenshot({path:process.env.BEACON_SCREENSHOT,fullPage:true});
+    if (process.env.BEACON_SCREENSHOT) await page.screenshot({path:process.env.BEACON_SCREENSHOT.replace(/\.png$/,'-join.png'),fullPage:true});
     await page.locator('#phone-start').click();
     await page.locator('#phone-joined').waitFor({state:'visible'});
     assert.equal(await page.locator('#phone-identity').textContent(),'Joined as Phone browser guest');
@@ -55,6 +55,19 @@ const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
     assert.equal(await page.evaluate(() => document.cookie.includes('beacon_phone')),false);
     await page.reload();await page.locator('#phone-joined').waitFor({state:'visible'});
     assert.equal(await page.locator('#phone-key').textContent(),publicKey);
+    await page.locator('#phone-people button').first().click();
+    await page.locator('#phone-body').fill('Hello from the phone browser');
+    await page.locator('#phone-send').click();
+    await page.waitForFunction(() => [...document.querySelectorAll('.phone-message.own')].some(row => row.textContent.includes('Hello from the phone browser') && row.textContent.includes('Delivered')));
+    await owner.locator(`[data-phone="${publicKey}"] button`).click();
+    await owner.locator('#message-list .message-body').filter({hasText:'Hello from the phone browser'}).waitFor();
+    await owner.locator('#message-body').fill('The computer sees your message');
+    await owner.locator('#message-send').click();
+    await page.locator('.phone-bubble').filter({hasText:'The computer sees your message'}).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await page.evaluate(() => document.fonts.check('15px "Anek Latin"')),true,'bundled phone font did not load');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
+    if (process.env.BEACON_SCREENSHOT) await page.screenshot({path:process.env.BEACON_SCREENSHOT,fullPage:true});
     assert.equal(await page.evaluate(async () => navigator.serviceWorker ? (await navigator.serviceWorker.getRegistrations()).length : 0),0);
     assert.equal(await page.locator('link[rel="manifest"]').count(),0);
     const origin = new URL(address).origin;
@@ -63,10 +76,10 @@ const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
       assert.equal(request.url().includes('#join='),false,'token in request URL');
       assert.equal(request.headers()['x-beacon-operator'],undefined,'operator capability reached phone');
     }
-    await page.locator('#phone-leave').click();await page.locator('#phone-join').waitFor({state:'visible'});
+    await page.locator('#phone-account').click();await page.locator('#phone-leave').click();await page.locator('#phone-join').waitFor({state:'visible'});
     assert.equal((await context.cookies()).some(cookie => cookie.name === 'beacon_phone'),false);
     assert.deepEqual(errors,[]);
-    console.log('phone join smoke: independently decoded QR, disclosure, distinct hosted session, HTTP-only cookie, reload/logout, no worker/install/external requests, 390x844/dark');
+    console.log('phone GP-3 smoke: independently decoded QR, disclosure, own identity, Reachable now, phone send/delivered, desktop sees/replies, phone receives, reload/logout, no worker/install/external requests, 390x844/dark');
   } finally {
     if (browser) await browser.close();
     await fs.writeFile(path.join(directory,'stop'),'stop');

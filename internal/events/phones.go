@@ -12,6 +12,7 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -38,6 +39,7 @@ var (
 	ErrPhoneSession = i18n.Errorf("phone.errorSession")
 	ErrPhoneName    = i18n.Errorf("phone.errorName")
 	ErrPhoneFull    = i18n.Errorf("phone.errorFull")
+	ErrPhoneMessage = i18n.Errorf("phone.errorMessage")
 )
 
 // PhoneInvitation is an operator-created one-use capability. The caller must
@@ -67,8 +69,9 @@ type PhoneSession struct {
 }
 
 type phoneInvitations struct {
-	mu      sync.Mutex
-	pending map[[32]byte]time.Time
+	mu        sync.Mutex
+	pending   map[[32]byte]time.Time
+	available atomic.Bool
 }
 
 type phoneKeyRecord struct {
@@ -245,6 +248,7 @@ func (s *Service) JoinPhone(ctx context.Context, token, name string) (PhoneSessi
 		return PhoneSession{}, err
 	}
 	delete(a.phones.pending, hash)
+	a.phones.available.Store(true)
 	return PhoneSession{Guest: phoneGuest(key), ExpiresAt: session.ExpiresAt, CSRFToken: csrf, Credential: credential}, nil
 }
 

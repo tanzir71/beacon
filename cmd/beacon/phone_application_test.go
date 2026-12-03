@@ -155,6 +155,43 @@ func TestPhoneJoinApplicationSmoke(t *testing.T) {
 	if err := api.get(t.Context(), "/_beacon/api/people", &people); err != nil || people.Identity.PublicKey == session.Guest.PublicKey {
 		t.Fatal("guest used desktop identity", err)
 	}
+	if code, wire, _ := phoneRequest(t, client, "GET", base+phone.Prefix+"api/people", nil, ""); code != 200 || !bytes.Contains(wire, []byte(people.Identity.PublicKey)) {
+		t.Fatal("phone reachables", code, string(wire))
+	}
+	messageBody := "Phone HTTP smoke " + strings.Repeat("\"", events.MaxBodyBytes-len("Phone HTTP smoke "))
+	send := map[string]string{"recipient": people.Identity.PublicKey, "body": messageBody}
+	if code, _, _ := phoneRequest(t, client, "POST", base+phone.Prefix+"api/messages", send, strings.Repeat("x", 43)); code != 403 {
+		t.Fatal("message without own CSRF", code)
+	}
+	forged := map[string]string{"recipient": people.Identity.PublicKey, "body": "forged", "from": people.Identity.PublicKey}
+	if code, _, _ := phoneRequest(t, client, "POST", base+phone.Prefix+"api/messages", forged, session.CSRFToken); code != 400 {
+		t.Fatal("caller chose message author", code)
+	}
+	code, wire, _ = phoneRequest(t, client, "POST", base+phone.Prefix+"api/messages", send, session.CSRFToken)
+	var message events.Message
+	if code != 201 || json.Unmarshal(wire, &message) != nil || message.From != session.Guest.PublicKey || message.Body != messageBody {
+		t.Fatal("phone send", code, string(wire))
+	}
+	confirmed := false
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
+		var inbox struct {
+			Messages []events.Message `json:"messages"`
+		}
+		if err := api.get(t.Context(), "/_beacon/api/messages?peer="+session.Guest.PublicKey, &inbox); err != nil {
+			t.Fatal(err)
+		}
+		if len(inbox.Messages) == 1 && inbox.Messages[0].ID == message.ID && inbox.Messages[0].From == session.Guest.PublicKey {
+			confirmed = true
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !confirmed {
+		t.Fatal("host did not see phone-authored message")
+	}
+	if code, wire, _ := phoneRequest(t, client, "GET", base+phone.Prefix+"api/messages?peer="+people.Identity.PublicKey+"&owner="+people.Identity.PublicKey, nil, ""); code != 200 || !bytes.Contains(wire, []byte(message.ID)) {
+		t.Fatal("phone own messages", code, string(wire))
+	}
 	if code, _, _ := phoneRequest(t, client, "POST", base+phone.Prefix+"api/join", map[string]string{"token": token, "name": "Replay"}, ""); code != 400 {
 		t.Fatal("single-use QR replay", code)
 	}

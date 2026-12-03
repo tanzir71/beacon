@@ -74,7 +74,12 @@ func (s *Service) currentDeliveryPolicy() delivery.Policy {
 }
 
 func (s *Service) hasDeliveryPaths() bool {
-	return s.options.Deliver != nil || s.options.Paths != nil || s.internet != nil && s.internet.options.Transport.Supported()
+	if s.options.Deliver != nil || s.options.Paths != nil || s.internet != nil && s.internet.options.Transport.Supported() {
+		return true
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.active != nil && s.active.phones.available.Load()
 }
 
 // InternetStatus snapshots capability and the current Events invocation's I/O.

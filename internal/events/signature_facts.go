@@ -65,5 +65,8 @@ func (facts *signatureFacts) verify(event nostr.Event, check func(nostr.Event) b
 }
 
 func (s *Service) verifySignature(event nostr.Event) bool {
+	if s.host != nil {
+		return s.host.verifySignature(event)
+	}
 	return s.signatures.verify(event, startupSignature)
 }

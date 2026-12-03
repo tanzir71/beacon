@@ -55,6 +55,6 @@ func (s *Service) internetRecoveryAdmissionFor(ctx context.Context, scope *invoc
 		return 0, 0, err
 	}
 	defer release()
-	err = a.db.QueryRowContext(ctx, "SELECT (SELECT coalesce(sum(pending),0) FROM receipt_outbox),(SELECT coalesce(sum(pending),0) FROM receipt_completions)").Scan(&receipts, &terminals)
+	err = a.db.QueryRowContext(ctx, "SELECT (SELECT coalesce(sum(pending),0) FROM receipt_outbox)+(SELECT coalesce(sum(receipt_pending),0) FROM phone_messages),(SELECT coalesce(sum(pending),0) FROM receipt_completions)+(SELECT coalesce(sum(completion_pending),0) FROM phone_messages)").Scan(&receipts, &terminals)
 	return receipts, terminals, err
 }

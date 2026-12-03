@@ -4,9 +4,34 @@
 supervises sites, links, events and the interface. `/` opens Reachable now;
 `/_beacon/` keeps the interface available when a site is pinned to `/`.
 These routes describe implemented development behavior, not a completed release.
-Internet delivery, phone guest identities and remote-site access remain unfinished.
+Internet delivery, remote routing for phone identities and remote-site access
+remain unfinished. The LAN phone Join and local messaging flow below is implemented.
 
 The dashboard uses this API, and local tools may use it as an integration surface. It is available beneath `/_beacon/` on every active Beacon HTTP or HTTPS listener.
+
+## Phone guest endpoints
+
+The LAN-only `/_beacon/phone/` page and its bundled assets bypass the network PIN
+only within this namespace. Join uses a single-use, ten-minute fragment token;
+the host holds the new signing key. The opaque HTTP-only SameSite=Strict
+`beacon_phone` cookie selects the acting phone. No `from`, `owner` or guest-key
+field can select another identity. No-store responses include no session secret.
+
+| Method | Path beneath `/_beacon/phone/api/` | Result |
+|---|---|---|
+| `POST` | `join` | Strict `{token,name}` JSON; returns its public identity, expiry, CSRF token and server observation time; sets the guest cookie. |
+| `GET`, `HEAD` | `session` | The cookie's own public session projection. |
+| `GET`, `HEAD` | `people` | Host and this phone's own conversation peers. `on_computer` means the identity's key is held here, not that its browser is online. Host contacts are not exposed. |
+| `GET`, `HEAD` | `messages?peer=<public-key>` | This phone's newest 200 conversation messages, in chronological order, with actual stored delivery evidence. |
+| `POST` | `messages` | Strict `{recipient,body}` JSON; signs and durably queues as the cookie's phone. Returns 201 with the queued message. Body: at most 4,096 UTF-8 bytes; request: at most 40 KiB to accommodate JSON escaping. |
+| `POST` | `logout` | Strict `{}` JSON; revokes the cookie's session and removes the cookie. Retains the identity and messages. |
+
+Every POST requires the exact LAN origin. Messages and Logout also require the
+session's `X-Beacon-Phone-CSRF`. Join/Logout JSON remains bounded to 4 KiB. All
+requests retain the UI's admission/cancellation scope. Guest dashboard mutations
+return 403; joining grants neither operator nor PIN authority. `computer` path
+evidence identifies local commits between held identities and authorizes no
+network I/O. Remote hosted identity routing remains unfinished.
 
 ## Read-only endpoints
 
@@ -17,6 +42,7 @@ The dashboard uses this API, and local tools may use it as an integration surfac
 | `GET`, `HEAD` | `/_beacon/api/network/paths` | Active message policy, optional valid saved mode, and separate supported/allowed/running/count facts for LAN and internet paths. `dialing` contains the current LAN scope's availability, connected-peer count, enforced limits and aggregate signed-record/LAN-discovery/explicit attempt and unintroduced-refusal counts. Its optional `records` contains current self-publication issue/expiry, exchange/import/refusal counts and per-peer/global frame quotas. No signed contents, private addresses, names or keys. Stopped facts are unavailable. No-store; no reach claim. |
 | `GET`, `HEAD` | `/_beacon/api/people` | Public installation identity and fresh authenticated LAN peer facts. An available empty list differs from an unavailable service. Names derived from transport keys are not human verification. |
 | `GET`, `HEAD` | `/_beacon/api/contacts` | Operator-only saved contacts, local petnames, human-comparison state, safety numbers, record expiry and separate current LAN reachability. No-store. |
+| `GET`, `HEAD` | `/_beacon/api/contacts/phones` | Operator-only retained phone profiles (`phones` array), used by Joined phones. No key/session secrets or online-browser claim. |
 | `GET`, `HEAD` | `/_beacon/api/contacts/invite?format=qr` | Operator-only JSON with `format:"qr"`, signed introduction text, Unix expiry and base64 `qr_png`. QR is the default when format is absent. Captures current Beacon listener addresses; performs no dial. No-store. |
 | `GET`, `HEAD` | `/_beacon/api/contacts/invite?format=sms` | Operator-only JSON with `format:"sms"`, signed introduction `text`, Unix `expires_at` and `characters` (at most 160 single-septet GSM7 characters), without a PNG. Contains one current direct IP listener endpoint; no lookup service or dial. Unknown formats return 400. No-store. |
 | `GET`, `HEAD` | `/_beacon/api/messages?peer=<public-key>` | Bounded stored conversation, including canonical event ID, body, timestamp, status and evidenced path. Requires operator authorization below. |
@@ -120,7 +146,8 @@ and the process-specific `X-Beacon-Operator` capability. Public status responses
 never contain it. The OS launcher supplies it in a URL fragment that the shell
 removes before making requests; the CLI decrypts its local state credential with
 the installation identity. A loopback proxy or a LAN browser does not become the
-operator merely by reaching the listener. This does not implement phone pairing.
+operator merely by reaching the listener. A network PIN is not a phone guest
+credential; phone access uses the scoped QR/session flow described above.
 
 `queued` means the encrypted outgoing event has committed locally. `delivered`
 requires an authenticated recipient acknowledgment after recipient persistence;

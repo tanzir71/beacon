@@ -121,6 +121,12 @@
   list.id = 'contacts-list';
   list.className = 'people-list';
   const rows = new Map(), catalogs = new Map();
+  const phoneSection = add('section');
+  phoneSection.id = 'joined-phones';
+  const phoneTitle = add('h3', null, phoneSection), phoneList = add('div', null, phoneSection);
+  phoneList.className = 'people-list';
+  const phoneRows = new Map();
+  let phones = [];
   const discoveredTitle = document.createElement('h2');
   document.querySelector('#people-list').before(discoveredTitle);
   let words, contacts = [], failed = false, busy = false, timer, controller, version = 0, observed = 0, result = '', resultError = '', resultLanguage = '', generated, spokenExpires = 0;
@@ -178,6 +184,21 @@
   function render() {
     if (!words) return;
     section.hidden = false;
+    phoneSection.hidden = !operator() || !phones.length;
+    phoneTitle.textContent = cText('joinedPhones');
+    const presentPhones = new Set();
+    for (const phone of phones) {
+      presentPhones.add(phone.public_key);
+      let row = phoneRows.get(phone.public_key);
+      if (!row) {
+        const article = document.createElement('article'), heading = document.createElement('h3'), detail = document.createElement('p'), message = document.createElement('button');
+        article.className = 'person-row';article.dataset.phone = phone.public_key;message.type = 'button';message.className = 'mini-button';
+        message.addEventListener('click',() => {chooseConversation(phone.public_key);location.hash = 'messages';});
+        article.append(heading,detail,message);phoneList.append(article);row = {article,heading,detail,message};phoneRows.set(phone.public_key,row);
+      }
+      row.heading.textContent = phone.name;row.detail.textContent = cText('heldPhone');row.message.textContent = text('messageContact');
+    }
+    for (const [key,row] of phoneRows) if (!presentPhones.has(key)) {row.article.remove();phoneRows.delete(key);}
     discoveredTitle.textContent = cText('discoveredTitle');
     for (const key of ['title', 'explanation', 'create', 'createSMS', 'createPhone', 'phoneHelp', 'inviteLabel', 'nameLabel', 'nameHelp', 'sessionPermission', 'accept', 'spokenTitle', 'spokenHelp', 'spokenLighthouse', 'spokenLoad', 'spokenOffer', 'spokenCancel', 'spokenWords', 'spokenName', 'spokenJoin']) elements[key].textContent = cText(key);
     if (generated?.format === 'phone' && generated.expires_at <= Date.now()/1000) {generated = undefined;inviteText.value = '';qr.removeAttribute('src');invitation.hidden = true;result = 'phoneExpired';}
@@ -316,18 +337,23 @@
       await loadWords();
       if (current !== version) return;
       render();
-      if (!operator()) { contacts = []; lighthouse.replaceChildren(chooseLighthouse); failed = true; render(); return; }
+      if (!operator()) { contacts = []; phones = []; lighthouse.replaceChildren(chooseLighthouse); failed = true; render(); return; }
       const requestController = new AbortController();
       controller = requestController;
       const requestedAt = performance.now();
       const timeout = setTimeout(() => requestController.abort(), 8000);
       let data;
-      try { data = await (await checked(await apiFetch('/_beacon/api/contacts', {cache:'no-store',signal:controller.signal}))).json(); }
+      try {
+        data = await (await checked(await apiFetch('/_beacon/api/contacts', {cache:'no-store',signal:controller.signal}))).json();
+        const phoneData = await (await checked(await apiFetch('/_beacon/api/contacts/phones', {cache:'no-store',signal:controller.signal}))).json();
+        if (!Array.isArray(phoneData.phones) || phoneData.phones.length > 32 || !phoneData.phones.every(p => /^[a-f0-9]{64}$/.test(p.public_key) && typeof p.name === 'string')) throw new Error(cText('unavailable'));
+        if (current === version) phones = phoneData.phones;
+      }
       finally { clearTimeout(timeout); }
       if (current !== version) return;
       if (!Array.isArray(data.contacts) || !data.contacts.every(c => /^[a-f0-9]{64}$/.test(c.public_key) && typeof c.safety_number === 'string' && typeof c.verified === 'boolean')) throw new Error(cText('unavailable'));
       contacts = data.contacts; failed = false; observed = requestedAt;
-    } catch { if (current === version) failed = true; }
+    } catch { if (current === version) {failed = true;phones = [];} }
     finally {
       if (current === version) { render(); timer = setTimeout(refresh,2000); }
     }

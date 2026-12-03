@@ -97,7 +97,7 @@ func (s *Service) queueReceiptCompletion(ctx context.Context, tx *sql.Tx, m Mess
 	}
 	if index < 0 || !value.Returns[index].Pending {
 		var pending int
-		if err := tx.QueryRowContext(ctx, "SELECT coalesce(sum(pending),0) FROM receipt_completions").Scan(&pending); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (SELECT coalesce(sum(pending),0) FROM receipt_completions)+(SELECT coalesce(sum(completion_pending),0) FROM phone_messages)").Scan(&pending); err != nil {
 			return nil, err
 		}
 		if pending >= MaxQueued {

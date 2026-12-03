@@ -87,6 +87,9 @@ type Options struct {
 	Mailboxes func(context.Context) ([]MailboxSource, error)
 	// Internet installs an optional, explicitly approved direct delivery lane.
 	Internet *InternetOptions
+	// PhonePaths selects already-authorized routes for this exact hosted
+	// author/recipient. It must not substitute the host's transport identity.
+	PhonePaths func(context.Context, string, string) ([]DeliveryPath, error)
 }
 
 // Service owns the encrypted message store and its context-bound workers.
@@ -97,6 +100,8 @@ type Service struct {
 	active     *invocation
 	internet   *internetManager
 	signatures signatureFacts
+	host       *Service
+	hostScope  *invocation
 }
 
 type invocation struct {
@@ -112,6 +117,7 @@ type invocation struct {
 	offline          chan struct{} // One joined manual import/proof operation per Run.
 	mailboxSweep     time.Time
 	phones           phoneInvitations
+	phoneEvidence    sync.Mutex
 	mailboxWake      chan struct{}
 }
 
@@ -164,6 +170,11 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 		return err
 	}
 	a := &invocation{ctx: ctx, db: db, slots: make(chan struct{}, 32), wake: make(chan struct{}, 1), admissionChanged: make(chan struct{}), offline: make(chan struct{}, 1), mailboxWake: make(chan struct{}, 1)}
+	var phoneCount int
+	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM phone_guests").Scan(&phoneCount); err != nil {
+		return err
+	}
+	a.phones.available.Store(phoneCount > 0)
 	a.relay = s.newRelay(a)
 	s.mu.Lock()
 	s.active = a
@@ -245,6 +256,12 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 			return err
 		}
 		if err := s.retryControl(ctx, a, true); err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		if err := s.retryPhone(ctx, a); err != nil {
 			if ctx.Err() != nil {
 				return nil
 			}
@@ -347,7 +364,17 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		CREATE TABLE IF NOT EXISTS phone_guests(public TEXT PRIMARY KEY,record TEXT NOT NULL);
 		CREATE TABLE IF NOT EXISTS phone_sessions(digest TEXT PRIMARY KEY,guest TEXT NOT NULL,expires INTEGER NOT NULL,record TEXT NOT NULL);
 		CREATE INDEX IF NOT EXISTS phone_sessions_guest ON phone_sessions(guest);
-		CREATE INDEX IF NOT EXISTS phone_sessions_expiry ON phone_sessions(expires);`)
+		CREATE INDEX IF NOT EXISTS phone_sessions_expiry ON phone_sessions(expires);
+		CREATE TABLE IF NOT EXISTS phone_messages(owner TEXT NOT NULL,id TEXT NOT NULL,peer TEXT NOT NULL,
+		created INTEGER NOT NULL,status TEXT NOT NULL,outgoing INTEGER NOT NULL,record TEXT NOT NULL,wrapped BLOB NOT NULL,
+		next INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,
+		receipt TEXT NOT NULL DEFAULT '',receipt_pending INTEGER NOT NULL DEFAULT 0,receipt_next INTEGER NOT NULL DEFAULT 0,
+		completion TEXT NOT NULL DEFAULT '',completion_pending INTEGER NOT NULL DEFAULT 0,completion_next INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY(owner,id));
+		CREATE INDEX IF NOT EXISTS phone_messages_peer ON phone_messages(owner,peer,created,id);
+		CREATE INDEX IF NOT EXISTS phone_messages_due ON phone_messages(outgoing,status,next);
+		CREATE INDEX IF NOT EXISTS phone_receipts_due ON phone_messages(receipt_pending,receipt_next,id);
+		CREATE INDEX IF NOT EXISTS phone_completions_due ON phone_messages(completion_pending,completion_next,id);`)
 	if err != nil {
 		return i18n.Errorf("message.errorInitializeMessageStore", err)
 	}
@@ -360,7 +387,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	err = tx.QueryRowContext(ctx, "SELECT proof FROM owner WHERE singleton=1").Scan(&proof)
 	if errors.Is(err, sql.ErrNoRows) {
 		var count int
-		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)+(SELECT count(*) FROM receipt_completions)+(SELECT count(*) FROM internet_sources)+(SELECT count(*) FROM internet_seen)+(SELECT count(*) FROM offline_imports)+(SELECT count(*) FROM mailbox_events)+(SELECT count(*) FROM phone_guests)+(SELECT count(*) FROM phone_sessions)").Scan(&count); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)+(SELECT count(*) FROM receipt_completions)+(SELECT count(*) FROM internet_sources)+(SELECT count(*) FROM internet_seen)+(SELECT count(*) FROM offline_imports)+(SELECT count(*) FROM mailbox_events)+(SELECT count(*) FROM phone_guests)+(SELECT count(*) FROM phone_sessions)+(SELECT count(*) FROM phone_messages)").Scan(&count); err != nil {
 			return err
 		}
 		if count != 0 {
@@ -384,6 +411,9 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		return ErrStore
 	}
 	if err := s.validatePhoneStore(ctx, tx); err != nil {
+		return err
+	}
+	if err := s.validatePhoneMessages(ctx, tx); err != nil {
 		return err
 	}
 	verifier := newStartupVerifierWith(ctx, s.verifySignature)
@@ -658,7 +688,7 @@ func (s *Service) consumePreparedEvent(ctx context.Context, a *invocation, sende
 	}
 	if isReceipt(rumor) {
 		reply, err := s.receiveReceipt(ctx, a, rumor, wrap.ID.Hex(), arrival, checkpoint)
-		if err == nil && (endpoint != "" || arrival == PathBundle) {
+		if err == nil && (endpoint != "" || arrival == PathBundle || arrival == PathComputer) {
 			a.admissionReleased()
 		}
 		if err == nil && arrival != "" {
@@ -768,7 +798,7 @@ func (s *Service) insertAtomic(ctx context.Context, db *sql.DB, m Message, peer 
 		return false, nil, err
 	}
 	var total, queued int
-	if err := tx.QueryRowContext(ctx, "SELECT count(*),coalesce(sum(status='queued' AND outgoing=1),0) FROM messages").Scan(&total, &queued); err != nil {
+	if err := tx.QueryRowContext(ctx, sharedMessageCounts).Scan(&total, &queued); err != nil {
 		return false, nil, err
 	}
 	if total >= MaxMessages || (outgoing && queued >= MaxQueued) {

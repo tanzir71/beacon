@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 105, focused smoke checks only
+**Latest implementation checkpoint:** iteration 106, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6002,6 +6002,35 @@ known failures are not promoted to complete by this policy change.
   peer-author checks. No full gate, broad matrix, physical/external lab, new
   dependency/service/worker loop/crypto, PR, push, Actions, tag or publication.
 
+### 106: Phone-Owned Messages and Local GP-3 (smoke checked)
+
+- Added per-owner phone message/control records to the existing Events store,
+  using each phone's actual SDK signer and encryption key. No desktop-key
+  substitution, separate database, service or independent retry loop. Shared
+  message/queued/control caps, startup validation, pre-callback offer evidence,
+  exact signed receipt/terminal consumption and bounded joined retry apply.
+- Added an internal computer commit lane for held identities, with honest
+  "On this computer" labels. It authorizes no socket or public forwarding lane;
+  native secured peer-author checks remain unchanged. Missing remote routes
+  remain queued without exhausting retries. Freed shared capacity wakes recovery.
+- Scoped Phone People/Messages APIs select only the cookie's identity and
+  enforce exact Origin, strict field names and own CSRF on sends. Maximum escaped
+  JSON fits without changing the 4,096-byte content bound. Session revocation is
+  rechecked in the actual send transaction. Root private contacts remain private.
+- Added actual phone Reachable now/Chat/Profile, desktop private Joined phones
+  message action, localized computer evidence and scoped bundled phone fonts.
+  Regenerated lazy assets/demo; landing feature stays unshipped.
+- Real Events round-trip/isolation/receipt/retirement/reopen/offline smoke passed
+  in 0.207s. Actual PIN-enabled HTTP send/host-read and authorization smoke passed.
+  Real owner-QR/independent ZXing/390x844 dark GP-3 browser flow passed, including
+  desktop sees/replies and phone receives, reload/logout, bundled font and no
+  external requests, worker, manifest, operator header or horizontal overflow.
+  Chat/Join screenshots were visually inspected. Slow-body scoped UI cancellation
+  passed in 0.606s; catalog parity in 0.043s. ADR-104 records scope and evidence.
+- Authenticated remote hosted routing, network contact presentation, phone
+  offline export/recovery integration and full B3/network acceptance remain open.
+  No full gate, broad tests, push, Actions, tag, release or publication was run.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6232,18 +6261,19 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-103, next implementing phone-owned message
-creation/reads, receipts/queues and authenticated hosted routing, then wire the
-phone Reachable now/Chat flow and prove GP-3. LAN QR/Join/cookie/PIN boundaries
-and the real browser session flow have scoped smoke proof (iteration 105), but
-phone messaging and B3 are not complete. Preserve independent phone identity;
+Continue the full handover from ADR-104, next implementing authenticated hosted
+phone routing and its guarded return/recovery paths, then the remaining peer
+sites, saved copies/shelves and later milestones. Phone-owned messages, durable
+receipt/control queues, local Reachable now/Chat and actual GP-3 now have scoped
+smoke proof (iteration 106). Remote phone networking, offline integration and
+complete B3/network qualification remain open. Preserve independent phone identity;
 do not substitute the desktop key or weaken secured peer-author checks. Spoken
 invitations and direct/forwarded cautious mailbox permissions retain their scoped
 evidence. Broader B2/B5 and original native/default-scheduling acceptance remain
 open.
 Preserve source revocation, queue/offline ownership, recipient-proof priority and
 all resource/byte/signature/retry/circuit limits. Reconnect/renewal, capacity,
-NAT/platform and field acceptance remain unqualified. Guest joining, peer sites,
+NAT/platform and field acceptance remain unqualified. Remote guest routing, peer sites,
 saved copies/shelves and later handover milestones are still unfinished. Use
 minimal smoke checks only and preserve the publication hold.
 The older context below records earlier checkpoints and does not supersede this

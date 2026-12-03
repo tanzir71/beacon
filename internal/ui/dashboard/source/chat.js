@@ -22,7 +22,7 @@ function deliveryRow() {
   row.paths.append(row.summary, row.list); row.article.append(row.body, row.meta, row.mailbox, row.paths); return row;
 }
 function renderDeliveryEvidence(row, message) {
-  const kinds = ['beacon', 'internet', 'beacon-mailbox', 'internet-mailbox'];
+  const kinds = ['beacon', 'internet', 'beacon-mailbox', 'internet-mailbox', 'computer'];
   const receiptKinds = [...kinds, 'bundle'];
   const states = ['attempting', 'interrupted', 'accepted', 'delivered', 'failed', 'unavailable'];
   const paths = message.paths || [], receipts = message.receipts || [];
@@ -69,7 +69,7 @@ function renderChatMessages() {
     row.body.textContent = message.body;
     const retained = message.status === 'in_mailbox' && /^[0-9a-f]{64}$/.test(message.mailbox) && Number.isSafeInteger(message.mailbox_expires_at) && message.mailbox_expires_at * 1000 > Date.now();
     const status = message.status === 'in_mailbox' ? (retained ? 'in_mailbox' : 'queued') : message.status || 'unknown';
-    const family = deliveryWordLanguage === language && ['beacon', 'internet', 'bundle'].includes(message.path) ? deliveryText(message.path) : message.path;
+    const family = deliveryWordLanguage === language && ['beacon', 'internet', 'bundle', 'computer'].includes(message.path) ? deliveryText(message.path) : message.path;
     const label = status === 'in_mailbox' ? deliveryText('inMailbox') : [ 'queued', 'delivered', 'failed' ].includes(status) ? text(status) : status;
     row.meta.textContent = [ `${text('from')}: ${message.from}`, `${text('at')}: ${deliveryTimestamp(message.created_at)}`, label, family ].filter(Boolean).join(' · ');
     row.mailbox.hidden = !retained || deliveryWordLanguage !== language;
