@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 132, focused smoke checks only
+**Latest implementation checkpoint:** iteration 133, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6886,6 +6886,35 @@ known failures are not promoted to complete by this policy change.
   release, publication or remote configuration change occurred. The full goal
   and standing holds remain; no milestone or shipped ID is promoted.
 
+### 133: Actual Main WSS Loss And Beacon Fallback (smoke checked)
+
+- Added one focused two-main scenario through the real serve command, supervisor,
+  signed seed review/approval API, contact invite/CLI, guarded WSS/SDK, native
+  delivery, encrypted stores, private API and existing reach merge. The first
+  message gains authenticated Internet and Beacon receipts but appears once in
+  chat. The relay carries the private message/receipt/terminal exchange and sees
+  no plaintext body. Closing it removes Internet reach; the next message arrives
+  over Beacon with automatic mode unchanged and no active Internet connections.
+- A temporary checked Go build overlay supplies only the existing local/TLS-root
+  fixture fields to that selected build. Production constructor/source, product
+  environment/configuration, trust stores and all other guards are unchanged.
+  The script verifies and removes its owned temporary overlay after the test
+  process joins. No fixture bypass is added to a shipped build.
+- One 320 px English browser attaches to that same scenario and observes actual
+  confirmed Internet followed by This network only after relay loss/delivery.
+  No browser route/API mocks. Initial native smoke passed (0.411s); final combined
+  native/browser smoke including compilation passed (6.625s). ADR-131 records
+  evidence and the normal non-overlay command Reach read smoke.
+- This covers local software integration, with both paths available initially;
+  different-network Internet-only GP-8, physical WAN cuts/NAT/relay permutations,
+  S7/public defaults/retention and field/platform/release acceptance remain open.
+  Also confirmed a real implementation gap: all off-link native sockets still
+  receive the Internet delivery family. Trusted domestic/provider Beacon family
+  and policy handling need integration; positive reach labels alone do not fix it.
+- Only focused checks ran. No full gate, broad matrix, Actions, push, tag, signing,
+  release, publication or remote configuration change occurred. Full goal and
+  standing holds remain; no milestone/shipped ID is promoted.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7116,12 +7145,15 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-130. Reach now merges fresh owned Internet
+Continue the full handover from ADR-131. Reach now merges fresh owned Internet
 protocol answers with native observations (iteration 130) and connects approved
 audience-bound lighthouse topology to actual native Country/provider/abroad
 answers (iteration 131). Actual admitted failed-attempt evidence now supplies
-filtered reach (iteration 132). Next continue actual-main WSS/browser/WAN-loss,
-B2/B5/GP-5/GP-8/NAT/platform,
+filtered reach (iteration 132). Actual-main WSS/native receipt/deduplication and
+local source-loss fallback now have one native/browser smoke (iteration 133).
+Next integrate trusted domestic/provider topology with native delivery families
+and policy: currently every off-link socket is classified Internet. Continue
+B2/B5/GP-5/GP-8/different-network/NAT/platform,
 desktop/install, field and release requirements. All four role controls, mapping
 and spoken-invite software owners already exist; their broader qualification
 remains open. CLI area organization is implemented, independently of that wider
