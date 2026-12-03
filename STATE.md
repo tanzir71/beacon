@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 143, focused smoke checks only
+**Latest implementation checkpoint:** iteration 144, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -47,7 +47,7 @@ known failures are not promoted to complete by this policy change.
 ## B0 Criteria
 
 - [ ] Unqualified default-scheduled `make check` acceptance is stable; see BLOCKED-U1-native-package-parallel.md.
-- [ ] Beacon install/uninstall preserves an existing Dropserve installation.
+- [ ] Beacon install/uninstall preserves an existing Dropserve installation; actual native per-user coexistence is proved at iteration 144, administrative/all-user scope remains open.
 - [x] Landing translations have identical keys; generated pages are current.
 - [x] HTML validation, 150 KB budget, and outside-resource checks pass.
 - [x] Browser language precedence and privacy tests pass.
@@ -7252,6 +7252,34 @@ known failures are not promoted to complete by this policy change.
   remain open. No Actions, push, tag, signing, release, publication or remote
   config change; the full goal stays active and no milestone is promoted.
 
+### 144: Actual Native Dropserve Installation Coexistence (smoke checked)
+
+- Built the unmodified inherited Dropserve baseline `1c1e433` in an owned temporary
+  Git archive with read-only module selection, plus its original Inno installer.
+  No earlier checkout/history or source was edited. Both products are actual
+  installed CLI/GUI binaries, using unsigned local development installers.
+- The selected native smoke refuses any existing product owner before mutation,
+  validates product metadata and installs into separate temporary paths with
+  spaces. Actual installed servers use their own normal default state/config
+  folders, distinct recorded HTTP ports and independent per-user startup tasks.
+  Loopback binds and disabled discovery keep the fixture local.
+- Beacon installs and silently uninstalls while the original Dropserve server
+  keeps running. Its exact process ID, health, installed file/shortcut hashes,
+  loaded config, existing data/site files, startup XML, uninstall registration
+  and firewall query remain unchanged. Beacon's own resources retire separately.
+- Both disposable installations then join explicit cleanup. Success is emitted
+  only after teardown; user site cleanup removes only its file and empty folders,
+  and recursive deletion verifies the absolute owned temporary boundary/prefix.
+  Final native flow passed (10.983s), including distinct default-state owners.
+  Post-run reads found no remaining product process, task, registration, shortcut,
+  default data or fixture user Apps folder. ADR-142 records scope. No broad gate
+  or OS/browser matrix ran.
+- Administrative/all-user coexistence, private-LAN firewall and prior OS trust
+  certificate behavior, GUI/tray interaction, macOS/Linux, S7/default approval,
+  wider network/field and release requirements remain open. No Actions, push, tag,
+  signing, release, trust installation, publication or remote config change; the
+  full goal remains active and no milestone is promoted.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7520,9 +7548,11 @@ Linux package launchers and macOS bundle metadata now have focused actual-resour
 cross-build and GoReleaser build-hook smoke evidence (iteration 129). Native
 Windows per-user install/health/startup/uninstall now has focused actual Inno/
 binary proof, with owned cleanup and foreign-files/user Apps preservation
-(iteration 143). Administrative firewall and actual legacy-product coexistence,
-plus Windows/macOS/Linux desktop interaction and other native lifecycle work,
-remain open.
+(iteration 143). Actual frozen Dropserve/native per-user coexistence now preserves
+the running legacy owner, default state/config, task, registration and file hashes
+through Beacon install/uninstall (iteration 144). Administrative firewall/all-user
+coexistence, certificate trust, Windows/macOS/Linux desktop interaction and other
+native lifecycle work remain open.
 Continue network/lighthouse roles, B5/B6 path-loss/WAN/platform qualification,
 desktop/install, field and release acceptance as part of the full goal.
 Bounded native site downloads and
