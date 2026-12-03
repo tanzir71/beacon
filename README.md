@@ -327,8 +327,14 @@ corresponding features ship.
 Dashboard changes require the local operator credential supplied by Beacon's
 launcher or CLI, in addition to the origin/CSRF checks. A phone session or the
 network PIN does not grant permission to change hosting or dashboard settings.
-Phone joining is still in progress; its host-held identity/session foundation
-is recorded in [ADR-102](docs/adr/102-host-held-phone-identities-and-sessions.md).
+People now creates a single-use phone join QR, also available with
+`beacon people phone-invite`. Connect both devices to the same local network,
+scan the QR within ten minutes and enter a name. The Join screen explains that
+keys/messages stay on the computer and its operator can read them. A phone gets
+its own identity and session, with reload and logout support; the QR does not
+unlock PIN-protected routes or dashboard controls. Phone messaging and Reachable
+now are still unfinished, so the joined screen currently reports messages
+unavailable. See [ADR-103](docs/adr/103-lan-phone-qr-and-http-session-interface.md).
 
 Hosting runs local app code with the computer user's privileges, not inside a
 security sandbox. Site folders are never written. Exposure beyond the LAN,

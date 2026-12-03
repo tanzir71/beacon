@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="{{.Locale}}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{index .Copy "title"}}</title><link rel="stylesheet" href="/_beacon/phone/style.css"><script src="/_beacon/phone/app.js" defer></script></head>
+<body><main>
+  <header><img src="/_beacon/phone/beam.svg" width="24" height="24" alt=""><strong>Blackout Beacon</strong></header>
+  <h1>{{index .Copy "title"}}</h1>
+  <p id="phone-host">{{.Host}}</p>
+  <p>{{index .Copy "intro"}}</p>
+  <form id="phone-join" aria-describedby="phone-disclosure">
+    <label for="phone-name">{{index .Copy "name"}}</label>
+    <input id="phone-name" name="name" maxlength="80" required autocomplete="nickname" aria-describedby="phone-name-help">
+    <p id="phone-name-help">{{index .Copy "nameHelp"}}</p>
+    <button id="phone-start" type="submit" disabled>{{index .Copy "start"}}</button>
+  </form>
+  <section id="phone-joined" hidden><h2 id="phone-identity"></h2><p>{{index .Copy "unavailable"}}</p><details><summary>{{index .Copy "key"}}</summary><code id="phone-key"></code></details><button id="phone-leave" type="button">{{index .Copy "leave"}}</button></section>
+  <p id="phone-status" role="status" aria-live="polite"></p>
+  <p id="phone-disclosure">{{index .Copy "disclosure"}}</p>
+  <noscript><p>{{index .Copy "javascript"}}</p></noscript>
+</main><template id="phone-copy">{{.Words}}</template></body>
+</html>

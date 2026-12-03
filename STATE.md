@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 104, focused smoke checks only
+**Latest implementation checkpoint:** iteration 105, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -5957,6 +5957,51 @@ known failures are not promoted to complete by this policy change.
   listener/worker/crypto, full gate, broad matrix, external lab, PR, push,
   Actions, tag, release, publication or completed milestone flag is added.
 
+### 105: LAN Phone QR and Browser Session Interface (smoke checked; B3 incomplete)
+
+- Wired the host-held phone store into the actual UI owner, with a private
+  operator/CSRF/origin-protected QR action in People and `people phone-invite`.
+  QR URLs use the actual listener/preferred owned interface and a fragment-held
+  ten-minute single-use capability. No request-supplied/default host, new dial
+  or listener is used. Loopback-only/missing LAN authority refuses creation.
+- Added the numeric-listener/on-link phone namespace, rejecting host aliases,
+  wrong ports, off-link sources and proxy headers. Join requires same-origin
+  strict bounded UTF-8 JSON and derives the signing identity on the host. The
+  browser receives only its own metadata/CSRF and an HTTP-only, Strict cookie;
+  no signing key or raw session credential appears in JSON. Server observation
+  time governs session-expiry display. Duplicate cookies are refused.
+- Explicit phone QR/session authority is separate from the PIN and operator.
+  Existing ordinary routes retain the PIN gate; joining creates no PIN cookie.
+  Guest dashboard mutations hit the outer 403 operator denial, while session
+  logout needs its own CSRF and revokes only that credential. Phone work stays
+  inside the existing cancellable/joined UI request owner and Events store.
+- Sixteen phone requests and five-second request/socket deadlines bound work;
+  a joined context callback interrupts slow unauthenticated body reads. Partial
+  body deadlines also bound the server's final drain. No native/shared peer
+  connection, request or byte ceiling was widened; full I7 remains unqualified.
+- Added the supplied phone Join layout with existing Beacon tokens/assets,
+  English/Banglish disclosure before joining, name, own-session projection and
+  Leave. Fragment clearing, own-origin assets and no worker/install prompt need
+  no secure browser context. The general brand linter's square-radius rule
+  conflicts with the established Beacon token/supplied design; that one mismatch
+  is recorded, not represented as a clean lint or a product retheme.
+- Actual PIN-enabled command-root HTTP smoke passed (latest package 0.337s):
+  real CLI QR, distinct identity, replay/foreign-origin/acting-identity refusal,
+  cookie/JSON boundary, preserved PIN, guest 403, own CSRF and logout. Actual LAN
+  authority and four-service slow-body/UI-stop smoke passed in 0.689s, with real
+  HTTP 100 Continue proving the blocked read before cancellation. Other services
+  kept running. Catalog parity passed in 0.033s.
+- One actual owner-to-phone browser smoke independently decoded the PNG QR with
+  zxing-cpp and followed it in a separate 390x844 English/dark browser. Disclosure,
+  join, cookie privacy, reload, logout, no page errors/overflow/external requests,
+  no operator header and no service worker/manifest passed. Its screenshot was
+  inspected. Generated lazy assets and labelled demo catalogs are current.
+- Phone messaging, hosted routing, receipts/queues, Reachable now and GP-3's
+  send-to-host flow remain unfinished. No B3/landing feature flag is promoted.
+  Keep the phone's own identity; do not send as the desktop or weaken secured
+  peer-author checks. No full gate, broad matrix, physical/external lab, new
+  dependency/service/worker loop/crypto, PR, push, Actions, tag or publication.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6187,14 +6232,15 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-102, next completing B3 phone guest HTTP,
-LAN QR/cookie/PIN boundaries and the phone's own messaging/Reachable now flow.
-Host-held guest keys and scoped sessions now have backend/Runtime smoke proof
-(iteration 104); no Join screen or guest messaging is claimed complete. Preserve
-independent phone identity and model hosted routing explicitly rather than using
-the desktop key or weakening secured peer-author checks. Spoken invitations and
-direct/forwarded cautious mailbox permissions retain their scoped evidence.
-Broader B2/B5 and original native/default-scheduling acceptance remain open.
+Continue the full handover from ADR-103, next implementing phone-owned message
+creation/reads, receipts/queues and authenticated hosted routing, then wire the
+phone Reachable now/Chat flow and prove GP-3. LAN QR/Join/cookie/PIN boundaries
+and the real browser session flow have scoped smoke proof (iteration 105), but
+phone messaging and B3 are not complete. Preserve independent phone identity;
+do not substitute the desktop key or weaken secured peer-author checks. Spoken
+invitations and direct/forwarded cautious mailbox permissions retain their scoped
+evidence. Broader B2/B5 and original native/default-scheduling acceptance remain
+open.
 Preserve source revocation, queue/offline ownership, recipient-proof priority and
 all resource/byte/signature/retry/circuit limits. Reconnect/renewal, capacity,
 NAT/platform and field acceptance remain unqualified. Guest joining, peer sites,

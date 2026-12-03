@@ -42,6 +42,7 @@ import (
 	"github.com/tanzir71/beacon/internal/sites/supervisor"
 	"github.com/tanzir71/beacon/internal/ui"
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
+	"github.com/tanzir71/beacon/internal/ui/phone"
 )
 
 var usage = i18n.Text("en", "cli.help")
@@ -580,6 +581,13 @@ func serveCommandContextWithReady(
 	}
 	saveDeliveryMode := deliveryModeSaver(*configPath)
 	var bundleOptions *application.BundleOptions
+	boundHost, _, _ := net.SplitHostPort(listener.Addr().String())
+	boundIP, _ := netip.ParseAddr(boundHost)
+	phoneUI := phone.New(phone.Options{Store: peers.events,
+		Scope:    phone.LANScope{Port: mainPort, Bound: boundIP, Preferred: func() netip.Addr { return discoveryManager.Snapshot().LANIP }},
+		HostName: func() string { return liveConfiguration.Load().People.DisplayName },
+		Language: func() string { return liveConfiguration.Load().People.Language },
+	})
 	if stateDirectory != "" {
 		bundleOptions = &application.BundleOptions{Identity: peers.identity, Directory: bundleDirectory, Events: peers.events, Contacts: peers.contacts,
 			Sources: &scanner.Options{Roots: configuration.Server.AppsRoots, Registered: configuration.Server.RegisteredApps},
@@ -657,7 +665,7 @@ func serveCommandContextWithReady(
 			}
 			return runNetworkWorkers(linkCtx, peers.runLinks, func(ctx context.Context) error { monitor.Run(ctx); return nil })
 		}),
-		UI: ui.ServiceOptions{IndexPath: indexPath, Dashboard: func() dashboard.Options {
+		UI: ui.ServiceOptions{IndexPath: indexPath, Phone: phoneUI, Dashboard: func() dashboard.Options {
 			live := liveConfiguration.Load()
 			var warnings []i18n.Notice
 			if current := runtimeWarnings.Load(); current != nil {
@@ -665,7 +673,7 @@ func serveCommandContextWithReady(
 			}
 			return dashboard.Options{
 				People: peers.people, Messages: peers.messages, SendMessage: peers.send,
-				Contacts:      dashboard.ContactActions{List: peers.contactSnapshot, Invite: peers.createInvite, SMSInvite: peers.createSMSInvite, SpokenTargets: peers.links.SpokenTargets, SpokenOffer: peers.links.OfferSpoken, SpokenJoin: peers.acceptSpoken, SpokenCancel: peers.links.CancelSpoken, Accept: peers.contacts.Accept, Confirm: peers.contacts.Confirm},
+				Contacts:      dashboard.ContactActions{List: peers.contactSnapshot, Invite: peers.createInvite, SMSInvite: peers.createSMSInvite, PhoneInvite: phoneUI.Invitation, SpokenTargets: peers.links.SpokenTargets, SpokenOffer: peers.links.OfferSpoken, SpokenJoin: peers.acceptSpoken, SpokenCancel: peers.links.CancelSpoken, Accept: peers.contacts.Accept, Confirm: peers.contacts.Confirm},
 				Seeds:         dashboard.SeedActions{List: peers.contacts.SeedBundles, Import: peers.contacts.ImportSeedBundle, Enabled: peers.contacts.SetSeedEnabled, Export: peers.contacts.ExportSeedBundle, Sign: peers.contacts.SignSeedBundle},
 				Lighthouse:    dashboard.LighthouseActions{Snapshot: peers.lighthouseSnapshot, Enable: peers.enableLighthouse, Disable: peers.disableLighthouse, DisableRole: peers.disableLighthouseRole},
 				Router:        dashboard.RouterActions{Snapshot: peers.routerSnapshot, Enable: peers.enableRouter, Disable: peers.disableRouter},
@@ -744,7 +752,15 @@ func serveCommandContextWithReady(
 		_, _ = commandPrintf(stderr, "cli.beaconCouldNotApplyItsPINLock", err)
 		return 1
 	}
-	servedHandler = accessGate
+	servedHandler = http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		// An explicit one-use phone invitation/session grants only the phone
+		// namespace. It neither shares the PIN nor unlocks sites/operator APIs.
+		if phone.IsRequest(request.URL.Path) || phone.GuestDashboardMutation(request) {
+			handler.Handler().ServeHTTP(response, request)
+			return
+		}
+		accessGate.ServeHTTP(response, request)
+	})
 	updateTriggers := make(chan struct{}, 1)
 	if !strings.HasPrefix(version.Version, "0.0.0-") {
 		background.Go(func() {

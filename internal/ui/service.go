@@ -9,6 +9,7 @@ import (
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/sites/indexer"
 	"github.com/tanzir71/beacon/internal/ui/dashboard"
+	"github.com/tanzir71/beacon/internal/ui/phone"
 )
 
 // ServiceOptions supplies UI-owned state and current application operations.
@@ -18,6 +19,7 @@ type ServiceOptions struct {
 	IndexPath string
 	Dashboard func() dashboard.Options
 	OnChange  func()
+	Phone     http.Handler
 }
 
 type runningUI struct {
@@ -143,6 +145,10 @@ func (service *Service) ServeHTTP(response http.ResponseWriter, request *http.Re
 	stopServiceCancel := context.AfterFunc(active.ctx, cancel)
 	defer stopServiceCancel()
 	defer cancel()
+	if service.options.Phone != nil && phone.IsRequest(request.URL.Path) {
+		service.options.Phone.ServeHTTP(response, request.WithContext(ctx))
+		return
+	}
 	active.view.ServeHTTP(response, request.WithContext(ctx))
 }
 

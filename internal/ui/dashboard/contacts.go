@@ -28,6 +28,7 @@ type ContactActions struct {
 	List          func(context.Context) ([]Contact, error)
 	Invite        func(context.Context) (invite.Invitation, error)
 	SMSInvite     func(context.Context) (invite.Invitation, error)
+	PhoneInvite   func(context.Context) (invite.Invitation, error)
 	SpokenTargets func(context.Context) ([]string, error)
 	SpokenOffer   func(context.Context, string) (invite.Invitation, error)
 	SpokenJoin    func(context.Context, string, string, string) error
@@ -41,6 +42,28 @@ func (dashboard *handler) serveContacts(response http.ResponseWriter, request *h
 	response.Header().Set("X-Content-Type-Options", "nosniff")
 	path := request.URL.Path
 	actions := dashboard.contacts
+	if path == "/_beacon/api/contacts/phone-invite" {
+		if request.Method != http.MethodPost {
+			response.Header().Set("Allow", "POST")
+			response.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		var payload struct{}
+		if !dashboard.decodeSeedMutation(response, request, &payload, nil) {
+			return
+		}
+		if actions.PhoneInvite == nil {
+			http.Error(response, localizedMessage(request, "contacts.errorUnavailable"), http.StatusServiceUnavailable)
+			return
+		}
+		invitation, err := actions.PhoneInvite(request.Context())
+		if err != nil {
+			http.Error(response, localizedDiagnostic(request, err), contactErrorStatus(err))
+			return
+		}
+		dashboard.serveJSON(response, request, invitation)
+		return
+	}
 	if path == "/_beacon/api/contacts/spoken" || path == "/_beacon/api/contacts/spoken/offer" || path == "/_beacon/api/contacts/spoken/join" || path == "/_beacon/api/contacts/spoken/cancel" {
 		dashboard.serveSpoken(response, request)
 		return

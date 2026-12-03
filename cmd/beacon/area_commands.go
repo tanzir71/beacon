@@ -135,7 +135,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		allowed["--peer"], allowed["--safety-number"] = true, true
 	case "people invite":
 		allowed["--format"] = true
-	case "sites list", "sites rescan", "people list", "people identity", "network status", "network reach":
+	case "sites list", "sites rescan", "people list", "people identity", "people phone-invite", "network status", "network reach":
 	default:
 		return fail(2, i18n.Errorf("cli.unknownCommandUseHelp", command))
 	}
@@ -193,6 +193,10 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			switch command {
+			case "people phone-invite":
+				var raw json.RawMessage
+				err = api.postJSON(ctx, "/_beacon/api/contacts/phone-invite", struct{}{}, &raw)
+				result = raw
 			case "people invite":
 				var raw json.RawMessage
 				path := "/_beacon/api/contacts/invite"

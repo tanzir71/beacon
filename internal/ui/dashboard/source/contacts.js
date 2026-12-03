@@ -28,6 +28,10 @@
   const createSMS = add('button', 'createSMS');
   createSMS.id = 'contact-sms-create';
   createSMS.className = 'mini-button';
+  const createPhone = add('button', 'createPhone');
+  createPhone.id = 'phone-invite-create';
+  createPhone.className = 'mini-button';
+  add('p', 'phoneHelp');
   const invitation = add('section', 'invitation');
   invitation.hidden = true;
   add('h3', 'inviteTitle', invitation).id = 'contact-invite-title';
@@ -175,17 +179,18 @@
     if (!words) return;
     section.hidden = false;
     discoveredTitle.textContent = cText('discoveredTitle');
-    for (const key of ['title', 'explanation', 'create', 'createSMS', 'inviteLabel', 'nameLabel', 'nameHelp', 'sessionPermission', 'accept', 'spokenTitle', 'spokenHelp', 'spokenLighthouse', 'spokenLoad', 'spokenOffer', 'spokenCancel', 'spokenWords', 'spokenName', 'spokenJoin']) elements[key].textContent = cText(key);
+    for (const key of ['title', 'explanation', 'create', 'createSMS', 'createPhone', 'phoneHelp', 'inviteLabel', 'nameLabel', 'nameHelp', 'sessionPermission', 'accept', 'spokenTitle', 'spokenHelp', 'spokenLighthouse', 'spokenLoad', 'spokenOffer', 'spokenCancel', 'spokenWords', 'spokenName', 'spokenJoin']) elements[key].textContent = cText(key);
+    if (generated?.format === 'phone' && generated.expires_at <= Date.now()/1000) {generated = undefined;inviteText.value = '';qr.removeAttribute('src');invitation.hidden = true;result = 'phoneExpired';}
     if (spokenExpires && spokenExpires <= Date.now()/1000) {
       spokenExpires = 0;
       if (generated?.format === 'spoken') { generated = undefined; inviteText.value = ''; invitation.hidden = true; result = 'spokenExpired'; }
     }
-    elements.inviteTitle.textContent = cText(generated?.format === 'sms' ? 'smsTitle' : generated?.format === 'spoken' ? 'spokenTitle' : 'inviteTitle');
-    copy.textContent = cText(generated?.format === 'sms' ? 'copySMS' : generated?.format === 'spoken' ? 'spokenCopy' : 'copy');
+    elements.inviteTitle.textContent = cText(generated?.format === 'sms' ? 'smsTitle' : generated?.format === 'spoken' ? 'spokenTitle' : generated?.format === 'phone' ? 'phoneTitle' : 'inviteTitle');
+    copy.textContent = cText(generated?.format === 'sms' ? 'copySMS' : generated?.format === 'spoken' ? 'spokenCopy' : generated?.format === 'phone' ? 'phoneCopy' : 'copy');
     chooseLighthouse.textContent = cText(lighthouse.options.length > 1 ? 'spokenChoose' : 'spokenNone');
-    qr.alt = cText('qrAlt');
+    qr.alt = cText(generated?.format === 'phone' ? 'phoneQRAlt' : 'qrAlt');
     const canChange = operator() && !busy;
-    create.disabled = createSMS.disabled = accept.disabled = input.disabled = name.disabled = !canChange;
+    create.disabled = createSMS.disabled = createPhone.disabled = accept.disabled = input.disabled = name.disabled = !canChange;
     lighthouse.disabled = loadLighthouses.disabled = spokenInput.disabled = spokenName.disabled = !canChange;
     offerSpoken.disabled = !canChange || !lighthouse.value || spokenExpires > 0;
     joinSpoken.disabled = !canChange || !lighthouse.value;
@@ -255,6 +260,12 @@
   }
   create.addEventListener('click', () => generate('qr'));
   createSMS.addEventListener('click', () => generate('sms'));
+  createPhone.addEventListener('click', () => act(async () => {
+    const data = await mutate('/_beacon/api/contacts/phone-invite', {}, true);
+    const address = new URL(data.text);
+    if (data.format !== 'phone' || address.protocol !== 'http:' || address.pathname !== '/_beacon/phone/' || address.username || address.password || address.search || !/^#join=[A-Za-z0-9_-]{43}$/.test(address.hash) || typeof data.qr_png !== 'string' || !Number.isSafeInteger(data.expires_at)) throw new Error(cText('unavailable'));
+    generated = data;inviteText.value = data.text;qr.hidden = false;qr.src = 'data:image/png;base64,' + data.qr_png;invitation.hidden = false;result = 'phoneReady';inviteText.focus();
+  }));
   lighthouse.addEventListener('change', render);
   loadLighthouses.addEventListener('click', () => act(async () => {
     const previous = lighthouse.value;
