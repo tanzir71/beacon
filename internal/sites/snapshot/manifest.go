@@ -23,7 +23,7 @@ import (
 
 const (
 	Version          = 1
-	ChunkBytes       = 128 << 10
+	ChunkBytes       = 16 << 10
 	MaxManifestBytes = 2 << 20
 	MaxFiles         = bundle.MaxFiles - 1
 	MaxFileBytes     = bundle.MaxFileBytes

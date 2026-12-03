@@ -1737,6 +1737,7 @@
   "sites.savedUnavailable": "Ei site-er file ekhon save kora jachchhe na.",
   "sites.savedFailed": "Beacon ei saved copy toiri korte pareni. Site jachai kore abar cheshta korun.",
   "sites.savedCleanup": "Beacon samoyik saved-site capture sorate pareni.",
+  "sites.savedMissing": "Ei saved copy shompurno noy ba ekhon ar pawa jachchhe na.",
   "phone.messages": "Messages",
   "phone.profile": "Apnar phone",
   "phone.navigation": "Phone navigation",

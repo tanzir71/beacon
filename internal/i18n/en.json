@@ -1716,6 +1716,7 @@
   "sites.savedUnavailable": "Saving this site's files is not available right now.",
   "sites.savedFailed": "Beacon could not prepare this saved copy. Check the site and try again.",
   "sites.savedCleanup": "Beacon could not remove a temporary saved-site capture.",
+  "sites.savedMissing": "This saved copy is incomplete or is no longer available.",
   "sites.remoteOffline": "This site is not reachable right now.",
   "sites.remoteLive": "Live site",
   "sites.remoteLauncher": "A contact's site",

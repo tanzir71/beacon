@@ -16,6 +16,27 @@ type Workspace struct {
 	name      string
 }
 
+// OpenPrivateRoot opens a caller-owned application-state directory with the same
+// no-symlink/current-user-only policy as temporary transfer workspaces. The local
+// caller must keep it outside every configured site source and close its users
+// before closing this handle. No request path may select directory.
+func OpenPrivateRoot(ctx context.Context, directory string) (*os.Root, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	abs, err := filepath.Abs(directory)
+	if err != nil {
+		return nil, err
+	}
+	if err := noSymlinkParents(abs); err != nil {
+		return nil, err
+	}
+	if err := ensurePrivateDir(abs); err != nil {
+		return nil, err
+	}
+	return openPublishedRoot(ctx, abs)
+}
+
 // CreateWorkspace validates/creates a private parent with an existing trusted
 // parent of its own, then creates an unpredictable owner-only child. Existing
 // unsafe permissions and symlink parents are refused, never repaired in place.

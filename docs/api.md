@@ -69,8 +69,8 @@ The native exchange's original 8/64/256 KiB and two-second bounds still apply.
 |---|---|---|
 | `POST` | `/_beacon/snapshots/{slug}` | Empty body; 202 capture `{job,state}` for this current shared static site. |
 | `GET`, `HEAD` | `/_beacon/snapshots/{slug}/{job}` | `running`, `ready` or `failed`; ready adds signed event `id`, `manifest_bytes` and `content_bytes`. Errors disclose no paths or panic data. |
-| `GET`, `HEAD` | `/_beacon/snapshots/{slug}/{job}/manifest?offset=N&size=N` | At most 128 KiB of the canonical signed manifest; `X-Beacon-Snapshot-ID` and `X-Beacon-Snapshot-Bytes` bind the complete artifact. |
-| `GET`, `HEAD` | `/_beacon/snapshots/{slug}/{job}/chunk?hash=HEX` | One BLAKE3 chunk named by that exact signed manifest; at most 128 KiB. Stored bytes are rehashed before serving. |
+| `GET`, `HEAD` | `/_beacon/snapshots/{slug}/{job}/manifest?offset=N&size=N` | At most 16 KiB of the canonical signed manifest; `X-Beacon-Snapshot-ID` and `X-Beacon-Snapshot-Bytes` bind the complete artifact. |
+| `GET`, `HEAD` | `/_beacon/snapshots/{slug}/{job}/chunk?hash=HEX` | One BLAKE3 chunk named by that exact signed manifest; at most 16 KiB. Stored bytes are rehashed before serving. |
 
 One joined builder runs at a time. Completed captures total at most 128 MiB,
 including manifests, with one additional bounded staging capture. Files retain
@@ -84,7 +84,11 @@ local site manifests or symlinks. They remain immutable inside the current grant
 stop/re-share starts a new grant/version. Revocation, changed mounts and shutdown
 cancel serving and join private workspace removal. This checkpoint supplies the
 publisher only: recipient persistence, Keep a copy, copy labels and offline
-gateway fallback remain open. See ADR-113.
+gateway fallback remain open. An encrypted SQLite recipient-store core now
+retains authenticated metadata, verified chunks and an atomic completion fact,
+with restart/resume and bounded reads. It is not yet wired to an application
+Keep action or browser gateway; no new public/operator API is claimed by that
+store checkpoint. See ADR-113 and ADR-114.
 
 ## Phone guest endpoints
 

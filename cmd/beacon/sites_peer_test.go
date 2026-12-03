@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -157,7 +158,7 @@ func TestPeerSitesApplicationHTTPGrantSmoke(t *testing.T) {
 	if publication.State != "ready" || bytes.Contains(body, []byte(root)) || bytes.Contains(body, []byte("Private local petname")) {
 		t.Fatal("native snapshot preparation", string(body))
 	}
-	response, body = read(publicationPath + "/manifest?offset=0&size=131072")
+	response, body = read(publicationPath + "/manifest?offset=0&size=" + strconv.Itoa(snapshot.ChunkBytes))
 	proof, err := snapshot.Verify(body, key, "shared")
 	if response.StatusCode != http.StatusOK || err != nil || proof.ID != publication.ID || len(proof.Manifest.Files) != 1 || response.Header.Get("X-Beacon-Snapshot-ID") != proof.ID {
 		t.Fatal("secured signed manifest", response.StatusCode, err)

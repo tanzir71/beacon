@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 115, focused smoke checks only
+**Latest implementation checkpoint:** iteration 116, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6325,6 +6325,34 @@ known failures are not promoted to complete by this policy change.
   remain unfinished. Generated demo catalogs remain sample data. No push,
   Actions, tag, release or publication occurred.
 
+### 116: Encrypted Resumable Saved-site Storage Core (smoke checked)
+
+- Added bounded pure-Go SQLite state for authenticated saved-site manifests and
+  content-addressed chunks. Existing SDK self-encryption protects manifest/site
+  choices, completion state and binary bytes, with domain/digest binding and an
+  owner proof. Public hashes/sizes are indexes. No new cryptographic primitive,
+  key derivation or dependency was introduced.
+- Begin/verified chunk writes survive restart. Missing refuses corrupted data
+  instead of repairing it; Finish rechecks every chunk and whole-file hash before
+  atomically publishing the encrypted completion fact. Copy/range reads verify
+  data, and Forget preserves chunks referenced by other resumable/complete copies.
+  Private roots, cancellation/joined close, row-selection bounds, capacities and
+  fixed SQLite file limits constrain local work. Nothing executes source code.
+- Changed native chunks/manifest parts to 16 KiB: a former 128 KiB chunk exceeded
+  the existing entire 59,000-byte socket minute allowance. Site/file/manifest and
+  all HTTP/time/traffic ceilings remain fixed. WAN funding/retry/throughput
+  acceptance is still open; no broad path claim follows from the smaller unit.
+- Focused store smoke passed restart/resume, incomplete-copy refusal, complete
+  binary reads, SQLite/WAL encryption, wrong-key refusal, shared-chunk preservation,
+  corruption refusal and explicit deletion (0.134s). Snapshot/store focused checks
+  passed together (0.166s); actual native application publication passed with the
+  new chunk size (0.859s). ADR-114 records scope and remaining work.
+- This is still a core integration checkpoint. Root Keep jobs, resumable manifest
+  acquisition, actual recipient downloads, controls and labelled offline gateways
+  remain next, followed by shelves/safety/squares and full GP-6/B7/later acceptance.
+  Only focused smoke checks ran; no full gate, broad matrix, push, Actions, tag,
+  release or publication occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6555,10 +6583,11 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-113, next wiring SQLite-owned resumable saved
-site transfers, Keep a copy and offline launcher/gateway fallback to the actual
-signed static publisher (iteration 115), then shelves, safety/squares and later
-milestones. Browser encrypted import now reaches
+Continue the full handover from ADR-114, next wiring root-owned Keep jobs,
+resumable manifest-part acquisition and actual native downloads to the verified
+encrypted SQLite core (iteration 116) and signed publisher (iteration 115).
+Then finish Keep/status/cancel/recovery controls and labelled offline gateways,
+shelves, safety/squares and later milestones. Browser encrypted import now reaches
 the real root and Events/Contacts owners with focused actual-main proof
 (iteration 114). The real private
 publisher, session grants, contact authorization, per-site loopback gateways,

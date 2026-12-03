@@ -83,6 +83,10 @@ chunks through that same secured connection. Recipient storage, Keep a copy and
 offline gateway fallback are still being implemented; this publisher foundation
 does not yet make saved copies available in the browser. See
 [ADR-113](docs/adr/113-signed-static-site-publications.md).
+The recipient storage core now persists encrypted resumable data and verifies
+whole files before marking a copy complete. Connecting that store to Keep a copy
+and offline browsing remains next; see
+[ADR-114](docs/adr/114-encrypted-resumable-saved-site-store.md).
 
 People supports signed QR/SMS invites and private saved contacts. In the installed
 app, open People from the computer's Beacon launcher, create an invite, and
