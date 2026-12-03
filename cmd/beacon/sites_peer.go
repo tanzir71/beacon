@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tanzir71/beacon/internal/events"
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/peerhttp"
 	"github.com/tanzir71/beacon/internal/sites/snapshot"
@@ -15,6 +16,10 @@ import (
 )
 
 func (p *peerRuntime) servePeerHTTP(ctx context.Context, secured string, w http.ResponseWriter, request *http.Request) {
+	if strings.HasPrefix(request.URL.Path, events.AttachmentPrefix) {
+		p.events.ServeAttachment(ctx, secured, w, request)
+		return
+	}
 	if request.URL.Path == squares.Endpoint {
 		p.serveSquareExchange(ctx, secured, w, request)
 		return

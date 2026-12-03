@@ -1,4 +1,7 @@
 {
+  "message.attachmentInvalid": "This attachment could not be verified or exceeds the file limits.",
+  "message.attachmentMissing": "This attachment is not available on this computer yet.",
+  "message.attachmentFull": "Attachment storage is full. Free space before adding more files.",
   "lighthouse.mailboxTitle": "Hold encrypted messages",
   "lighthouse.mailboxScope": "Store encrypted copies for recipients for up to 14 days. Each recipient has a 50 MB maximum within this computer’s shared 50 MB pool and 10,000-copy limit. Earlier expiry still applies. Stopping closes mailbox access; stored copies remain until collected or expired.",
   "lighthouse.mailboxConsent": "Allow encrypted copies for other people to be stored and collected until I stop this role or quit Beacon.",

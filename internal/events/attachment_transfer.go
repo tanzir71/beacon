@@ -1,0 +1,255 @@
+package events
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+)
+
+func acquireAttachment(ctx context.Context, a *invocation) (func(), error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case a.attachment <- struct{}{}:
+		return func() { <-a.attachment }, nil
+	}
+}
+
+func (s *Service) attachmentMessage(ctx context.Context, q attachmentQuery, id string) (Message, error) {
+	if !canonicalEventID(id) {
+		return Message{}, ErrAttachmentMissing
+	}
+	var record string
+	err := q.QueryRowContext(ctx, "SELECT CASE WHEN length(record)<=? THEN record ELSE '' END FROM messages WHERE id=?", maxRecordBytes, id).Scan(&record)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Message{}, ErrAttachmentMissing
+	}
+	if err != nil {
+		return Message{}, err
+	}
+	return s.decrypt(ctx, id, record)
+}
+
+func attachmentPath(message Message, ref Attachment, object string) string {
+	return AttachmentPrefix + message.From + "/" + message.ID + "/" + ref.ID + "/" + object
+}
+
+// ServeAttachment is called only with the actual secured native peer identity.
+// The stored outgoing message grants its exact recipient this one attachment;
+// site permissions, directory presence and knowledge of a hash confer nothing.
+// Hosted phone file requests require their own identity proof and are not
+// accepted through the desktop transport identity here.
+func (s *Service) ServeAttachment(ctx context.Context, secured string, w http.ResponseWriter, request *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if request == nil || request.URL == nil || request.Method != http.MethodGet && request.Method != http.MethodHead || request.ContentLength != 0 || request.URL.RawQuery != "" || request.URL.RawPath != "" || request.Header.Get("Upgrade") != "" || !strings.HasPrefix(request.URL.Path, AttachmentPrefix) {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	parts := strings.Split(strings.TrimPrefix(request.URL.Path, AttachmentPrefix), "/")
+	owner := s.options.Identity.NostrPublicKey().Hex()
+	if len(parts) != 4 || parts[0] != owner || !canonicalEventID(secured) || !canonicalEventID(parts[1]) || !canonicalEventID(parts[2]) || parts[3] != "manifest" && !canonicalEventID(parts[3]) {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	a, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	defer release()
+	message, err := s.attachmentMessage(ctx, a.db, parts[1])
+	if err != nil || message.From != owner || message.To != secured {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	ref, err := attachmentReference(message, parts[2])
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	manifest, data, err := s.attachmentManifest(ctx, a.db, ref)
+	if err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	if parts[3] != "manifest" {
+		found := false
+		for index, hash := range manifest.Chunks {
+			if hash == parts[3] {
+				data, err = s.attachmentChunk(ctx, a.db, hash, manifest.chunkSize(index))
+				found = true
+				break
+			}
+		}
+		if !found {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	w.WriteHeader(http.StatusOK)
+	if request.Method != http.MethodHead {
+		_, _ = w.Write(data)
+	}
+}
+
+func (s *Service) requestAttachment(ctx context.Context, message Message, ref Attachment, object string, limit int) ([]byte, error) {
+	if s.options.AttachmentRoundTrip == nil {
+		return nil, ErrNoPath
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, attachmentPath(message, ref, object), nil)
+	if err != nil {
+		return nil, err
+	}
+	response, err := s.options.AttachmentRoundTrip(ctx, message.From, request)
+	if err != nil {
+		if response != nil && response.Body != nil {
+			_ = response.Body.Close()
+		}
+		return nil, err
+	}
+	if response == nil || response.Body == nil {
+		return nil, ErrAttachment
+	}
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode != http.StatusOK || response.ContentLength > int64(limit) {
+		return nil, ErrAttachmentMissing
+	}
+	data, err := io.ReadAll(io.LimitReader(response.Body, int64(limit)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > limit || ctx.Err() != nil {
+		return nil, ErrAttachment
+	}
+	return data, nil
+}
+
+// FetchAttachment is an explicit, resumable receive operation. Each verified
+// chunk commits independently; cancellation, path loss or restart retains that
+// prefix. Only the message author on a currently admitted native path is used.
+// No SQL transaction is retained while waiting for network I/O.
+func (s *Service) FetchAttachment(ctx context.Context, messageID, attachmentID string) error {
+	a, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	unlock, err := acquireAttachment(ctx, a)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	message, err := s.attachmentMessage(ctx, a.db, messageID)
+	if err != nil || message.To != s.options.Identity.NostrPublicKey().Hex() {
+		return ErrAttachmentMissing
+	}
+	ref, err := attachmentReference(message, attachmentID)
+	if err != nil {
+		return err
+	}
+	manifest, _, err := s.attachmentManifest(ctx, a.db, ref)
+	if errors.Is(err, ErrAttachmentMissing) {
+		wire, err := s.requestAttachment(ctx, message, ref, "manifest", maxAttachmentManifest)
+		if err != nil {
+			return err
+		}
+		manifest, err = verifyAttachmentManifest(ref, wire)
+		if err != nil {
+			return err
+		}
+		tx, err := a.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		err = s.putAttachmentManifest(ctx, tx, ref, wire)
+		if err == nil {
+			err = tx.Commit()
+		}
+		_ = tx.Rollback()
+		if err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+	for index, hash := range manifest.Chunks {
+		_, err := s.attachmentChunk(ctx, a.db, hash, manifest.chunkSize(index))
+		if err == nil {
+			continue
+		}
+		if !errors.Is(err, ErrAttachmentMissing) {
+			return err
+		}
+		data, err := s.requestAttachment(ctx, message, ref, hash, manifest.chunkSize(index))
+		if err != nil {
+			return err
+		}
+		if len(data) != manifest.chunkSize(index) || attachmentHash(data) != hash {
+			return ErrAttachment
+		}
+		tx, err := a.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		err = s.putAttachmentChunk(ctx, tx, hash, data)
+		if err == nil {
+			err = tx.Commit()
+		}
+		_ = tx.Rollback()
+		if err != nil {
+			return err
+		}
+	}
+	return s.completeAttachment(ctx, a.db, ref)
+}
+
+// ReadAttachment returns only a complete locally verified file referenced by
+// this identity's actual message. A chat receipt never substitutes for bytes.
+func (s *Service) ReadAttachment(ctx context.Context, messageID, attachmentID string) ([]byte, error) {
+	a, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	unlock, err := acquireAttachment(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	message, err := s.attachmentMessage(ctx, a.db, messageID)
+	owner := s.options.Identity.NostrPublicKey().Hex()
+	if err != nil || message.From != owner && message.To != owner {
+		return nil, ErrAttachmentMissing
+	}
+	ref, err := attachmentReference(message, attachmentID)
+	if err != nil {
+		return nil, err
+	}
+	manifest, _, err := s.attachmentManifest(ctx, a.db, ref)
+	if err != nil {
+		return nil, err
+	}
+	data := make([]byte, 0, ref.Size)
+	for index, hash := range manifest.Chunks {
+		chunk, err := s.attachmentChunk(ctx, a.db, hash, manifest.chunkSize(index))
+		if err != nil {
+			return nil, err
+		}
+		data = append(data, chunk...)
+	}
+	if int64(len(data)) != ref.Size || attachmentHash(data) != ref.BLAKE3 {
+		return nil, ErrAttachment
+	}
+	return data, nil
+}

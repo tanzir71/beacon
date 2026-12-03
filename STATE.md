@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 144, focused smoke checks only
+**Latest implementation checkpoint:** iteration 145, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7280,6 +7280,35 @@ known failures are not promoted to complete by this policy change.
   signing, release, trust installation, publication or remote config change; the
   full goal remains active and no milestone is promoted.
 
+### 145: Encrypted Resumable Message Attachment Foundation (smoke checked)
+
+- The requirement audit found message attachments absent; saved-site BLAKE3
+  storage did not fulfill handover 6.6. Events now owns optional bounded file
+  references in actual SDK-sealed rumors and separate encrypted manifest/chunk
+  tables in its existing database. Attachment-only messages may have an empty
+  body. Root and held-phone receive paths preserve authenticated references.
+- Explicit desktop staging/send verifies local files. Native file serving grants
+  only the stored outgoing message's exact authenticated recipient, independently
+  of site/contact membership or hash knowledge. Explicit fetch uses existing
+  fastest admitted native HTTP/libp2p paths and live policy/source budgets without
+  a dial, listener or site-stream exception. Verified chunks commit independently
+  and resume after restart; complete reads also verify whole-file BLAKE3.
+- Limits are four files/message, 8 MiB/file, 16 KiB chunks, 64 manifests and a
+  shared 32 MiB decoded chunk pool. SDK self-encryption binds stored manifests
+  and chunks to distinct domains/digests. One manual file operation runs at a time;
+  no transaction crosses network I/O and existing Events wipe owns all new data.
+- Selected Events smoke passed (0.192s), including interruption/restart/resume,
+  corruption and wrong-recipient refusal, exact binary content and closed-store
+  plaintext checks. Two actual root-owned native Events/Links/contact runtimes
+  exchanged metadata and file bytes through the real root dispatcher (0.319s).
+  Catalog parity passed (0.027s) and diff whitespace checked. ADR-143 records scope;
+  no broad gate, race/stress run or browser matrix ran.
+- Attachment UI/CLI, progress/cancellation, staging cleanup/quota recovery,
+  independent phone file authorization and offline attachment bytes remain open.
+  WSS/mailbox/offline reference delivery is not file delivery. This foundation
+  does not complete B2 or any milestone. Other full handover requirements and
+  publication holds persist; no Actions/push/tag/signing/release/remote mutation.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7509,6 +7538,13 @@ known failures are not promoted to complete by this policy change.
   callback-host key types, without changing a version or checksum node.
 
 ## Next Target
+
+Complete message attachments from ADR-143: operator/phone upload/download UI and
+CLI, bounded progress/cancellation and quota cleanup, independent held-phone file
+authorization, and encrypted offline file transfer. Preserve current sealed
+references and native source/policy budgets; do not treat chat receipts as file
+availability. Audit the first-run read-only Dropserve import and remaining
+handover requirements. Continue focused smoke checks only.
 
 Continue the full handover from ADR-137. Reach now merges fresh owned Internet
 protocol answers with native observations (iteration 130) and connects approved

@@ -204,18 +204,22 @@ func (s *Service) consumePreparedPhone(ctx context.Context, a *invocation, codec
 			return nil, err
 		}
 	default:
+		attachments, err := rumorAttachments(rumor)
+		if err != nil {
+			return nil, err
+		}
 		entry, err = codec.phoneEntry(ctx, tx, owner, rumor.ID.Hex())
 		if errors.Is(err, sql.ErrNoRows) {
 			family, _ := arrival.policy()
 			if arrival == PathBundle {
 				family = string(PathBundle)
 			}
-			entry = phoneEntry{message: Message{ID: rumor.ID.Hex(), From: author, To: owner, Body: rumor.Content, CreatedAt: int64(rumor.CreatedAt), Status: "delivered", Path: family}, peer: author, payload: bytes.Clone(payload)}
+			entry = phoneEntry{message: Message{ID: rumor.ID.Hex(), From: author, To: owner, Body: rumor.Content, Attachments: attachments, CreatedAt: int64(rumor.CreatedAt), Status: "delivered", Path: family}, peer: author, payload: bytes.Clone(payload)}
 			insert = true
 		} else if err != nil {
 			return nil, err
 		}
-		if entry.message.From != author || entry.message.To != owner || entry.message.Body != rumor.Content || entry.message.CreatedAt != int64(rumor.CreatedAt) {
+		if entry.message.From != author || entry.message.To != owner || entry.message.Body != rumor.Content || !equalAttachments(entry.message.Attachments, attachments) || entry.message.CreatedAt != int64(rumor.CreatedAt) {
 			return nil, ErrStore
 		}
 		reply, err = queuePhoneReceipt(ctx, codec, &entry, rumor, arrival)

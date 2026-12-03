@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -54,6 +55,7 @@ type Message struct {
 	From        string          `json:"from"`
 	To          string          `json:"to"`
 	Body        string          `json:"body"`
+	Attachments []Attachment    `json:"attachments,omitempty"`
 	CreatedAt   int64           `json:"created_at"`
 	Status      string          `json:"status"`
 	Path        string          `json:"path"`
@@ -90,7 +92,10 @@ type Options struct {
 	// PhonePaths selects already-authorized routes for this exact hosted
 	// author/recipient. It must not substitute the host's transport identity.
 	PhonePaths func(context.Context, string, string) ([]DeliveryPath, error)
-	Squares    *SquareOptions
+	// AttachmentRoundTrip uses the fastest already-admitted private native path.
+	// It must honor ctx and live source/policy limits; it must never dial a peer.
+	AttachmentRoundTrip func(context.Context, string, *http.Request) (*http.Response, error)
+	Squares             *SquareOptions
 }
 
 // Service owns the encrypted message store and its context-bound workers.
@@ -116,6 +121,7 @@ type invocation struct {
 	admissionMu      sync.Mutex
 	admissionChanged chan struct{}
 	offline          chan struct{} // One joined manual import/proof operation per Run.
+	attachment       chan struct{} // One bounded manual file operation per Run.
 	mailboxSweep     time.Time
 	phones           phoneInvitations
 	phoneEvidence    sync.Mutex
@@ -175,7 +181,7 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 	if err := s.initialize(ctx, db); err != nil {
 		return err
 	}
-	a := &invocation{ctx: ctx, db: db, slots: make(chan struct{}, 32), wake: make(chan struct{}, 1), admissionChanged: make(chan struct{}), offline: make(chan struct{}, 1), mailboxWake: make(chan struct{}, 1)}
+	a := &invocation{ctx: ctx, db: db, slots: make(chan struct{}, 32), wake: make(chan struct{}, 1), admissionChanged: make(chan struct{}), offline: make(chan struct{}, 1), attachment: make(chan struct{}, 1), mailboxWake: make(chan struct{}, 1)}
 	a.squares = &squareState{joined: make(map[string]bool), wake: make(chan struct{}, 1), peers: make(map[string]*squarePeer), version: 1, membership: newSquareMembership(ctx)}
 	a.squares.scopes = make(map[string]*squareMembership)
 	var phoneCount int
@@ -351,7 +357,7 @@ func (s *Service) decrypt(ctx context.Context, id, encrypted string) (Message, e
 		return m, ErrStore
 	}
 	plain, err := s.options.Identity.Signer().Decrypt(ctx, encrypted, s.options.Identity.NostrPublicKey())
-	if err != nil || json.Unmarshal([]byte(plain), &m) != nil || m.ID != id || !validBody(m.Body) || (m.Status != "queued" && m.Status != "delivered" && m.Status != "failed") || !validPathEvidence(m) || !s.validMailboxFacts(m) {
+	if err != nil || json.Unmarshal([]byte(plain), &m) != nil || m.ID != id || !validMessageContent(m.Body, m.Attachments) || (m.Status != "queued" && m.Status != "delivered" && m.Status != "failed") || !validPathEvidence(m) || !s.validMailboxFacts(m) {
 		return Message{}, ErrStore
 	}
 	return m, nil
@@ -367,6 +373,8 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		outgoing INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next INTEGER NOT NULL DEFAULT 0);
 		CREATE INDEX IF NOT EXISTS messages_peer ON messages(peer,created,id);
 		CREATE INDEX IF NOT EXISTS messages_queue ON messages(outgoing,status,next);
+		CREATE TABLE IF NOT EXISTS attachment_manifests(owner TEXT NOT NULL,id TEXT NOT NULL,record TEXT NOT NULL,PRIMARY KEY(owner,id));
+		CREATE TABLE IF NOT EXISTS attachment_chunks(owner TEXT NOT NULL,hash TEXT NOT NULL,size INTEGER NOT NULL CHECK(size>0),record TEXT NOT NULL,PRIMARY KEY(owner,hash));
 		CREATE TABLE IF NOT EXISTS giftwraps (
 		id TEXT PRIMARY KEY, rumor TEXT NOT NULL, recipient TEXT NOT NULL,
 		created INTEGER NOT NULL, author TEXT NOT NULL, payload BLOB NOT NULL);
@@ -547,11 +555,18 @@ func validBody(body string) bool {
 
 // Send encrypts and durably queues one explicit message, without claiming ACK.
 func (s *Service) Send(ctx context.Context, recipientNostrHex, body string) (Message, error) {
+	return s.SendAttachments(ctx, recipientNostrHex, body, nil)
+}
+
+// SendAttachments binds locally complete files into the actual SDK-sealed rumor.
+// Message delivery evidence covers the rumor; file availability is checked
+// separately and is never inferred from a chat receipt.
+func (s *Service) SendAttachments(ctx context.Context, recipientNostrHex, body string, attachments []Attachment) (Message, error) {
 	peer, err := nostr.PubKeyFromHex(recipientNostrHex)
 	if err != nil {
 		return Message{}, i18n.Errorf("message.errorChooseAValidRecipientPublicKey")
 	}
-	if !validBody(body) {
+	if !validMessageContent(body, attachments) {
 		return Message{}, i18n.Errorf("message.errorWriteAMessageOfUpTo4096UTF8Bytes")
 	}
 	a, ctx, release, err := s.acquire(ctx)
@@ -559,18 +574,25 @@ func (s *Service) Send(ctx context.Context, recipientNostrHex, body string) (Mes
 		return Message{}, err
 	}
 	defer release()
+	attachments = append([]Attachment(nil), attachments...)
+	for _, ref := range attachments {
+		if err := s.completeAttachment(ctx, a.db, ref); err != nil {
+			return Message{}, err
+		}
+	}
 	var nonce [16]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return Message{}, err
 	}
-	rumor, toThem, err := prepareRecipientMessage(ctx, body, nostr.Tags{{"nonce", hex.EncodeToString(nonce[:])}}, s.options.Identity.Signer(), peer)
+	tags := append(nostr.Tags{{"nonce", hex.EncodeToString(nonce[:])}}, attachmentTags(attachments)...)
+	rumor, toThem, err := prepareRecipientMessage(ctx, body, tags, s.options.Identity.Signer(), peer)
 	if err != nil || rumor.PubKey != s.options.Identity.NostrPublicKey() {
 		if ctx.Err() != nil {
 			return Message{}, ctx.Err()
 		}
 		return Message{}, i18n.Errorf("message.errorTheMessageCouldNotBeEncrypted")
 	}
-	m := Message{ID: rumor.ID.Hex(), From: rumor.PubKey.Hex(), To: peer.Hex(), Body: body, CreatedAt: int64(rumor.CreatedAt), Status: "queued", Path: ""}
+	m := Message{ID: rumor.ID.Hex(), From: rumor.PubKey.Hex(), To: peer.Hex(), Body: body, Attachments: attachments, CreatedAt: int64(rumor.CreatedAt), Status: "queued", Path: ""}
 	payload, err := json.Marshal(toThem)
 	if err != nil {
 		return Message{}, err
@@ -618,7 +640,7 @@ func (s *Service) unwrap(ctx context.Context, wrap nostr.Event) (nostr.Event, er
 			}
 		} else {
 			// The SDK normalizes these fields; reject mismatches before it does.
-			if event.PubKey != pub || event.ID != event.GetID() || event.Sig != [64]byte{} || event.Kind != nostr.KindDirectMessage || !validBody(event.Content) {
+			if event.PubKey != pub || event.ID != event.GetID() || event.Sig != [64]byte{} || event.Kind != nostr.KindDirectMessage || !validRumorContent(event) {
 				return "", i18n.Errorf("message.errorTheMessageAuthorOrContentIsInvalid")
 			}
 		}
@@ -745,7 +767,11 @@ func (s *Service) consumePreparedEvent(ctx context.Context, a *invocation, sende
 	if arrival == PathBundle {
 		path = string(PathBundle)
 	}
-	m := Message{ID: rumor.ID.Hex(), From: rumor.PubKey.Hex(), To: s.options.Identity.NostrPublicKey().Hex(), Body: rumor.Content, CreatedAt: int64(rumor.CreatedAt), Status: "delivered", Path: path}
+	attachments, err := rumorAttachments(rumor)
+	if err != nil {
+		return false, nil, err
+	}
+	m := Message{ID: rumor.ID.Hex(), From: rumor.PubKey.Hex(), To: s.options.Identity.NostrPublicKey().Hex(), Body: rumor.Content, Attachments: attachments, CreatedAt: int64(rumor.CreatedAt), Status: "delivered", Path: path}
 	var afterWrite func(*sql.Tx) ([]byte, error)
 	if arrival != "" {
 		afterWrite = func(tx *sql.Tx) ([]byte, error) {
@@ -821,7 +847,7 @@ func (s *Service) insertAtomic(ctx context.Context, db *sql.DB, m Message, peer 
 	err = tx.QueryRowContext(ctx, "SELECT record FROM messages WHERE id=?", m.ID).Scan(&existing)
 	if err == nil {
 		stored, err := s.decrypt(ctx, m.ID, existing)
-		if err != nil || stored.From != m.From || stored.To != m.To || stored.Body != m.Body || stored.CreatedAt != m.CreatedAt {
+		if err != nil || stored.From != m.From || stored.To != m.To || stored.Body != m.Body || !equalAttachments(stored.Attachments, m.Attachments) || stored.CreatedAt != m.CreatedAt {
 			return false, nil, ErrStore
 		}
 		inserted, err := s.insertWrap(ctx, tx, m.ID, m.To, payload)

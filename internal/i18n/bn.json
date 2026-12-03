@@ -1,4 +1,7 @@
 {
+  "message.attachmentInvalid": "Ei attachment jachai kora jayni ba file-er shima chhariye geche.",
+  "message.attachmentMissing": "Ei attachment ekhono ei computer-e nei.",
+  "message.attachmentFull": "Attachment rakhar jayga bhore geche. Aro file jog korar age jayga khali korun.",
   "lighthouse.mailboxTitle": "Encrypted message rakhun",
   "lighthouse.mailboxScope": "Grohitar jonno encrypted copy shorbocho 14 din rakhun. Ei computer-er shared 50 MB pool ar 10,000-copy shimar moddhe protiti grohitar shorbocho 50 MB. Ager meyad age shesh hole ta projojyo. Bondho korle mailbox access bondho hoy; rakha copy grohon kora ba meyad shesh howa porjonto thake.",
   "lighthouse.mailboxConsent": "Ei role bondho kora ba Beacon theke ber howa porjonto onno manusher encrypted copy rakha ar grohon-er onumoti dichhi.",
