@@ -71,9 +71,13 @@ loopback port in 7400–7999 and opens a launcher showing the host and fresh liv
 status. Home lists opened sites only while their evidence is current. The same
 flow is available through `sites remote-list --peer HEX` and
 `sites remote-open SLUG --peer HEX`. Gateway origins strip credentials and enforce
-the fixed sandbox; peer page markup stays unchanged. Path selection, saved copies,
-WebSocket/large-download qualification and full B6 acceptance remain open. See
-[ADR-110](docs/adr/110-peer-site-browser-gateways.md).
+the fixed sandbox; peer page markup stays unchanged. Native sites compare secured
+protocol response times on admitted connections, reuse a fresh choice and use
+ordered fallback for body-free reads. Form submissions are never replayed.
+Saved copies, broader WAN/path-loss behavior, WebSocket/large-download
+qualification and full B6 acceptance remain open. See
+[ADR-110](docs/adr/110-peer-site-browser-gateways.md) and
+[ADR-111](docs/adr/111-measured-site-path-selection.md).
 
 People supports signed QR/SMS invites and private saved contacts. In the installed
 app, open People from the computer's Beacon launcher, create an invite, and

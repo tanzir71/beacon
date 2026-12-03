@@ -15,22 +15,30 @@ import (
 
 const httpProtocol protocol.ID = "/beacon/http/1.1"
 
+func peerHTTPOperation() time.Duration {
+	return time.Duration(policy.Internet().OperationMillis) * time.Millisecond
+}
+
 func (s *Service) prepareHTTP(r *serviceScope) {
 	if s.opts.ServePeerHTTP == nil {
 		return
 	}
-	r.h.SetStreamHandler(httpProtocol, func(stream network.Stream) {
+	r.h.SetStreamHandler(httpProtocol, s.peerHTTPHandler(r))
+}
+
+func (s *Service) peerHTTPHandler(r *serviceScope) network.StreamHandler {
+	return func(stream network.Stream) {
 		if !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) || !r.admit() {
 			_ = stream.Reset()
 			return
 		}
 		defer r.release()
 		defer func() { _ = stream.Close() }()
-		ctx, cancel := context.WithTimeout(r.ctx, requestTimeout)
+		ctx, cancel := context.WithTimeout(r.ctx, peerHTTPOperation())
 		defer cancel()
 		stop := watchStream(ctx, stream)
 		defer stop()
-		if err := stream.SetDeadline(time.Now().Add(requestTimeout)); err != nil {
+		if err := stream.SetDeadline(time.Now().Add(peerHTTPOperation())); err != nil {
 			_ = stream.Reset()
 			return
 		}
@@ -64,7 +72,7 @@ func (s *Service) prepareHTTP(r *serviceScope) {
 		if response.WriteTo(stream, request) != nil {
 			_ = stream.Reset()
 		}
-	})
+	}
 }
 
 func (s *Service) callPeerHTTP(ctx context.Context, secured string, w http.ResponseWriter, request *http.Request) (ok bool) {
@@ -81,7 +89,22 @@ func (s *Service) callPeerHTTP(ctx context.Context, secured string, w http.Respo
 // connection. It neither dials nor turns a mailbox-only grant into site access.
 // The complete bounded response is read before the invocation lease is released.
 func (s *Service) RoundTripPeerHTTP(ctx context.Context, family, public string, request *http.Request) (*http.Response, error) {
-	if family != "beacon" && family != "internet" || request == nil || request.URL == nil || !peerhttp.ValidPath(request.URL.Path) || len(request.URL.RawQuery) > 4096 || len(request.Method) > 16 || request.Method == "CONNECT" || request.Method == "TRACE" || peerhttp.WorkerRequest(request.Header) || request.ContentLength > int64(policy.PeerHTTP().RequestBytes) {
+	if family != "beacon" && family != "internet" {
+		return nil, ErrRejected
+	}
+	return s.roundTripPeerHTTP(ctx, family, public, request, false)
+}
+
+// RoundTripSiteHTTP selects the quickest admitted connection by protocol response
+// time, then reuses that current choice for at most one minute. No HTTP request
+// body is sent during selection. Only body-free GET/HEAD can fall back after an
+// ambiguous exchange; a form mutation is never replayed.
+func (s *Service) RoundTripSiteHTTP(ctx context.Context, public string, request *http.Request) (*http.Response, error) {
+	return s.roundTripPeerHTTP(ctx, "", public, request, true)
+}
+
+func (s *Service) roundTripPeerHTTP(ctx context.Context, family, public string, request *http.Request, automatic bool) (*http.Response, error) {
+	if request == nil || request.URL == nil || !peerhttp.ValidPath(request.URL.Path) || len(request.URL.RawQuery) > 4096 || len(request.Method) > 16 || request.Method == "CONNECT" || request.Method == "TRACE" || peerhttp.WorkerRequest(request.Header) || request.ContentLength > int64(policy.PeerHTTP().RequestBytes) {
 		return nil, ErrRejected
 	}
 	s.mu.Lock()
@@ -106,18 +129,47 @@ func (s *Service) RoundTripPeerHTTP(ctx context.Context, family, public string, 
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	limit := peerHTTPOperation()
+	if automatic {
+		limit *= 2 // One failed exchange plus bounded fallback; each stays at 2s.
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	stopRun := context.AfterFunc(r.ctx, cancel)
 	defer stopRun()
-	stream, err := r.openPeerProtocol(ctx, id, family, httpProtocol)
-	if err != nil {
-		return nil, err
+	attempted := make(map[string]bool)
+	for range maxHTTPPathCandidates {
+		op, cancelAttempt := context.WithTimeout(ctx, peerHTTPOperation())
+		var stream network.Stream
+		if automatic {
+			stream, err = r.openSiteHTTP(op, id, attempted)
+		} else {
+			stream, err = r.openPeerProtocol(op, id, family, httpProtocol)
+		}
+		if err != nil {
+			cancelAttempt()
+			return nil, err
+		}
+		attempted[stream.Conn().ID()] = true
+		response, exchangeErr := r.exchangePeerHTTP(op, stream, id, public, request)
+		cancelAttempt()
+		if exchangeErr == nil {
+			return response, nil
+		}
+		r.forgetHTTPPath(id, stream.Conn().ID())
+		err = exchangeErr
+		if !automatic || request.Method != http.MethodGet && request.Method != http.MethodHead || request.Body != nil && request.Body != http.NoBody || request.ContentLength != 0 || ctx.Err() != nil {
+			return nil, err
+		}
 	}
+	return nil, err
+}
+
+func (r *serviceScope) exchangePeerHTTP(ctx context.Context, stream network.Stream, id peer.ID, public string, request *http.Request) (*http.Response, error) {
 	defer func() { _ = stream.Close() }()
 	stop := watchStream(ctx, stream)
 	defer stop()
-	if err := stream.SetDeadline(time.Now().Add(requestTimeout)); err != nil {
+	if err := stream.SetDeadline(time.Now().Add(peerHTTPOperation())); err != nil {
 		_ = stream.Reset()
 		return nil, err
 	}

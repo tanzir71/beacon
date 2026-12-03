@@ -48,8 +48,16 @@ discover existing gateways through the operator-only `X-Beacon-Peer-Sites: 1`
 status hint, then load the private Sites module lazily. Default Home adds no
 remote-site catalogue or font downloads.
 
-Path selection, saved-copy fallback, WebSocket/large-download qualification and
-full B6/S5 acceptance remain open. See ADR-109 and ADR-110.
+The native site transport compares bounded secured protocol responses on current
+private connections before sending the HTTP request. A fresh choice lasts at most
+60 seconds and is invalidated by a changed candidate set, failure or withdrawn
+policy. Body-free GET/HEAD can fall back in route/transport order; mutations are
+never replayed after an ambiguous exchange. Each native HTTP attempt is bounded
+to the existing two-second operation policy; selection plus fallback has a
+four-second outer bound. No connection or dial authority is added.
+
+Saved-copy fallback, broader WAN/path-loss behavior, WebSocket/large-download
+qualification and full B6/S5 acceptance remain open. See ADR-109 through ADR-111.
 
 ## Phone guest endpoints
 

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/tanzir71/beacon/internal/i18n"
-	peerlinks "github.com/tanzir71/beacon/internal/links"
 	"github.com/tanzir71/beacon/internal/links/peerhttp"
 )
 
@@ -50,27 +49,5 @@ func (p *peerRuntime) sitePeerConnected(public string) bool {
 }
 
 func (p *peerRuntime) siteRoundTrip(ctx context.Context, public string, request *http.Request) (*http.Response, error) {
-	available := make(map[string]bool)
-	for _, peer := range p.links.PrivatePeerFamilies(time.Minute) {
-		if peer.NostrPublicKey == public {
-			available[peer.Family] = true
-		}
-	}
-	for _, family := range []string{"beacon", "internet"} {
-		if !available[family] {
-			continue
-		}
-		response, err := p.links.RoundTripPeerHTTP(ctx, family, public, request)
-		if err == nil {
-			return response, nil
-		}
-		// Never replay a form mutation after an ambiguous partial exchange.
-		if request.Method != http.MethodGet && request.Method != http.MethodHead {
-			return nil, err
-		}
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-	}
-	return nil, peerlinks.ErrPeerUnavailable
+	return p.links.RoundTripSiteHTTP(ctx, public, request)
 }

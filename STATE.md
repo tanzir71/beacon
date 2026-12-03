@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 112, focused smoke checks only
+**Latest implementation checkpoint:** iteration 113, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6237,6 +6237,35 @@ known failures are not promoted to complete by this policy change.
   no full gate, broad matrix, dependency change, push, Actions, tag, release or
   publication occurred.
 
+### 113: Measured Native Site Paths and Safe Fallback (smoke checked)
+
+- Replaced fixed family order in the real site transport with Links-owned
+  connection selection. Current authenticated observations and private policy
+  admit at most one candidate per route/transport class, eight total. Bounded
+  actual secured protocol responses choose the quickest response without sending
+  duplicate HTTP headers/bodies. Losing streams and comparison work join before
+  the winner serves a request. Cache lifetime is at most 60 seconds and ends on
+  changed candidates, failure, policy withdrawal or owner shutdown.
+- Added route/transport ordered fallback only for body-free GET/HEAD. Ambiguous
+  form requests are never replayed. Bounded failed-route cooldowns reuse the
+  existing first retry delay/jitter. No source, address, dial, connection, stream,
+  payload or byte allowance was added. Wider unknown topology stays Internet;
+  no broader Beacon classification is invented by this checkpoint.
+- Inspection found native HTTP still used the LAN ten-second deadline despite
+  earlier ADR prose claiming two seconds. Both HTTP boundaries now explicitly
+  use the existing two-second operation policy. Selection/fallback has a
+  four-second outer bound; local browser writes allow six seconds to return it.
+  Unrelated protocol and native socket policies remain unchanged.
+- One focused actual TCP/QUIC smoke passed quickest protocol response, fresh
+  reuse, failed-route cooldown, GET fallback, no POST replay and immediate policy
+  withdrawal (0.400s). Actual gateway/application and real main/CLI smokes passed
+  with the selector (1.210s). ADR-111 records the distinction between response
+  time and unqualified throughput/wider-network behavior.
+- Continue saved copies/shelves, browser import, safety/squares and the full
+  handover. Broad NAT/relay/path-loss/GP-8 and B5/B6/S5 acceptance remain open.
+  Only focused smoke checks ran; no full gate, broad matrix, dependency change,
+  push, Actions, tag, release or publication occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6467,11 +6496,12 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-110, next completing site path selection and
-fallback, saved copies/shelves and the later milestones. The real private
+Continue the full handover from ADR-111, next implementing saved copies/shelves,
+browser import and the later milestones. The real private
 publisher, session grants, contact authorization, per-site loopback gateways,
 launchers and fresh remote Home/Sites presentation now have focused actual
-application/CLI/browser proof (iterations 111–112). Complete B6/S5 acceptance,
+application/CLI/browser proof (iterations 111–113), with measured native protocol
+selection and safe ordered read fallback. Complete B5/B6/S5 acceptance,
 including WebSocket/large-download qualification, remains unfinished.
 Phone-owned queues, local GP-3, connected-host native routing and encrypted
 offline import/export now have scoped smoke proof (iteration 108), including

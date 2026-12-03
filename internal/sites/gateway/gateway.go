@@ -207,7 +207,7 @@ func (m *Manager) Open(ctx context.Context, peer, slug string) (peerhttp.RemoteS
 		_ = listener.Close()
 		return peerhttp.RemoteSite{}, i18n.Errorf("sites.peerUnavailable")
 	}
-	provisional.server = &http.Server{Handler: m.handler(provisional), ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 2 * time.Second, WriteTimeout: 4 * time.Second, IdleTimeout: 5 * time.Second, MaxHeaderBytes: policy.PeerHTTP().HeaderBytes, BaseContext: func(net.Listener) context.Context { return m.ctx }}
+	provisional.server = &http.Server{Handler: m.handler(provisional), ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 2 * time.Second, WriteTimeout: 6 * time.Second, IdleTimeout: 5 * time.Second, MaxHeaderBytes: policy.PeerHTTP().HeaderBytes, BaseContext: func(net.Listener) context.Context { return m.ctx }}
 	m.mu.Lock()
 	if m.closed || ctx.Err() != nil {
 		m.mu.Unlock()
