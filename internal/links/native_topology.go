@@ -88,6 +88,9 @@ func (g *lanGater) nativeSourceIsBeacon(source *peerSocketSource) bool {
 	if native == nil || native.conn.IsClosed() || native.conn.RemotePeer() != native.id || !native.address.Equal(native.conn.RemoteMultiaddr()) {
 		return false
 	}
+	if source.callback != nil {
+		return g.callbackSourceIsBeacon(source)
+	}
 	local, _, valid := policy.DirectEndpoint(native.conn.LocalMultiaddr())
 	proof, known := g.nativeBeaconProof(native.public, native.address, time.Now())
 	if native.incoming {
@@ -167,6 +170,9 @@ func (g *lanGater) nativeTopologyProof(now time.Time, classify func(*addressbook
 }
 
 func (g *lanGater) nativeSourcePolicy(source *peerSocketSource) bool {
+	if source.callback != nil {
+		return false
+	}
 	if native := source.native.Load(); native != nil && g.permits(native.address) {
 		return g.ordinaryLANAllowed()
 	}

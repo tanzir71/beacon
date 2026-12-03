@@ -37,7 +37,9 @@ type relaySource struct {
 }
 
 func (s *relaySource) allowed() bool {
-	return s.ctx.Err() == nil && !s.conn.IsClosed() && s.owner.r.gater.connectionAllowed(s.conn.RemotePeer(), s.conn.RemoteMultiaddr(), s.conn.LocalMultiaddr()) && s.owner.r.gater.permitsRoute(s.conn.RemoteMultiaddr(), s.conn.LocalMultiaddr())
+	g := s.owner.r.gater
+	widerUse := g.ordinaryWANAllowed() || g.mailboxAllowed() || g.relayBeaconPath(s)
+	return widerUse && s.ctx.Err() == nil && !s.conn.IsClosed() && g.connectionAllowed(s.conn.RemotePeer(), s.conn.RemoteMultiaddr(), s.conn.LocalMultiaddr()) && g.permitsRoute(s.conn.RemoteMultiaddr(), s.conn.LocalMultiaddr())
 }
 
 func (s *relayClientScope) allowed() bool {

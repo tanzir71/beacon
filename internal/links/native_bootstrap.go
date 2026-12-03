@@ -87,6 +87,12 @@ func (g *lanGater) nativeTransportAllowed(source *peerSocketSource) bool {
 	if source == nil || source.ctx.Err() != nil {
 		return false
 	}
+	if source.publicControl {
+		return g.publicWANAllowed()
+	}
+	if source.callback != nil {
+		return g.callbackModeAllowed(source.callback, source.localIP)
+	}
 	if source.bootstrap == nil {
 		return g.nativeSourcePolicy(source) || source.restricted && g.mailboxAllowed()
 	}

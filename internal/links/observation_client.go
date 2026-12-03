@@ -162,14 +162,17 @@ func (o *observationScope) publicationCandidates() []ma.Multiaddr {
 }
 
 func (o *observationScope) check() {
-	if o.r.exchange == nil || o.s.opts.AllowWAN == nil || !o.s.opts.AllowWAN() {
+	if o.r.exchange == nil || o.s.opts.AllowWAN == nil {
 		return
 	}
 	o.mu.Lock()
 	observed := o.identified
 	due := !time.Now().Before(o.next)
 	o.mu.Unlock()
-	if !due {
+	if !due || !o.observationAllowed(observed) {
+		return
+	}
+	if own, _ := o.r.exchange.current(); len(own) == 0 {
 		return
 	}
 	candidates := o.candidates(observed)
@@ -273,7 +276,12 @@ func (o *observationScope) openRequest(ctx context.Context, id peer.ID, ids ...p
 		_ = stream.Reset()
 		return nil, ErrNoIntroduction
 	}
-	callback := &observationCallback{observationSource: *source, cancel: operation.cancel}
+	local, _, valid := policy.DirectEndpoint(stream.Conn().LocalMultiaddr())
+	if !valid {
+		_ = stream.Reset()
+		return nil, ErrNoIntroduction
+	}
+	callback := &observationCallback{observationSource: *source, cancel: operation.cancel, address: stream.Conn().RemoteMultiaddr(), localIP: local.Addr()}
 	callback.ctx = operation.ctx
 	o.mu.Lock()
 	operation.stopSource()
@@ -318,8 +326,11 @@ func (o *observationScope) snapshot() lighthouse.AddressObservation {
 	if result.State == "" {
 		result.State = "unknown"
 	}
-	if o.s.opts.AllowWAN == nil || !o.s.opts.AllowWAN() {
+	if o.s.opts.AllowWAN == nil || !(o.r.gater.ordinaryWANAllowed() || o.r.gater.ordinaryLANAllowed() || o.r.gater.mailboxAllowed()) {
 		return lighthouse.AddressObservation{Available: result.Available, State: "blocked"}
+	}
+	if !o.r.gater.ordinaryWANAllowed() && !o.observationAllowed(o.identified) {
+		return lighthouse.AddressObservation{Available: result.Available, State: "unknown"}
 	}
 	if result.State != "checking" && (o.resultSource == nil || o.resultSource.ctx.Err() != nil || time.Now().Unix() >= result.ValidUntil) {
 		result.State = "unknown"

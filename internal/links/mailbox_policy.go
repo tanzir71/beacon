@@ -61,7 +61,7 @@ func (g *lanGater) introducedRoute(proof dialProvenance, address ma.Multiaddr) b
 }
 
 func (g *lanGater) publicWANAllowed() bool {
-	return g.ordinaryWANAllowed() && g.publicLighthouse() || g.mailboxAllowed() && g.publicMailbox()
+	return (g.ordinaryLANAllowed() || g.ordinaryWANAllowed() || g.mailboxAllowed()) && g.publicLighthouse()
 }
 
 // Before identity is known, only a current introduced mailbox's signed IP (or
@@ -144,6 +144,12 @@ func (g *lanGater) restrictedContext(id peer.ID, address ma.Multiaddr, mailboxOn
 func (g *lanGater) packetSourceAllowed(source *peerSocketSource) bool {
 	if source == nil || source.ctx.Err() != nil {
 		return false
+	}
+	if source.publicControl {
+		return g.publicWANAllowed()
+	}
+	if source.callback != nil {
+		return g.callbackModeAllowed(source.callback, source.localIP)
 	}
 	if source.native.Load() != nil {
 		return g.nativeTransportAllowed(source)

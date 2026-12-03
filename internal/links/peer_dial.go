@@ -17,16 +17,18 @@ type peerSocketKey struct {
 }
 
 type peerSocketSource struct {
-	ctx        context.Context
-	cancel     context.CancelFunc
-	restricted bool
-	attempt    *reachDialAttempt
-	pending    *nativeDialRoute
-	ingress    *incomingAuthorization
-	bootstrap  *nativeObservationBootstrap
-	remoteIP   netip.Addr
-	localIP    netip.Addr
-	native     atomic.Pointer[nativeConnection]
+	ctx           context.Context
+	cancel        context.CancelFunc
+	restricted    bool
+	attempt       *reachDialAttempt
+	pending       *nativeDialRoute
+	ingress       *incomingAuthorization
+	bootstrap     *nativeObservationBootstrap
+	publicControl bool
+	callback      *observationCallback
+	remoteIP      netip.Addr
+	localIP       netip.Addr
+	native        atomic.Pointer[nativeConnection]
 }
 
 type peerDialSession struct {
@@ -213,7 +215,7 @@ func (g *lanGater) connectionAllowed(id peer.ID, address ma.Multiaddr, local ...
 	if session := g.outgoingSession(address); session != nil && session.id == id && session.source.Load() != nil && (session.source.Load().native.Load() != nil || session.pending != nil || session.bootstrap != nil) {
 		return session.check() == nil
 	}
-	if !g.permitsWAN(address) && g.incomingPeer(id, address) == nil && g.restrictedConnectionContext(id, address) == nil && !(g.mailboxAllowed() && g.publicMailbox()) {
+	if !g.permitsWAN(address) && g.incomingPeer(id, address) == nil && g.restrictedConnectionContext(id, address) == nil && g.observationIncoming(id, address) == nil && !g.publicWANAllowed() {
 		return false
 	}
 	if session := g.outgoingSession(address); session != nil && session.id == id && session.source.Load() != nil && session.check() == nil {

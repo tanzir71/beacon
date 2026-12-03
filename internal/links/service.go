@@ -79,9 +79,10 @@ type Options struct {
 	// AllowOutbound reads current Beacon-family delivery policy without I/O.
 	// LAN dial and incoming admission both honor it; nil keeps LAN enabled.
 	AllowOutbound func() bool
-	// AllowWAN is a live policy read for signed direct and relayed wider routes.
-	// nil keeps the standalone LAN boundary. Incoming WAN additionally requires
-	// explicit current-session permission from Records' incoming-source owner.
+	// AllowWAN reads ordinary Internet-family delivery permission. Approved
+	// Beacon topology and explicit public-role/callback control remain separate.
+	// nil keeps standalone outgoing routing LAN-only. Personal wider reception
+	// additionally requires the current Records owner's session consent.
 	AllowWAN func() bool
 	// AllowMailbox permits current signed/approved mailbox sources and separately
 	// introduced relay infrastructure. It grants neither private delivery nor discovery.

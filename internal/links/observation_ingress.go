@@ -18,7 +18,9 @@ type observationSource struct {
 
 type observationCallback struct {
 	observationSource
-	cancel context.CancelFunc
+	cancel  context.CancelFunc
+	address ma.Multiaddr
+	localIP netip.Addr
 }
 
 // A reply allowance is scoped to one active probe and the actual introduced
@@ -64,14 +66,11 @@ func (g *lanGater) callbackForIP(ip netip.Addr) *observationCallback {
 }
 
 func (g *lanGater) observationIncoming(id peer.ID, address ma.Multiaddr) context.Context {
-	if !g.permitsWAN(address) {
-		return nil
-	}
 	endpoint, _, valid := policy.DirectEndpoint(address)
 	if !valid {
 		return nil
 	}
-	if callback := g.callbackForIP(endpoint.Addr()); callback != nil && callback.id == id {
+	if callback := g.callbackForIP(endpoint.Addr()); callback != nil && callback.id == id && g.callbackModeAllowed(callback) {
 		return callback.ctx
 	}
 	return nil

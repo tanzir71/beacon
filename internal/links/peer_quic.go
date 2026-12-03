@@ -49,12 +49,7 @@ func (l *peerQUICListener) Accept() (transport.CapableConn, error) {
 		owned, cancel := context.WithCancel(allowed)
 		session := &incomingPeerQUIC{key: peerSocketKey{endpoint, ma.P_QUIC_V1}, g: l.g}
 		// Initialize before publication; the atomic native pointer is never copied.
-		session.source.ctx, session.source.cancel = owned, cancel
-		session.source.restricted = l.g.restrictedConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr()) != nil || l.g.publicMailbox()
-		if ingress := l.g.incomingPeer(conn.RemotePeer(), conn.RemoteMultiaddr()); ingress != nil {
-			session.source.ingress = ingress
-			session.source.native.Store(&nativeConnection{public: ingress.public, id: conn.RemotePeer(), address: conn.RemoteMultiaddr(), conn: conn, incoming: true})
-		}
+		l.g.initializeIncomingSource(&session.source, owned, cancel, conn)
 		l.g.mu.Lock()
 		if l.g.incomingQUIC == nil {
 			l.g.incomingQUIC = make(map[peerSocketKey]*incomingPeerQUIC)
@@ -109,11 +104,11 @@ func (g *lanGater) quicPacketSource(address *net.UDPAddr, write bool, localIP ne
 		}
 		return &incoming.source, g.packetSourceAllowed(&incoming.source)
 	}
-	if g.publicWANAllowed() {
-		return &peerSocketSource{ctx: g.publicContext, restricted: g.publicMailbox()}, true
+	if callback := g.callbackForIP(endpoint.Addr()); callback != nil && g.callbackModeAllowed(callback, localIP) {
+		return &peerSocketSource{ctx: callback.ctx, callback: callback, localIP: localIP, remoteIP: endpoint.Addr()}, true
 	}
-	if callback := g.callbackForIP(endpoint.Addr()); callback != nil {
-		return &peerSocketSource{ctx: callback.ctx}, true
+	if g.publicWANAllowed() {
+		return &peerSocketSource{ctx: g.publicContext, restricted: g.publicMailbox(), publicControl: true}, true
 	}
 	// Before TLS identifies the peer, only an explicitly permitted signed IP
 	// can elicit a packet. Identity is checked again by the secured gater.

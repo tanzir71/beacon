@@ -31,7 +31,7 @@ func TestTrustedBeaconCircuitDestinationSmoke(t *testing.T) {
 	ip := localOffLinkIPv4(t).String()
 	r, relayBook := recordTestService(t, "tcp")
 	r.opts.Records = &relaySmokeBook{Book: relayBook}
-	r.opts.AllowWAN = func() bool { return true }
+	r.opts.AllowWAN = func() bool { return false }
 	permission := lighthouse.NewSession()
 	t.Cleanup(permission.Close)
 	for _, role := range []string{lighthouse.Observation, lighthouse.Relay} {
@@ -193,6 +193,13 @@ func TestTrustedBeaconCircuitDestinationSmoke(t *testing.T) {
 	}
 	if received.Load() != 1 || replies.Load() != 1 || a.InternetConnectionCount() != 0 {
 		t.Fatal("circuit lost family/accounting", received.Load(), replies.Load(), a.InternetConnectionCount())
+	}
+	for _, client := range []*Service{a, b} {
+		for _, conn := range r.scope.h.Network().ConnsToPeer(client.scope.localID) {
+			if r.scope.gater.privateReceptionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) || r.scope.gater.privateConnectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
+				t.Fatal("public role control granted personal traffic")
+			}
+		}
 	}
 	unknown := loopbackService(t, "tcp", nil)
 	unknownWire := routeRecord(t, unknown, []string{circuit.String() + "/p2p/" + unknown.opts.Identity.PeerID().String()}, time.Now())

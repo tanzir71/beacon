@@ -13,12 +13,32 @@ import (
 )
 
 func (g *lanGater) incomingSocketSource(ctx context.Context, cancel context.CancelFunc, conn transport.CapableConn) *peerSocketSource {
-	source := &peerSocketSource{ctx: ctx, cancel: cancel, restricted: g.restrictedConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr()) != nil || g.publicMailbox()}
+	source := &peerSocketSource{}
+	g.initializeIncomingSource(source, ctx, cancel, conn)
+	return source
+}
+
+func (g *lanGater) initializeIncomingSource(source *peerSocketSource, ctx context.Context, cancel context.CancelFunc, conn transport.CapableConn) {
+	source.ctx, source.cancel = ctx, cancel
+	source.restricted = g.restrictedConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr()) != nil || g.publicMailbox()
+	remote, _, remoteValid := policy.DirectEndpoint(conn.RemoteMultiaddr())
+	local, _, localValid := policy.DirectEndpoint(conn.LocalMultiaddr())
+	if remoteValid && localValid {
+		source.remoteIP, source.localIP = remote.Addr(), local.Addr()
+		if callback := g.callbackForIP(remote.Addr()); callback != nil && callback.id == conn.RemotePeer() && g.callbackModeAllowed(callback, local.Addr()) {
+			source.callback = callback
+			source.native.Store(&nativeConnection{public: callback.public, id: conn.RemotePeer(), address: conn.RemoteMultiaddr(), conn: conn, incoming: true})
+			return
+		}
+	}
 	if ingress := g.incomingPeer(conn.RemotePeer(), conn.RemoteMultiaddr()); ingress != nil {
 		source.ingress = ingress
 		source.native.Store(&nativeConnection{public: ingress.public, id: conn.RemotePeer(), address: conn.RemoteMultiaddr(), conn: conn, incoming: true})
+	} else if g.publicWANAllowed() {
+		source.publicControl = true
+		public, _ := transportNostrKey(conn.RemotePublicKey())
+		source.native.Store(&nativeConnection{public: public, id: conn.RemotePeer(), address: conn.RemoteMultiaddr(), conn: conn, incoming: true})
 	}
-	return source
 }
 
 func (g *lanGater) nativePeerProof(public string, id peer.ID, ip netip.Addr, now time.Time) (nativeBeaconProof, bool) {
@@ -49,14 +69,20 @@ func (g *lanGater) incomingLocalAllowed(id peer.ID, remote, local ma.Multiaddr) 
 	if !valid || !localValid {
 		return false
 	}
+	if callback := g.callbackForIP(endpoint.Addr()); callback != nil && callback.id == id && g.observationIncoming(id, remote) != nil {
+		return g.callbackModeAllowed(callback, localEndpoint.Addr())
+	}
 	if source := g.incomingPeer(id, remote); source != nil {
 		return g.incomingOrdinaryAllowed(source, endpoint.Addr(), localEndpoint.Addr()) || (source.mailbox || source.relay) && g.mailboxAllowed()
 	}
-	return g.ordinaryWANAllowed() || g.mailboxAllowed() && g.publicMailbox()
+	return g.ordinaryWANAllowed() || g.publicWANAllowed()
 }
 
 func (g *lanGater) incomingIPOn(ip, localIP netip.Addr) bool {
-	if g.ordinaryWANAllowed() || g.mailboxIPAllowed(ip) {
+	if callback := g.callbackForIP(ip); callback != nil && g.callbackModeAllowed(callback, localIP) {
+		return true
+	}
+	if g.ordinaryWANAllowed() || g.publicWANAllowed() || g.mailboxIPAllowed(ip) {
 		return g.incomingIP(ip)
 	}
 	g.mu.Lock()

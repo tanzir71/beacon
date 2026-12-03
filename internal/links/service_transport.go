@@ -189,7 +189,7 @@ func (t *dialLimitedTransport) Close() error {
 
 func (t *dialLimitedTransport) Listen(address ma.Multiaddr) (transport.Listener, error) {
 	listener, err := t.Transport.Listen(address)
-	if err != nil || t.gater.allowWAN == nil && t.gater.allowMailbox == nil {
+	if err != nil || t.gater.allowWAN == nil && t.gater.allowMailbox == nil && !t.gater.lighthouse.Enabled() {
 		return listener, err
 	}
 	if _, err := address.ValueForProtocol(ma.P_QUIC_V1); err == nil {
@@ -200,7 +200,7 @@ func (t *dialLimitedTransport) Listen(address ma.Multiaddr) (transport.Listener,
 
 func (g *lanGater) tcpTransport(upgrader transport.Upgrader, rm network.ResourceManager, shared *tcpreuse.ConnMgr) (transport.Transport, error) {
 	var options []tcp.Option
-	if g.allowWAN != nil || g.allowMailbox != nil {
+	if g.allowWAN != nil || g.allowMailbox != nil || g.lighthouse.Enabled() {
 		upgrader = &peerTCPUpgrader{Upgrader: upgrader, g: g}
 		options = append(options, tcp.WithDialerForAddr(g.tcpDialerForAddress))
 	}

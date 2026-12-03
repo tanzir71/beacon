@@ -71,10 +71,10 @@ func (s *Service) prepareObservation(r *serviceScope) error {
 		dialer = o.dialer
 	}
 	limits := policy.Exchange()
-	options := []autonatv2.AutoNATOption{autonatv2.WithServerRateLimit(limits.RequestsGlobal, limits.RequestsPerPeer, 1, 1)}
-	if s.observationPrivateForTest {
-		options = append(options, autonatv2.AllowPrivateAddrs)
-	}
+	// Provider-internal candidates are needed on Beacon paths. The serving
+	// handler still requires the exact current signed peer/IP/address and one
+	// scoped callback receipt; the SDK gets no general private-range dial right.
+	options := []autonatv2.AutoNATOption{autonatv2.WithServerRateLimit(limits.RequestsGlobal, limits.RequestsPerPeer, 1, 1), autonatv2.AllowPrivateAddrs}
 	an, err := autonatv2.New(dialer, options...)
 	if err != nil {
 		_ = dialer.Close()
@@ -150,7 +150,10 @@ type observationPeerstore struct {
 
 func (p observationPeerstore) SupportsProtocols(id peer.ID, ids ...protocol.ID) ([]protocol.ID, error) {
 	supported, err := p.Peerstore.SupportsProtocols(id, ids...)
-	if err == nil && !p.g.observationPeer(id) {
+	// The SDK's Identify subscriber can run before our audience classification
+	// subscriber. Retain the independently admitted observation role here; the
+	// probe owner still requires current delivery-family proof before requesting.
+	if err == nil && p.g.observationSource(id) == nil {
 		supported = slices.DeleteFunc(supported, func(id protocol.ID) bool { return id == autonatv2.DialProtocol })
 	}
 	return supported, err

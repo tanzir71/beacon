@@ -166,7 +166,13 @@ func (g *lanGater) permitsRoute(address ma.Multiaddr, local ...ma.Multiaddr) boo
 		return g.ordinaryLANAllowed() || g.mailboxRoute(address)
 	}
 	if source := g.establishedNativeSource(address, local...); source != nil {
+		if source.callback != nil {
+			return false
+		}
 		return !g.controlOnlySource(source) && g.nativeTransportAllowed(source)
+	}
+	if g.publicControlRoute(address) {
+		return true
 	}
 	if session := g.outgoingSession(address); session != nil && session.pending != nil {
 		return session.check() == nil
@@ -183,10 +189,10 @@ func (g *lanGater) incomingIP(ip netip.Addr) bool {
 	if g.mailboxIPAllowed(ip) {
 		return true
 	}
-	if g.ordinaryWANAllowed() && ip.IsGlobalUnicast() && g.publicLighthouse() {
+	if ip.IsGlobalUnicast() && g.publicWANAllowed() {
 		return true
 	}
-	if g.ordinaryWANAllowed() && g.callbackForIP(ip) != nil {
+	if callback := g.callbackForIP(ip); callback != nil && g.callbackModeAllowed(callback) {
 		return true
 	}
 	g.mu.Lock()

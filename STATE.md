@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 138, focused smoke checks only
+**Latest implementation checkpoint:** iteration 139, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7084,6 +7084,53 @@ known failures are not promoted to complete by this policy change.
   release work remain. No full gate, broad matrix, Actions, push, tag, signing,
   release, publication or remote config change occurred; the full goal stays open.
 
+### 139: Beacon-Only Public Role Control And AutoNAT Callbacks (smoke checked)
+
+- Explicit current public roles now admit their owned off-link TCP/QUIC control
+  sockets with Internet delivery disabled. Accepted control sources retain the
+  actual secured identity/socket and public permission context; role handlers,
+  source checks and original shared resource/byte limits remain mandatory.
+  Private-message/site permission remains separate. Rendezvous serving honours
+  its explicit directory grant; observation/relay/mailbox-only roles still serve
+  only their own signed record through the record-exchange boundary.
+  Explicit standalone roles also retain native byte guards when no ordinary WAN
+  callback is configured. Serving a public control socket cannot independently
+  authorize using an unknown wider peer as a Beacon relay.
+- Beacon-only and cautious clients can run the maintained AutoNAT client through
+  a current trusted observer. The callback binds that observer's original signed
+  endpoint, actual peer ID/IP, current probe context and observed local interface.
+  Callback sources cannot supply ordinary private or record/directory permission.
+  Only the exact signed same-IP address and original one-use persisted receipt
+  can reach the separate listener-free callback host. Role/probe/source withdrawal
+  retains actual cleanup ownership. No DNS, discovery or arbitrary callback dial.
+- Provider-internal candidates use the SDK's private-address option under these
+  guards; the unsigned protobuf cannot widen the signed candidate set. A probe
+  waits for actual self publication and current family proof. Snapshot reads do
+  not start work or renew results. The original ten-second operation and two-minute
+  SDK throttle remain. No quota, deadline or result was replaced to obtain a pass.
+- The first callback smoke exposed SDK event ordering: its Identify subscriber
+  could query the policy-filtered peer store before Beacon classification and
+  permanently miss an introduced server. Protocol eligibility now reflects the
+  independently admitted observation-role source; actual probes still require
+  current family proof. No synthetic protocol/transport result is emitted.
+- Actual TCP/QUIC/cautious callbacks verify with Internet always disabled on both
+  client and server, charge the original signed destination budget, refuse private
+  reception and join each owner's cleanup. Role withdrawal proves server-local
+  teardown; client approval withdrawal proves client-local teardown and stale
+  evidence removal. A peer cannot assume immediate QUIC close delivery after the
+  server stops serving. All-three-node Beacon-only relay/message/HTTP smoke and
+  actual Beacon-only rendezvous directory serving also pass. Final focused role/
+  callback/circuit/directory/source checks passed (9.336s). Existing native mailbox
+  and mailbox-only smokes passed (7.819s); unsigned callback and old-permission
+  refusal checks passed (0.263s). The standalone Beacon-only directory and source
+  refusal smoke passed (0.288s); the final relay-use guard plus those directory/
+  source checks passed (5.538s). ADR-137 records scope. No broad gate/matrix ran.
+- Continue personal-source handoff from existing public-control connections,
+  Beacon hole-punch/direct-upgrade policy and remaining message/network/platform/
+  install/field/release requirements. Different-network NAT/GP-5/GP-8 and S7/default
+  qualification remain open. No Actions, push, tag, signing, release, publication
+  or remote config change; no milestone or shipped ID is promoted.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7314,7 +7361,7 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-136. Reach now merges fresh owned Internet
+Continue the full handover from ADR-137. Reach now merges fresh owned Internet
 protocol answers with native observations (iteration 130) and connects approved
 audience-bound lighthouse topology to actual native Country/provider/abroad
 answers (iteration 131). Actual admitted failed-attempt evidence now supplies
@@ -7330,9 +7377,11 @@ scope (iteration 136). Approved v3 observation lighthouses now support bounded
 Beacon-only cold startup, production provider-internal observation and actual
 owned candidate publication (iteration 137). Independently introduced relays and
 exact trusted circuit destinations now support Beacon-only messages/replies,
-HTTP selection and distinct Reach evidence (iteration 138). Next complete native
-server-role/callback integration across Beacon-only policy and remaining network
-integration; do not generalize these steps into full network support.
+HTTP selection and distinct Reach evidence (iteration 138). Explicit public-role
+control serving, trusted AutoNAT callbacks and directory service now work with
+Internet disabled (iteration 139). Next complete personal-source handoff from
+existing public-control sockets, Beacon hole-punch/direct-upgrade policy and
+remaining network integration; do not generalize these steps into full support.
 Continue
 B2/B5/GP-5/GP-8/different-network/NAT/platform,
 desktop/install, field and release requirements. All four role controls, mapping

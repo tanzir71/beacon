@@ -81,8 +81,13 @@ func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr, lo
 		}
 		return false
 	}
-	if source := g.establishedNativeSource(address, local...); source != nil && source.ingress != nil && source.native.Load().id == id {
-		return source.ingress.personal && g.nativeSourcePolicy(source)
+	if source := g.establishedNativeSource(address, local...); source != nil {
+		if source.callback != nil {
+			return false
+		}
+		if source.ingress != nil && source.native.Load().id == id {
+			return source.ingress.personal && g.nativeSourcePolicy(source)
+		}
 	}
 	if session := g.outgoingSession(address); session != nil && session.id == id {
 		if source := session.source.Load(); source != nil && source.native.Load() != nil {
@@ -130,8 +135,13 @@ func (g *lanGater) privateReceptionAllowed(id peer.ID, address ma.Multiaddr, loc
 		}
 		return !session.incoming && (session.proof.Source == dialApprovedSeed || g.incomingChoice != nil && g.incomingChoice(session.proof.PublicKey))
 	}
-	if source := g.establishedNativeSource(address, local...); source != nil && source.ingress != nil && source.native.Load().id == id {
-		return source.ingress.personal && g.nativeSourcePolicy(source)
+	if source := g.establishedNativeSource(address, local...); source != nil {
+		if source.callback != nil {
+			return false
+		}
+		if source.ingress != nil && source.native.Load().id == id {
+			return source.ingress.personal && g.nativeSourcePolicy(source)
+		}
 	}
 	if session := g.outgoingSession(address); session != nil && session.id == id {
 		if source := session.source.Load(); source != nil && source.native.Load() != nil {
@@ -163,11 +173,11 @@ func (g *lanGater) privateReceptionAllowed(id peer.ID, address ma.Multiaddr, loc
 }
 
 func (g *lanGater) incomingConnectionContext(id peer.ID, address ma.Multiaddr) context.Context {
-	if source := g.incomingPeer(id, address); source != nil {
-		return source.ctx
-	}
 	if source := g.observationIncoming(id, address); source != nil {
 		return source
+	}
+	if source := g.incomingPeer(id, address); source != nil {
+		return source.ctx
 	}
 	endpoint, _, direct := policy.DirectEndpoint(address)
 	if direct && endpoint.Addr().IsGlobalUnicast() && g.publicWANAllowed() && g.outgoingSession(address) == nil {

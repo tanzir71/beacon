@@ -15,8 +15,12 @@ import (
 
 func TestRendezvousServesSignedRecordsOverActualWANWithoutAcceptingPersonalMessages(t *testing.T) {
 	ip := localOffLinkIPv4(t).String()
-	for _, protocol := range []string{"tcp", "quic-v1"} {
+	for _, protocol := range []string{"tcp", "quic-v1", "beacon-tcp"} {
 		t.Run(protocol, func(t *testing.T) {
+			beaconServer := protocol == "beacon-tcp"
+			if beaconServer {
+				protocol = "tcp"
+			}
 			permission := lighthouse.NewSession()
 			t.Cleanup(permission.Close)
 			if err := permission.Enable(t.Context(), lighthouse.Rendezvous, true); err != nil {
@@ -38,6 +42,9 @@ func TestRendezvousServesSignedRecordsOverActualWANWithoutAcceptingPersonalMessa
 				service.opts.AllowOutbound = func() bool { return false }
 			}
 			b.opts.Lighthouse = permission
+			if beaconServer {
+				b.opts.AllowWAN, b.opts.AllowOutbound = nil, func() bool { return true }
+			}
 			cancel, done := startTestService(t, b)
 			serverAddress := listenWANTestAddress(t, b, protocol, ip)
 			wait := func(label string, check func() bool) {
@@ -89,6 +96,9 @@ func TestRendezvousServesSignedRecordsOverActualWANWithoutAcceptingPersonalMessa
 			})
 			if err := a.SendVia(t.Context(), "internet", b.opts.Identity.NostrPublicKey().Hex(), []byte("directory consent is not personal-message consent")); err == nil || received.Load() != 0 {
 				t.Fatal("rendezvous implicitly enabled private message reception", err)
+			}
+			if beaconServer && b.opts.Traffic.Snapshot().PayloadBytes == 0 {
+				t.Fatal("explicit standalone role bypassed native byte accounting")
 			}
 			for _, book := range books {
 				if contacts, err := book.Contacts(t.Context()); err != nil || len(contacts) != 0 {

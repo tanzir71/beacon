@@ -71,7 +71,7 @@ func newObservationDialer(s *Service, r *serviceScope) (*observationDialer, erro
 		return nil, ErrNoIntroduction
 	}
 	g := &lanGater{lifetime: r.gater.publicContext, prefixes: r.gater.prefixes, allowOutbound: r.gater.allowOutbound,
-		allowWAN: r.gater.allowWAN, traffic: s.opts.Traffic}
+		allowWAN: func() bool { return r.gater.publicObservation() }, traffic: s.opts.Traffic}
 	peers, err := pstoremem.NewPeerstore(pstoremem.WithMaxAddresses(r.gater.peerCapacity()*maxAddresses),
 		pstoremem.WithMaxAddressesPerPeer(maxAddresses), pstoremem.WithMaxSignedPeerRecords(r.gater.peerCapacity()),
 		pstoremem.WithMaxProtocols(32))
@@ -90,7 +90,7 @@ func newObservationDialer(s *Service, r *serviceScope) (*observationDialer, erro
 // protobuf address or matching an IP cannot create callback dial authority.
 func (d *observationDialer) guard(handler network.StreamHandler) network.StreamHandler {
 	return func(stream network.Stream) {
-		if !d.permission.Has(lighthouse.Observation) || d.r.ctx.Err() != nil || !d.r.gater.ordinaryConnectionPolicy(stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) || !d.r.gater.permitsRoute(stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) || !d.r.admit() {
+		if !d.permission.Has(lighthouse.Observation) || !d.r.gater.publicObservation() || d.r.ctx.Err() != nil || !d.r.gater.permitsRoute(stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) || !d.r.gater.connectionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) || !d.r.admit() {
 			_ = stream.Reset()
 			return
 		}

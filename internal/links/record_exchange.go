@@ -264,7 +264,8 @@ func (x *recordExchangeScope) handle(ctx context.Context, stream network.Stream,
 	if err := x.importRecords(ctx, []json.RawMessage{request.Self}); err != nil {
 		return err
 	}
-	if !x.r.gater.ordinaryConnectionPolicy(stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) || !x.r.gater.permits(stream.Conn().RemoteMultiaddr()) && !x.r.gater.publicRendezvous() {
+	localExchange := x.r.gater.ordinaryConnectionPolicy(stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) && x.r.gater.permits(stream.Conn().RemoteMultiaddr())
+	if !localExchange && !x.r.gater.publicRendezvous() {
 		request.Cursor, request.Want = 0, 1 // Non-directory roles serve only their signed self record.
 	}
 	response, err := x.response(ctx, request, remote)
