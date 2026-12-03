@@ -216,6 +216,9 @@ func (b *Book) writeWANBudget(ctx context.Context, tx *sql.Tx, state wanBudgetSt
 }
 func validInternetRetry(state internetRetryState) bool {
 	canonical, ok := canonicalInternetEndpoint(state.URL)
+	if !ok {
+		canonical, ok = canonicalResourceURL(state.URL)
+	}
 	delay := state.NextAttempt - state.LastAttempt
 	return ok && canonical == state.URL && validWANTime(state.LastAttempt) && state.NextAttempt > state.LastAttempt && delay >= 24000 && delay <= 4320000 && state.Step >= 0 && state.Step <= 3 && state.Attempts > 0
 }
@@ -268,8 +271,8 @@ func (b *Book) internetRouteTx(ctx context.Context, tx *sql.Tx, route InternetSe
 	if route.epoch == nil || route.epoch.ctx.Err() != nil || route.URL != route.url || b.seedEpochs[route.ListKey] != route.epoch {
 		return ErrSeedApproval
 	}
-	_, review, err := decodeSeedBundle(route.wire, now)
-	if err != nil || !review.Valid || review.Key != route.ListKey || review.Digest != route.Digest || review.ExpiresAt != route.ExpiresAt || !slices.Contains(review.InternetEndpoints, route.URL) {
+	_, err := verifiedInternetRoute(route, now)
+	if err != nil {
 		return ErrSeedApproval
 	}
 	current, exists, err := b.loadSeed(ctx, tx, route.ListKey)

@@ -7887,6 +7887,35 @@ known failures are not promoted to complete by this policy change.
   PR, Actions, product signing/tag, release, publication or remote configuration.
   Continue the full handover with focused smokes and local-main commits only.
 
+### 157: Guarded Resource HTTP and Finite Active Transfer Ownership (smoke checked)
+
+- Bound exact signed resource URLs to the existing source/DNS/destination/retry
+  owners. HTTPS records share the encrypted retry/WAN ledger and current source
+  epochs. Contacts forwards scope-owned resource operations; no store operation
+  slot is held for the response lifetime. WSS still rejects HTTPS resources.
+- Added a one-request resource client using the existing numeric DNS/TLS guards,
+  offline native trust, shared capacity and exact reviewed redirects. Same-origin
+  redirects reuse one admitted HTTP/1.1 socket; other origins require their own
+  immutable permits. Credentials/framing headers, redirects outside the list,
+  declared/streaming oversize and compressed bodies fail. Source/body cancellation
+  joins raw I/O and releases counters; no public fallback, proxy or dependency.
+- Explicit signed runtime requests have finite active byte capabilities in the
+  same traffic owner: body cap plus bounded protocol overhead, four active owners,
+  1 GiB signed body cap and existing 2 KiB chunks. The handover's idle cap stays
+  unchanged; ordinary/active bytes and pending ownership are reported separately.
+  Closed/exhausted capabilities cannot borrow idle allowance. No default source
+  or automatic install is introduced; root caller migration is still pending.
+- Actual TLS smoke delivered 138,000 exact bytes through a reviewed redirect;
+  a second smoke proved disable interrupts an incomplete body and joins owners
+  (0.126s). Refusal/size/header smokes passed (final 0.207s); finite policy and
+  existing WSS/socket/source smokes passed (0.028s/0.212s/0.096s). Real command-owned
+  operator review/import/export/disable passed after facade changes (0.322s).
+  ADR-155 records limits and the pending root/Network/host-contract work.
+- Fixed update/runtime HTTP paths remain until caller migration. No full gate,
+  race/fuzz/stress/browser/platform/field matrix, timing retry, push, PR, Actions,
+  product signing/tag, release, publication or remote configuration. The complete
+  handover remains active; commit locally to main with focused smokes only.
+
 ## Next Target
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
@@ -7898,9 +7927,10 @@ external acceptance remain distinct. No broad milestone is complete.
    keepalive/battery and physical/field evidence limits explicit; iteration 154's
    5,000-record pressure proves bounded input/admission, not 5,000 admitted rows.
    Migrate fixed update and optional-runtime URLs to iteration 156's reviewed
-   resource sources through the shared policy DNS/TLS/destination/byte owners,
-   then enforce the host-literal contract. Do not exempt entire code areas or
-   obscure host strings; source approval alone does not admit a download.
+   resource sources and iteration 157's guarded HTTP adapter. Bind root policy
+   cancellation and installation verification/registration; surface active limits
+   and counts in Network, then enforce the host-literal contract. Do not exempt
+   entire code areas or obscure host strings; approval alone admits no download.
 2. Extend iteration 155's read-only S7 evidence to new-key publish/readback and
    measured retention, and prepare a qualified default-relay proposal
    for the required three to five signed, visible, editable endpoints. Current

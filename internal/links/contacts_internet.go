@@ -8,6 +8,30 @@ import (
 	"github.com/tanzir71/beacon/internal/links/addressbook"
 )
 
+func (s *ContactsService) ResourceSeedRoutes(ctx context.Context, now time.Time) ([]addressbook.ResourceSeedRoute, error) {
+	book, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return book.ResourceSeedRoutes(ctx, now)
+}
+
+func (s *ContactsService) ResourceInternetRoute(ctx context.Context, route addressbook.ResourceSeedRoute, destination string, now time.Time) (addressbook.InternetSeedRoute, error) {
+	book, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return addressbook.InternetSeedRoute{}, err
+	}
+	defer release()
+	return book.ResourceInternetRoute(ctx, route, destination, now)
+}
+
+func (s *ContactsService) AuthorizeResourceSeedRoute(ctx, lifetime context.Context, route addressbook.ResourceSeedRoute, now time.Time) (context.Context, context.CancelFunc, error) {
+	return s.internetLease(ctx, lifetime, func(book *addressbook.Book, op, parent context.Context) (context.Context, context.CancelFunc, error) {
+		return book.AuthorizeResourceSeedRoute(op, parent, route, now)
+	})
+}
+
 // internetLease uses the current store invocation for BOTH operation and lifetime
 // cancellation, while releasing the bounded operation slot immediately afterward.
 func (s *ContactsService) internetLease(ctx, lifetime context.Context, run func(*addressbook.Book, context.Context, context.Context) (context.Context, context.CancelFunc, error)) (context.Context, context.CancelFunc, error) {

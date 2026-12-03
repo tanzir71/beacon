@@ -10,25 +10,34 @@ type trafficSecond struct {
 	bytes  int
 }
 
-// TrafficBudget bounds socket payload across all owners sharing this instance.
-// The conservative 61-second window includes every byte from the last minute.
+// TrafficBudget bounds ordinary socket payload and finite explicit transfers
+// across all owners sharing this instance. Their usage is reported separately.
+// The conservative 61-second windows include every completed byte in that time.
 // It is retained across service restarts; it is not a wire-bandwidth measurement.
 type TrafficBudget struct {
-	mu       sync.Mutex
-	seconds  [trafficWindowSeconds]trafficSecond
-	latest   int64
-	pending  int
-	changed  chan struct{}
-	requests [internetConnections]*TrafficRequest
-	starting int
+	mu              sync.Mutex
+	seconds         [trafficWindowSeconds]trafficSecond
+	latest          int64
+	pending         int
+	changed         chan struct{}
+	requests        [internetConnections]*TrafficRequest
+	starting        int
+	activeSeconds   [trafficWindowSeconds]activeTrafficSecond
+	activePending   int64
+	activeTransfers int
 }
 
 // NewTrafficBudget performs no I/O or clock read.
 func NewTrafficBudget() *TrafficBudget { return &TrafficBudget{} }
 
-// TrafficSnapshot counts actual completed socket payload and still-owned I/O or
-// funded exchanges. It is admission evidence, not a wire-bandwidth measurement.
-type TrafficSnapshot struct{ PayloadBytes, PendingBytes, LimitBytes, WaitingExchanges, StartingConnections int }
+// TrafficSnapshot counts ordinary/idle and explicit active payload separately,
+// including still-owned I/O. LimitBytes applies only to ordinary traffic; active
+// owners have finite signed-artifact caps. This is not a wire measurement.
+type TrafficSnapshot struct {
+	PayloadBytes, PendingBytes, LimitBytes, WaitingExchanges, StartingConnections int
+	ActivePayloadBytes, ActivePendingBytes                                        int64
+	ActiveTransfers                                                               int
+}
 
 // Snapshot returns aggregate current-window usage without addresses or names.
 func (b *TrafficBudget) Snapshot() TrafficSnapshot {
@@ -43,7 +52,8 @@ func (b *TrafficBudget) Snapshot() TrafficSnapshot {
 			waiting++
 		}
 	}
-	return TrafficSnapshot{PayloadBytes: b.advance(time.Now().Unix()), PendingBytes: b.pending, LimitBytes: Internet().SocketBytesMinute, WaitingExchanges: waiting, StartingConnections: b.starting}
+	idle := b.advance(time.Now().Unix())
+	return TrafficSnapshot{PayloadBytes: idle, PendingBytes: b.pending, LimitBytes: Internet().SocketBytesMinute, WaitingExchanges: waiting, StartingConnections: b.starting, ActivePayloadBytes: b.activePayloadLocked(), ActivePendingBytes: b.activePending, ActiveTransfers: b.activeTransfers}
 }
 
 // Reserve fails closed rather than queueing unbounded network work. The caller

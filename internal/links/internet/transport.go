@@ -1,4 +1,4 @@
-// Package internet provides the policy boundary for an owned WSS client. It
+// Package internet provides the policy boundary for owned WSS and resource HTTP. It
 // performs no discovery and installs no application backend or default sources.
 package internet
 
@@ -97,6 +97,8 @@ type Client struct {
 	upgraded      atomic.Bool
 	succeeded     atomic.Bool
 	reservation   *addressbook.InternetReservation
+	resource      *addressbook.SeedResource
+	active        *policy.ActiveTransfer
 	mu            sync.Mutex
 	conns         map[*guardedConn]struct{}
 	closing       bool
@@ -111,11 +113,19 @@ type Client struct {
 // blocked policy cannot reach DNS. The context must belong to the current policy
 // invocation, not just the short WebSocket handshake.
 func (t *Transport) Client(ctx context.Context, route addressbook.InternetSeedRoute) (*Client, error) {
+	return t.newClient(ctx, route, nil, nil)
+}
+
+func (t *Transport) newClient(ctx context.Context, route addressbook.InternetSeedRoute, resource *addressbook.SeedResource, active *policy.ActiveTransfer) (*Client, error) {
 	if t == nil || t.sources == nil || t.connections == nil || t.traffic == nil || t.allowed == nil || !t.allowed() || ctx.Err() != nil {
 		return nil, ErrAdmission
 	}
 	endpoint, err := url.Parse(route.URL)
-	if err != nil || endpoint.Scheme != "wss" || endpoint.Host == "" {
+	expectedScheme := "wss"
+	if resource != nil {
+		expectedScheme = "https"
+	}
+	if err != nil || endpoint.Scheme != expectedScheme || endpoint.Host == "" {
 		return nil, ErrAdmission
 	}
 	lease, cancel, err := t.sources.AuthorizeInternetSeedRouteFor(ctx, ctx, route, time.Now())
@@ -128,11 +138,12 @@ func (t *Transport) Client(ctx context.Context, route addressbook.InternetSeedRo
 		return nil, err
 	}
 	c := &Client{owner: t, route: route, endpoint: endpoint, ctx: lease, cancel: cancel, tlsConfig: config, conns: make(map[*guardedConn]struct{})}
+	c.resource, c.active = resource, active
 	c.trafficGate = make(chan struct{}, 1)
 	limits := policy.Internet()
 	c.backend = &http.Transport{
 		Proxy: nil, DialContext: func(context.Context, string, string) (net.Conn, error) { return nil, ErrAdmission },
-		DialTLSContext: c.dialTLS, DisableKeepAlives: true, ForceAttemptHTTP2: false,
+		DialTLSContext: c.dialTLS, DisableKeepAlives: resource == nil, DisableCompression: true, ForceAttemptHTTP2: false,
 		TLSNextProto:    map[string]func(string, *tls.Conn) http.RoundTripper{},
 		MaxConnsPerHost: 1, MaxResponseHeaderBytes: limits.ResponseHeaderBytes,
 		ResponseHeaderTimeout: time.Duration(limits.AttemptMillis) * time.Millisecond,
@@ -165,7 +176,14 @@ func (c *Client) IsCurrent(ctx context.Context) bool {
 // Subsequent I/O on the verified stream may wait for the same byte allowance;
 // source cancellation and native socket deadlines still interrupt that wait.
 func (c *Client) HandshakeSucceeded(ctx context.Context) error {
-	if !c.upgraded.Load() || !c.beginOperation() {
+	if !c.upgraded.Load() {
+		return ErrAdmission
+	}
+	return c.sourceSucceeded(ctx)
+}
+
+func (c *Client) sourceSucceeded(ctx context.Context) error {
+	if !c.beginOperation() {
 		return ErrAdmission
 	}
 	defer c.operations.Done()
@@ -233,6 +251,9 @@ func (c *Client) beginOperation() bool {
 // RoundTrip refuses a changed scheme/host/path, credentials, proxies, redirects,
 // non-upgrade requests, and a second request before any network activity.
 func (c *Client) RoundTrip(req *http.Request) (*http.Response, error) {
+	if c.resource != nil {
+		return c.roundTripResource(req)
+	}
 	expected := *c.endpoint
 	expected.Scheme = "https"
 	if req == nil || req.URL == nil || req.URL.String() != expected.String() || req.Method != http.MethodGet || req.Host != "" && req.Host != expected.Host || req.Header.Get("Upgrade") != "websocket" || !strings.EqualFold(req.Header.Get("Connection"), "Upgrade") || req.Header.Get("Authorization") != "" || req.Header.Get("Proxy-Authorization") != "" || req.Header.Get("Cookie") != "" {

@@ -36,6 +36,10 @@ func (c *guardedConn) Close() error {
 }
 
 func (c *guardedConn) transfer(data []byte, operation func([]byte) (int, error), deadline *streamingDeadline) (int, error) {
+	if !c.client.beginOperation() {
+		return 0, ErrAdmission
+	}
+	defer c.client.operations.Done()
 	if err := c.client.check(c.ctx); err != nil {
 		_ = c.Close()
 		return 0, err
@@ -44,13 +48,23 @@ func (c *guardedConn) transfer(data []byte, operation func([]byte) (int, error),
 		return 0, nil
 	}
 	data = data[:min(len(data), policy.Internet().SocketChunkBytes)]
-	c.client.mu.Lock()
-	credit := c.client.credit
-	c.client.mu.Unlock()
-	refund, funded := credit.Take(len(data))
+	var refund func(int)
 	var err error
-	if !funded {
-		refund, err = c.socketAllowance(len(data), deadline)
+	if c.client.active != nil {
+		var funded bool
+		refund, funded = c.client.active.Take(len(data))
+		if !funded {
+			err = ErrAdmission
+		}
+	} else {
+		c.client.mu.Lock()
+		credit := c.client.credit
+		c.client.mu.Unlock()
+		var funded bool
+		refund, funded = credit.Take(len(data))
+		if !funded {
+			refund, err = c.socketAllowance(len(data), deadline)
+		}
 	}
 	if err != nil {
 		if !errors.Is(err, os.ErrDeadlineExceeded) {

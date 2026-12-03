@@ -13,7 +13,9 @@ import (
 	"time"
 )
 
-// InternetSeedRoute is an approved WSS source introduction, never a dial permit.
+// InternetSeedRoute is an approved public source introduction, never a dial permit.
+// Normal seed routes are WSS. A resource-only HTTPS route is created separately
+// by ResourceInternetRoute and cannot enter the WSS client's protocol path.
 // The future transport must also enforce delivery policy and traffic budgets.
 // Exported values are inspection copies; they cannot change sealed authority.
 type InternetSeedRoute struct {
@@ -24,6 +26,7 @@ type InternetSeedRoute struct {
 	url       string
 	wire      []byte
 	epoch     *seedEpoch
+	resource  *ResourceSeedRoute
 }
 
 // canonicalInternetEndpoint performs no resolver or network I/O. URLs are public
@@ -153,9 +156,27 @@ func (b *Book) AuthorizeInternetSeedRouteFor(ctx, lifetime context.Context, rout
 	if route.epoch == nil || route.epoch.ctx.Err() != nil || route.URL != route.url {
 		return nil, nil, ErrSeedApproval
 	}
-	_, review, err := decodeSeedBundle(route.wire, now)
-	if err != nil || !review.Valid || review.Key != route.ListKey || review.Digest != route.Digest || review.ExpiresAt != route.ExpiresAt || !slices.Contains(review.InternetEndpoints, route.URL) {
+	review, err := verifiedInternetRoute(route, now)
+	if err != nil {
 		return nil, nil, ErrSeedApproval
 	}
 	return b.authorizeSeedReviewFor(ctx, lifetime, review, route.epoch, now)
+}
+
+func verifiedInternetRoute(route InternetSeedRoute, now time.Time) (SeedReview, error) {
+	_, review, err := decodeSeedBundle(route.wire, now)
+	if err != nil || !review.Valid || review.Key != route.ListKey || review.Digest != route.Digest || review.ExpiresAt != route.ExpiresAt || route.URL != route.url {
+		return SeedReview{}, ErrSeedApproval
+	}
+	if route.resource == nil {
+		if !slices.Contains(review.InternetEndpoints, route.URL) {
+			return SeedReview{}, ErrSeedApproval
+		}
+	} else {
+		resource := route.resource
+		if resource.epoch != route.epoch || resource.ListKey != route.ListKey || resource.Digest != route.Digest || resource.ExpiresAt != route.ExpiresAt || !sameSeedResource(resource.Resource, resource.resource) || !resourceDestination(resource.resource, route.URL) || !slices.ContainsFunc(review.Resources, func(value SeedResource) bool { return sameSeedResource(value, resource.resource) }) {
+			return SeedReview{}, ErrSeedApproval
+		}
+	}
+	return review, nil
 }

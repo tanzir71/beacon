@@ -18,3 +18,16 @@ type SiteHTTPLimits struct {
 func SiteHTTP() SiteHTTPLimits {
 	return SiteHTTPLimits{64 << 20, 64 << 20, 32 << 10, 30000, 300000}
 }
+
+const MaxResourceBodyBytes int64 = 1 << 30
+
+// Resource transfers require an explicit runtime action and an exact signed
+// artifact. These finite active limits never enlarge the ordinary/idle budget.
+type ResourceHTTPLimits struct {
+	BodyBytes, OverheadBytes, LifetimeMillis int64
+	ActiveTransfers, Redirects               int
+}
+
+func ResourceHTTP() ResourceHTTPLimits {
+	return ResourceHTTPLimits{MaxResourceBodyBytes, 64 << 10, 300000, internetConnections, 3}
+}

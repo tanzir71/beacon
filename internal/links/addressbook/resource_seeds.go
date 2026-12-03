@@ -9,11 +9,13 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/tanzir71/beacon/internal/links/policy"
 )
 
 // Resource sources are signed metadata only. They grant no DNS/socket/byte
 // permission; the eventual downloader must use the shared policy owners.
-const MaxResourceBytes int64 = 1 << 30
+const MaxResourceBytes int64 = policy.MaxResourceBodyBytes
 
 // SeedResource binds an explicit download action to its purpose and artifact.
 // Redirects enumerate exact alternate URLs, never an unrestricted host suffix.
@@ -162,4 +164,27 @@ func (b *Book) AuthorizeResourceSeedRoute(ctx, lifetime context.Context, route R
 		return nil, nil, ErrSeedApproval
 	}
 	return b.authorizeSeedReviewFor(ctx, lifetime, review, route.epoch, now)
+}
+
+func resourceDestination(resource SeedResource, destination string) bool {
+	return destination == resource.URL || slices.Contains(resource.Redirects, destination)
+}
+
+// ResourceInternetRoute binds ONE exact resource URL to the existing shared
+// DNS/destination/retry owners. Its HTTPS scheme cannot be used by the WSS client.
+// No source, policy, socket, destination or byte reservation is created here.
+func (b *Book) ResourceInternetRoute(ctx context.Context, route ResourceSeedRoute, destination string, now time.Time) (InternetSeedRoute, error) {
+	lease, cancel, err := b.AuthorizeResourceSeedRoute(ctx, ctx, route, now)
+	if err != nil {
+		return InternetSeedRoute{}, err
+	}
+	defer cancel()
+	if lease.Err() != nil || !resourceDestination(route.resource, destination) {
+		return InternetSeedRoute{}, ErrSeedApproval
+	}
+	sealed := route
+	sealed.Resource = cloneSeedResource(route.resource)
+	sealed.resource = cloneSeedResource(route.resource)
+	sealed.wire = bytes.Clone(route.wire)
+	return InternetSeedRoute{URL: destination, ListKey: route.ListKey, Digest: route.Digest, ExpiresAt: route.ExpiresAt, url: destination, wire: bytes.Clone(route.wire), epoch: route.epoch, resource: &sealed}, nil
 }

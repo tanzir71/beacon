@@ -18,7 +18,11 @@ runtime/platform/version/SHA-256 bindings, finite byte limits and exact redirect
 destinations. It reuses the SDK signatures, encrypted approval, rollback checks
 and revocable source epochs; old lists cannot gain resource authority. The
 operator review panel and existing sign/review/import/export/disable API support
-this format. Update/runtime network owners have not yet been migrated to it.
+this format. Iteration 157 adds an actual resource HTTP adapter using the same
+guarded DNS/TLS, destination/retry ledger, connection counters and source leases.
+It enforces exact reviewed redirects, body size and joined cancellation; explicit
+runtime requests receive finite active byte ownership while ordinary traffic
+retains its cap. Update/runtime root callers have not yet been migrated to it.
 
 The resource format alone grants no socket or public download permission. Moving URLs into
 unsigned JSON, constructing hostnames from fragments, or exempting either whole
@@ -36,11 +40,12 @@ explicit, narrow classification. Tests, research-only input documents and the
 one permitted landing lookup constant must retain their actual boundaries;
 no blanket application-directory exception is acceptable.
 
-The next implementation must connect those reviewed sources to the update and
-runtime actions through shared guarded DNS/TLS, destination and byte owners,
-carry source revocation through redirects/body reads, and then add the actual
-host-literal source contract. Fixed URLs remain in both existing owners until
-that migration; the source format does not close I8 by itself.
+The next implementation must connect those reviewed sources and the guarded
+adapter to the update/runtime actions, bind root policy cancellation, keep
+source ownership through verification/registration, surface active counters and
+limits in Network, and then add the actual host-literal source contract. Fixed
+URLs remain in both existing owners until that migration; source/adapter support
+does not close I8 by itself.
 
 The strict rule is the current implementation target. The alternative put to
 the owner is a narrow explicit exception for opt-in update and runtime download
