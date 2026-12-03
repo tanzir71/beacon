@@ -26,7 +26,8 @@ import (
 )
 
 // Version is the original signed-archive format. Address books select version 2;
-// private control proofs select version 3; hosted phone bindings select version 4.
+// private control proofs select version 3; hosted phone bindings select version 4;
+// recipient-encrypted attachment bytes select version 5.
 // Original resource bounds apply to all.
 const (
 	Version         = 1
@@ -49,6 +50,10 @@ const (
 	hostedVersion       = 4
 	hostedName          = "hosted-identities.json"
 	hostedDomain        = "beacon/offline-bundle/v4"
+	attachmentVersion   = 5
+	attachmentDomain    = "beacon/offline-bundle/v5"
+	maxAttachmentFiles  = 64
+	maxAttachmentBytes  = 24 << 20
 )
 
 // Site contains explicitly selected static bytes, not filesystem references.
@@ -64,7 +69,10 @@ type Site struct {
 // the maps/slices during export.
 type Content struct {
 	CiphertextEvents [][]byte
-	Sites            []Site
+	// AttachmentFiles are opaque recipient-encrypted owner payloads. They require
+	// encrypted export; their semantics and recipient grants belong to Events.
+	AttachmentFiles [][]byte
+	Sites           []Site
 	// AddressBook is a private, owner-produced transfer payload. Only encrypted
 	// export supports it; its owner validates record semantics during merge.
 	AddressBook []byte
@@ -94,6 +102,7 @@ type Result struct {
 	CreatedAt        time.Time
 	Directory        string   // cacheRoot/bundles/<BundleID> only.
 	CiphertextEvents [][]byte // Original verified kind-1059 event JSON.
+	AttachmentFiles  [][]byte // Opaque encrypted file copies; cacheable, not authority.
 	Sites            []CachedSite
 	AlreadyImported  bool
 	// AddressBook is authenticated transient data, returned even for a cached
@@ -170,6 +179,23 @@ func exportArchive(ctx context.Context, destination string, id *identity.Identit
 			return err
 		}
 		version, domain = hostedVersion, hostedDomain
+	}
+	if len(content.AttachmentFiles) > 0 {
+		if encrypt == nil {
+			return i18n.Errorf("bundle.errorAttachmentBytesRequireEncryption")
+		}
+		if len(content.AttachmentFiles) > maxAttachmentFiles {
+			return i18n.Errorf("bundle.errorBundleInvalidManifestEntry")
+		}
+		for _, data := range content.AttachmentFiles {
+			if len(data) == 0 || len(data) > maxAttachmentBytes {
+				return i18n.Errorf("bundle.errorBundleInvalidManifestEntry")
+			}
+			if err := add("attachments/"+digest(data)+".json", data); err != nil {
+				return err
+			}
+		}
+		version, domain = attachmentVersion, attachmentDomain
 	}
 	for _, data := range content.CiphertextEvents {
 		if err := ctx.Err(); err != nil {
@@ -398,6 +424,9 @@ func importArchive(ctx context.Context, zr *zip.Reader, cacheRoot string, encryp
 	if verified.Version == hostedVersion && !encrypted {
 		return zero, i18n.Errorf("bundle.errorHostedIdentitiesRequireEncryption")
 	}
+	if verified.Version == attachmentVersion && !encrypted {
+		return zero, i18n.Errorf("bundle.errorAttachmentBytesRequireEncryption")
+	}
 	if len(files) != len(verified.Entries)+1 {
 		return zero, i18n.Errorf("bundle.errorBundleUnexpectedOrMissingEntries")
 	}
@@ -433,6 +462,12 @@ func importArchive(ctx context.Context, zr *zip.Reader, cacheRoot string, encryp
 		if e.Path == hostedName {
 			result.HostedIdentities = data
 			continue
+		}
+		if strings.HasPrefix(e.Path, "attachments/") {
+			if e.Path != "attachments/"+digest(data)+".json" {
+				return zero, i18n.Errorf("bundle.errorBundleInvalidManifestEntry")
+			}
+			result.AttachmentFiles = append(result.AttachmentFiles, data)
 		}
 		if strings.HasPrefix(e.Path, "events/") {
 			event, err := ciphertextEvent(data)
@@ -539,7 +574,7 @@ func validateManifest(data []byte) (manifest, error) {
 	if err := strictJSON([]byte(proof.Content), &m); err != nil {
 		return m, err
 	}
-	if (m.Version != Version && m.Version != addressBookVersion && m.Version != controlProofVersion && m.Version != hostedVersion) || len(m.Entries) == 0 || len(m.Entries) >= MaxFiles {
+	if (m.Version != Version && m.Version != addressBookVersion && m.Version != controlProofVersion && m.Version != hostedVersion && m.Version != attachmentVersion) || len(m.Entries) == 0 || len(m.Entries) >= MaxFiles {
 		return m, i18n.Errorf("bundle.errorBundleUnsupportedVersionOrEntryCount")
 	}
 	domain := manifestDomain
@@ -552,6 +587,9 @@ func validateManifest(data []byte) (manifest, error) {
 	if m.Version == hostedVersion {
 		domain = hostedDomain
 	}
+	if m.Version == attachmentVersion {
+		domain = attachmentDomain
+	}
 	if proof.Tags[0][1] != domain {
 		return m, i18n.Errorf("bundle.errorBundleIncorrectManifestDomainOrKind")
 	}
@@ -562,9 +600,14 @@ func validateManifest(data []byte) (manifest, error) {
 	hasAddressBook := false
 	hasControlProofs := false
 	hasHosted := false
+	attachmentCount := 0
 	for _, e := range m.Entries {
 		parts := strings.SplitN(e.Path, "/", 3)
 		valid := len(parts) == 2 && parts[0] == "events" && len(parts[1]) == 69 && strings.HasSuffix(parts[1], ".json") && lowerHex(strings.TrimSuffix(parts[1], ".json"))
+		if m.Version == attachmentVersion && len(parts) == 2 && parts[0] == "attachments" && len(parts[1]) == 69 && strings.HasSuffix(parts[1], ".json") && lowerHex(strings.TrimSuffix(parts[1], ".json")) && e.Size > 0 && e.Size <= maxAttachmentBytes {
+			valid = true
+			attachmentCount++
+		}
 		valid = valid || (len(parts) == 3 && parts[0] == "sites" && safeSlug(parts[1]) && safePath(parts[2]))
 		if m.Version >= addressBookVersion && e.Path == addressBookName && e.Size > 0 {
 			valid, hasAddressBook = true, true
@@ -572,7 +615,7 @@ func validateManifest(data []byte) (manifest, error) {
 		if m.Version >= controlProofVersion && e.Path == controlProofName && e.Size > 0 {
 			valid, hasControlProofs = true, true
 		}
-		if m.Version == hostedVersion && e.Path == hostedName && e.Size > 0 {
+		if m.Version >= hostedVersion && e.Path == hostedName && e.Size > 0 {
 			valid, hasHosted = true, true
 		}
 		if !valid || !safePath(e.Path) || e.Path <= previous || seen[strings.ToLower(e.Path)] || e.Size < 0 || e.Size > MaxFileBytes || !lowerHex(e.SHA256) || (strings.HasPrefix(e.Path, "events/") && e.Size > MaxEventBytes) {
@@ -592,7 +635,7 @@ func validateManifest(data []byte) (manifest, error) {
 			return m, i18n.Errorf("bundle.errorBundleManifestTotalTooLarge")
 		}
 	}
-	if m.Version == addressBookVersion && !hasAddressBook || m.Version == controlProofVersion && !hasControlProofs || m.Version == hostedVersion && !hasHosted {
+	if m.Version == addressBookVersion && !hasAddressBook || m.Version == controlProofVersion && !hasControlProofs || m.Version == hostedVersion && !hasHosted || m.Version == attachmentVersion && attachmentCount == 0 || attachmentCount > maxAttachmentFiles {
 		return m, i18n.Errorf("bundle.errorBundleInvalidManifestEntry")
 	}
 	for name := range seen {

@@ -41,6 +41,13 @@ type BundleEvents interface {
 	ImportOfflineHosted(context.Context, string, []byte) (int, error)
 }
 
+// BundleAttachmentEvents extends old embeddings without changing their text
+// message contract. Production Events implements one consistent file snapshot.
+type BundleAttachmentEvents interface {
+	OfflineSnapshot(context.Context) (events.OfflineContent, error)
+	ImportOfflineAttachments(context.Context, [][]byte) (events.OfflineAttachmentResult, error)
+}
+
 // BundleContacts keeps private address-book operations with the Links owner.
 type BundleContacts interface {
 	ExportOffline(context.Context) ([]byte, error)
@@ -80,21 +87,24 @@ type BundleImportRequest struct {
 // BundleTransferResult records committed owner work, including a failed prefix.
 // AlreadyImported describes archive caching only, not whether owners applied it.
 type BundleTransferResult struct {
-	BundleID        string                         `json:"bundle_id,omitempty"`
-	Signer          string                         `json:"signer,omitempty"`
-	CreatedAt       time.Time                      `json:"created_at,omitzero"`
-	AlreadyImported bool                           `json:"already_imported"`
-	Events          events.OfflineImportResult     `json:"events"`
-	Contacts        addressbook.OfflineMergeResult `json:"contacts"`
-	Proofs          int                            `json:"proofs"`
-	PhoneBindings   int                            `json:"phone_bindings,omitempty"`
-	Packets         int                            `json:"packets"`
-	Sites           int                            `json:"sites"`
-	Bytes           int64                          `json:"bytes"`
-	Saved           bool                           `json:"saved,omitempty"`
-	UploadBytes     int64                          `json:"upload_bytes,omitempty"`
-	UploadedBytes   int64                          `json:"uploaded_bytes,omitempty"`
-	Installers      int                            `json:"installers,omitempty"`
+	BundleID           string                         `json:"bundle_id,omitempty"`
+	Signer             string                         `json:"signer,omitempty"`
+	CreatedAt          time.Time                      `json:"created_at,omitzero"`
+	AlreadyImported    bool                           `json:"already_imported"`
+	Events             events.OfflineImportResult     `json:"events"`
+	Contacts           addressbook.OfflineMergeResult `json:"contacts"`
+	Proofs             int                            `json:"proofs"`
+	PhoneBindings      int                            `json:"phone_bindings,omitempty"`
+	Attachments        events.OfflineAttachmentResult `json:"attachments"`
+	AttachmentFiles    int                            `json:"attachment_files,omitempty"`
+	MissingAttachments int                            `json:"missing_attachments,omitempty"`
+	Packets            int                            `json:"packets"`
+	Sites              int                            `json:"sites"`
+	Bytes              int64                          `json:"bytes"`
+	Saved              bool                           `json:"saved,omitempty"`
+	UploadBytes        int64                          `json:"upload_bytes,omitempty"`
+	UploadedBytes      int64                          `json:"uploaded_bytes,omitempty"`
+	Installers         int                            `json:"installers,omitempty"`
 }
 
 // BundleJobStatus contains no request, passphrase, message body or private book.
@@ -334,7 +344,14 @@ func (j *bundleJobs) export(ctx context.Context, _ string, request BundleExportR
 	j.update("snapshot", result)
 	var err error
 	if request.Messages {
-		content.CiphertextEvents, err = j.options.Events.OfflineEvents(ctx)
+		if owner, ok := j.options.Events.(BundleAttachmentEvents); ok {
+			var snapshot events.OfflineContent
+			snapshot, err = owner.OfflineSnapshot(ctx)
+			content.CiphertextEvents, content.AttachmentFiles = snapshot.CiphertextEvents, snapshot.AttachmentFiles
+			result.AttachmentFiles, result.MissingAttachments = len(snapshot.AttachmentFiles), snapshot.MissingAttachments
+		} else {
+			content.CiphertextEvents, err = j.options.Events.OfflineEvents(ctx)
+		}
 		if err != nil {
 			return err
 		}
@@ -410,6 +427,7 @@ func (j *bundleJobs) applyImportFile(ctx context.Context, request BundleImportRe
 	}
 	result.BundleID, result.Signer, result.CreatedAt = verified.BundleID, verified.Signer, verified.CreatedAt
 	result.AlreadyImported, result.Packets, result.Sites = verified.AlreadyImported, len(verified.CiphertextEvents), len(verified.Sites)
+	result.AttachmentFiles = len(verified.AttachmentFiles)
 	j.update("applying", result)
 	if len(verified.HostedIdentities) > 0 {
 		if j.options.Events == nil {
@@ -451,6 +469,17 @@ func (j *bundleJobs) applyImportFile(ctx context.Context, request BundleImportRe
 			return ErrBundleUnavailable
 		}
 		result.Events, err = j.options.Events.ImportOffline(ctx, verified.BundleID, verified.CiphertextEvents)
+		j.update("applying", result)
+		if err != nil {
+			return err
+		}
+	}
+	if len(verified.AttachmentFiles) > 0 {
+		owner, ok := j.options.Events.(BundleAttachmentEvents)
+		if !ok {
+			return ErrBundleUnavailable
+		}
+		result.Attachments, err = owner.ImportOfflineAttachments(ctx, verified.AttachmentFiles)
 		j.update("applying", result)
 		if err != nil {
 			return err

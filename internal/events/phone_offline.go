@@ -40,7 +40,7 @@ func (s *Service) offlinePhoneCodecs(ctx context.Context, a *invocation, q phone
 	return codecs, rows.Err()
 }
 
-func (s *Service) offlinePhonePackets(ctx context.Context, a *invocation, tx *sql.Tx, packets map[string][]byte, signature func(nostr.Event) bool) error {
+func (s *Service) offlinePhonePackets(ctx context.Context, a *invocation, tx *sql.Tx, packets map[string][]byte, signature func(nostr.Event) bool, collect func(*Service, Message)) error {
 	var total, queued, receipts, completions int
 	if err := tx.QueryRowContext(ctx, sharedMessageCounts).Scan(&total, &queued); err != nil {
 		return err
@@ -93,6 +93,7 @@ func (s *Service) offlinePhonePackets(ctx context.Context, a *invocation, tx *sq
 			if err := add(entry.payload); err != nil {
 				return err
 			}
+			collect(codec, entry.message)
 		}
 		for _, value := range []receiptOutbox{entry.receipts, entry.completions} {
 			for _, item := range value.Returns {

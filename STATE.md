@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 147, focused smoke checks only
+**Latest implementation checkpoint:** iteration 148, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7602,18 +7602,49 @@ known failures are not promoted to complete by this policy change.
   ADR-093 promotes the already-pinned goupnp v1.3.1 (Go 1.14, BSD-3-Clause) and
   go-nat-pmp v1.1.0 (Go 1.21, Apache-2.0) for bounded local gateway control,
   without adding a module/version or checksum node.
+### 148: Recipient-Private Offline Attachment Bytes (smoke checked)
+
+- Events snapshots queued originals and their owners' complete files in one SQL
+  snapshot under existing ownership gates. Missing/cleared files keep their sealed
+  message references and produce an explicit UI count; corrupt storage fails.
+- One fresh random SDK NIP-44 content key and transfer ID per selected manifest
+  protects bounded manifest/chunk objects. Each actual root/held-phone author
+  grants its intended recipient a key through SDK NIP-17/NIP-59 gift wrapping.
+  An initial direct key-box draft exposed author metadata; review replaced it
+  before commit. Couriers see neither file contents, names, hashes nor authors.
+- Encrypted signed archive v5 adds SHA256-addressed opaque file cache entries;
+  v1–4 remain readable. Existing archive/store quotas and additional bounded file
+  payload/key counts apply. No custom cipher, dependency, SDK fork or network dial.
+- Root jobs apply authenticated original messages before file grants. Each grant
+  must match an extant message's actual author/recipient and exact attachment.
+  Verified chunks commit separately; cache hits reapply files independently of
+  message checkpoints. Job readiness waits for file application. Chat receipts
+  retain their original message-only meaning. English/Banglish counts explain
+  included, saved and unavailable files; generated assets/demo were refreshed.
+- Final application smoke passed (12.806s): phone/root author deduplication,
+  exact recipient phone bytes, passphrase-aware courier denial, concealed author,
+  return receipts/restart and cached replay restoring deliberately cleared files
+  without duplicate messages/proofs. Owner privacy/resume smoke passed (0.516s),
+  archive encryption/cache smoke passed (0.087s), catalog parity passed (0.049s).
+  Dashboard source syntax checked; final dashboard serving (0.045s), CLI nonce
+  (0.098s) and catalog parity (0.046s) smokes passed. ADR-146 records resource and
+  evidence limits.
+- Expired-guest host-operator quota recovery, first-run read-only Dropserve import
+  and other handover acceptance remain open. Full milestones stay unchecked.
+  Focused smoke policy only; no broad gate, Actions, push, tags, product signing,
+  release, publication, field tests or remote configuration changes.
+
   ADR-094 promotes already-pinned quic-go v0.64.1 (Go 1.26.0, MIT) for native
   callback-host key types, without changing a version or checksum node.
 
 ## Next Target
 
-Continue message attachments from ADR-145. Desktop operator/CLI and phone
-upload/send/receive/save, bounded progress/cancellation and own-file cleanup now
-have scoped smoke proof, including independent hosted-phone recipient authority.
-Complete encrypted offline attachment bytes and host-operator quota recovery for
-expired guest sessions. Preserve sealed references and current native source/
-policy budgets; never equate chat receipts with file availability. Audit the
-first-run read-only Dropserve import and remaining handover requirements.
+Continue message attachments from ADR-146. Desktop operator/CLI, phones and
+recipient-private offline file bytes now have scoped smoke proof. Complete
+host-operator quota recovery for expired guest sessions. Preserve sealed
+references and current native source/policy budgets; never equate chat receipts
+with file availability. Audit the first-run read-only Dropserve import and
+remaining handover requirements.
 Continue focused smoke checks only.
 
 Continue the full handover from ADR-137. Reach now merges fresh owned Internet

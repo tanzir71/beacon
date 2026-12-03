@@ -16,57 +16,94 @@ import (
 // no lease, acknowledgement, delivery state or retry schedule changes. Callers
 // own the returned ciphertext bytes. Any error discards the entire snapshot.
 func (s *Service) OfflineEvents(ctx context.Context) ([][]byte, error) {
+	content, err := s.offlineSnapshot(ctx, false)
+	return content.CiphertextEvents, err
+}
+
+// OfflineContent keeps selected original packets and their available encrypted
+// attachment bytes in one database snapshot. Missing files leave their sealed
+// references intact; a cleared or incomplete local file cannot be exported.
+type OfflineContent struct {
+	CiphertextEvents   [][]byte
+	AttachmentFiles    [][]byte
+	MissingAttachments int
+}
+
+func (s *Service) OfflineSnapshot(ctx context.Context) (OfflineContent, error) {
+	return s.offlineSnapshot(ctx, true)
+}
+
+func (s *Service) offlineSnapshot(ctx context.Context, files bool) (result OfflineContent, err error) {
 	a, ctx, release, err := s.acquire(ctx)
 	if err != nil {
-		return nil, err
+		return OfflineContent{}, err
 	}
 	defer release()
 	unlock, err := acquireOffline(ctx, a)
 	if err != nil {
-		return nil, err
+		return OfflineContent{}, err
 	}
 	defer unlock()
+	if files {
+		unlockFiles, err := acquireAttachment(ctx, a)
+		if err != nil {
+			return OfflineContent{}, err
+		}
+		defer unlockFiles()
+	}
 	tx, err := a.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, err
+		return OfflineContent{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	verifier := newStartupVerifierWith(ctx, s.verifySignature)
 	defer verifier.close()
 	packets := make(map[string][]byte)
-	if err := s.offlineOriginals(ctx, tx, packets, verifier.verify); err != nil {
-		return nil, err
+	var sources []offlineAttachmentSource
+	collect := func(codec *Service, message Message) {
+		if files && len(message.Attachments) > 0 {
+			sources = append(sources, offlineAttachmentSource{codec, message})
+		}
+	}
+	if err := s.offlineOriginals(ctx, tx, packets, verifier.verify, collect); err != nil {
+		return OfflineContent{}, err
 	}
 	for _, completion := range []bool{false, true} {
 		if err := s.offlineControls(ctx, tx, packets, completion, verifier.verify); err != nil {
-			return nil, err
+			return OfflineContent{}, err
 		}
 	}
-	if err := s.offlinePhonePackets(ctx, a, tx, packets, verifier.verify); err != nil {
-		return nil, err
+	if err := s.offlinePhonePackets(ctx, a, tx, packets, verifier.verify, collect); err != nil {
+		return OfflineContent{}, err
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return OfflineContent{}, err
 	}
 	if err := verifier.finish(); err != nil {
-		return nil, err
+		return OfflineContent{}, err
+	}
+	if files {
+		result.AttachmentFiles, result.MissingAttachments, err = exportOfflineAttachments(ctx, tx, sources)
+		if err != nil {
+			return OfflineContent{}, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
-		return nil, err
+		return OfflineContent{}, err
 	}
 	ids := make([]string, 0, len(packets))
 	for id := range packets {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
-	result := make([][]byte, 0, len(ids))
+	result.CiphertextEvents = make([][]byte, 0, len(ids))
 	for _, id := range ids {
-		result = append(result, packets[id])
+		result.CiphertextEvents = append(result.CiphertextEvents, packets[id])
 	}
 	return result, nil
 }
 
-func (s *Service) offlineOriginals(ctx context.Context, tx *sql.Tx, packets map[string][]byte, signature func(nostr.Event) bool) error {
+func (s *Service) offlineOriginals(ctx context.Context, tx *sql.Tx, packets map[string][]byte, signature func(nostr.Event) bool, collect func(*Service, Message)) error {
 	rows, err := tx.QueryContext(ctx, "SELECT id,peer,record,wrapped FROM messages WHERE outgoing=1 AND status='queued' ORDER BY id LIMIT ?", MaxQueued+1)
 	if err != nil {
 		return err
@@ -90,6 +127,7 @@ func (s *Service) offlineOriginals(ctx context.Context, tx *sql.Tx, packets map[
 			return ErrStore
 		}
 		packets[wrap.ID.Hex()] = bytes.Clone(payload)
+		collect(s, m)
 	}
 	return rows.Err()
 }

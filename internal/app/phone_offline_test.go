@@ -27,10 +27,24 @@ func TestPhoneEncryptedBundleRoundTripSmoke(t *testing.T) {
 	}
 	first, second := join(a.node, "Private offline phone A"), join(b.node, "Private offline phone B")
 	aKey := a.node.id.NostrPublicKey().Hex()
-	if _, err := a.node.PhoneSend(t.Context(), first.Credential, first.CSRFToken, second.Guest.PublicKey, "phone ciphertext crosses an isolated USB handover"); err != nil {
+	data := make([]byte, 4*events.AttachmentChunkBytes+317)
+	for index := range data {
+		data[index] = byte(index*13 + index/events.AttachmentChunkBytes)
+	}
+	copy(data, []byte("private offline phone file bytes and filename stay recipient encrypted"))
+	ref, err := a.node.PhoneStageAttachment(t.Context(), first.Credential, first.CSRFToken, "private-offline-phone.bin", data)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.node.Send(t.Context(), second.Guest.PublicKey, "desktop ciphertext to another host's phone"); err != nil {
+	sent, err := a.node.PhoneSendAttachments(t.Context(), first.Credential, first.CSRFToken, second.Guest.PublicKey, "phone ciphertext crosses an isolated USB handover", []events.Attachment{ref})
+	if err != nil {
+		t.Fatal(err)
+	}
+	desktopRef, err := a.node.StageAttachment(t.Context(), "private-desktop-copy.bin", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.node.SendAttachments(t.Context(), second.Guest.PublicKey, "desktop ciphertext to another host's phone", []events.Attachment{desktopRef}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := b.node.PhoneSend(t.Context(), second.Credential, second.CSRFToken, aKey, "phone ciphertext to the isolated desktop"); err != nil {
@@ -53,6 +67,16 @@ func TestPhoneEncryptedBundleRoundTripSmoke(t *testing.T) {
 		}
 		if len(verified.HostedIdentities) == 0 {
 			t.Fatal("phone host bindings omitted")
+		}
+		if from.node.id == a.node.id && wantPackets == 2 {
+			if len(verified.AttachmentFiles) != 1 {
+				t.Fatal("same content duplicated across root/phone authors", len(verified.AttachmentFiles))
+			}
+			for _, file := range verified.AttachmentFiles {
+				if bytes.Contains(file, data[:128]) || bytes.Contains(file, []byte(ref.Name)) || bytes.Contains(file, []byte(desktopRef.Name)) || bytes.Contains(file, []byte(first.Guest.PublicKey)) || bytes.Contains(file, []byte(aKey)) {
+					t.Fatal("courier-readable file bytes, filename or author")
+				}
+			}
 		}
 		for _, secret := range []string{first.Credential, first.CSRFToken, first.Guest.Name, second.Credential, second.CSRFToken, second.Guest.Name} {
 			if bytes.Contains(verified.HostedIdentities, []byte(secret)) {
@@ -82,6 +106,25 @@ func TestPhoneEncryptedBundleRoundTripSmoke(t *testing.T) {
 		return file
 	}
 	firstFile := transfer(a, b, 2)
+	opened, err := b.node.PhoneOpenAttachment(t.Context(), second.Credential, second.CSRFToken, sent.ID, ref.ID)
+	if err != nil {
+		t.Fatal("offline bytes not applied to actual phone", err)
+	}
+	if !bytes.Equal(opened.Data, data) || opened.File.Name != ref.Name {
+		t.Fatal("offline phone file differs")
+	}
+	opened.Close()
+	// A passphrase-aware courier applies neither message nor attachment content.
+	courier := newBundleRuntimeFixture(t)
+	job, err := courier.ImportBundle(t.Context(), BundleImportRequest{ArchivePath: firstFile, Passphrase: passphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	courierResult := awaitBundleJob(t, courier.Runtime, job.ID)
+	storage, err := courier.node.AttachmentStorage(t.Context())
+	if err != nil || courierResult.Result.Attachments.Files != 0 || storage.Bytes != 0 {
+		t.Fatal("courier acquired private file bytes", err)
+	}
 	incoming, err := b.node.PhoneMessages(t.Context(), second.Credential, first.Guest.PublicKey)
 	if err != nil || len(incoming) != 1 || incoming[0].From != first.Guest.PublicKey || incoming[0].Path != string(events.PathBundle) {
 		t.Fatal("phone's isolated inbox", incoming, err)
@@ -117,6 +160,9 @@ func TestPhoneEncryptedBundleRoundTripSmoke(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := b.node.PhoneClearAttachments(t.Context(), second.Credential, second.CSRFToken); err != nil {
+		t.Fatal(err)
+	}
 	id, err := b.ImportBundle(t.Context(), BundleImportRequest{ArchivePath: firstFile, Passphrase: passphrase})
 	if err != nil {
 		t.Fatal(err)
@@ -125,6 +171,14 @@ func TestPhoneEncryptedBundleRoundTripSmoke(t *testing.T) {
 	if !replayed.Result.AlreadyImported || !replayed.Result.Events.AlreadyApplied || replayed.Result.Events.Processed != 0 {
 		t.Fatal("replay reapplied phone work", replayed.Result)
 	}
+	opened, err = b.node.PhoneOpenAttachment(t.Context(), second.Credential, second.CSRFToken, sent.ID, ref.ID)
+	if err != nil {
+		t.Fatal("cached archive did not restore independently cleared file", err)
+	}
+	if !bytes.Equal(opened.Data, data) {
+		t.Fatal("cached archive restored different bytes")
+	}
+	opened.Close()
 	after, err := b.node.ExportOfflineProofs(t.Context())
 	if err != nil || !bytes.Equal(before, after) {
 		t.Fatal("replay changed passive proofs", err)

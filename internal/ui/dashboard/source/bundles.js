@@ -73,6 +73,9 @@
       else if (job.state === 'completed') message = job.operation.startsWith('shelf-') ? say(job.operation==='shelf-clear'?'shelfCleared':job.operation==='shelf-pack'?'shelfPacked':'shelfImported') : say(job.operation === 'import' ? 'imported' : job.result.saved ? 'savedElsewhere' : 'ready', number(job.result.bytes));
       else message = say(job.state);
       if (job.operation === 'import' && integer(job.result.events?.processed) && integer(job.result.contacts?.contacts)) message += ' ' + say('applied', number(job.result.events.processed), number(job.result.contacts.contacts));
+      if (job.state === 'completed' && job.operation === 'export' && job.result.attachment_files > 0) message += ' ' + say('filesIncluded', number(job.result.attachment_files));
+      if (job.operation === 'import' && job.result.attachments?.files > 0) message += ' ' + say('filesApplied', number(job.result.attachments.files));
+      if (job.state === 'completed' && job.result.missing_attachments > 0) message += ' ' + say('filesMissing', number(job.result.missing_attachments));
     }
     if (note) message = say(note, number(progress), number(uploading?uploadTotal:downloading ? downloadTotal : job?.result.bytes || 0));
     set(state, message); set(nodes.detail, detail || (job?.state === 'failed' ? job.error || '' : ''));
