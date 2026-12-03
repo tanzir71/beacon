@@ -6765,6 +6765,33 @@ known failures are not promoted to complete by this policy change.
   acceptance remains open. Only focused smoke ran; no full gate, broad matrix,
   push, Actions, product tag, release or publication occurred.
 
+### 129: Desktop And Installer App-icon Wiring (smoke checked)
+
+- Generated desktop ICO/ICNS/PNG/SVG assets from the unchanged canonical Beam
+  SVG using existing development tools. Windows amd64/arm64 icon-only COFFs are
+  checked in as architecture-qualified Go resource inputs, with zero timestamps
+  and no executable code. Plain GUI/tray/CLI zero-CGO builds need no generator
+  or runtime asset. Inno Setup selects the same multi-size icon; existing
+  shortcut/uninstall-display paths inherit the executable mark.
+- Linux DEB/RPM contents now install the non-terminal application-menu entry and
+  scalable hicolor icon. macOS archives contain a self-contained Beacon.app;
+  a host-side standard-Go post-hook validates the actual Mach-O and adds versioned
+  plist/ICNS metadata without changing or duplicating executable bytes. Existing
+  artifact names/architectures remain, with separate Linux/macOS build IDs.
+- All six generated outputs were byte-for-byte reproducible. Native Windows
+  resource smoke passed actual GUI/tray amd64, CLI amd64 and GUI arm64 files at
+  seven sizes, opaque canonical pixels and handle cleanup. Every extracted 256px
+  preview exactly matches its source ICO. Actual CLI version returned correctly.
+  Actual macOS arm64 bundle construction preserved executable SHA-256 and passed
+  plist/icon/path checks. Checksum-verified GoReleaser v2.20.3 config check and
+  isolated single-target macOS build/post-hook passed, with the nested binary
+  artifact path and expected version. Existing package/SBOM/identity smoke passed.
+- ADR-127 and contributor instructions record regeneration and acceptance scope.
+  Real installer compile/lifecycle, Explorer/shortcut/tray, macOS/Linux desktop,
+  signing/release and other platform/field acceptance remain open. Only focused
+  artifact smoke ran; no full gate, broad matrix, Actions, push, product tag,
+  release, signing, installed trust/startup/firewall or publication occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6995,7 +7022,13 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-126. Bounded native site downloads and
+Continue the full handover from ADR-127. Executable/installer app-icon wiring,
+Linux package launchers and macOS bundle metadata now have focused actual-resource,
+cross-build and GoReleaser build-hook smoke evidence (iteration 129). Native
+installer lifecycle and Windows/macOS/Linux desktop interaction remain open.
+Continue network/lighthouse roles, B5/B6 path-loss/WAN/platform qualification,
+desktop/install, field and release acceptance as part of the full goal.
+Bounded native site downloads and
 WebSocket upgrades now have actual two-main command-site/CLI/gateway smoke
 evidence (iteration 128), with exact grant/source revocation, separate control
 limits, finite site byte/time limits and owned streaming lifetimes. Continue
@@ -7225,8 +7258,9 @@ First-run, dashboard/help bindings, fallback, shared fonts/themes and Latin date
 output have scoped browser evidence; human Banglish read-aloud stays open.
 The landing favicon fix is ready locally; live verification waits for publication
 permission.
-Executable/installer app-icon wiring and real desktop/OS interaction acceptance
-remain separate from the verified tray image decoding.
+Executable/installer app-icon wiring now has ADR-127's actual PE resource and
+bundle construction evidence. Real installer and desktop/OS interaction acceptance
+remain separate from icon decoding and cross-build metadata checks.
 S4 has actual-binary size/residency evidence and its scoped ADR;
 later Windows/macOS/load acceptance remains separate. Home uses
 fresh real LAN evidence within the core UI budget. The labelled demo and honest

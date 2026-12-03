@@ -352,3 +352,34 @@ and address admission at actual I/O. Use the runtime's shared 32-total/four-
 Internet connection budget and hold releases through backend retirement. The
 resource-manager bridge keeps every original LAN/per-peer/stream limit. See
 [ADR-058](docs/adr/058-durable-wan-admission-and-shared-connections.md).
+
+## Desktop Icons And Bundles
+
+`assets/favicon.svg` is the canonical flat Beam artwork. `make app-icons`
+regenerates `packaging/icons/` and both icon-only Windows resource objects in
+`cmd/beacon`. Generation uses the existing Playwright/Pillow development tools
+and LLVM windres. Set `BEACON_PLAYWRIGHT`, `BEACON_CHROMIUM`, `BEACON_PYTHON` or
+`BEACON_WINDRES` when their executables/modules are outside the normal lookup
+paths. The Windows compiler must support both `x86_64-w64-mingw32` and
+`aarch64-w64-mingw32` resource targets. Generated assets and resource objects are
+checked in; ordinary zero-CGO builds need none of these generation tools.
+
+For a focused Windows resource smoke after building the actual binaries, run
+`scripts/appicons/windows-smoke.ps1 -Binaries ./bin/beacon.exe,./bin/beacon-cli.exe -PreviewDirectory ./bin/app-icon-preview`.
+It loads resource data without running either executable, checks seven native
+sizes and writes 256px previews. Inspect the previews. It does not install the
+app or prove Explorer/installer/desktop interaction acceptance.
+
+GoReleaser's macOS build writes its executable directly into
+`Beacon.app/Contents/MacOS/beacon`. The post-build `scripts/appbundle` tool checks
+the actual Mach-O, adds the ICNS and versioned Info.plist, and stages the latter
+for the archive. The binary is archived exactly once with executable mode; its
+bytes remain unchanged. The post-hook runs on the build host, even for a cross
+target. The bundle is an agent that opens Beacon's existing browser interface,
+without adding an empty native window or terminal. Linux DEB/RPM contents install
+the desktop entry and scalable hicolor icon alongside `/usr/bin/beacon`.
+
+Use the owner's current minimal-smoke direction during this handover. Signing,
+publication, actual installer lifecycle and native macOS/Linux desktop acceptance
+remain separate from resource decoding, bundle construction and config checks.
+See [ADR-127](docs/adr/127-desktop-and-installer-icons.md).

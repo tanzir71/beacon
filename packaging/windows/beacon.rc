@@ -1,0 +1,4 @@
+// Static icon-only resources. Version/commit remain injected by the Go build.
+// LANGUAGE NEUTRAL avoids tying the application mark to a selected UI language.
+LANGUAGE 0, 0
+1 ICON "../icons/beacon.ico"

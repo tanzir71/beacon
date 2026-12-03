@@ -31,13 +31,14 @@ OutputBaseFilename=beacon-{#AppVersion}-windows-amd64-setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\icons\beacon.ico
 CloseApplications=yes
 RestartApplications=no
 UninstallDisplayIcon={app}\beacon.exe
 LicenseFile=..\..\LICENSE
 VersionInfoVersion={#NumericVersion}
 VersionInfoCompany=Beacon contributors
-VersionInfoDescription=Beacon local app server installer
+VersionInfoDescription=Beacon installer
 VersionInfoProductName=Beacon
 VersionInfoProductVersion={#NumericVersion}
 

@@ -49,6 +49,14 @@ shipped text. The portable fallback is go vet if golangci-lint is unavailable;
 development acceptance uses the full linter and standalone security checks.
 Do not weaken checks to get a passing build.
 
+Desktop packaging uses the same Beam mark as the favicon and tray. Windows
+amd64/arm64 builds include checked-in icon resources, and Inno Setup selects the
+same multi-size ICO. Linux DEB/RPM packages install the application-menu entry
+and scalable icon. The macOS archive configuration contains a self-contained
+`Beacon.app`; its executable also supports CLI commands at
+`Beacon.app/Contents/MacOS/beacon`. Packaging and OS acceptance remain in progress.
+See [desktop icon generation](CONTRIBUTING.md#desktop-icons-and-bundles).
+
 The development entry point is `go run ./cmd/beacon`. First run asks for a
 display name; adding a site folder is optional. Setup supports English and
 Banglish, with system, light and dark themes. Start saves the selected defaults;

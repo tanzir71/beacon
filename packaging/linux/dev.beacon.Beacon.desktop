@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Beacon
+Comment=Messages, people and sites
+Comment[bn]=Message, manush ar site
+Exec=beacon
+TryExec=beacon
+Icon=beacon
+Terminal=false
+Categories=Network;
+StartupNotify=false
