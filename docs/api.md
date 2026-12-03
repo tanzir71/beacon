@@ -10,6 +10,31 @@ owned WSS/mailbox phone recovery have focused smoke evidence.
 
 The dashboard uses this API, and local tools may use it as an integration surface. It is available beneath `/_beacon/` on every active Beacon HTTP or HTTPS listener.
 
+## Peer-site publication controls
+
+These development endpoints require the loopback operator capability on every
+method. POST also requires the exact Origin, current UI CSRF and strict bounded
+JSON. PIN/phone credentials cannot grant peer publication.
+
+| Method | Path | Contract |
+|---|---|---|
+| `GET`, `HEAD` | `/_beacon/api/sites/peers` | `{sites:[{slug,name,type}]}` for current session grants, without local paths. |
+| `POST` | `/_beacon/api/sites/peers/share` | `{slug,confirmed:true}`; captures one current site for this Sites invocation. |
+| `POST` | `/_beacon/api/sites/peers/stop` | `{slug}`; revokes that grant and its in-flight serving authority. |
+
+Default LAN/local visibility alone never serves a peer. Grants capture the path,
+kind and configured visibility without changing site files; changed mounts and
+Sites shutdown retire them. The separate secured `/beacon/http/1.1` handler also
+requires the publisher's explicit saved-contact choice and current transport
+admission. It never dispatches to the shared dashboard/operator router.
+
+Secured stream `GET /_beacon/sites?after=<slug>` returns `{sites,next?}` with at
+most 32 sorted entries. This is offered metadata, not a ready browser origin or
+live-site assertion. Other peer requests dispatch only that exact granted mount.
+Headers/request/response bounds are 8/64/256 KiB; credentials, cookies and hop
+metadata are stripped, service workers are refused and the sandbox is fixed.
+Local browser gateways/launchers and full B6 acceptance remain open. See ADR-109.
+
 ## Phone guest endpoints
 
 The LAN-only `/_beacon/phone/` page and its bundled assets bypass the network PIN

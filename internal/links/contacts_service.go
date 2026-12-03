@@ -152,6 +152,15 @@ func (s *ContactsService) List(ctx context.Context) ([]ContactInfo, error) {
 	return result, nil
 }
 
+func (s *ContactsService) Accepted(ctx context.Context, public string) (bool, error) {
+	book, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer release()
+	return book.Accepted(ctx, public)
+}
+
 // CreateInvite captures current signed listener addresses without dialing them.
 // The caller supplies only this installation's current public listener snapshot.
 func (s *ContactsService) CreateInvite(ctx context.Context, addresses []string) (invite.Invitation, error) {

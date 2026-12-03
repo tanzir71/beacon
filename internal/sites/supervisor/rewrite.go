@@ -7,11 +7,16 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/tanzir71/beacon/internal/links/peerhttp"
 )
 
 const maximumHTMLRewriteBytes = 2 << 20
 
 func rewriteHTMLResponse(response *http.Response, prefix, mode string) error {
+	if response.Request != nil && peerhttp.IsSiteContext(response.Request.Context()) {
+		return nil
+	}
 	mode = strings.ToLower(strings.TrimSpace(mode))
 	if mode == "never" {
 		return nil

@@ -57,6 +57,31 @@ func (b *Book) Contacts(ctx context.Context) ([]Contact, error) {
 	return b.readContacts(ctx, b.db)
 }
 
+// Accepted authenticates one explicit local contact choice without enumerating
+// private names or treating fresh discovery/address introduction as friendship.
+func (b *Book) Accepted(ctx context.Context, public string) (bool, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.db == nil {
+		return false, ErrClosed
+	}
+	var detailsWire, recordWire string
+	err := b.db.QueryRowContext(ctx, "SELECT c.payload,r.payload FROM contacts c JOIN records r ON r.public_key=c.public_key WHERE c.public_key=?", public).Scan(&detailsWire, &recordWire)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, storeError(err)
+	}
+	if _, err := b.decodeDetails(ctx, public, detailsWire); err != nil {
+		return false, err
+	}
+	if _, err := b.decrypt(ctx, public, recordWire); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 // Confirm records only an explicit match of the full two-identity safety number.
 // Public-key trust survives later record/address updates for the same identity.
 func (b *Book) Confirm(ctx context.Context, public, number string, now time.Time) error {

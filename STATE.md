@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 110, focused smoke checks only
+**Latest implementation checkpoint:** iteration 111, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6168,6 +6168,42 @@ known failures are not promoted to complete by this policy change.
   handover work remain unfinished. Only focused smoke checks ran; no full gate,
   broad matrix, field check, push, Actions, tag, release or publication occurred.
 
+### 111: Authenticated Peer HTTP and Session Site Grants (smoke checked foundation)
+
+- Added ordinary HTTP/1.1 over `/beacon/http/1.1` on existing admitted private
+  connections, with secured-key/family/source/policy revalidation and existing
+  two-second request, stream, byte and SDK memory owners. Mailbox-only grants
+  cannot negotiate this private protocol. No new address, dial or connection
+  authority was added. HTTP headers/request/response are bounded to 8/64/256 KiB;
+  wire metadata/trailers are bounded and oversized replies fail closed.
+- Both boundaries strip cookies, credentials, hop/forwarded metadata and Beacon
+  capabilities, refuse service-worker requests and fix sandbox/no-sniff/no-store
+  response policy. Page markup stays unchanged. Private context distinguishes
+  peer sites from local subpath rendering: command proxies skip base injection
+  and prefix redirects; PHP script/document paths use the site's own root.
+- Wired the real application publisher through a saved-contact-only, single-row
+  authenticated book lookup. A separate Sites handler dispatches only captured
+  session grants, never the shared dashboard/API/router. Default LAN/local sites
+  remain refused. Grants bind slug/path/kind/configured visibility, retire on
+  changed mounts/stop/shutdown and cancel serving/final response writes. Private
+  bounded catalog pages carry no filesystem/command/environment/petname data.
+- Added operator-only private grant reads and strict Origin/CSRF-protected
+  mutations, plus actual `sites shared`, `sites share SLUG --confirm peers` and
+  `sites unshare SLUG`. These change invocation memory only, never site folders.
+  English/Banglish help and diagnostics retain catalog parity.
+- Wire privacy/bounds/worker/markup/canceled-grant smoke passed (0.026s). Actual
+  two-application native serving/contact/consent/catalog/API-isolation/revocation
+  smoke passed after final guards (0.393s). Real main/CLI grant smoke and that app
+  smoke passed together (0.791s); command markup smoke passed (0.048s); catalog
+  key/argument parity passed (0.025s). An initial new test expected 403 for a
+  reserved dashboard path; the deliberately separate namespace returns 404.
+  Correcting the new assertion required no product policy relaxation.
+- ADR-109 records the foundation. Local per-site gateway ports, launcher pages,
+  fresh remote Reachable now presentation, path selection/fallback and complete
+  B6/S5 acceptance remain unfinished. Then continue saved copies/shelves,
+  browser import, safety/squares and the rest of the full handover. No full gate,
+  broad matrix, dependency change, push, Actions, tag, release or publication ran.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6398,8 +6434,12 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-108, next implementing peer sites and their
-guarded gateways, then saved copies/shelves and the later milestones.
+Continue the full handover from ADR-109, next wiring per-site 7400-7999 loopback
+gateways, launchers and fresh remote-site presentation to the actual secured HTTP
+publisher, then path/fallback, saved copies/shelves and the later milestones.
+The real private publisher, captured session grants, contact authorization and
+operator API/CLI now have focused native/application proof (iteration 111).
+Browser peer-site access and complete B6/S5 acceptance remain unfinished.
 Phone-owned queues, local GP-3, connected-host native routing and encrypted
 offline import/export now have scoped smoke proof (iteration 108), including
 actual remote browser send/reply, native phone-to-phone isolation and complete

@@ -111,6 +111,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 			},
 			Cancel: runtime.CancelBundle,
 		}
+		current.PeerSites = dashboard.PeerSiteActions{List: runtime.sharedPeerSites, Share: runtime.sharePeerSite, Stop: runtime.stopPeerSite}
 		current.Drill = dashboard.DrillActions{
 			Start: func(ctx context.Context, seconds int) (string, error) {
 				job, err := runtime.drill.Begin(ctx, seconds)
@@ -164,6 +165,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		drillAPI := request.URL.Path == "/_beacon/api/drill" || strings.HasPrefix(request.URL.Path, "/_beacon/api/drill/")
 		lighthouseAPI := request.URL.Path == "/_beacon/api/network/lighthouse" || strings.HasPrefix(request.URL.Path, "/_beacon/api/network/lighthouse/")
 		routerAPI := request.URL.Path == "/_beacon/api/network/router" || strings.HasPrefix(request.URL.Path, "/_beacon/api/network/router/")
+		peerSitesAPI := request.URL.Path == "/_beacon/api/sites/peers" || strings.HasPrefix(request.URL.Path, "/_beacon/api/sites/peers/")
 		if seedAPI {
 			response.Header().Set("Cache-Control", "no-store")
 		}
@@ -176,7 +178,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		case api && mutation && !runtime.operatorAuthorized(request):
 			response.Header().Set("Cache-Control", "no-store")
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorActionsOnly"), http.StatusForbidden)
-		case (bundleAPI || drillAPI || lighthouseAPI || routerAPI) && !runtime.operatorAuthorized(request):
+		case (bundleAPI || drillAPI || lighthouseAPI || routerAPI || peerSitesAPI) && !runtime.operatorAuthorized(request):
 			response.Header().Set("Cache-Control", "no-store")
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)
 		case request.URL.Path == "/_beacon/api/bundle" || strings.HasPrefix(request.URL.Path, "/_beacon/api/bundle/jobs/"):

@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/links/peerhttp"
 	"github.com/tanzir71/beacon/internal/sites/app"
 )
 
@@ -793,12 +794,19 @@ func (process *Process) StartContext(ctx context.Context) error {
 	proxy.Rewrite = func(request *httputil.ProxyRequest) {
 		request.SetURL(target)
 		request.Out.Host = request.In.Host
+		if peerhttp.IsSiteContext(request.In.Context()) {
+			peerhttp.Strip(request.Out.Header)
+			return
+		}
 		request.SetXForwarded()
 		prefix := "/" + process.application.Slug
 		request.Out.Header.Set("X-Forwarded-Prefix", prefix)
 		request.Out.Header.Set("X-Script-Name", prefix)
 	}
 	proxy.ModifyResponse = func(response *http.Response) error {
+		if response.Request != nil && peerhttp.IsSiteContext(response.Request.Context()) {
+			return nil
+		}
 		prefix := "/" + process.application.Slug
 		if cookies := response.Header.Values("Set-Cookie"); len(cookies) != 0 {
 			response.Header.Del("Set-Cookie")

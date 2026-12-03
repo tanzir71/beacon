@@ -11,6 +11,7 @@ import (
 	"github.com/yookoala/gofast"
 
 	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/links/peerhttp"
 )
 
 // New creates a file-routed PHP FastCGI handler. The FastCGI process is owned
@@ -152,9 +153,13 @@ func mapPHPPaths(documentRoot, slug string) gofast.Middleware {
 
 			request.Params["PATH_INFO"] = pathInfo
 			request.Params["PATH_TRANSLATED"] = filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(pathInfo, "/")))
-			request.Params["SCRIPT_NAME"] = prefix + scriptPath
+			requestPrefix := prefix
+			if peerhttp.IsSiteContext(request.Raw.Context()) {
+				requestPrefix = ""
+			}
+			request.Params["SCRIPT_NAME"] = requestPrefix + scriptPath
 			request.Params["SCRIPT_FILENAME"] = filename
-			request.Params["DOCUMENT_URI"] = prefix + request.Raw.URL.Path
+			request.Params["DOCUMENT_URI"] = requestPrefix + request.Raw.URL.Path
 			request.Params["DOCUMENT_ROOT"] = root
 			return inner(client, request)
 		}

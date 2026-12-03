@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,6 +34,7 @@ type peerRuntime struct {
 	allowLAN    bool
 	connections *policy.ConnectionBudget
 	traffic     *policy.TrafficBudget
+	siteHTTP    http.Handler // Bound before starting the four-service supervisor.
 }
 
 func newPeerRuntime(directory string, allowLAN bool, configuration func() config.Config, routerFactories ...router.Factory) (*peerRuntime, func(), error) {
@@ -89,6 +91,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		RouterMapping: runtime.router,
 		RouterFactory: routerFactory,
 		Mailbox:       runtime.events,
+		ServePeerHTTP: runtime.servePeerHTTP,
 	})
 	runtime.drill = drill.New(drill.Options{
 		ActiveInternet:      func() int { return runtime.events.InternetStatus().Active },

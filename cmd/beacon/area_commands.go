@@ -123,6 +123,11 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		wantArgs = 2
 	case "sites logs", "sites restart", "sites open":
 		wantArgs = 2
+	case "sites share":
+		wantArgs = 2
+		allowed["--confirm"] = true
+	case "sites unshare":
+		wantArgs = 2
 	case "network paths":
 		allowed["--mode"] = true
 	case "messages list":
@@ -135,7 +140,7 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		allowed["--peer"], allowed["--safety-number"] = true, true
 	case "people invite":
 		allowed["--format"] = true
-	case "sites list", "sites rescan", "people list", "people identity", "people phone-invite", "network status", "network reach":
+	case "sites list", "sites rescan", "sites shared", "people list", "people identity", "people phone-invite", "network status", "network reach":
 	default:
 		return fail(2, i18n.Errorf("cli.unknownCommandUseHelp", command))
 	}
@@ -145,7 +150,10 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 	if len(positional) != wantArgs {
 		return fail(2, i18n.Errorf("cli.invalidArgumentsForUseHelp", command))
 	}
-	if command == "sites logs" || command == "sites restart" || command == "sites open" {
+	if command == "sites share" && options["--confirm"] != "peers" {
+		return fail(2, i18n.Errorf("sites.peerConsent"))
+	}
+	if command == "sites logs" || command == "sites restart" || command == "sites open" || command == "sites share" || command == "sites unshare" {
 		slug := positional[1]
 		if slug == "" || len(slug) > 512 || scanner.Slug(slug) != slug {
 			return fail(2, i18n.Errorf("cli.chooseTheSiteSLowercaseURLSlugFromSites"))
@@ -193,6 +201,20 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			switch command {
+			case "sites shared":
+				var raw json.RawMessage
+				err = api.get(ctx, "/_beacon/api/sites/peers", &raw)
+				result = raw
+			case "sites share", "sites unshare":
+				var raw json.RawMessage
+				path := "/_beacon/api/sites/peers/stop"
+				payload := map[string]any{"slug": positional[1]}
+				if command == "sites share" {
+					path = "/_beacon/api/sites/peers/share"
+					payload["confirmed"] = true
+				}
+				err = api.postJSON(ctx, path, payload, &raw)
+				result = raw
 			case "people phone-invite":
 				var raw json.RawMessage
 				err = api.postJSON(ctx, "/_beacon/api/contacts/phone-invite", struct{}{}, &raw)

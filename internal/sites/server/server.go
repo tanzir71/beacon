@@ -28,7 +28,8 @@ import (
 )
 
 type snapshot struct {
-	scan scanner.Result
+	scan   scanner.Result
+	mounts map[string]router.Mount
 }
 
 type liveServerConfig struct {
@@ -58,6 +59,9 @@ type Server struct {
 	closeErr    error
 	failures    chan error
 	lastFailure atomic.Pointer[error]
+	peerMu      sync.Mutex
+	peerGrants  map[string]*peerSiteGrant
+	peerClosed  bool
 }
 
 // Options configures scanning and optional machine-state persistence.
@@ -255,6 +259,13 @@ func (server *Server) Scan() scanner.Result {
 // Close stops live filesystem watching.
 func (server *Server) Close() error {
 	server.closeOnce.Do(func() {
+		server.peerMu.Lock()
+		server.peerClosed = true
+		for slug, grant := range server.peerGrants {
+			grant.cancel()
+			delete(server.peerGrants, slug)
+		}
+		server.peerMu.Unlock()
 		server.activityMu.Lock()
 		server.closing = true
 		server.activityMu.Unlock()
@@ -518,7 +529,12 @@ func (server *Server) reconcileLocked() (err error) {
 		}
 	}
 	server.router.Swap(mounts)
-	server.snapshot.Store(&snapshot{scan: result})
+	peerMounts := make(map[string]router.Mount, len(mounts))
+	for _, mount := range mounts {
+		peerMounts[mount.App.Slug] = mount
+	}
+	server.retirePeerGrants(peerMounts)
+	server.snapshot.Store(&snapshot{scan: result, mounts: peerMounts})
 	server.rebuilds.Add(1)
 	if server.options.Publish != nil {
 		server.options.Publish(publication)

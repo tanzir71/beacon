@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"io"
+	"net/http"
 	"net/netip"
 	"slices"
 	"sort"
@@ -98,6 +99,9 @@ type Options struct {
 	RouterMapping *router.Session
 	RouterFactory router.Factory
 	Mailbox       MailboxBackend
+	// ServePeerHTTP serves only explicitly shared sites to the secured identity.
+	// It must honor ctx and must never dispatch to the dashboard/local API.
+	ServePeerHTTP func(context.Context, string, http.ResponseWriter, *http.Request)
 }
 
 // Peer is fresh evidence of an authenticated stream, not human verification.
@@ -640,6 +644,7 @@ func (s *Service) Run(ctx context.Context) error {
 		return err
 	}
 	s.prepareHosted(r)
+	s.prepareHTTP(r)
 	s.prepareMailbox(r)
 	s.prepareSpoken(r)
 	if err := s.prepareObservation(r); err != nil {

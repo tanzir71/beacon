@@ -70,6 +70,7 @@ type handler struct {
 	drill                DrillActions
 	lighthouse           LighthouseActions
 	router               RouterActions
+	peerSites            PeerSiteActions
 }
 
 // LocalHTTPSStatus is the live opt-in local TLS and trust state.
@@ -149,6 +150,7 @@ type Options struct {
 	Drill              DrillActions
 	Lighthouse         LighthouseActions
 	Router             RouterActions
+	PeerSites          PeerSiteActions
 	// CSRFToken is supplied by the owning UI invocation, never by HTTP/config.
 	// Nil/zero creates an independent random token for this standalone handler.
 	CSRFToken *CSRFToken
@@ -198,6 +200,7 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		drill:                options.Drill,
 		lighthouse:           options.Lighthouse,
 		router:               options.Router,
+		peerSites:            options.PeerSites,
 		localizedIndex:       localizedIndex,
 		language:             i18n.Normalize(options.Language),
 		stylesheet:           stylesheet,
@@ -251,6 +254,10 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 	}
 	if request.URL.Path == "/_beacon/api/network/lighthouse" || strings.HasPrefix(request.URL.Path, "/_beacon/api/network/lighthouse/") {
 		dashboard.serveLighthouse(response, request)
+		return
+	}
+	if request.URL.Path == "/_beacon/api/sites/peers" || strings.HasPrefix(request.URL.Path, "/_beacon/api/sites/peers/") {
+		dashboard.servePeerSites(response, request)
 		return
 	}
 	if strings.HasPrefix(request.URL.Path, "/_beacon/api/drill/") {

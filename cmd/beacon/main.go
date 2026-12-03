@@ -747,6 +747,7 @@ func serveCommandContextWithReady(
 			return 1
 		}
 	}
+	peers.siteHTTP = http.HandlerFunc(handler.PeerSiteHTTP)
 	accessGate, err := access.New(handler.Handler(), configuration.Security.PINEnabled, configuration.Security.PINHash)
 	if err != nil {
 		_ = listener.Close()
