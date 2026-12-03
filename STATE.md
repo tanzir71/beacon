@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 122, focused smoke checks only
+**Latest implementation checkpoint:** iteration 123, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6566,6 +6566,40 @@ known failures are not promoted to complete by this policy change.
   focused smoke checks ran; no full gate, broad matrix, push, Actions, product
   tag, release or publication occurred.
 
+### 123: Squares Dashboard and CLI Controls (smoke checked)
+
+- Added lazy Public Squares and Direct messages views inside Messages. Existing
+  conversation controls/handlers stay intact, and choosing a conversation returns
+  to its direct view. Public copy explains scope-name limits, readable/copied
+  posts, temporary participation and local acceptance without delivery proof.
+  An exact scope and unchecked public-consent checkbox are required to join.
+- The real private API now drives join/leave, scoped posting, author mute/unmute
+  and retained posts. Mutations fetch a fresh nonce and retain existing operator/
+  Origin boundaries. Responses/epochs are checked; old-scope/known-muted rows
+  cannot render. Bodies are text, with pre-request UTF-8 bounds and no automatic
+  URL/HTML execution. Polls stop outside the active visible public view.
+- Keyed controls preserve scoped drafts, focus/caret and language changes.
+  English/Banglish resources reuse Beacon fonts/themes/tokens, keep the original
+  initial Home limit and wrap public keys/scopes/body text. The labelled inert
+  demo contains the new assets and still grants no operator/mutation capability.
+- Added Messages Squares CLI list/join/leave/post/mute/unmute and discoverable
+  localized help. Public confirmation, scope/body and option checks precede
+  installation lookup; JSON results report real API evidence. No server discovery
+  or direct file/config/key mutation is added.
+- Actual two-main/CLI smoke passed explicit confirmation, native public post,
+  list, uppercase-key mute/unmute, leave and feature revocation; existing area
+  help passed in the same focused selection (4.653s). One two-app browser smoke
+  passed public consent/reset, scoped drafts, Banglish binding, poll focus/caret,
+  native post, literal unsafe markup, server mute, an actual direct message from
+  the muted public author and withdrawal/owner exit. Inspected English/dark 390px
+  output had no overflow/outside requests. Catalog parity and initial Home budget
+  passed. ADR-121 records the boundary and evidence.
+- Per-site public listing consent/gateway authority is next. Squares is not
+  complete until that work and wider acceptance are satisfied. Saved-copy
+  redistribution and the remaining network/platform/field/release work stay open.
+  No milestone is promoted. Only focused smoke checks ran; no full gate, broad
+  matrix, push, Actions, product tag, release or publication occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6796,10 +6830,13 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-120. The scoped public Squares backend has
-focused protocol/store/actual-native-stream proof (iteration 122). Next complete
-Squares dashboard/CLI and explicit per-site public listing consent, retaining all
-other unfinished milestones. Cautious controls retain scoped evidence (iteration
+Continue the full handover from ADR-121. Squares dashboard/CLI now has scoped
+native/browser evidence (iteration 123), and the backend retains iteration 122
+proof. Next implement explicit per-site public listing consent and gateways,
+retaining all other unfinished milestones. Bind each listing grant to the exact
+site, public scope, nonce and current membership lease; leaving/disabling/rejoining
+must not resurrect earlier site consent. A public listing must not require
+silently adding its participants as contacts. Cautious controls retain scoped evidence (iteration
 121). Runtime Safety,
 managed-state/source exclusion, kernel state ownership, quiesced typed panic wipe
 and provider copy retain scoped evidence (iteration 120).

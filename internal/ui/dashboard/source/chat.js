@@ -50,6 +50,7 @@ function renderDeliveryEvidence(row, message) {
   }));
 }
 function renderChatMessages() {
+	loadSquares();
   loadDeliveryWords();
   peerInput.disabled = false;
   document.querySelector('#conversation-form button').disabled = false;
@@ -121,4 +122,11 @@ document.querySelector('#message-compose').addEventListener('submit', async even
   }
 });
 
+let squaresLoading;
+function loadSquares(){
+  if(window.beaconSquares){window.beaconSquares.render();return}
+  if(activeArea!=='messages' || squaresLoading)return;
+  squaresLoading=true;const script=document.createElement('script');script.src=new URL('squares.js',assetBase);
+  script.onload=()=>window.beaconSquares?.render();script.onerror=()=>{squaresLoading=false;script.remove()};document.head.append(script);
+}
 window.beaconChat = { render: renderChatMessages };

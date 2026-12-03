@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { minify } = require(process.env.BEACON_TERSER || 'terser');
 (async () => {
-  for (const [input, output] of [['app.js', 'assets/app.js'], ['chat.js', 'modules/chat.js'], ['sites.js', 'modules/sites.js'], ['peer-sites.js', 'modules/peer-sites.js'], ['network.js', 'modules/network.js'], ['contacts.js', 'modules/contacts.js'], ['seeds.js', 'modules/seeds.js'], ['bundles.js', 'modules/bundles.js'], ['drills.js', 'modules/drills.js'], ['lighthouse.js', 'modules/lighthouse.js']]) {
+  for (const [input, output] of [['app.js', 'assets/app.js'], ['chat.js', 'modules/chat.js'], ['squares.js', 'modules/squares.js'], ['sites.js', 'modules/sites.js'], ['peer-sites.js', 'modules/peer-sites.js'], ['network.js', 'modules/network.js'], ['contacts.js', 'modules/contacts.js'], ['seeds.js', 'modules/seeds.js'], ['bundles.js', 'modules/bundles.js'], ['drills.js', 'modules/drills.js'], ['lighthouse.js', 'modules/lighthouse.js']]) {
   const source = await fs.readFile(path.join(__dirname, 'source', input), 'utf8');
   const script = await minify(source, {
     compress: { defaults: true, join_vars: false, toplevel: false, passes: 2 },
@@ -20,6 +20,7 @@ const { minify } = require(process.env.BEACON_TERSER || 'terser');
   const safetyResult = await minify(safetyScript, {compress:{defaults:true,passes:2},mangle:{toplevel:false},keep_fnames:true});
   await fs.writeFile(path.join(__dirname,'modules/safety.js'),safetyResult.code+'\n');
   const safetyCSS=await fs.readFile(path.join(__dirname,'source/safety.css'),'utf8');await fs.writeFile(path.join(__dirname,'modules/safety.css'),safetyCSS.trim()+'\n');
+  const squaresCSS=await fs.readFile(path.join(__dirname,'source/squares.css'),'utf8');await fs.writeFile(path.join(__dirname,'modules/squares.css'),squaresCSS.trim()+'\n');
   const css = await fs.readFile(path.join(__dirname, '../resources/theme.css'), 'utf8') + await fs.readFile(path.join(__dirname, 'source/app.css'), 'utf8');
   await fs.writeFile(path.join(__dirname, 'assets/app.css'), css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*([{};:,])\s*/g, '$1').replace(/;}/g, '}').trim() + '\n');
   const contacts = await fs.readFile(path.join(__dirname, 'source/contacts.css'), 'utf8');

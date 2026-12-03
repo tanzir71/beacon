@@ -767,6 +767,7 @@ function renderPeople() {
 }
 
 function chooseConversation(peer) {
+	window.beaconSquares?.direct();
   if (selectedPeer) drafts.set(selectedPeer, messageBody.value);
   selectedPeer = peer.trim();
   peerInput.value = selectedPeer;

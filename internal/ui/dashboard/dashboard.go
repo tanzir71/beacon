@@ -377,6 +377,22 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		response.Header().Set("Cache-Control", "public, max-age=300")
 		content = dashboard.script
+	case "/_beacon/squares.js":
+		content, _ = modules.ReadFile("modules/squares.js")
+		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		response.Header().Set("Cache-Control", "public, max-age=300")
+	case "/_beacon/squares.css":
+		content, _ = modules.ReadFile("modules/squares.css")
+		response.Header().Set("Content-Type", "text/css; charset=utf-8")
+		response.Header().Set("Cache-Control", "public, max-age=300")
+	case "/_beacon/i18n/squares/en.json", "/_beacon/i18n/squares/bn.json":
+		locale := "en"
+		if request.URL.Path == "/_beacon/i18n/squares/bn.json" {
+			locale = "bn"
+		}
+		content = i18n.JSONFor(locale, "squares")
+		response.Header().Set("Content-Type", "application/json; charset=utf-8")
+		response.Header().Set("Cache-Control", "public, max-age=300")
 	case "/_beacon/chat.js", "/_beacon/sites.js", "/_beacon/network.js", "/_beacon/contacts.js", "/_beacon/seeds.js", "/_beacon/bundles.js", "/_beacon/drills.js", "/_beacon/lighthouse.js", "/_beacon/peer-sites.js", "/_beacon/safety.js":
 		name := "modules/chat.js"
 		if request.URL.Path == "/_beacon/safety.js" {

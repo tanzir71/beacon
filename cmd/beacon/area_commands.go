@@ -52,6 +52,9 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		arguments = arguments[1:]
 		if !literal && (argument == "--help" || argument == "-h") {
 			help := "cli.areaHelp"
+			if area == "messages" && len(positional) > 0 && positional[0] == "squares" {
+				help = "squares.cliHelp"
+			}
 			if area == "network" && len(positional) > 0 && positional[0] == "seeds" {
 				help = "seeds.cliHelp"
 			}
@@ -68,6 +71,9 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 				help = "contacts.spokenCLIHelp"
 			}
 			_, err := io.WriteString(stdout, commandText(stdout, help))
+			if err == nil && area == "messages" && help == "cli.areaHelp" {
+				_, err = io.WriteString(stdout, commandText(stdout, "squares.cliHelp"))
+			}
 			if err == nil && area == "network" && help == "cli.areaHelp" {
 				_, err = io.WriteString(stdout, commandText(stdout, "safety.cautiousCLIHelp"))
 			}
@@ -117,6 +123,8 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 	allowed := map[string]bool{"--state": true, "--config": true}
 	wantArgs := 1
 	switch command {
+	case "messages squares":
+		return squareCommand(positional[1:], options, stdout, stderr)
 	case "people spoken":
 		return spokenCommand(positional[1:], options, stdout, stderr)
 	case "network router":
