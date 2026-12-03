@@ -20,7 +20,7 @@ func (r *serviceScope) openPeerProtocol(ctx context.Context, id peer.ID, family 
 	connections := r.h.Network().ConnsToPeer(id)
 	for _, limited := range []bool{false, true} {
 		for _, conn := range connections {
-			current := r.gater.connectionFamily(conn.RemoteMultiaddr())
+			current := r.gater.connectionFamily(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr())
 			if selectedProtocol == httpProtocol && !r.gater.privateConnectionAllowed(id, conn.RemoteMultiaddr()) {
 				continue
 			}

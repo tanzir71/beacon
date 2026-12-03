@@ -21,6 +21,7 @@ type peerSocketSource struct {
 	cancel     context.CancelFunc
 	restricted bool
 	attempt    *reachDialAttempt
+	native     atomic.Pointer[nativeConnection]
 }
 
 type peerDialSession struct {
@@ -107,6 +108,15 @@ func (s *peerDialSession) check() error {
 	if err := s.ctx.Err(); err != nil {
 		return err
 	}
+	if source := s.source.Load(); source != nil && source.native.Load() != nil {
+		if source.ctx.Err() != nil {
+			return source.ctx.Err()
+		}
+		if !s.g.nativeSourcePolicy(source) && !(source.restricted && s.g.mailboxAllowed()) {
+			return ErrDialPolicy
+		}
+		return nil
+	}
 	if !s.g.introducedRoute(s.lease.proof, s.address) {
 		return ErrDialPolicy
 	}
@@ -164,6 +174,9 @@ func (g *lanGater) connectionAllowed(id peer.ID, address ma.Multiaddr) bool {
 	}
 	if g.permits(address) {
 		return g.ordinaryLANAllowed() || g.restrictedConnectionContext(id, address) != nil || g.mailboxAllowed() && g.publicMailbox()
+	}
+	if session := g.outgoingSession(address); session != nil && session.id == id && session.source.Load() != nil && session.source.Load().native.Load() != nil {
+		return session.check() == nil
 	}
 	if !g.permitsWAN(address) && g.restrictedConnectionContext(id, address) == nil && !(g.mailboxAllowed() && g.publicMailbox()) {
 		return false

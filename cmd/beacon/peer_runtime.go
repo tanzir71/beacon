@@ -98,7 +98,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 	})
 	runtime.drill = drill.New(drill.Options{
 		ActiveInternet:      func() int { return runtime.events.InternetStatus().Active },
-		ActivePeerInternet:  func() int { return runtime.connections.Snapshot().PeerInternet },
+		ActivePeerInternet:  runtime.links.InternetConnectionCount,
 		PeerConnectionLimit: runtime.connections.Limit,
 		Reach:               runtime.networkReach,
 		Refresh:             func() { runtime.events.RefreshInternet(); runtime.links.RefreshPolicy() },
@@ -142,7 +142,10 @@ func (runtime *peerRuntime) people(context.Context) (dashboard.PeopleSnapshot, e
 	}
 	people := []dashboard.Person{}
 	for _, peer := range runtime.links.Peers() {
-		transport := "LAN"
+		transport := "Beacon"
+		if peer.Evidence == "authenticated-lan-stream" {
+			transport = "LAN"
+		}
 		if peer.Family == "internet" {
 			transport = "Internet"
 		}

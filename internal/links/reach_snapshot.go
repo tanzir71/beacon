@@ -29,6 +29,7 @@ func (r *serviceScope) refreshReachAuthorities(routes []addressbook.SeedRoute, n
 	r.mu.Lock()
 	r.reachLists = authorities
 	r.mu.Unlock()
+	r.gater.topologyLists.Store(&nativeTopologyLists{authorities: authorities})
 }
 
 type reachAnchor struct {

@@ -149,6 +149,7 @@ func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Mult
 			return nil, ErrNoIntroduction
 		}
 		session.established.Store(true)
+		admitted.native.Store(&nativeConnection{public: lease.proof.PublicKey, id: id, address: addr, conn: conn})
 		session.finishStartup()
 		bound, err := bindSourceConnection(admitted.ctx, conn, session.cancel, session.release)
 		handedOff = err == nil

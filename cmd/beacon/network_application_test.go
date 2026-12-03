@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	appcore "github.com/tanzir71/beacon/internal/app"
 	"github.com/tanzir71/beacon/internal/identity"
 	"github.com/tanzir71/beacon/internal/links/router"
 	"github.com/tanzir71/beacon/internal/platform/config"
@@ -109,6 +110,10 @@ func TestDeliveryModeChangesReachRealWatcherAndTransport(t *testing.T) {
 	if paths := read(); paths.Policy.Mode != "automatic" || !paths.LAN.Allowed || !paths.LAN.Running || !paths.Internet.Supported || !paths.Internet.Allowed || paths.Internet.Running || paths.Internet.Connections != 0 {
 		t.Fatal("initial runtime path facts", paths)
 	}
+	var before map[string]appcore.Status
+	if err := api.get(t.Context(), "/_beacon/api/services", &before); err != nil || before["links"].Starts == 0 {
+		t.Fatal("Links lifecycle evidence missing", before, err)
+	}
 	for _, mode := range []string{"internet", "beacon", "automatic"} {
 		// Each CLI invocation obtains a fresh token after UI publication.
 		api.token = ""
@@ -128,6 +133,10 @@ func TestDeliveryModeChangesReachRealWatcherAndTransport(t *testing.T) {
 			}
 			time.Sleep(10 * time.Millisecond)
 		}
+	}
+	var after map[string]appcore.Status
+	if err := api.get(t.Context(), "/_beacon/api/services", &after); err != nil || after["links"].Starts != before["links"].Starts {
+		t.Fatal("delivery change restarted Links and discarded its live authority", before, after, err)
 	}
 	// A loopback browser still needs its OS-local operator capability.
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, application.URL+"/_beacon/api/network/paths", nil)

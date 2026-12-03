@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 133, focused smoke checks only
+**Latest implementation checkpoint:** iteration 134, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6915,6 +6915,36 @@ known failures are not promoted to complete by this policy change.
   release, publication or remote configuration change occurred. Full goal and
   standing holds remain; no milestone/shipped ID is promoted.
 
+### 134: Established Native Beacon Delivery Families (smoke checked)
+
+- Established authenticated outgoing domestic/provider connections now consume
+  approved audience-bound topology as Beacon delivery paths. A bounded atomic
+  view comes from the existing seed/Identify owners and actual secured source;
+  it checks current identity, exact remote/local endpoints, observer lifetime,
+  source epoch, curator expiry/conflicts and freshness. Unknown/abroad/stale
+  topology retains Internet rules. No new dial authority, worker, timer or probe.
+- Session/packet permission, private send/reception, peer evidence, hosted-message
+  and HTTP path selection use the current family. Actual LAN evidence stays LAN;
+  wider Beacon is distinct. Original answer ages and reception consent remain.
+  Physical off-link resource/byte/destination budgets remain unchanged; the drill
+  separately counts logical Internet sockets while preserving retirement ownership.
+- Fixed main's delivery watcher restarting Links/Contacts and discarding live
+  authority. It now wakes existing Events/Links owners; the seed router has its
+  own bounded policy notification, independent of the record router. Native role/
+  mapping lifetime rules and persistent retry admission remain. Lazy path copy
+  names the Beacon network accurately; catalogs and the demo are current.
+- Real TCP/QUIC private-payload smoke retained an established domestic Beacon
+  path with Internet disabled, refused the Internet lane, added no dial, kept
+  physical accounting, retained Country reach and retired on approval withdrawal
+  (0.333s standalone). Final selected native scope/delivery, actual-main watcher
+  no-restart and catalog smokes passed (0.790s/0.856s/0.031s). Existing mailbox-only
+  native plus changed delivery smoke passed (7.207s). ADR-132 records the scope.
+- New-connection/reconnect/cold-bootstrap, inbound ephemeral-port and circuit
+  topology integration remain implementation work; this does not finish B5.
+  Full GP-5/GP-8/NAT/field/S7/default/platform/installer/release acceptance also
+  remains. No full gate, broad matrix, Actions, push, tag, signing, release,
+  publication or remote configuration change; full goal and holds stay intact.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7145,14 +7175,17 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-131. Reach now merges fresh owned Internet
+Continue the full handover from ADR-132. Reach now merges fresh owned Internet
 protocol answers with native observations (iteration 130) and connects approved
 audience-bound lighthouse topology to actual native Country/provider/abroad
 answers (iteration 131). Actual admitted failed-attempt evidence now supplies
 filtered reach (iteration 132). Actual-main WSS/native receipt/deduplication and
 local source-loss fallback now have one native/browser smoke (iteration 133).
-Next integrate trusted domestic/provider topology with native delivery families
-and policy: currently every off-link socket is classified Internet. Continue
+Established outgoing domestic/provider sockets now use Beacon family/policy and
+survive Internet-disabled mode without a Links restart (iteration 134). Next
+complete new-connection/reconnect/cold-bootstrap, inbound and circuit topology
+authority; do not generalize the established-connection step into full support.
+Continue
 B2/B5/GP-5/GP-8/different-network/NAT/platform,
 desktop/install, field and release requirements. All four role controls, mapping
 and spoken-invite software owners already exist; their broader qualification

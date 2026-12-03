@@ -34,7 +34,7 @@ func TestReachUsesCurrentApprovedLighthouseTopologyOnActualAnswers(t *testing.T)
 			var allowed atomic.Bool
 			allowed.Store(true)
 			a.opts.AllowWAN, b.opts.AllowWAN = allowed.Load, func() bool { return true }
-			a.opts.AllowOutbound, b.opts.AllowOutbound = func() bool { return false }, func() bool { return false }
+			a.opts.AllowOutbound, b.opts.AllowOutbound = allowed.Load, func() bool { return false }
 			a.observationPrivateForTest = true
 			b.opts.Lighthouse = permission
 			startTestService(t, b)
@@ -71,6 +71,13 @@ func TestReachUsesCurrentApprovedLighthouseTopologyOnActualAnswers(t *testing.T)
 			if counts := a.DialSnapshot().Counts; counts.ApprovedSeed != 1 {
 				t.Fatal("classification added an unintroduced dial", counts)
 			}
+			family := "beacon"
+			if scope.flag == "abroad" {
+				family = "internet"
+			}
+			if peers := a.PrivatePeerFamilies(time.Minute); len(peers) != 1 || peers[0].Family != family {
+				t.Fatal("live topology did not classify the delivery family", peers)
+			}
 			if later := a.ReachSnapshot(); later.Evidence[0].At != answer.Evidence[0].At {
 				t.Fatal("reading reach renewed protocol evidence", answer, later)
 			}
@@ -102,7 +109,7 @@ func TestFilteredReachRequiresActualIntroducedFailuresAndTCP443Answer(t *testing
 		t.Fatal(err)
 	}
 	a.opts.AllowWAN, b.opts.AllowWAN = func() bool { return true }, func() bool { return true }
-	a.opts.AllowOutbound, b.opts.AllowOutbound = func() bool { return false }, func() bool { return false }
+	a.opts.AllowOutbound, b.opts.AllowOutbound = func() bool { return true }, func() bool { return false }
 	a.observationPrivateForTest = true
 	b.opts.Lighthouse = permission
 	startTestService(t, b)

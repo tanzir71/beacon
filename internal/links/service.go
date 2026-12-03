@@ -136,33 +136,34 @@ type Service struct {
 }
 
 type serviceScope struct {
-	ctx           context.Context
-	localID       peer.ID
-	h             host.Host
-	gater         *lanGater
-	mu            sync.Mutex
-	closing       bool
-	wg            sync.WaitGroup
-	requests      chan struct{}
-	found         chan peer.AddrInfo
-	peers         map[string]Peer
-	observed      map[string]Peer                   // fresh stream evidence per live connection
-	reachLists    []*addressbook.SeedReachAuthority // immutable classification metadata, not dial permits
-	httpPaths     map[string]httpPathChoice         // invocation-only, never source authority
-	httpFailures  map[string]time.Time              // bounded failed-route retry allowance
-	datagrams     *datagramScope
-	failures      chan error
-	introductions map[peer.ID]*pendingIntroduction
-	exchange      *recordExchangeScope
-	spoken        *spokenScope
-	observation   *observationScope
-	relay         *relayScope
-	relayClient   *relayClientScope
-	holePunch     *holePunchScope
-	routerMapping *routerMappingScope
-	routingWake   chan struct{}
-	policyWake    chan struct{}
-	peerAvailable chan<- string
+	ctx             context.Context
+	localID         peer.ID
+	h               host.Host
+	gater           *lanGater
+	mu              sync.Mutex
+	closing         bool
+	wg              sync.WaitGroup
+	requests        chan struct{}
+	found           chan peer.AddrInfo
+	peers           map[string]Peer
+	observed        map[string]Peer                   // fresh stream evidence per live connection
+	reachLists      []*addressbook.SeedReachAuthority // immutable classification metadata, not dial permits
+	httpPaths       map[string]httpPathChoice         // invocation-only, never source authority
+	httpFailures    map[string]time.Time              // bounded failed-route retry allowance
+	datagrams       *datagramScope
+	failures        chan error
+	introductions   map[peer.ID]*pendingIntroduction
+	exchange        *recordExchangeScope
+	spoken          *spokenScope
+	observation     *observationScope
+	relay           *relayScope
+	relayClient     *relayClientScope
+	holePunch       *holePunchScope
+	routerMapping   *routerMappingScope
+	routingWake     chan struct{}
+	seedRoutingWake chan struct{}
+	policyWake      chan struct{}
+	peerAvailable   chan<- string
 }
 
 type pendingIntroduction struct {
@@ -398,6 +399,8 @@ func (s *Service) PrivatePeerFamilies(maxAge time.Duration) []Peer {
 			continue
 		}
 		peer.Addresses = append([]string(nil), peer.Addresses...)
+		peer.Family = r.gater.connectionFamily(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr())
+		peer.Evidence = peerFamilyEvidence(peer.Family, r.gater.permits(conn.RemoteMultiaddr()))
 		peer.Families = []string{peer.Family}
 		result = append(result, peer)
 	}
@@ -423,18 +426,21 @@ func (s *Service) peersLocked(now time.Time) []Peer {
 	}
 	s.scope.mu.Lock()
 	defer s.scope.mu.Unlock()
-	active := make(map[string]bool)
+	active := make(map[string]network.Conn)
 	for _, conn := range s.scope.h.Network().Conns() {
-		if !conn.IsClosed() {
-			active[conn.ID()] = true
+		if !conn.IsClosed() && s.scope.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr()) {
+			active[conn.ID()] = conn
 		}
 	}
 	byPeer := make(map[string]Peer)
 	for id, observed := range s.scope.observed {
-		if !active[id] || now.Sub(observed.LastSeen) > peerFreshness {
+		conn := active[id]
+		if conn == nil || now.Sub(observed.LastSeen) > peerFreshness {
 			delete(s.scope.observed, id)
 			continue
 		}
+		observed.Family = s.scope.gater.connectionFamily(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr())
+		observed.Evidence = peerFamilyEvidence(observed.Family, s.scope.gater.permits(conn.RemoteMultiaddr()))
 		current, known := byPeer[observed.NostrPublicKey]
 		families := current.Families
 		found := false
@@ -540,7 +546,9 @@ func (s *Service) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	rm = shareConnectionBudget(rm, s.opts.Connections, func(address ma.Multiaddr) bool { return gater.connectionFamily(address) == "internet" })
+	// Physical off-link admission keeps the shared WAN accounting even when a
+	// later authenticated topology observation classifies delivery as Beacon.
+	rm = shareConnectionBudget(rm, s.opts.Connections, func(address ma.Multiaddr) bool { return !gater.permits(address) })
 	ps, err := pstoremem.NewPeerstore(pstoremem.WithMaxAddresses(gater.peerCapacity()*maxAddresses),
 		pstoremem.WithMaxAddressesPerPeer(maxAddresses), pstoremem.WithMaxSignedPeerRecords(gater.peerCapacity()),
 		pstoremem.WithMaxProtocols(32))
@@ -582,7 +590,7 @@ func (s *Service) Run(ctx context.Context) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	gater.tcpListeners.Store(&tcpListenerSource{network: h.Network()})
 	r := &serviceScope{ctx: runCtx, localID: h.ID(), h: h, gater: gater,
-		requests: make(chan struct{}, maxRequests), found: make(chan peer.AddrInfo, discoveryQueue), peers: make(map[string]Peer), failures: make(chan error, 3), routingWake: make(chan struct{}, 1), policyWake: make(chan struct{}, 1), peerAvailable: s.opts.PeerAvailable}
+		requests: make(chan struct{}, maxRequests), found: make(chan peer.AddrInfo, discoveryQueue), peers: make(map[string]Peer), failures: make(chan error, 3), routingWake: make(chan struct{}, 1), seedRoutingWake: make(chan struct{}, 1), policyWake: make(chan struct{}, 1), peerAvailable: s.opts.PeerAvailable}
 	var discovery mdns.Service
 	defer func() {
 		s.mu.Lock()
@@ -920,7 +928,7 @@ func (s *Service) refreshPeerEvidence(ctx context.Context, r *serviceScope, conn
 		}
 		cancel()
 	}()
-	stream, err := r.openPeerStream(ctx, conn.RemotePeer(), r.gater.connectionFamily(conn.RemoteMultiaddr()))
+	stream, err := r.openPeerStream(ctx, conn.RemotePeer(), r.gater.connectionFamily(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()))
 	if err != nil {
 		return err
 	}
@@ -1035,7 +1043,7 @@ func (s *Service) receive(r *serviceScope, stream network.Stream) {
 		return
 	}
 	ack := byte(0)
-	if (s.opts.Receive != nil || s.opts.ReceiveVia != nil) && ctx.Err() == nil && s.callReceive(ctx, r.gater.connectionFamily(stream.Conn().RemoteMultiaddr()), sender, payload) == nil && ctx.Err() == nil {
+	if (s.opts.Receive != nil || s.opts.ReceiveVia != nil) && ctx.Err() == nil && s.callReceive(ctx, r.gater.connectionFamily(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()), sender, payload) == nil && ctx.Err() == nil {
 		ack = 1
 	}
 	_, _ = stream.Write([]byte{ack})
@@ -1093,11 +1101,8 @@ func (r *serviceScope) remember(conn network.Conn) (string, error) {
 		}
 	}
 	_, known := r.peers[key]
-	family := r.gater.connectionFamily(conn.RemoteMultiaddr())
-	evidence := "authenticated-lan-stream"
-	if family == "internet" {
-		evidence = "authenticated-internet-stream"
-	}
+	family := r.gater.connectionFamily(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr())
+	evidence := peerFamilyEvidence(family, r.gater.permits(conn.RemoteMultiaddr()))
 	value := Peer{PeerID: id.String(), NostrPublicKey: key, DisplayName: id.String(),
 		Addresses: []string{conn.RemoteMultiaddr().String()}, LastSeen: time.Now().UTC(), Evidence: evidence, Family: family}
 	if r.observed == nil {
@@ -1119,6 +1124,7 @@ func (r *serviceScope) remember(conn network.Conn) (string, error) {
 	}
 	_, observed := r.observed[conn.ID()]
 	r.peers[key], r.observed[conn.ID()] = value, value
+	r.gater.noteTopologyAnswer(conn, value.LastSeen)
 	if !observed {
 		select {
 		case r.peerAvailable <- key:

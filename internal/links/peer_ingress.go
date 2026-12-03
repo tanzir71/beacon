@@ -122,8 +122,11 @@ func (g *lanGater) permitsWAN(address ma.Multiaddr) bool {
 	return valid && endpoint.Addr().IsGlobalUnicast() && g.allowWAN != nil && g.allowWAN()
 }
 
-func (g *lanGater) connectionFamily(address ma.Multiaddr) string {
+func (g *lanGater) connectionFamily(id peer.ID, address, local ma.Multiaddr) string {
 	if g.permits(address) {
+		return "beacon"
+	}
+	if source := g.establishedNativeSource(address); source != nil && source.native.Load().id == id && source.native.Load().conn.LocalMultiaddr().Equal(local) && g.nativeSourceIsBeacon(source) {
 		return "beacon"
 	}
 	return "internet" // Unknown wider topology cannot bypass Internet-only policy.
@@ -137,6 +140,9 @@ func (g *lanGater) permitsRoute(address ma.Multiaddr) bool {
 	}
 	if g.permits(address) {
 		return g.ordinaryLANAllowed() || g.mailboxRoute(address)
+	}
+	if source := g.establishedNativeSource(address); source != nil {
+		return g.nativeSourcePolicy(source) || source.restricted && g.mailboxAllowed()
 	}
 	return g.permitsWAN(address) || g.mailboxRoute(address)
 }

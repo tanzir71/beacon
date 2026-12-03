@@ -73,6 +73,11 @@ func (g *lanGater) peerCapacity() int {
 
 // Permission to offer a public directory is not personal-message permission.
 func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr) bool {
+	if session := g.outgoingSession(address); session != nil && session.id == id {
+		if source := session.source.Load(); source != nil && source.native.Load() != nil {
+			return g.nativeSourcePolicy(source) && session.check() == nil
+		}
+	}
 	if g.permits(address) {
 		if !g.ordinaryLANAllowed() {
 			return false
@@ -100,6 +105,12 @@ func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr) bo
 // reciprocal socket. That socket is not the operator's private-message choice.
 // Existing explicit seed approval and current contact/Send choices still apply.
 func (g *lanGater) privateReceptionAllowed(id peer.ID, address ma.Multiaddr) bool {
+	if session := g.outgoingSession(address); session != nil && session.id == id {
+		if source := session.source.Load(); source != nil && source.native.Load() != nil {
+			proof := session.lease.proof
+			return g.nativeSourcePolicy(source) && session.check() == nil && (proof.Source == dialApprovedSeed || g.incomingChoice != nil && g.incomingChoice(proof.PublicKey))
+		}
+	}
 	if g.permits(address) {
 		if !g.ordinaryLANAllowed() {
 			return false

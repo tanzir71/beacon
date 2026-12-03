@@ -919,7 +919,8 @@ func serveCommandContextWithReady(
 				}
 				if policyErr := applyDeliveryConfiguration(&liveConfiguration, updated, func() error {
 					peers.events.RefreshInternet()
-					return handler.Services().Restart("links")
+					peers.links.RefreshPolicy()
+					return nil
 				}); policyErr != nil {
 					_, _ = commandPrintf(stderr, "paths.restartFailed", policyErr)
 				}

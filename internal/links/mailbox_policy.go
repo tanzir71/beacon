@@ -18,6 +18,9 @@ func (g *lanGater) ordinaryConnectionPolicy(address ma.Multiaddr) bool {
 	if g.permits(address) {
 		return g.ordinaryLANAllowed()
 	}
+	if source := g.establishedNativeSource(address); source != nil {
+		return g.nativeSourcePolicy(source)
+	}
 	return g.ordinaryWANAllowed()
 }
 
@@ -122,7 +125,13 @@ func (g *lanGater) restrictedContext(id peer.ID, address ma.Multiaddr, mailboxOn
 }
 
 func (g *lanGater) packetSourceAllowed(source *peerSocketSource) bool {
-	return source != nil && source.ctx.Err() == nil && (g.ordinaryWANAllowed() || source.restricted && g.mailboxAllowed())
+	if source == nil || source.ctx.Err() != nil {
+		return false
+	}
+	if source.native.Load() != nil {
+		return g.nativeSourcePolicy(source) || source.restricted && g.mailboxAllowed()
+	}
+	return g.ordinaryWANAllowed() || source.restricted && g.mailboxAllowed()
 }
 
 func (g *lanGater) mailboxLANPacket(endpoint netip.AddrPort) bool {

@@ -176,6 +176,8 @@ func (s *Service) startSeedRouting(r *serviceScope) {
 			select {
 			case <-r.ctx.Done():
 				return
+			case <-r.seedRoutingWake:
+				router.nextCheck = time.Time{}
 			case _, open := <-updates:
 				if !open {
 					updates = nil

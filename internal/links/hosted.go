@@ -134,7 +134,7 @@ func (s *Service) prepareHosted(r *serviceScope) {
 			_ = stream.Reset()
 			return
 		}
-		reply, err := s.callHosted(ctx, r.gater.connectionFamily(stream.Conn().RemoteMultiaddr()), host, payload)
+		reply, err := s.callHosted(ctx, r.gater.connectionFamily(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()), host, payload)
 		if err != nil || ctx.Err() != nil || len(reply) > maxHostedFrame || !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) {
 			_ = writeFrame(stream, 2, nil)
 			return

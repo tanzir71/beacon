@@ -75,7 +75,7 @@ func (g *lanGater) quicPacketSource(address *net.UDPAddr, write bool) (*peerSock
 	if endpoint.Addr().Is4In6() {
 		endpoint = netip.AddrPortFrom(endpoint.Addr().Unmap(), endpoint.Port())
 	}
-	if !endpoint.Addr().IsGlobalUnicast() || !g.anyWANAllowed() {
+	if !endpoint.Addr().IsGlobalUnicast() {
 		return nil, false
 	}
 	key := peerSocketKey{endpoint, ma.P_QUIC_V1}

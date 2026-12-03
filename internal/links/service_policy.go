@@ -73,16 +73,18 @@ type lanGater struct {
 	deniedDials         uint64
 	// Ownership extends through transport cleanup, beyond a cancelled swarm
 	// request. TCP and QUIC share this per-peer reservation boundary.
-	pendingDials   map[peer.ID]chan struct{}
-	authorizations map[peer.ID]*dialAuthorization
-	incoming       map[peer.ID]*incomingAuthorization
-	incomingByIP   map[netip.Addr][]*incomingAuthorization
-	outgoing       map[peerSocketKey]*peerDialSession
-	acceptedTCP    map[string]*acceptedPeerTCP
-	incomingQUIC   map[peerSocketKey]*incomingPeerQUIC
-	sourceCounts   policy.Counts
-	reachFailures  map[reachFailureKey]reachFailure
-	packets        quicPacketCounts
+	pendingDials     map[peer.ID]chan struct{}
+	authorizations   map[peer.ID]*dialAuthorization
+	incoming         map[peer.ID]*incomingAuthorization
+	incomingByIP     map[netip.Addr][]*incomingAuthorization
+	outgoing         map[peerSocketKey]*peerDialSession
+	acceptedTCP      map[string]*acceptedPeerTCP
+	incomingQUIC     map[peerSocketKey]*incomingPeerQUIC
+	sourceCounts     policy.Counts
+	reachFailures    map[reachFailureKey]reachFailure
+	topologyLists    atomic.Pointer[nativeTopologyLists]
+	topologyObserver atomic.Pointer[nativeTopologyObserver]
+	packets          quicPacketCounts
 }
 
 func (g *lanGater) sourceNow() time.Time {

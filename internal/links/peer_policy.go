@@ -15,7 +15,7 @@ func (s *Service) RefreshPolicy() {
 	if r == nil || r.ctx.Err() != nil {
 		return
 	}
-	for _, wake := range []chan struct{}{r.policyWake, r.routingWake} {
+	for _, wake := range []chan struct{}{r.policyWake, r.routingWake, r.seedRoutingWake} {
 		select {
 		case wake <- struct{}{}:
 		default:

@@ -148,7 +148,7 @@ func (runtime *peerRuntime) deliveryPolicy() delivery.Policy {
 
 // applyDeliveryConfiguration is independent of Sites reconfiguration. Existing
 // dashboard callbacks read the live policy, so this needs no UI republication.
-func applyDeliveryConfiguration(live *atomic.Pointer[config.Config], updated config.Config, restart func() error) error {
+func applyDeliveryConfiguration(live *atomic.Pointer[config.Config], updated config.Config, refresh func() error) error {
 	previous := live.Load()
 	if previous == nil || !(delivery.Policy{Mode: updated.Messages.DeliveryMode, Cautious: updated.Safety.Cautious, MailboxOnly: updated.Safety.MailboxOnly}).Valid() {
 		return i18n.Errorf("paths.changeUnavailable")
@@ -159,7 +159,7 @@ func applyDeliveryConfiguration(live *atomic.Pointer[config.Config], updated con
 	current := *previous
 	current.Messages, current.Safety = updated.Messages, updated.Safety
 	live.Store(&current)
-	return restart()
+	return refresh()
 }
 
 func (runtime *peerRuntime) deliveryPaths(ctx context.Context) (dashboard.DeliveryPaths, error) {

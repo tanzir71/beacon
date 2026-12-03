@@ -89,6 +89,7 @@ func (o *observationScope) rememberIdentify(value event.EvtPeerIdentificationCom
 	}
 	o.mu.Lock()
 	o.identified = &identifiedObservation{source: source, conn: value.Conn, address: value.ObservedAddr, at: time.Now()}
+	o.r.gater.rememberTopologyObserver(o.ctx, *o.identified)
 	o.mu.Unlock()
 }
 

@@ -50,7 +50,7 @@ func (r *serviceScope) httpPathCandidates(id peer.ID, attempted map[string]bool)
 			candidate.rank = 3
 		} else if r.gater.permits(address) {
 			candidate.rank = 0
-		} else if r.gater.connectionFamily(address) == "beacon" {
+		} else if r.gater.connectionFamily(id, address, conn.LocalMultiaddr()) == "beacon" {
 			candidate.rank = 2
 		}
 		if _, err := address.ValueForProtocol(ma.P_QUIC_V1); err == nil {
