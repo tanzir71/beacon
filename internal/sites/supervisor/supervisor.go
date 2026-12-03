@@ -795,7 +795,7 @@ func (process *Process) StartContext(ctx context.Context) error {
 		request.SetURL(target)
 		request.Out.Host = request.In.Host
 		if peerhttp.IsSiteContext(request.In.Context()) {
-			peerhttp.Strip(request.Out.Header)
+			peerhttp.StripRequest(request.Out.Header)
 			return
 		}
 		request.SetXForwarded()
@@ -805,6 +805,7 @@ func (process *Process) StartContext(ctx context.Context) error {
 	}
 	proxy.ModifyResponse = func(response *http.Response) error {
 		if response.Request != nil && peerhttp.IsSiteContext(response.Request.Context()) {
+			peerhttp.ProtectResponse(response)
 			return nil
 		}
 		prefix := "/" + process.application.Slug

@@ -82,25 +82,41 @@ func headerReader(r *bufio.Reader) (io.Reader, error) {
 }
 
 func ReadRequest(wire io.Reader) (*http.Request, error) {
-	r, err := headerReader(bufio.NewReader(io.LimitReader(wire, int64(2*policy.PeerHTTP().HeaderBytes+policy.PeerHTTP().RequestBytes))))
+	request, _, err := ReadStreamRequest(wire)
+	return request, err
+}
+
+// ReadStreamRequest retains buffered bytes after the headers for an admitted
+// WebSocket tunnel. Request bodies remain fully bounded before dispatch.
+func ReadStreamRequest(wire io.Reader) (*http.Request, *bufio.Reader, error) {
+	limited := &io.LimitedReader{R: wire, N: int64(2*policy.PeerHTTP().HeaderBytes + policy.PeerHTTP().RequestBytes)}
+	r, err := headerReader(bufio.NewReader(limited))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	request, err := http.ReadRequest(bufio.NewReader(r))
+	reader := bufio.NewReader(r)
+	request, err := http.ReadRequest(reader)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if request.ProtoMajor != 1 || request.ProtoMinor != 1 || request.URL.IsAbs() || request.URL.Host != "" || request.URL.Opaque != "" || !ValidPath(request.URL.Path) || len(request.URL.RawQuery) > 4096 || WorkerRequest(request.Header) || request.Method == "CONNECT" || request.Method == "TRACE" || request.ContentLength > int64(policy.PeerHTTP().RequestBytes) {
-		return nil, ErrHTTP
+		return nil, nil, ErrHTTP
 	}
 	body, err := io.ReadAll(io.LimitReader(request.Body, int64(policy.PeerHTTP().RequestBytes)+1))
 	if err != nil || len(body) > policy.PeerHTTP().RequestBytes || len(request.Trailer) > 0 {
-		return nil, ErrHTTP
+		return nil, nil, ErrHTTP
 	}
-	Strip(request.Header)
+	if request.Header.Get("Upgrade") != "" && !WebSocketRequest(request) {
+		return nil, nil, ErrHTTP
+	}
+	StripRequest(request.Header)
 	request.Body, request.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
-	request.TransferEncoding, request.Trailer, request.Close = nil, nil, true
-	return request, nil
+	if len(body) == 0 {
+		request.Body = http.NoBody
+	}
+	request.TransferEncoding, request.Trailer, request.Close = nil, nil, !WebSocketRequest(request)
+	limited.N = policy.SiteHTTP().TunnelBytes + int64(policy.PeerHTTP().HeaderBytes)
+	return request, reader, nil
 }
 
 func ReadResponse(wire io.Reader, request *http.Request) (*http.Response, error) {
@@ -129,8 +145,9 @@ func ReadResponse(wire io.Reader, request *http.Request) (*http.Response, error)
 	return response, nil
 }
 
-// Response buffers at most one bounded peer response. It supports ordinary
-// HTTP, not upgrades or unbounded streaming, and never injects page markup.
+// Response buffers at most one bounded control response. Native site responses
+// can stream or upgrade only after EnableSite binds their exact publisher grant.
+// Neither mode injects page markup or permits an unbounded transfer.
 type Response struct {
 	header  http.Header
 	status  int
@@ -138,9 +155,13 @@ type Response struct {
 	failed  bool
 	Owner   context.Context // Optional captured site grant; never serialized.
 	Release func()          // Optional operation lease, released after the native write.
+	native  *siteResponse
 }
 
 func (r *Response) Close() {
+	if r.native != nil {
+		r.native.close()
+	}
 	if r.Release != nil {
 		r.Release()
 		r.Release = nil
@@ -150,6 +171,10 @@ func (r *Response) Close() {
 func NewResponse() *Response            { return &Response{header: make(http.Header)} }
 func (r *Response) Header() http.Header { return r.header }
 func (r *Response) WriteHeader(code int) {
+	if r.native != nil && r.native.enabled {
+		r.native.writeHeader(r, code)
+		return
+	}
 	if r.status == 0 {
 		if code < 200 || code > 599 {
 			r.failed = true
@@ -159,6 +184,9 @@ func (r *Response) WriteHeader(code int) {
 	}
 }
 func (r *Response) Write(b []byte) (int, error) {
+	if r.native != nil && r.native.enabled {
+		return r.native.write(r, b)
+	}
 	if r.body.Len()+len(b) > policy.PeerHTTP().ResponseBytes {
 		r.failed = true
 		return 0, ErrHTTP
@@ -172,6 +200,9 @@ func (r *Response) Write(b []byte) (int, error) {
 	return r.body.Write(b)
 }
 func (r *Response) WriteTo(w io.Writer, request *http.Request) error {
+	if r.native != nil && r.native.enabled {
+		return r.native.finish(r)
+	}
 	if r.failed || r.Owner != nil && r.Owner.Err() != nil {
 		return ErrHTTP
 	}

@@ -34,8 +34,10 @@ func (s *Service) peerHTTPHandler(r *serviceScope) network.StreamHandler {
 		}
 		defer r.release()
 		defer func() { _ = stream.Close() }()
-		ctx, cancel := context.WithTimeout(r.ctx, peerHTTPOperation())
+		ctx, cancel := context.WithTimeout(r.ctx, time.Duration(policy.SiteHTTP().LifetimeMillis)*time.Millisecond)
 		defer cancel()
+		headerTimer := time.AfterFunc(peerHTTPOperation(), cancel)
+		defer headerTimer.Stop()
 		stop := watchStream(ctx, stream)
 		defer stop()
 		if err := stream.SetDeadline(time.Now().Add(peerHTTPOperation())); err != nil {
@@ -53,16 +55,25 @@ func (s *Service) peerHTTPHandler(r *serviceScope) network.StreamHandler {
 			_ = stream.Reset()
 			return
 		}
-		request, err := peerhttp.ReadRequest(stream)
+		conn := &siteHTTPConn{Stream: stream, ctx: ctx, allowed: func() bool {
+			return r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr())
+		}}
+		request, reader, err := peerhttp.ReadStreamRequest(conn)
 		if err != nil {
 			_ = stream.Reset()
 			return
 		}
 		request = request.WithContext(ctx)
 		request.RemoteAddr = "peer:" + secured
-		response := peerhttp.NewResponse()
+		response := peerhttp.NewNativeResponse(conn, request, reader, func() error {
+			if !headerTimer.Stop() || ctx.Err() != nil {
+				return ErrPeerUnavailable
+			}
+			return conn.enable()
+		})
 		defer response.Close()
-		if !s.callPeerHTTP(ctx, secured, response, request) || ctx.Err() != nil || !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) {
+		served := s.callPeerHTTP(ctx, secured, response, request)
+		if !served && !response.Rejected() || ctx.Err() != nil || !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) {
 			_ = stream.Reset()
 			return
 		}
@@ -99,7 +110,9 @@ func (s *Service) RoundTripPeerHTTP(ctx context.Context, family, public string, 
 // RoundTripSiteHTTP selects the quickest admitted connection by protocol response
 // time, then reuses that current choice for at most one minute. No HTTP request
 // body is sent during selection. Only body-free GET/HEAD can fall back after an
-// ambiguous exchange; a form mutation is never replayed.
+// ambiguous exchange; a form mutation or upgrade is never replayed. Only gateway
+// requests bearing the private SiteContext return streaming bodies: callers
+// must close them. Control responses remain completely buffered and bounded.
 func (s *Service) RoundTripSiteHTTP(ctx context.Context, public string, request *http.Request) (*http.Response, error) {
 	return s.roundTripPeerHTTP(ctx, "", public, request, true)
 }
@@ -107,6 +120,12 @@ func (s *Service) RoundTripSiteHTTP(ctx context.Context, public string, request 
 func (s *Service) roundTripPeerHTTP(ctx context.Context, family, public string, request *http.Request, automatic bool) (*http.Response, error) {
 	if request == nil || request.URL == nil || !peerhttp.ValidPath(request.URL.Path) || len(request.URL.RawQuery) > 4096 || len(request.Method) > 16 || request.Method == "CONNECT" || request.Method == "TRACE" || peerhttp.WorkerRequest(request.Header) || request.ContentLength > int64(policy.PeerHTTP().RequestBytes) {
 		return nil, ErrRejected
+	}
+	if request.Header.Get("Upgrade") != "" && (!automatic || !peerhttp.IsSiteContext(request.Context()) || !peerhttp.WebSocketRequest(request)) {
+		return nil, ErrRejected
+	}
+	if automatic && peerhttp.IsSiteContext(request.Context()) {
+		return s.roundTripSiteStream(ctx, public, request)
 	}
 	s.mu.Lock()
 	r := s.scope
@@ -184,15 +203,35 @@ func (r *serviceScope) exchangePeerHTTP(ctx context.Context, stream network.Stre
 		return nil, ErrBusy
 	}
 	defer stream.Scope().ReleaseMemory(memory)
+	outgoing, err := writePeerHTTPRequest(ctx, stream, public, request)
+	if err != nil {
+		_ = stream.Reset()
+		return nil, err
+	}
+	response, err := peerhttp.ReadResponse(stream, outgoing)
+	if err != nil {
+		_ = stream.Reset()
+		return nil, err
+	}
+	if ctx.Err() != nil || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr()) {
+		return nil, ErrPeerUnavailable
+	}
+	if _, err := r.remember(stream.Conn()); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func writePeerHTTPRequest(ctx context.Context, stream network.Stream, public string, request *http.Request) (*http.Request, error) {
 	outgoing := request.Clone(ctx)
 	outgoing.Header = request.Header.Clone()
-	peerhttp.Strip(outgoing.Header)
+	peerhttp.StripRequest(outgoing.Header)
 	outgoing.URL.Scheme, outgoing.URL.Host, outgoing.URL.User = "", "", nil
 	outgoing.URL.Opaque = ""
 	if outgoing.Host == "" {
 		outgoing.Host = public
 	}
-	outgoing.RequestURI, outgoing.Close = "", true
+	outgoing.RequestURI, outgoing.Close = "", !peerhttp.WebSocketRequest(outgoing)
 	headerBytes := len(outgoing.Method) + len(outgoing.URL.RequestURI()) + len(outgoing.Host) + 128
 	for key, values := range outgoing.Header {
 		for _, value := range values {
@@ -214,16 +253,5 @@ func (r *serviceScope) exchangePeerHTTP(ctx context.Context, stream network.Stre
 		_ = stream.Reset()
 		return nil, err
 	}
-	response, err := peerhttp.ReadResponse(stream, outgoing)
-	if err != nil {
-		_ = stream.Reset()
-		return nil, err
-	}
-	if ctx.Err() != nil || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr()) {
-		return nil, ErrPeerUnavailable
-	}
-	if _, err := r.remember(stream.Conn()); err != nil {
-		return nil, err
-	}
-	return response, nil
+	return outgoing, nil
 }

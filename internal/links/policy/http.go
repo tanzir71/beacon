@@ -5,3 +5,16 @@ package policy
 type HTTPLimits struct{ HeaderBytes, RequestBytes, ResponseBytes int }
 
 func PeerHTTP() HTTPLimits { return HTTPLimits{8 << 10, 64 << 10, 256 << 10} }
+
+// Site streams are admitted only by an exact session site grant. Control
+// exchanges retain PeerHTTP's smaller buffered limits. These are finite total
+// payload/lifetime limits, not permission to dial or bypass native byte owners.
+type SiteHTTPLimits struct {
+	ResponseBytes, TunnelBytes int64
+	BufferBytes                int
+	IdleMillis, LifetimeMillis int64
+}
+
+func SiteHTTP() SiteHTTPLimits {
+	return SiteHTTPLimits{64 << 20, 64 << 20, 32 << 10, 30000, 300000}
+}

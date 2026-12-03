@@ -2,6 +2,7 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -289,7 +290,7 @@ func (m *Manager) bind(ctx context.Context, provisional *entry, entryKey string,
 }
 
 func liveResponse(response *http.Response) bool {
-	return response != nil && response.StatusCode >= 200 && response.StatusCode < 400
+	return response != nil && (response.StatusCode == http.StatusSwitchingProtocols || response.StatusCode >= 200 && response.StatusCode < 400)
 }
 func (m *Manager) mark(e *entry) {
 	m.mu.Lock()
@@ -333,7 +334,7 @@ func (m *Manager) probe(ctx context.Context, e *entry) bool {
 }
 
 func (m *Manager) probePath(ctx context.Context, e *entry, path string) bool {
-	request, err := http.NewRequestWithContext(ctx, http.MethodHead, "http://"+e.Peer+path, nil)
+	request, err := http.NewRequestWithContext(peerhttp.SiteContext(ctx), http.MethodHead, "http://"+e.Peer+path, nil)
 	if err != nil {
 		return false
 	}
@@ -455,11 +456,14 @@ func (m *Manager) handler(e *entry) http.Handler {
 		}
 		r.Out.URL.RawPath = ""
 		r.Out.Host = r.In.Host
-		peerhttp.Strip(r.Out.Header)
+		peerhttp.StripRequest(r.Out.Header)
 	},
-		Transport: roundTripper(func(r *http.Request) (*http.Response, error) { return m.options.RoundTrip(r.Context(), e.Peer, r) }),
+		Transport: roundTripper(func(r *http.Request) (*http.Response, error) {
+			r = r.WithContext(peerhttp.SiteContext(r.Context()))
+			return m.options.RoundTrip(r.Context(), e.Peer, r)
+		}),
 		ModifyResponse: func(response *http.Response) error {
-			peerhttp.Protect(response.Header)
+			peerhttp.ProtectResponse(response)
 			if liveResponse(response) {
 				m.mark(e)
 			} else {
@@ -536,7 +540,30 @@ func (m *Manager) handler(e *entry) http.Handler {
 			m.serveSaved(w, r, e)
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, int64(policy.PeerHTTP().RequestBytes))
+		// Finish the bounded request under the server's original short read
+		// deadline before extending only the download/upgrade lifetime.
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, int64(policy.PeerHTTP().RequestBytes)))
+		if err != nil || len(r.Trailer) != 0 {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				w.WriteHeader(http.StatusRequestEntityTooLarge)
+			} else {
+				w.WriteHeader(http.StatusBadRequest)
+			}
+			return
+		}
+		r.Body = http.NoBody
+		if len(body) != 0 {
+			r.Body = io.NopCloser(bytes.NewReader(body))
+		}
+		r.ContentLength = int64(len(body))
+		r.TransferEncoding, r.Trailer = nil, nil
+		deadline := time.Now().Add(time.Duration(policy.SiteHTTP().LifetimeMillis) * time.Millisecond)
+		controller := http.NewResponseController(w)
+		if controller.SetReadDeadline(deadline) != nil || controller.SetWriteDeadline(deadline) != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		proxy.ServeHTTP(w, r)
 	})
 }

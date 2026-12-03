@@ -190,7 +190,10 @@ func (s *Server) PeerHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if response, ok := w.(*peerhttp.Response); ok {
-		response.Owner = grant.ctx
+		if response.EnableSite(grant.ctx) != nil {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
 	}
 	ctx, cancel := context.WithCancel(r.Context())
 	stop := context.AfterFunc(grant.ctx, cancel)
@@ -206,6 +209,6 @@ func (s *Server) PeerHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	request := r.Clone(peerhttp.SiteContext(ctx))
 	request.URL.Path, request.URL.RawPath = "/"+remainder, ""
-	peerhttp.Strip(request.Header)
+	peerhttp.StripRequest(request.Header)
 	mount.Handler.ServeHTTP(w, request)
 }

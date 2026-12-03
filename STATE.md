@@ -6738,6 +6738,33 @@ known failures are not promoted to complete by this policy change.
   no full gate, broad matrix, push, Actions, product tag, release or publication
   occurred. No full milestone is promoted.
 
+### 128: Bounded Site Streams and WebSocket Upgrades (smoke checked)
+
+- The existing native HTTP protocol and ReverseProxy path now stream only after
+  the publisher resolves the exact session site grant. Private gateway context
+  selects the streaming client; control HTTP retains its original 8/64/256-KiB
+  bounds and short operation timer. No new endpoint, dial, address or dependency
+  is introduced. Gateway request bodies keep their original short read deadline.
+- Central site policy caps downloads at 64 MiB, WebSocket traffic at 64 MiB per
+  direction, I/O idle time at thirty seconds and lifetime at five minutes, using
+  bounded transfer buffers and the unchanged native resource/traffic owners.
+  Response EOF/Close/cancellation releases the native leases; an owned worker
+  closes unread responses on cancellation and joins shutdown. Exact source and
+  public scope withdrawal remain attached through streaming and tunnel serving.
+- Canonical WebSocket upgrades retain credentials/Origin/capability stripping,
+  independent challenge verification, unchanged frames, bounded headers and no
+  ambiguous upgrade replay. Sandbox, service-worker refusal and separate gateway
+  origins remain. Known oversized resources return a bounded 413 before payload,
+  without poisoning a healthy route; incomplete chunked transfers remain errors.
+- Actual two-main command-site/CLI/gateway smoke passed a delayed five-MiB
+  SHA-256-checked download, unchanged form, privacy, size refusal followed by a
+  delayed WebSocket echo on the same connection and source-revocation closure.
+  Focused wire framing/refusal smoke, existing public-site access and contact/
+  public automatic saved-copy fallback passed. ADR-126 records S5's implementation
+  and finite contract. Broader S5/B5/B6/path-loss/WAN/platform/field/release
+  acceptance remains open. Only focused smoke ran; no full gate, broad matrix,
+  push, Actions, product tag, release or publication occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6968,12 +6995,16 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-125. Automatic saved-provider lookup and
+Continue the full handover from ADR-126. Bounded native site downloads and
+WebSocket upgrades now have actual two-main command-site/CLI/gateway smoke
+evidence (iteration 128), with exact grant/source revocation, separate control
+limits, finite site byte/time limits and owned streaming lifetimes. Continue
+remaining B5/B6/S5 path-loss/WAN/platform qualification, lighthouse roles,
+desktop/install, field and release acceptance. These remain part of the full goal.
+Automatic saved-provider lookup and
 verified opening now have focused actual-main/CLI/browser evidence (iteration
 127), with exact signer/site/scope, current keeper nonces, no new dialing and
-owned cancellable work. Next continue remaining B5/B6/S5 site transport behavior
-and qualification, including WebSocket/large downloads, plus lighthouse roles,
-desktop/install, field and release acceptance. These remain part of the full goal.
+owned cancellable work.
 Public static-site Keep and separately
 confirmed public copy offers/redistribution now have focused three-main native/
 CLI/browser evidence (iteration 126), with no silent contact addition, original
