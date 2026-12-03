@@ -62,6 +62,7 @@ func (l *peerQUICListener) Accept() (transport.CapableConn, error) {
 		}
 		l.g.incomingQUIC[session.key] = session
 		l.g.mu.Unlock()
+		l.g.handoffPersonalSource(&session.source)
 		bound, err := bindSourceConnection(owned, conn, cancel, session.release)
 		if err == nil {
 			return bound, nil

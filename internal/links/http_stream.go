@@ -139,6 +139,13 @@ func (s *Service) roundTripSiteStream(ctx context.Context, public string, reques
 }
 
 func (r *serviceScope) exchangeSiteStream(ctx context.Context, stream network.Stream, id peer.ID, public string, request *http.Request, headersUntil time.Time, cleanup func()) (*http.Response, error) {
+	ctx, cancelPrivate := r.gater.privateOperation(ctx, stream.Conn())
+	success := false
+	defer func() {
+		if !success {
+			cancelPrivate()
+		}
+	}()
 	key, err := transportNostrKey(stream.Conn().RemotePublicKey())
 	if err != nil || key != public || stream.Conn().RemotePeer() != id || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) {
 		_ = stream.Reset()
@@ -153,7 +160,6 @@ func (r *serviceScope) exchangeSiteStream(ctx context.Context, stream network.St
 	conn := &siteHTTPConn{Stream: stream, ctx: ctx, allowed: func() bool {
 		return r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr())
 	}}
-	success := false
 	defer func() {
 		if !success {
 			_ = stream.Reset()
@@ -184,6 +190,7 @@ func (r *serviceScope) exchangeSiteStream(ctx context.Context, stream network.St
 	done := make(chan struct{})
 	conn.onClose = func() {
 		close(done)
+		cancelPrivate()
 		stop()
 		stream.Scope().ReleaseMemory(memory)
 		cleanup()

@@ -55,6 +55,8 @@ func (s *Service) ExchangeHostedVia(ctx context.Context, family, securedHost str
 		return nil, i18n.Join(ErrPeerUnavailable, ctx.Err(), err)
 	}
 	defer func() { _ = stream.Close() }()
+	ctx, cancelPrivate := r.gater.privateOperation(ctx, stream.Conn())
+	defer cancelPrivate()
 	stop := watchStream(ctx, stream)
 	defer stop()
 	key, err := transportNostrKey(stream.Conn().RemotePublicKey())
@@ -117,6 +119,8 @@ func (s *Service) prepareHosted(r *serviceScope) {
 		defer func() { _ = stream.Close() }()
 		ctx, cancel := context.WithTimeout(r.ctx, requestTimeout)
 		defer cancel()
+		ctx, cancelPrivate := r.gater.privateOperation(ctx, stream.Conn())
+		defer cancelPrivate()
 		stop := watchStream(ctx, stream)
 		defer stop()
 		host, err := r.remember(stream.Conn())

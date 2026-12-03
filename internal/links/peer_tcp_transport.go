@@ -218,7 +218,9 @@ func (l *peerTCPListener) Accept() (transport.CapableConn, error) {
 			continue
 		}
 		owned, cancel := context.WithCancel(source)
-		accepted.source.Store(l.g.incomingSocketSource(owned, cancel, conn))
+		socketSource := l.g.incomingSocketSource(owned, cancel, conn)
+		accepted.source.Store(socketSource)
+		l.g.handoffPersonalSource(socketSource)
 		accepted.established.Store(true)
 		accepted.finishStartup()
 		bound, err := bindSourceConnection(owned, conn, func() { cancel(); accepted.guard.cancel() })

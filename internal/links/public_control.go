@@ -19,7 +19,7 @@ func (g *lanGater) publicControlRoute(address ma.Multiaddr) bool {
 			return false
 		}
 		native := source.native.Load()
-		return native != nil && !native.conn.IsClosed() && native.address.Equal(address)
+		return native != nil && !native.conn.IsClosed() && native.address.Equal(address) && g.nativeTransportAllowed(source)
 	}
 	for _, accepted := range g.acceptedTCP {
 		if match(accepted.source.Load()) {

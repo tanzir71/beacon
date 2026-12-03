@@ -23,6 +23,7 @@ type peerSocketSource struct {
 	attempt       *reachDialAttempt
 	pending       *nativeDialRoute
 	ingress       *incomingAuthorization
+	personal      atomic.Pointer[incomingAuthorization]
 	bootstrap     *nativeObservationBootstrap
 	publicControl bool
 	callback      *observationCallback
@@ -211,6 +212,9 @@ func (g *lanGater) connectionAllowed(id peer.ID, address ma.Multiaddr, local ...
 	}
 	if g.permits(address) {
 		return g.ordinaryLANAllowed() || g.restrictedConnectionContext(id, address) != nil || g.mailboxAllowed() && g.publicMailbox()
+	}
+	if source := g.establishedNativeSource(address, local...); source != nil && source.publicControl && source.personal.Load() != nil {
+		return source.native.Load().id == id && g.nativeTransportAllowed(source)
 	}
 	if session := g.outgoingSession(address); session != nil && session.id == id && session.source.Load() != nil && (session.source.Load().native.Load() != nil || session.pending != nil || session.bootstrap != nil) {
 		return session.check() == nil

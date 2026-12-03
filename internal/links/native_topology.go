@@ -95,7 +95,8 @@ func (g *lanGater) nativeSourceIsBeacon(source *peerSocketSource) bool {
 	proof, known := g.nativeBeaconProof(native.public, native.address, time.Now())
 	if native.incoming {
 		endpoint, _, direct := policy.DirectEndpoint(native.address)
-		if !direct || source.ingress == nil || source.ingress.id != native.id || source.ingress.public != native.public || !source.ingress.ips[endpoint.Addr()] || !source.ingress.personal || g.incomingChoice != nil && !g.incomingChoice(native.public) {
+		ingress := source.personalSource()
+		if !direct || ingress == nil || ingress.ctx.Err() != nil || ingress.id != native.id || ingress.public != native.public || !ingress.ips[endpoint.Addr()] || !ingress.personal || g.incomingChoice != nil && !g.incomingChoice(native.public) {
 			return false
 		}
 		proof, known = g.nativePeerProof(native.public, native.id, endpoint.Addr(), time.Now())
@@ -179,7 +180,7 @@ func (g *lanGater) nativeSourcePolicy(source *peerSocketSource) bool {
 	if native := source.native.Load(); native != nil && native.incoming {
 		remote, _, valid := policy.DirectEndpoint(native.address)
 		local, _, localValid := policy.DirectEndpoint(native.conn.LocalMultiaddr())
-		return valid && localValid && !native.conn.IsClosed() && g.incomingOrdinaryAllowed(source.ingress, remote.Addr(), local.Addr())
+		return valid && localValid && !native.conn.IsClosed() && g.incomingOrdinaryAllowed(source.personalSource(), remote.Addr(), local.Addr())
 	}
 	if g.nativeSourceIsBeacon(source) {
 		return g.ordinaryLANAllowed()

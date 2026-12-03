@@ -85,8 +85,8 @@ func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr, lo
 		if source.callback != nil {
 			return false
 		}
-		if source.ingress != nil && source.native.Load().id == id {
-			return source.ingress.personal && g.nativeSourcePolicy(source)
+		if ingress := source.personalSource(); ingress != nil && source.native.Load().id == id {
+			return ingress.personal && g.nativeSourcePolicy(source)
 		}
 	}
 	if session := g.outgoingSession(address); session != nil && session.id == id {
@@ -139,8 +139,8 @@ func (g *lanGater) privateReceptionAllowed(id peer.ID, address ma.Multiaddr, loc
 		if source.callback != nil {
 			return false
 		}
-		if source.ingress != nil && source.native.Load().id == id {
-			return source.ingress.personal && g.nativeSourcePolicy(source)
+		if ingress := source.personalSource(); ingress != nil && source.native.Load().id == id {
+			return ingress.personal && g.nativeSourcePolicy(source)
 		}
 	}
 	if session := g.outgoingSession(address); session != nil && session.id == id {

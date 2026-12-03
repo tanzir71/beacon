@@ -88,6 +88,9 @@ func (g *lanGater) nativeTransportAllowed(source *peerSocketSource) bool {
 		return false
 	}
 	if source.publicControl {
+		if source.personal.Load() != nil {
+			return g.nativeSourcePolicy(source)
+		}
 		return g.publicWANAllowed()
 	}
 	if source.callback != nil {

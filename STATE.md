@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 139, focused smoke checks only
+**Latest implementation checkpoint:** iteration 140, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7131,6 +7131,34 @@ known failures are not promoted to complete by this policy change.
   qualification remain open. No Actions, push, tag, signing, release, publication
   or remote config change; no milestone or shipped ID is promoted.
 
+### 140: Personal Handoff From Existing Public Control Connections (smoke checked)
+
+- The existing record-router owner can attach one independently authorized
+  personal record epoch to an actual accepted TCP/QUIC public-control socket.
+  Exact secured identity/current signed IP, actual local interface, live human
+  consent and independent current delivery-family proof remain mandatory. A
+  public role or stored record alone cannot manufacture private permission.
+- The source's personal epoch is attached once and cannot be replaced while
+  old work is alive. Record replacement or consent withdrawal cancels that
+  connection's source and joins actual native cleanup under the existing budget
+  owners. An enabled public role cannot keep handed-off private transport alive.
+  Publication also checks current ingress to cover accept/refresh ordering.
+- Private message, hosted-event and HTTP operations retain the source and its
+  original personal epoch, canceling application work as well as blocked stream
+  I/O. Retained site response ownership includes that cancellation until close.
+  No new dial, receipt, worker, permission map or authority renewal is added.
+- Actual control-first TCP/QUIC smokes keep the accepting server Internet-off
+  from startup, refuse pre-consent and record-only private reception, reuse the
+  exact original socket, exchange Beacon messages/replies and private HTTP, and
+  refuse a different local interface. Active private work cancels on consent
+  withdrawal or real signed-record replacement with the public role still live.
+  Those cases, original incoming TCP/QUIC, site-path selection and no-introduction
+  checks passed in 1.185s. ADR-138 records scope. Only focused smoke checks ran.
+- Continue Beacon direct upgrades/hole punching, remaining network/NAT/GP-5/GP-8/
+  S7/default, desktop/install, field and release requirements. No Actions, push,
+  tag, signing, release, publication or remote config change; the full goal stays
+  open and no milestone or shipped ID is promoted.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7379,8 +7407,9 @@ owned candidate publication (iteration 137). Independently introduced relays and
 exact trusted circuit destinations now support Beacon-only messages/replies,
 HTTP selection and distinct Reach evidence (iteration 138). Explicit public-role
 control serving, trusted AutoNAT callbacks and directory service now work with
-Internet disabled (iteration 139). Next complete personal-source handoff from
-existing public-control sockets, Beacon hole-punch/direct-upgrade policy and
+Internet disabled (iteration 139). Personal-source handoff from existing
+public-control sockets now has focused current-epoch TCP/QUIC/HTTP and cancellation
+proof (iteration 140). Next complete Beacon hole-punch/direct-upgrade policy and
 remaining network integration; do not generalize these steps into full support.
 Continue
 B2/B5/GP-5/GP-8/different-network/NAT/platform,

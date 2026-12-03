@@ -992,6 +992,8 @@ func (s *Service) SendVia(ctx context.Context, family, recipientNostrHex string,
 		return i18n.Join(ErrPeerUnavailable, ctx.Err(), err)
 	}
 	defer func() { _ = stream.Close() }()
+	ctx, cancelPrivate := r.gater.privateOperation(ctx, stream.Conn())
+	defer cancelPrivate()
 	stop := watchStream(ctx, stream)
 	defer stop()
 	key, err := transportNostrKey(stream.Conn().RemotePublicKey())
@@ -1005,6 +1007,9 @@ func (s *Service) SendVia(ctx context.Context, family, recipientNostrHex string,
 	if err := readACK(stream); err != nil {
 		return err
 	}
+	if ctx.Err() != nil || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) {
+		return ErrPeerUnavailable
+	}
 	_, err = r.remember(stream.Conn())
 	return err
 }
@@ -1013,6 +1018,8 @@ func (s *Service) receive(r *serviceScope, stream network.Stream) {
 	defer func() { _ = stream.Close() }()
 	ctx, cancel := context.WithTimeout(r.ctx, requestTimeout)
 	defer cancel()
+	ctx, cancelPrivate := r.gater.privateOperation(ctx, stream.Conn())
+	defer cancelPrivate()
 	stop := watchStream(ctx, stream)
 	defer stop()
 	sender, err := r.remember(stream.Conn())

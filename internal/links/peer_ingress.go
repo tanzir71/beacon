@@ -113,7 +113,17 @@ func (s *Service) refreshIngress(ctx context.Context, scope *serviceScope, wires
 			g.incomingByIP[ip] = append(g.incomingByIP[ip], source)
 		}
 	}
+	var acceptedSources []*peerSocketSource
+	for _, accepted := range g.acceptedTCP {
+		acceptedSources = append(acceptedSources, accepted.source.Load())
+	}
+	for _, accepted := range g.incomingQUIC {
+		acceptedSources = append(acceptedSources, &accepted.source)
+	}
 	g.mu.Unlock()
+	for _, accepted := range acceptedSources {
+		g.handoffPersonalSource(accepted)
+	}
 	for id, old := range previous {
 		if old != next[id] {
 			old.cancel()

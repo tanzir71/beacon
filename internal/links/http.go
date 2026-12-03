@@ -36,6 +36,8 @@ func (s *Service) peerHTTPHandler(r *serviceScope) network.StreamHandler {
 		defer func() { _ = stream.Close() }()
 		ctx, cancel := context.WithTimeout(r.ctx, time.Duration(policy.SiteHTTP().LifetimeMillis)*time.Millisecond)
 		defer cancel()
+		ctx, cancelPrivate := r.gater.privateOperation(ctx, stream.Conn())
+		defer cancelPrivate()
 		headerTimer := time.AfterFunc(peerHTTPOperation(), cancel)
 		defer headerTimer.Stop()
 		stop := watchStream(ctx, stream)
@@ -187,6 +189,8 @@ func (s *Service) roundTripPeerHTTP(ctx context.Context, family, public string, 
 
 func (r *serviceScope) exchangePeerHTTP(ctx context.Context, stream network.Stream, id peer.ID, public string, request *http.Request) (*http.Response, error) {
 	defer func() { _ = stream.Close() }()
+	ctx, cancelPrivate := r.gater.privateOperation(ctx, stream.Conn())
+	defer cancelPrivate()
 	stop := watchStream(ctx, stream)
 	defer stop()
 	if err := stream.SetDeadline(time.Now().Add(peerHTTPOperation())); err != nil {

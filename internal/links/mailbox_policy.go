@@ -146,7 +146,7 @@ func (g *lanGater) packetSourceAllowed(source *peerSocketSource) bool {
 		return false
 	}
 	if source.publicControl {
-		return g.publicWANAllowed()
+		return g.nativeTransportAllowed(source)
 	}
 	if source.callback != nil {
 		return g.callbackModeAllowed(source.callback, source.localIP)
