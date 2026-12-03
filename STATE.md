@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 141, focused smoke checks only
+**Latest implementation checkpoint:** iteration 142, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7191,6 +7191,39 @@ known failures are not promoted to complete by this policy change.
   field and release requirements. No Actions, push, tag, signing, release,
   publication or remote config change; no milestone or shipped ID is promoted.
 
+### 142: Main Internet-Only Exchange And Off-Link Beacon Recovery (smoke checked)
+
+- Added a selected actual-application sequence beyond iteration 133's initially
+  available WSS+LAN paths. Both clients approve the exact signed v3 WSS/native
+  sources before the outage, exchange an Internet-only message/reply with private
+  device evidence and no native shortcut, then become Off-grid when the WSS relay
+  closes. A new message remains Queued while the lighthouse app is still absent.
+- A third actual command-owned runtime starts and explicitly enables observation,
+  relay and rendezvous through the CLI, waiting for each real permission generation
+  to become active. Existing source/store/dial owners and original durable retries
+  recover the approved off-link path. Both clients report Country only, the same
+  queued event becomes Delivered via Beacon, and recipient history is deduplicated.
+  Client config bytes and automatic mode stay unchanged; no Internet-family peer,
+  WSS connection, LAN discovery or explicit-LAN introduction supplies recovery.
+- The script's `-OffLink` mode uses temporary, anchor-checked Go overlays for
+  isolated TLS roots and existing private listener/discovery fixture fields only.
+  Actual non-loopback sockets have no on-link prefix or discovery shortcut. No
+  product backend, delivery callback, store, source, receipt or reach result is
+  replaced. Normal constructors/API/configuration/trust are unchanged; overlay
+  files are removed after the selected test process joins.
+- An incomplete circuit-only fixture correctly left separately advertised direct
+  endpoints in the Internet family. Its signed list now names the exact owned
+  direct endpoints too. The observation window includes unchanged first/second
+  per-peer retries; no stored retry, jitter or native operation deadline is reset
+  or shortened. Final off-link smoke passed (26.014s); existing WSS/LAN smoke with
+  the normal native constructor passed (0.445s). ADR-140 records scope. No broad
+  gate, browser matrix or stress/race/fuzz testing ran.
+- This is local application integration on one physical host, not physical WAN
+  cuts, NAT/SIM/operator traversal, S7 retention/default approval or full GP-5/GP-8
+  acceptance. Continue desktop/install, wider network/field and release work. No
+  Actions, push, tag, signing, release, publication or remote config change; the
+  full goal remains active and no milestone or shipped ID is promoted.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7443,8 +7476,11 @@ Internet disabled (iteration 139). Personal-source handoff from existing
 public-control sockets now has focused current-epoch TCP/QUIC/HTTP and cancellation
 proof (iteration 140). Beacon-only standard direct upgrades now have focused
 TCP/QUIC service-level proof with original retry/deadline ownership (iteration
-141). Continue remaining network/failover integration; do not generalize these
-steps into physical NAT traversal or full support.
+141). Three command-owned runtimes now have focused Internet-only initial
+exchange, outage queue and later approved off-link Beacon recovery proof with
+unchanged client policy (iteration 142). Continue desktop/install and remaining
+network/field integration; do not generalize these steps into physical NAT
+traversal or full support.
 Continue
 B2/B5/GP-5/GP-8/different-network/NAT/platform,
 desktop/install, field and release requirements. All four role controls, mapping
