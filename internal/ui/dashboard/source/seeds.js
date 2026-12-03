@@ -31,12 +31,22 @@
   function validReview(value) {
     const internet = value?.internet_endpoints === undefined ? [] : value.internet_endpoints;
     const from = value?.reach_from === undefined ? [] : value.reach_from;
+    const resources = value?.resources === undefined ? [] : value.resources;
     return value && /^[a-f0-9]{64}$/.test(value.key) && /^[a-f0-9]{64}$/.test(value.digest) && typeof value.name === 'string' &&
       ['valid', 'expired', 'future'].every(key => typeof value[key] === 'boolean') &&
       ['issued_at', 'expires_at'].every(key => Number.isInteger(value[key]) && value[key] > 0) &&
       Array.isArray(from) && from.length <= 8 && from.every(prefix => typeof prefix === 'string' && prefix.length <= 64) &&
       Array.isArray(value.signers) && value.signers.length > 0 && value.signers.length <= 8 && value.signers.every(s => /^[a-f0-9]{64}$/.test(s.public_key) && typeof s.verified === 'boolean') &&
-      Array.isArray(value.entries) && Array.isArray(internet) && value.entries.length + internet.length > 0 && value.entries.length + internet.length <= 32 && internet.every(endpoint => typeof endpoint === 'string' && endpoint.startsWith('wss://') && endpoint.length <= 2048) && value.entries.every(e => /^[a-f0-9]{64}$/.test(e.public_key) && typeof e.peer_id === 'string' && typeof e.network_bucket === 'string' && (e.reach_scope === undefined || ['own_network', 'domestic', 'abroad'].includes(e.reach_scope)) && Array.isArray(e.addresses) && e.addresses.length <= 8 && e.addresses.every(a => typeof a === 'string') && Array.isArray(e.roles) && e.roles.every(role => ['mailbox', 'observation', 'relay', 'rendezvous'].includes(role)));
+      Array.isArray(resources) && Array.isArray(value.entries) && Array.isArray(internet) && resources.every(validResource) && (!resources.length || !value.entries.length && !internet.length) &&
+      Array.isArray(value.entries) && Array.isArray(internet) && value.entries.length + internet.length + resources.length > 0 && value.entries.length + internet.length + resources.length <= 32 && internet.every(endpoint => typeof endpoint === 'string' && endpoint.startsWith('wss://') && endpoint.length <= 2048) && value.entries.every(e => /^[a-f0-9]{64}$/.test(e.public_key) && typeof e.peer_id === 'string' && typeof e.network_bucket === 'string' && (e.reach_scope === undefined || ['own_network', 'domestic', 'abroad'].includes(e.reach_scope)) && Array.isArray(e.addresses) && e.addresses.length <= 8 && e.addresses.every(a => typeof a === 'string') && Array.isArray(e.roles) && e.roles.every(role => ['mailbox', 'observation', 'relay', 'rendezvous'].includes(role)));
+  }
+  function validResource(value) {
+    const address = url => typeof url === 'string' && url.startsWith('https://') && url.length <= 2048;
+    const component = word => typeof word === 'string' && /^[a-zA-Z0-9._-]{1,64}$/.test(word) && word !== '.' && word !== '..';
+    if (!value || !component(value.name) || !address(value.url) || !Number.isSafeInteger(value.max_bytes) || value.max_bytes <= 0 || value.max_bytes > 1073741824) return false;
+    if (value.redirects !== undefined && (!Array.isArray(value.redirects) || value.redirects.length > 3 || !value.redirects.every(address))) return false;
+    if (value.purpose === 'runtime') return component(value.version) && component(value.os) && component(value.arch) && /^[a-f0-9]{64}$/.test(value.sha256) && !value.release_prefix;
+    return value.purpose === 'updates' && value.name === 'beacon' && !value.version && !value.os && !value.arch && !value.sha256 && value.max_bytes <= 65536 && address(value.release_prefix) && value.release_prefix.endsWith('/');
   }
   function signers(parent, values) {
     parent.replaceChildren(...values.map(value => {
@@ -45,7 +55,7 @@
       key.textContent = value.public_key; row.append(status, key); return row;
     }));
   }
-  function entries(parent, values, internet = [], from = []) {
+  function entries(parent, values, internet = [], from = [], resources = []) {
     parent.replaceChildren(...values.map(value => {
       const row = document.createElement('li');
       for (const [label, content] of [['computerKey', value.public_key], ['computerID', value.peer_id], ['addresses', value.addresses.join('\n')]]) {
@@ -59,6 +69,18 @@
     }), ...internet.map(endpoint => {
       const row = document.createElement('li'), label = document.createElement('p'), code = document.createElement('code');
       row.className = 'seed-internet-address'; label.textContent = say('internetAddresses'); code.textContent = endpoint; row.append(label, code); return row;
+    }), ...resources.map(value => {
+      const row = document.createElement('li'), title = document.createElement('p');
+      row.className = 'seed-resource';
+      title.textContent = value.purpose === 'runtime' ? say('resourceRuntime', value.name, value.version, value.os, value.arch) : say('resourceUpdates', value.name);
+      row.append(title);
+      for (const [label, content] of [['resourceURL', value.url], ['resourceRedirects', value.redirects?.join('\n')], ['resourceSHA256', value.sha256], ['resourceRelease', value.release_prefix]]) {
+        if (!content) continue;
+        const line = document.createElement('p'), heading = document.createElement('span'), code = document.createElement('code');
+        heading.textContent = say(label) + ': '; code.textContent = content; line.append(heading, code); row.append(line);
+      }
+      const limit = document.createElement('p'); limit.textContent = say('resourceLimit', value.max_bytes); row.append(limit);
+      return row;
     }));
     if (from.length) {
       const row = document.createElement('li'), label = document.createElement('p'), code = document.createElement('code'), help = document.createElement('p');
@@ -75,8 +97,8 @@
       renderedReview = key;
       set(nodes.reviewName, review.name); set(nodes.reviewDates, dates(review));
       set(nodes.reviewStatus, `${current ? '✓' : '×'} ${say(current ? 'valid' : review.expired || review.expires_at <= Date.now() / 1000 ? 'expired' : review.future ? 'future' : 'invalid')}`);
-      set(nodes.reviewSigners, say('signers')); set(nodes.rolesHelp, say('rolesHelp'));
-      signers(nodes.signers, review.signers); entries(nodes.entries, review.entries, review.internet_endpoints, review.reach_from);
+      set(nodes.reviewSigners, say('signers')); set(nodes.rolesHelp, say(review.resources?.length ? 'resourcesHelp' : 'rolesHelp'));
+      signers(nodes.signers, review.signers); entries(nodes.entries, review.entries, review.internet_endpoints, review.reach_from, review.resources);
     }
     confirm.disabled = !current || busy || !operator();
     importButton.disabled = confirm.disabled || !confirm.checked;
@@ -123,8 +145,8 @@
       card.toggle.disabled = busy || !value.enabled && !value.valid; card.export.disabled = busy;
       if (card.evidence !== `${value.digest}:${language}:${value.valid}`) {
         card.evidence = `${value.digest}:${language}:${value.valid}`;
-        set(card.signerTitle, say('signers')); signers(card.signers, value.signers); set(card.help, say(value.expired ? 'expired' : value.future ? 'future' : 'rolesHelp'));
-        set(card.summary, value.internet_endpoints?.length ? say('introductions', value.entries.length, value.internet_endpoints.length) : say('computers', value.entries.length)); entries(card.entryList, value.entries, value.internet_endpoints, value.reach_from);
+        set(card.signerTitle, say('signers')); signers(card.signers, value.signers); set(card.help, say(value.expired ? 'expired' : value.future ? 'future' : value.resources?.length ? 'resourcesHelp' : 'rolesHelp'));
+        set(card.summary, value.resources?.length ? say('resourceSources', value.resources.length) : value.internet_endpoints?.length ? say('introductions', value.entries.length, value.internet_endpoints.length) : say('computers', value.entries.length)); entries(card.entryList, value.entries, value.internet_endpoints, value.reach_from, value.resources);
       }
     });
     renderReview();

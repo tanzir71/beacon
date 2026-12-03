@@ -7860,6 +7860,33 @@ known failures are not promoted to complete by this policy change.
   product signing/tag, release, publication or remote configuration. Full goal
   and standing holds remain active; commits stay local on main.
 
+### 156: Signed Download-Source Authority and Review (smoke checked)
+
+- Added resource-only signed seed version 4. It binds purpose, HTTPS source,
+  exact redirects, finite bytes and either runtime/version/platform/SHA-256 or
+  Beacon update-metadata/release-prefix authority. Versions 1–3 cannot acquire
+  resource authority; resource lists introduce no peers, relays or reach claims.
+  Existing SDK signatures, canonical encoding, bounds, encrypted storage, exact
+  digest approval, rollback and revocable list epochs are reused unchanged.
+- Added sealed resource routes/current-approval leases. Editing inspection
+  fields cannot widen authority; disable/expiry/restart preserve source limits.
+  Approval itself starts no public I/O, update check or installation. Shared
+  transport admission is still required by the future resource request owner.
+- Existing operator sign/review/import/export/disable API supports resources.
+  Lazy source/shipped review modules show every artifact/source binding as text;
+  English/Banglish approval copy includes sources and separate download actions.
+  No default source, larger network budget, dependency or host-rule exception.
+- Focused real SDK/store authority and purpose-boundary plus existing legacy/WSS
+  compatibility smokes passed (0.173s); catalog checks passed (0.041s). A real
+  command-owned operator API smoke passed (0.281s). Node DOM smoke passed for both
+  source/shipped modules. ADR-154 and
+  the host-literal inventory distinguish implemented authority from unfinished
+  guarded downloads. The fixed update/runtime URLs and named I8 source contract
+  are still pending; no full goal or broader acceptance claim is made.
+- No broad gate, timing retry, stress/fuzz/browser/platform/field matrix, push,
+  PR, Actions, product signing/tag, release, publication or remote configuration.
+  Continue the full handover with focused smokes and local-main commits only.
+
 ## Next Target
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
@@ -7870,8 +7897,10 @@ external acceptance remain distinct. No broad milestone is complete.
    with substantive coverage. Keep traffic's whole-wire idle, native application
    keepalive/battery and physical/field evidence limits explicit; iteration 154's
    5,000-record pressure proves bounded input/admission, not 5,000 admitted rows.
-   Reconcile fixed update and optional-runtime download URLs with the host-literal
-   rule rather than exempting entire code areas or obscuring host strings.
+   Migrate fixed update and optional-runtime URLs to iteration 156's reviewed
+   resource sources through the shared policy DNS/TLS/destination/byte owners,
+   then enforce the host-literal contract. Do not exempt entire code areas or
+   obscure host strings; source approval alone does not admit a download.
 2. Extend iteration 155's read-only S7 evidence to new-key publish/readback and
    measured retention, and prepare a qualified default-relay proposal
    for the required three to five signed, visible, editable endpoints. Current

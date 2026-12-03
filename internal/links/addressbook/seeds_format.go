@@ -48,14 +48,15 @@ type SeedEntry struct {
 
 // SeedManifest is the canonical content signed by every attached SDK proof.
 type SeedManifest struct {
-	Version           int         `json:"version"`
-	ID                string      `json:"id"`
-	Name              string      `json:"name"`
-	IssuedAt          int64       `json:"issued_at"`
-	ExpiresAt         int64       `json:"expires_at"`
-	Entries           []SeedEntry `json:"entries"`
-	InternetEndpoints []string    `json:"internet_endpoints,omitempty"`
-	ReachFrom         []string    `json:"reach_from,omitempty"`
+	Version           int            `json:"version"`
+	ID                string         `json:"id"`
+	Name              string         `json:"name"`
+	IssuedAt          int64          `json:"issued_at"`
+	ExpiresAt         int64          `json:"expires_at"`
+	Entries           []SeedEntry    `json:"entries"`
+	InternetEndpoints []string       `json:"internet_endpoints,omitempty"`
+	ReachFrom         []string       `json:"reach_from,omitempty"`
+	Resources         []SeedResource `json:"resources,omitempty"`
 }
 
 // SeedSignature is a detached Nostr event proof with fixed kind/domain/time.
@@ -79,19 +80,20 @@ type SeedSigner struct {
 
 // SeedReview is a non-mutating view of every signer and the exact review digest.
 type SeedReview struct {
-	Key               string       `json:"key"`
-	Digest            string       `json:"digest"`
-	ID                string       `json:"id"`
-	Name              string       `json:"name"`
-	IssuedAt          int64        `json:"issued_at"`
-	ExpiresAt         int64        `json:"expires_at"`
-	Entries           []SeedEntry  `json:"entries"`
-	Signers           []SeedSigner `json:"signers"`
-	Valid             bool         `json:"valid"`
-	Expired           bool         `json:"expired"`
-	Future            bool         `json:"future"`
-	InternetEndpoints []string     `json:"internet_endpoints,omitempty"`
-	ReachFrom         []string     `json:"reach_from,omitempty"`
+	Key               string         `json:"key"`
+	Digest            string         `json:"digest"`
+	ID                string         `json:"id"`
+	Name              string         `json:"name"`
+	IssuedAt          int64          `json:"issued_at"`
+	ExpiresAt         int64          `json:"expires_at"`
+	Entries           []SeedEntry    `json:"entries"`
+	Signers           []SeedSigner   `json:"signers"`
+	Valid             bool           `json:"valid"`
+	Expired           bool           `json:"expired"`
+	Future            bool           `json:"future"`
+	InternetEndpoints []string       `json:"internet_endpoints,omitempty"`
+	ReachFrom         []string       `json:"reach_from,omitempty"`
+	Resources         []SeedResource `json:"resources,omitempty"`
 }
 
 func seedHash(data []byte) string { sum := sha256.Sum256(data); return hex.EncodeToString(sum[:]) }
@@ -103,8 +105,22 @@ func seedInFuture(issuedAt int64, now time.Time) bool {
 }
 
 func validSeedManifest(m SeedManifest) bool {
-	if (m.Version != 1 && m.Version != 2 && m.Version != 3) || len(m.ID) < 1 || len(m.ID) > 64 || m.Name == "" || !validPetname(m.Name) || m.IssuedAt <= 0 || m.ExpiresAt <= m.IssuedAt || m.ExpiresAt-m.IssuedAt > int64(MaxSeedLifetime/time.Second) || len(m.Entries)+len(m.InternetEndpoints) < 1 || len(m.Entries)+len(m.InternetEndpoints) > MaxSeedEntries {
+	if m.Version < 1 || m.Version > 4 || len(m.ID) < 1 || len(m.ID) > 64 || m.Name == "" || !validPetname(m.Name) || m.IssuedAt <= 0 || m.ExpiresAt <= m.IssuedAt || m.ExpiresAt-m.IssuedAt > int64(MaxSeedLifetime/time.Second) || len(m.Entries)+len(m.InternetEndpoints)+len(m.Resources) < 1 || len(m.Entries)+len(m.InternetEndpoints)+len(m.Resources) > MaxSeedEntries {
 		return false
+	}
+	// Resource lists have a distinct version and cannot introduce peers/relays.
+	// Earlier canonical manifests keep their exact encoding and authority.
+	if m.Version == 4 {
+		if len(m.Resources) == 0 || len(m.Entries) != 0 || len(m.InternetEndpoints) != 0 {
+			return false
+		}
+	} else if len(m.Resources) != 0 {
+		return false
+	}
+	for i, resource := range m.Resources {
+		if !validSeedResource(resource) || i > 0 && resourceSeedKey(resource) <= resourceSeedKey(m.Resources[i-1]) {
+			return false
+		}
 	}
 	if m.Version == 1 && len(m.InternetEndpoints) != 0 || m.Version == 2 && (len(m.InternetEndpoints) == 0 || m.Entries == nil) {
 		return false
@@ -174,6 +190,30 @@ func CreateSeedBundle(ctx context.Context, id *identity.Identity, m SeedManifest
 		m.InternetEndpoints[index] = canonical
 	}
 	slices.Sort(m.InternetEndpoints)
+	m.Resources = slices.Clone(m.Resources)
+	for i, resource := range m.Resources {
+		var ok bool
+		resource.URL, ok = canonicalResourceURL(resource.URL)
+		if !ok {
+			return nil, ErrSeedBundle
+		}
+		if resource.ReleasePrefix != "" {
+			resource.ReleasePrefix, ok = canonicalResourceURL(resource.ReleasePrefix)
+			if !ok {
+				return nil, ErrSeedBundle
+			}
+		}
+		resource.Redirects = slices.Clone(resource.Redirects)
+		for j, destination := range resource.Redirects {
+			resource.Redirects[j], ok = canonicalResourceURL(destination)
+			if !ok {
+				return nil, ErrSeedBundle
+			}
+		}
+		slices.Sort(resource.Redirects)
+		m.Resources[i] = resource
+	}
+	slices.SortFunc(m.Resources, func(a, b SeedResource) int { return strings.Compare(resourceSeedKey(a), resourceSeedKey(b)) })
 	for i := range m.Entries {
 		m.Entries[i].Addresses = slices.Clone(m.Entries[i].Addresses)
 		slices.Sort(m.Entries[i].Addresses)
@@ -236,6 +276,7 @@ func decodeSeedBundle(wire []byte, now time.Time) (SeedBundle, SeedReview, error
 	}
 	m := bundle.Manifest
 	review := SeedReview{ID: m.ID, Name: m.Name, IssuedAt: m.IssuedAt, ExpiresAt: m.ExpiresAt, Entries: m.Entries, Signers: []SeedSigner{}, Valid: true, Expired: now.Unix() >= m.ExpiresAt, Future: seedInFuture(m.IssuedAt, now), InternetEndpoints: m.InternetEndpoints, ReachFrom: m.ReachFrom}
+	review.Resources = m.Resources
 	keys := make([]string, 0, len(bundle.Signatures))
 	for i, proof := range bundle.Signatures {
 		if len(proof.PublicKey) != 64 || len(proof.EventID) != 64 || len(proof.Signature) != 128 || i > 0 && proof.PublicKey <= bundle.Signatures[i-1].PublicKey {

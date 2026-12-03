@@ -61,7 +61,7 @@ const delay = ms => new Promise(resolve=>setTimeout(resolve,ms));
     assert.ok((await page.locator('#seed-review').innerText()).includes('Private <lighthouses>'));
     assert.equal(await page.locator('#seed-review lighthouses').count(),0,'list name became HTML');
     assert.equal(await page.locator('#seed-import').isDisabled(),true);
-    assert.match(await page.locator('.seed-consent').innerText(),/computers and message addresses/,'consent omitted endpoint authority');
+    assert.match(await page.locator('.seed-consent').innerText(),/computers, message addresses and download sources/,'consent omitted source authority');
     await page.locator('#seed-confirm').check();
     assert.equal(await page.locator('#seed-import').isEnabled(),true);
     await page.locator('#seed-input').fill(wire+' ');

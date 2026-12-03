@@ -164,6 +164,37 @@ func (b *Book) replaceSeedEpoch(key string, enabled bool) *seedEpoch {
 	return epoch
 }
 
+// Shared current-approval check after each purpose has verified its exact signed
+// resource. It neither grants transport policy nor performs public I/O.
+func (b *Book) authorizeSeedReviewFor(ctx, lifetime context.Context, review SeedReview, epoch *seedEpoch, now time.Time) (context.Context, context.CancelFunc, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.db == nil {
+		return nil, nil, ErrClosed
+	}
+	if b.seedEpochs[review.Key] != epoch || epoch.ctx.Err() != nil {
+		return nil, nil, ErrSeedApproval
+	}
+	tx, err := b.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, nil, storeError(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	current, exists, err := b.loadSeed(ctx, tx, review.Key)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !exists || !current.state.Enabled || current.review.Digest != review.Digest {
+		return nil, nil, ErrSeedApproval
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, nil, storeError(err)
+	}
+	lease, cancel := context.WithTimeout(lifetime, time.Unix(review.ExpiresAt, 0).Sub(now))
+	stop := context.AfterFunc(epoch.ctx, cancel)
+	return lease, func() { stop(); cancel() }, nil
+}
+
 // ImportSeedBundle approves only the exact fully verified review. List identity
 // includes its signer set; a different signer cannot overwrite an approved list.
 func (b *Book) ImportSeedBundle(ctx context.Context, wire []byte, digest string, now time.Time) (SeedSummary, error) {

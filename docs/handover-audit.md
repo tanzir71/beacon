@@ -2,7 +2,8 @@
 
 Date: 2026-12-04. Baseline: `99b202a`, followed by consistency repairs and the
 iteration-152 macOS adapter, iteration-153/154 delivery/traffic contracts and
-iteration-155 public-relay compatibility repair. Scope: the full revision 1.2 handover, including revisions, invariants,
+iteration-155 public-relay compatibility repair and iteration-156 signed resource
+authority/review. Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 
 This inventory does **not** certify completion. `B` means implementation with
@@ -43,7 +44,11 @@ releases, publication and remote configuration remain in force.
    `TestNoHostLiteralsOutsideSeedLists` remains absent. Whole-wire idle overhead,
    full native application keepalive/battery behavior and adversarial field
    acceptance remain unproved. Fixed update and optional-runtime download URLs need
-   reconciliation with the no-host-literal rule; do not exclude whole packages
+   reconciliation with the no-host-literal rule. Iteration 156/ADR-154 adds
+   purpose-bound signed resource-only lists, private approval/revocable authority
+   and source/shipped operator review; current update/runtime network owners
+   still require migration through shared guarded transport. The fixed URLs and
+   named source contract remain unfinished. Do not exclude whole packages
    merely to make the forthcoming source check pass. Full I11 reach/site and I12
    different-network acceptance remain wider than these delivery smokes.
 3. **B/M/E — S7 has actual reader evidence; retention/defaults remain unfinished.**

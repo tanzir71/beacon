@@ -157,30 +157,5 @@ func (b *Book) AuthorizeInternetSeedRouteFor(ctx, lifetime context.Context, rout
 	if err != nil || !review.Valid || review.Key != route.ListKey || review.Digest != route.Digest || review.ExpiresAt != route.ExpiresAt || !slices.Contains(review.InternetEndpoints, route.URL) {
 		return nil, nil, ErrSeedApproval
 	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.db == nil {
-		return nil, nil, ErrClosed
-	}
-	if b.seedEpochs[route.ListKey] != route.epoch || route.epoch.ctx.Err() != nil {
-		return nil, nil, ErrSeedApproval
-	}
-	tx, err := b.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, nil, storeError(err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	current, exists, err := b.loadSeed(ctx, tx, route.ListKey)
-	if err != nil {
-		return nil, nil, err
-	}
-	if !exists || !current.state.Enabled || current.review.Digest != route.Digest {
-		return nil, nil, ErrSeedApproval
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, nil, storeError(err)
-	}
-	lease, cancel := context.WithTimeout(lifetime, time.Unix(review.ExpiresAt, 0).Sub(now))
-	stop := context.AfterFunc(route.epoch.ctx, cancel)
-	return lease, func() { stop(); cancel() }, nil
+	return b.authorizeSeedReviewFor(ctx, lifetime, review, route.epoch, now)
 }
