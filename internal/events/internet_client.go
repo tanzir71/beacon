@@ -87,6 +87,8 @@ type internetSession struct {
 	historyStore      *invocation
 	transport         *internet.Client
 	acceptedOriginals map[nostr.ID]time.Time // same-source/Run positive OK pacing; protected by mu
+	recipients        []string               // Authenticated held keys; protected by mu.
+	phoneChanges      <-chan struct{}        // Owned by the single history worker.
 }
 
 // NewInternetClient allocates configuration only; Run owns all native resources.
@@ -167,6 +169,15 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 	a.incomingBudget = make(chan struct{}, policy.Internet().WSIncoming)
 	a.historyIncoming = make(chan internetIncoming, policy.Internet().WSIncoming)
 	a.historyGate, a.historyTrigger = make(chan struct{}, 1), make(chan struct{}, 1)
+	a.recipients = []string{c.options.Identity.NostrPublicKey().Hex()}
+	if c.options.History != nil {
+		op, cancel := internetOperation(a.ctx)
+		a.recipients, a.phoneChanges, err = c.options.History.internetRecipients(op, historyStore)
+		cancel()
+		if err != nil {
+			return err
+		}
+	}
 	go c.readInternet(a)
 	defer func() {
 		c.mu.Lock()
@@ -182,10 +193,7 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 		}
 	}()
 	subscribe := func() error {
-		request := nostr.ReqEnvelope{SubscriptionID: internetSubscription, Filters: []nostr.Filter{{Kinds: []nostr.Kind{1059}, Tags: nostr.TagMap{"p": []string{c.options.Identity.NostrPublicKey().Hex()}}, Limit: QueryLimit}}}
-		if c.options.History != nil {
-			request.Filters[0].Limit, request.Filters[0].LimitZero = 0, true
-		}
+		request := c.subscription(a)
 		wire, err := request.MarshalJSON()
 		if err != nil {
 			return err
@@ -302,7 +310,10 @@ func (c *InternetClient) Run(ctx context.Context, route addressbook.InternetSeed
 					}
 				}
 			} else if item.eose && c.options.History != nil && a.historyAvailable.CompareAndSwap(false, true) {
-				a.historyTrigger <- struct{}{}
+				select {
+				case a.historyTrigger <- struct{}{}:
+				default:
+				}
 			}
 		}
 	}
@@ -364,7 +375,7 @@ func (c *InternetClient) readInternet(a *internetSession) {
 			if item.subscription != internetSubscription && !historical {
 				continue
 			}
-			if message.Kind != 1059 || !hasRecipient(message.Tags, c.options.Identity.NostrPublicKey()) || message.ID != message.GetID() || !message.VerifySignature() || historical && message.ID != fetchEvent {
+			if message.Kind != 1059 || !a.acceptsRecipient(message.Tags) || message.ID != message.GetID() || !message.VerifySignature() || historical && message.ID != fetchEvent {
 				if historical {
 					a.cancel(ErrDeliveryPaths)
 					return

@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 109, focused smoke checks only
+**Latest implementation checkpoint:** iteration 110, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6131,6 +6131,43 @@ known failures are not promoted to complete by this policy change.
   checks ran; no full gate, broad matrix, dependency change, push, Actions, tag,
   release or publication occurred.
 
+### 110: Phone Delivery and Recovery Through Owned WSS Sources (smoke checked)
+
+- Shared the existing approved Internet manager with held-phone codecs. A source
+  retains its one connection, sole reader, bounded live/history payload queues,
+  query owner and existing policy/source/traffic/retry limits. One filter covers
+  only the desktop and authenticated held keys. A local membership generation
+  lets the existing history worker update the same subscription after Join,
+  invalidate older reconciliation evidence and recover the updated retained set.
+- Added SDK-authenticated held-recipient Internet consumption, atomically
+  committing the phone's own message/control with its exact source checkpoint.
+  Busy admission retains the existing bounded discovery journal and priority
+  semantics. Encrypted journal owner bindings and startup `(owner,message ID)`
+  anchors preserve phone identity; legacy desktop records remain readable.
+  Unknown recipients and retired invocation owners cannot create progress.
+- Phone returns now share authenticated parent-source hints and the same bounded
+  fallback owner. Only the guarded WSS manager can produce a private matching-OK
+  fact for terminal retirement. Public acceptance cannot deliver an original,
+  create mailbox retention or retire an ordinary receipt. No extra phone client,
+  source slot, database, worker, endpoint, dependency or limit was introduced.
+- The new core smoke first reproduced the phone-recipient rejection, then proved
+  phone-owned consumption, per-source checkpoints, unknown-recipient refusal,
+  restart/replay deduplication, stale-owner refusal and desktop inbox isolation.
+  Existing desktop journal and terminal-source smoke checks also passed (0.257s
+  combined). Phone checkpoint/mailbox regression smoke passed together (0.320s).
+- The actual TLS/WSS phone smoke passed with joining after an established
+  connection, Queued after public OK while the recipient was offline, retained
+  original recovery after restart, recipient-signed Delivered/Internet, complete
+  receipt/terminal retirement and one source connection per host. Both completed
+  stores reopened with exact source-bound original/control checkpoints and no
+  rearmed work. The focused desktop WSS exchange passed alongside it (0.426s
+  combined). Final phone WSS smoke passed after the immediate membership-fact
+  invalidation check (0.261s); real PIN-scoped phone HTTP Join/message smoke passed
+  (0.826s). ADR-108 records scope; broad Internet/phone qualification stays open.
+- Peer sites, saved copies/shelves, browser import, safety/squares and later
+  handover work remain unfinished. Only focused smoke checks ran; no full gate,
+  broad matrix, field check, push, Actions, tag, release or publication occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6361,16 +6398,17 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-107, next integrating guarded phone
-WSS retained recovery,
-then the remaining peer sites, saved copies/shelves and later milestones.
+Continue the full handover from ADR-108, next implementing peer sites and their
+guarded gateways, then saved copies/shelves and the later milestones.
 Phone-owned queues, local GP-3, connected-host native routing and encrypted
 offline import/export now have scoped smoke proof (iteration 108), including
 actual remote browser send/reply, native phone-to-phone isolation and complete
 isolated desktop/phone proof retirement through root-owned encrypted jobs.
 Guarded hosted mailbox recovery now has actual cautious-mode phone-to-phone
 HTTP/native proof under the unchanged production quotas (iteration 109).
-Phone WSS recovery and complete B3/B7/network qualification remain open.
+Owned WSS phone delivery/recovery now has focused real TLS/WSS proof, including
+joining after connection, retained recovery and complete return retirement with
+restart (iteration 110). Complete B3/B7/network qualification remains open.
 Preserve independent phone identity;
 do not substitute the desktop key or weaken secured peer-author checks. Spoken
 invitations and direct/forwarded cautious mailbox permissions retain their scoped
@@ -6378,7 +6416,7 @@ evidence. Broader B2/B5 and original native/default-scheduling acceptance remain
 open.
 Preserve source revocation, queue/offline ownership, recipient-proof priority and
 all resource/byte/signature/retry/circuit limits. Reconnect/renewal, capacity,
-NAT/platform and field acceptance remain unqualified. Remaining phone recovery, peer sites,
+NAT/platform and field acceptance remain unqualified. Remaining peer sites,
 saved copies/shelves and later handover milestones are still unfinished. Use
 minimal smoke checks only and preserve the publication hold.
 The older context below records earlier checkpoints and does not supersede this

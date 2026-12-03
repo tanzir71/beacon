@@ -34,7 +34,7 @@ func internetPacketClass(rumor nostr.Event) uint8 {
 // Called only AFTER the complete receive boundary authenticated and bound this
 // packet, and its admission transaction rolled back. This retains discovery,
 // never chat, delivery evidence, reply work or a consumed-set checkpoint.
-func (s *Service) deferInternet(ctx context.Context, a *invocation, endpoint string, event, rumor nostr.Event, cause error) error {
+func (s *Service) deferInternet(ctx context.Context, a *invocation, endpoint string, event, rumor nostr.Event, cause error, owners ...string) error {
 	if endpoint == "" || !errors.Is(cause, ErrBusy) {
 		return cause
 	}
@@ -43,7 +43,7 @@ func (s *Service) deferInternet(ctx context.Context, a *invocation, endpoint str
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := commitCheckpoint(tx, s.internetCheckpointState(ctx, endpoint, event, rumor, true)); err != nil {
+	if err := commitCheckpoint(tx, s.internetCheckpointState(ctx, endpoint, event, rumor, true, owners...)); err != nil {
 		return err
 	}
 	return &internetDeferredError{class: internetPacketClass(rumor)}

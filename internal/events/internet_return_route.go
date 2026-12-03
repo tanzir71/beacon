@@ -2,6 +2,7 @@ package events
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 
 	"fiatjaf.com/nostr"
@@ -44,6 +45,10 @@ func (s *Service) internetReturnSources(ctx context.Context, scope *invocation, 
 	if !canonicalEventID(parent) {
 		return nil, ErrStore
 	}
+	return s.internetParentSources(ctx, tx, "", offer.id, parent, class)
+}
+
+func (s *Service) internetParentSources(ctx context.Context, tx *sql.Tx, owner, id, parent string, class uint8) ([]string, error) {
 	sources, err := s.inventorySources(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -62,7 +67,7 @@ func (s *Service) internetReturnSources(ctx context.Context, scope *invocation, 
 		}
 		value, err := s.readInternetSeenRecord(ctx, parent, source, encrypted)
 		count++
-		if err != nil || count > policy.Internet().RetryTargets || sources[source] == "" || value.MessageID != offer.id || value.Class != 0 && value.Class != class {
+		if err != nil || count > policy.Internet().RetryTargets || sources[source] == "" || value.Owner != owner || value.MessageID != id || value.Class != 0 && value.Class != class {
 			return nil, ErrStore
 		}
 		// Older authenticated journals had no class. They remain valid but
@@ -72,4 +77,43 @@ func (s *Service) internetReturnSources(ctx context.Context, scope *invocation, 
 		}
 	}
 	return result, rows.Err()
+}
+
+// Phone controls use the same authenticated source hints and fallback owner as
+// desktop controls. No endpoint comes from a name, public packet or phone UI.
+func (s *Service) phoneInternetReturnSources(ctx context.Context, scope *invocation, codec *Service, id, recipient string, offer receiptReturn, completion bool) ([]string, error) {
+	if s.internet == nil || offer.Kind != PathInternet {
+		return nil, nil
+	}
+	a, ctx, release, err := s.acquireFor(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	tx, err := a.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	owner := codec.options.Identity.NostrPublicKey().Hex()
+	entry, err := codec.phoneEntry(ctx, tx, owner, id)
+	if err != nil {
+		return nil, err
+	}
+	parent, class := offer.ReceiptID, uint8(internetClassReceipt)
+	if completion {
+		if entry.outgoing != 1 || entry.message.From != owner || entry.message.To != recipient {
+			return nil, ErrStore
+		}
+	} else {
+		var event nostr.Event
+		if entry.outgoing != 0 || entry.message.From != recipient || entry.message.To != owner || json.Unmarshal(entry.payload, &event) != nil || !codec.validOuter(event, false) || !hasRecipient(event.Tags, codec.options.Identity.NostrPublicKey()) {
+			return nil, ErrStore
+		}
+		parent, class = event.ID.Hex(), internetClassMessage
+	}
+	if !canonicalEventID(parent) {
+		return nil, ErrStore
+	}
+	return s.internetParentSources(ctx, tx, owner, id, parent, class)
 }

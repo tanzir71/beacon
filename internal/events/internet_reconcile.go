@@ -164,7 +164,19 @@ func (a *internetSession) historyNext(ctx context.Context, subscription string) 
 func (c *InternetClient) Reconciled() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.active != nil && c.active.ctx.Err() == nil && c.active.reconciled.Load()
+	a := c.active
+	if a == nil || a.ctx.Err() != nil {
+		return false
+	}
+	a.mu.Lock()
+	changes, reconciled := a.phoneChanges, a.reconciled.Load()
+	a.mu.Unlock()
+	select {
+	case <-changes:
+		return false // A join invalidates the old recipient-set fact immediately.
+	default:
+		return reconciled
+	}
 }
 
 // Reconcile uses the admitted WSS connection and SDK NIP-77, then fetches each
@@ -260,7 +272,7 @@ func (c *InternetClient) reconcile(ctx context.Context, wait bool) (runErr error
 	a.mu.Lock()
 	a.historyID = id
 	a.mu.Unlock()
-	filter := nostr.Filter{Kinds: []nostr.Kind{1059}, Tags: nostr.TagMap{"p": []string{c.options.Identity.NostrPublicKey().Hex()}}}
+	filter := a.recipientFilter()
 	wire := protocol.Start()
 	if !validReconcileMessage(wire) {
 		return ErrBusy
@@ -443,6 +455,14 @@ func (c *InternetClient) historyLoop(a *internetSession) {
 	defer a.historyWorkers.Done()
 	var observed <-chan struct{}
 	for {
+		select {
+		case <-a.phoneChanges:
+			if err := c.refreshPhoneRecipients(a); err != nil {
+				a.cancel(err)
+				return
+			}
+		default:
+		}
 		op, cancel := internetOperation(a.ctx)
 		changes, err := c.options.History.recoveryChanges(op, a.historyStore)
 		cancel()
@@ -468,6 +488,7 @@ func (c *InternetClient) historyLoop(a *internetSession) {
 				return
 			}
 		case <-changes:
+		case <-a.phoneChanges:
 		}
 	}
 }

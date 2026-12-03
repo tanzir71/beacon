@@ -355,9 +355,13 @@ carry phone-owned work and return proofs. Introduced hosted-capable mailboxes
 also recover phone messages using current phone-signed authorizations, under the
 same shared source/traffic limits and cautious-mode permissions. Named In mailbox
 requires a signed storage commitment; Delivered requires the recipient's signed
-receipt. Phone WSS recovery and complete B3/network qualification remain
-unfinished. See [ADR-106](docs/adr/106-phone-owned-encrypted-offline-transfer.md)
-and [ADR-107](docs/adr/107-phone-mailbox-recovery.md).
+receipt. Approved WSS sources also carry phone messages and recover missed
+packets after restart, through the same existing connections and shared limits.
+A relay's public OK leaves a message Queued until its recipient confirms it.
+These flows have focused smoke evidence; complete B3/network qualification
+remains unfinished. See [ADR-106](docs/adr/106-phone-owned-encrypted-offline-transfer.md),
+[ADR-107](docs/adr/107-phone-mailbox-recovery.md) and
+[ADR-108](docs/adr/108-phone-internet-recovery.md).
 
 Hosting runs local app code with the computer user's privileges, not inside a
 security sandbox. Site folders are never written. Exposure beyond the LAN,

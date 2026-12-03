@@ -27,17 +27,18 @@ import (
 )
 
 type historyFixture struct {
-	mu           sync.Mutex
-	stored       map[nostr.ID]nostr.Event
-	fetched      []nostr.ID
-	publications int
-	mode         string
-	opened       chan struct{}
-	live         *nostr.Event
-	closed       chan struct{}
-	forwardLive  bool
-	subscribers  map[*websocket.Conn]string
-	lifetime     time.Duration
+	mu             sync.Mutex
+	stored         map[nostr.ID]nostr.Event
+	fetched        []nostr.ID
+	publications   int
+	mode           string
+	opened         chan struct{}
+	live           *nostr.Event
+	closed         chan struct{}
+	forwardLive    bool
+	subscribers    map[*websocket.Conn][]string
+	lifetime       time.Duration
+	heldRecipients bool
 }
 
 // This bounded local fixture intentionally drops ALL live notifications and
@@ -70,6 +71,22 @@ func (h *historyFixture) serveWithRecipientFault(t *testing.T, w http.ResponseWr
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), lifetime)
 	defer cancel()
+	recipientBound := func(filter nostr.Filter) bool {
+		keys := filter.Tags["p"]
+		if !h.heldRecipients {
+			return len(keys) == 1
+		}
+		if len(keys) == 0 || len(keys) > events.MaxPhoneGuests+1 || !slices.IsSorted(keys) || len(slices.Compact(slices.Clone(keys))) != len(keys) {
+			return false
+		}
+		for _, key := range keys {
+			public, err := nostr.PubKeyFromHex(key)
+			if err != nil || public.Hex() != key {
+				return false
+			}
+		}
+		return true
+	}
 	var protocol *negentropy.Negentropy
 	var protocolID string
 	defer func() {
@@ -108,7 +125,7 @@ func (h *historyFixture) serveWithRecipientFault(t *testing.T, w http.ResponseWr
 				_ = write(&nip77.MessageEnvelope{SubscriptionID: message.SubscriptionID, Message: strings.Repeat("61", 4097)})
 				continue
 			}
-			if len(message.Filter.Kinds) != 1 || message.Filter.Kinds[0] != 1059 || len(message.Filter.Tags) != 1 || len(message.Filter.Tags["p"]) != 1 || len(message.Filter.IDs) != 0 || message.Filter.Limit != 0 || message.Filter.Since != 0 || message.Filter.Until != 0 {
+			if len(message.Filter.Kinds) != 1 || message.Filter.Kinds[0] != 1059 || len(message.Filter.Tags) != 1 || !recipientBound(message.Filter) || len(message.Filter.IDs) != 0 || message.Filter.Limit != 0 || message.Filter.Since != 0 || message.Filter.Until != 0 {
 				t.Error("history query widened or time-cursored")
 				return
 			}
@@ -168,12 +185,16 @@ func (h *historyFixture) serveWithRecipientFault(t *testing.T, w http.ResponseWr
 			}
 			filter := message.Filters[0]
 			if message.SubscriptionID == "beacon-private" {
+				if !recipientBound(filter) {
+					t.Error("live subscription widened beyond owned recipient bound")
+					return
+				}
 				if h.forwardLive && filter.Tags["p"][0] != suppressLive {
 					h.mu.Lock()
 					if h.subscribers == nil {
-						h.subscribers = make(map[*websocket.Conn]string)
+						h.subscribers = make(map[*websocket.Conn][]string)
 					}
-					h.subscribers[conn] = filter.Tags["p"][0]
+					h.subscribers[conn] = slices.Clone(filter.Tags["p"])
 					h.mu.Unlock()
 				}
 				if !filter.LimitZero || filter.Limit != 0 {
@@ -188,7 +209,7 @@ func (h *historyFixture) serveWithRecipientFault(t *testing.T, w http.ResponseWr
 				}
 			} else {
 				fetchedHere++
-				if len(filter.IDs) != 1 || filter.Limit != 1 || len(filter.Kinds) != 1 || filter.Kinds[0] != 1059 || len(filter.Tags) != 1 || len(filter.Tags["p"]) != 1 {
+				if len(filter.IDs) != 1 || filter.Limit != 1 || len(filter.Kinds) != 1 || filter.Kinds[0] != 1059 || len(filter.Tags) != 1 || !recipientBound(filter) {
 					t.Error("history fetch was not exact and recipient-bound")
 					return
 				}
@@ -228,8 +249,8 @@ func (h *historyFixture) serveWithRecipientFault(t *testing.T, w http.ResponseWr
 			h.publications++
 			var targets []*websocket.Conn
 			if h.forwardLive {
-				for socket, recipient := range h.subscribers {
-					if message.Tags.ContainsAny("p", []string{recipient}) {
+				for socket, recipients := range h.subscribers {
+					if message.Tags.ContainsAny("p", recipients) {
 						targets = append(targets, socket)
 					}
 				}

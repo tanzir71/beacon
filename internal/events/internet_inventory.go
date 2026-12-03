@@ -42,7 +42,10 @@ type internetSeenRecord struct {
 	Deferred  bool            `json:"deferred,omitempty"`
 	Retry     bool            `json:"retry,omitempty"`
 	Class     uint8           `json:"class,omitempty"`
+	Owner     string          `json:"owner,omitempty"` // Empty preserves legacy desktop journals.
 }
+
+type internetMessageRef struct{ owner, id string }
 
 func validInventoryEndpoint(endpoint string) bool {
 	u, err := url.Parse(endpoint)
@@ -92,7 +95,7 @@ func (s *Service) inventorySources(ctx context.Context, tx *sql.Tx) (map[string]
 
 func (s *Service) readInternetSeenRecord(ctx context.Context, id, source, encrypted string) (internetSeenRecord, error) {
 	var record internetSeenRecord
-	if s.inventoryDecrypt(ctx, encrypted, &record) != nil || record.Marker != internetSeenMarker || record.Source != source || record.ID != id || !canonicalEventID(id) || !canonicalEventID(record.MessageID) || record.CreatedAt < 0 || record.CreatedAt == math.MaxInt64 || record.Class > internetClassMessage || (record.Deferred || record.Retry) && record.Class == 0 || record.Deferred && record.Retry {
+	if s.inventoryDecrypt(ctx, encrypted, &record) != nil || record.Marker != internetSeenMarker || record.Source != source || record.ID != id || !canonicalEventID(id) || !canonicalEventID(record.MessageID) || record.CreatedAt < 0 || record.CreatedAt == math.MaxInt64 || record.Class > internetClassMessage || (record.Deferred || record.Retry) && record.Class == 0 || record.Deferred && record.Retry || record.Owner != "" && (!canonicalPublic(record.Owner) || record.Owner == s.options.Identity.NostrPublicKey().Hex()) {
 		return internetSeenRecord{}, ErrStore
 	}
 	return record, nil
@@ -110,8 +113,28 @@ func (s *Service) readInternetSeen(ctx context.Context, id, source, encrypted st
 	return InternetInventoryItem{ID: parsed, CreatedAt: record.CreatedAt, deferred: record.Deferred || record.Retry, unconsumed: record.Deferred, class: record.Class}, nil
 }
 
-func (s *Service) validateInternetInventory(ctx context.Context, tx *sql.Tx, messageIDs map[string]struct{}) error {
+func (s *Service) validateInternetInventory(ctx context.Context, tx *sql.Tx, messageIDs map[internetMessageRef]struct{}) error {
 	sources, err := s.inventorySources(ctx, tx)
+	if err != nil {
+		return err
+	}
+	// Phone key indexes were authenticated earlier in this startup transaction.
+	// Deferred originals need a held owner even before a message anchor exists.
+	owners := map[string]bool{"": true}
+	keys, err := tx.QueryContext(ctx, "SELECT public FROM phone_guests LIMIT ?", MaxPhoneGuests+1)
+	if err != nil {
+		return err
+	}
+	for keys.Next() {
+		var owner string
+		if keys.Scan(&owner) != nil || !canonicalPublic(owner) || owners[owner] || len(owners) > MaxPhoneGuests {
+			_ = keys.Close()
+			return ErrStore
+		}
+		owners[owner] = true
+	}
+	err = keys.Err()
+	_ = keys.Close()
 	if err != nil {
 		return err
 	}
@@ -128,11 +151,11 @@ func (s *Service) validateInternetInventory(ctx context.Context, tx *sql.Tx, mes
 		}
 		count++
 		value, err := s.readInternetSeenRecord(ctx, id, source, record)
-		if err != nil || sources[source] == "" || count > MaxMessages {
+		if err != nil || sources[source] == "" || count > MaxMessages || !owners[value.Owner] {
 			return ErrStore
 		}
 		if !value.Deferred || value.Class != internetClassMessage {
-			if _, exists := messageIDs[value.MessageID]; !exists {
+			if _, exists := messageIDs[internetMessageRef{owner: value.Owner, id: value.MessageID}]; !exists {
 				return ErrStore
 			}
 		}
@@ -235,19 +258,22 @@ func (s *Service) receiveInternetFor(ctx context.Context, endpoint string, packe
 	if !validInventoryEndpoint(endpoint) {
 		return ErrStore
 	}
-	_, _, err := s.receiveEventFromSource(ctx, nil, packet, scope, PathInternet, endpoint)
-	return err
+	return s.receiveInternetOwned(ctx, endpoint, packet, scope)
 }
 
 func (s *Service) internetCheckpoint(ctx context.Context, endpoint string, event, rumor nostr.Event) func(*sql.Tx) error {
 	return s.internetCheckpointState(ctx, endpoint, event, rumor, false)
 }
 
-func (s *Service) internetCheckpointState(ctx context.Context, endpoint string, event, rumor nostr.Event, deferred bool) func(*sql.Tx) error {
+func (s *Service) internetCheckpointState(ctx context.Context, endpoint string, event, rumor nostr.Event, deferred bool, owners ...string) func(*sql.Tx) error {
 	if endpoint == "" {
 		return nil
 	}
 	messageID := rumor.ID.Hex()
+	owner := ""
+	if len(owners) == 1 {
+		owner = owners[0]
+	}
 	class := internetPacketClass(rumor)
 	if isReceipt(rumor) {
 		var body struct {
@@ -260,7 +286,7 @@ func (s *Service) internetCheckpointState(ctx context.Context, endpoint string, 
 		}
 	}
 	return func(tx *sql.Tx) error {
-		if !canonicalEventID(messageID) || event.CreatedAt < 0 || event.CreatedAt == math.MaxInt64 {
+		if !canonicalEventID(messageID) || event.CreatedAt < 0 || event.CreatedAt == math.MaxInt64 || len(owners) > 1 || owner != "" && (!canonicalPublic(owner) || owner == s.options.Identity.NostrPublicKey().Hex()) {
 			return ErrStore
 		}
 		sources, err := s.inventorySources(ctx, tx)
@@ -289,14 +315,15 @@ func (s *Service) internetCheckpointState(ctx context.Context, endpoint string, 
 		var existing string
 		err = tx.QueryRowContext(ctx, "SELECT record FROM internet_seen WHERE id=? AND source=?", event.ID.Hex(), source).Scan(&existing)
 		if err == nil {
-			item, err := s.readInternetSeen(ctx, event.ID.Hex(), source, existing)
-			if err != nil || item.CreatedAt != event.CreatedAt {
+			previous, err := s.readInternetSeenRecord(ctx, event.ID.Hex(), source, existing)
+			if err != nil || previous.Owner != owner || previous.MessageID != messageID || previous.CreatedAt != event.CreatedAt {
 				return ErrStore
 			}
+			item := InternetInventoryItem{deferred: previous.Deferred || previous.Retry, unconsumed: previous.Deferred}
 			if item.deferred == deferred {
 				return nil
 			}
-			record, err := s.inventoryEncrypt(ctx, internetSeenRecord{Marker: internetSeenMarker, Source: source, ID: event.ID.Hex(), MessageID: messageID, CreatedAt: event.CreatedAt, Deferred: deferred && item.unconsumed, Retry: deferred && !item.unconsumed, Class: class})
+			record, err := s.inventoryEncrypt(ctx, internetSeenRecord{Marker: internetSeenMarker, Source: source, ID: event.ID.Hex(), MessageID: messageID, CreatedAt: event.CreatedAt, Deferred: deferred && item.unconsumed, Retry: deferred && !item.unconsumed, Class: class, Owner: owner})
 			if err != nil {
 				return err
 			}
@@ -313,7 +340,7 @@ func (s *Service) internetCheckpointState(ctx context.Context, endpoint string, 
 		if count >= MaxMessages {
 			return ErrBusy
 		}
-		record, err := s.inventoryEncrypt(ctx, internetSeenRecord{Marker: internetSeenMarker, Source: source, ID: event.ID.Hex(), MessageID: messageID, CreatedAt: event.CreatedAt, Deferred: deferred, Class: class})
+		record, err := s.inventoryEncrypt(ctx, internetSeenRecord{Marker: internetSeenMarker, Source: source, ID: event.ID.Hex(), MessageID: messageID, CreatedAt: event.CreatedAt, Deferred: deferred, Class: class, Owner: owner})
 		if err != nil {
 			return err
 		}

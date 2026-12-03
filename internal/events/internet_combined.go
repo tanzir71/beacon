@@ -22,6 +22,7 @@ func combineInternetDelivery(peer, public deliveryCallback) deliveryCallback {
 		for range paths {
 			value := <-results
 			combined.Accepted = combined.Accepted || value.result.Accepted
+			combined.internetAccepted = combined.internetAccepted || value.err == nil && value.result.internetAccepted
 			if value.err == nil && value.result.Acknowledged {
 				combined.Accepted, combined.Acknowledged = true, true
 				if report, ok := ctx.Value(pathProgressKey{}).(func()); ok {

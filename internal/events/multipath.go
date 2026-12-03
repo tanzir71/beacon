@@ -64,6 +64,9 @@ type DeliveryResult struct {
 	// by this callback. Events independently verifies its SDK-signed binding to
 	// this recipient/envelope before keeping a private storage commitment.
 	Retained *policy.MailboxAcceptance
+	// Private proof of a matching OK from this Run's guarded WSS client. Only
+	// terminal controls may retire on it; it never proves recipient delivery.
+	internetAccepted bool
 }
 
 // DeliveryPath must enforce its current policy, source and budgets at actual I/O.

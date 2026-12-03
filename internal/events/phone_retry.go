@@ -222,8 +222,18 @@ func (s *Service) retryPhoneControl(ctx context.Context, a *invocation, completi
 	}
 	attemptCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	paths, err := codec.deliveryPaths(attemptCtx, recipient)
 	attemptCtx = context.WithValue(attemptCtx, hostedControlKey{}, hostedControlRef{id: id, kind: offer.Kind, generation: offer.Generation, completion: completion})
+	sources, err := s.phoneInternetReturnSources(attemptCtx, a, codec, id, recipient, offer, completion)
+	if err != nil {
+		if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+			return nil // The bounded attempt remains queued; the owner is healthy.
+		}
+		return err
+	}
+	if len(sources) > 0 {
+		attemptCtx = context.WithValue(attemptCtx, internetReturnSourcesKey{}, sources)
+	}
+	paths, err := codec.deliveryPaths(attemptCtx, recipient)
 	if err != nil {
 		return err
 	}
@@ -247,7 +257,7 @@ func (s *Service) retryPhoneControl(ctx context.Context, a *invocation, completi
 			if item == nil || item.Generation != offer.Generation || !item.Pending || !bytes.Equal(item.Packet, offer.Packet) {
 				return nil
 			}
-			if completion && result.result.Acknowledged {
+			if completion && (result.result.Acknowledged || result.result.internetAccepted) {
 				item.Pending, item.Next = false, 0
 			} else if completion && result.result.Retained != nil {
 				// A terminal creates no ACK loop. Only the exact mailbox's SDK

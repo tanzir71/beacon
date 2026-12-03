@@ -72,6 +72,7 @@ type phoneInvitations struct {
 	mu        sync.Mutex
 	pending   map[[32]byte]time.Time
 	available atomic.Bool
+	changed   chan struct{} // Membership only; shared WSS subscriptions, no worker.
 }
 
 type phoneKeyRecord struct {
@@ -249,6 +250,8 @@ func (s *Service) JoinPhone(ctx context.Context, token, name string) (PhoneSessi
 	}
 	delete(a.phones.pending, hash)
 	a.phones.available.Store(true)
+	close(a.phones.changed)
+	a.phones.changed = make(chan struct{})
 	return PhoneSession{Guest: phoneGuest(key), ExpiresAt: session.ExpiresAt, CSRFToken: csrf, Credential: credential}, nil
 }
 

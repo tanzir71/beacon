@@ -4,9 +4,9 @@
 supervises sites, links, events and the interface. `/` opens Reachable now;
 `/_beacon/` keeps the interface available when a site is pinned to `/`.
 These routes describe implemented development behavior, not a completed release.
-Complete Internet delivery, phone WSS recovery and remote-site
-access remain unfinished. LAN phone Join, local messaging and native
-connected-host phone routing below are implemented with focused smoke evidence.
+Complete Internet/network qualification and remote-site access remain
+unfinished. LAN phone Join, local messaging, native connected-host routing and
+owned WSS/mailbox phone recovery have focused smoke evidence.
 
 The dashboard uses this API, and local tools may use it as an integration surface. It is available beneath `/_beacon/` on every active Beacon HTTP or HTTPS listener.
 
@@ -39,8 +39,12 @@ only ciphertext hints for already admitted hosts. Introduced hosted-capable
 mailboxes also carry phone originals and signed return controls under the
 existing delivery policy. The phone's `in_mailbox` status requires that exact
 mailbox's signed retention proof; `delivered` still requires the recipient's
-signed receipt. Phone WSS recovery remains unfinished. See ADR-105 and ADR-107
-for the scope and limits.
+signed receipt. Approved Events-owned WSS sources also carry phone packets,
+using one bounded held-recipient filter per existing connection. Joining refreshes
+that subscription; retained-set recovery, source journals and return controls
+keep each phone's identity across restart. Public OK alone leaves the message
+Queued. No extra per-phone clients or endpoints are added. See ADR-105, ADR-107
+and ADR-108 for the scope and limits.
 
 The operator's existing encrypted bundle message selection includes all held
 phones' queued originals and pending SDK controls alongside desktop work. Import

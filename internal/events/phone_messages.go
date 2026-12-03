@@ -53,7 +53,7 @@ func (s *Service) phoneCodec(a *invocation, id *identity.Identity) *Service {
 			return nil, nil
 		}
 		return s.options.PhonePaths(ctx, id.NostrPublicKey().Hex(), to)
-	}}, host: s, hostScope: a}
+	}}, host: s, hostScope: a, internet: s.internet}
 }
 
 func (s *Service) heldPhone(ctx context.Context, q phoneQuery, public string) (*identity.Identity, error) {
@@ -389,7 +389,7 @@ func (s *Service) deliverComputer(ctx context.Context, a *invocation, from, to s
 	return DeliveryResult{}, ErrStore
 }
 
-func (s *Service) validatePhoneMessages(ctx context.Context, tx *sql.Tx) error {
+func (s *Service) validatePhoneMessages(ctx context.Context, tx *sql.Tx, anchors map[internetMessageRef]struct{}) error {
 	var total, queued int
 	if err := tx.QueryRowContext(ctx, sharedMessageCounts).Scan(&total, &queued); err != nil {
 		return err
@@ -439,6 +439,7 @@ func (s *Service) validatePhoneMessages(ctx context.Context, tx *sql.Tx) error {
 		if err := codec.decodePhoneEntry(ctx, &entry); err != nil {
 			return err
 		}
+		anchors[internetMessageRef{owner: owner, id: entry.message.ID}] = struct{}{}
 		changed := false
 		for i := range entry.message.Paths {
 			if entry.message.Paths[i].Status == "attempting" {

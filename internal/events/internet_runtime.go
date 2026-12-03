@@ -425,7 +425,7 @@ func (m *internetManager) publishClients(ctx context.Context, clients []*Interne
 		}
 	}
 	if accepted {
-		return DeliveryResult{Accepted: true}, nil
+		return DeliveryResult{Accepted: true, internetAccepted: true}, nil
 	}
 	if invalid != nil {
 		return DeliveryResult{}, invalid

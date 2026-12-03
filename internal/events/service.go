@@ -175,6 +175,7 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 		return err
 	}
 	a.phones.available.Store(phoneCount > 0)
+	a.phones.changed = make(chan struct{})
 	a.relay = s.newRelay(a)
 	s.mu.Lock()
 	s.active = a
@@ -414,7 +415,8 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	if err := s.validatePhoneStore(ctx, tx); err != nil {
 		return err
 	}
-	if err := s.validatePhoneMessages(ctx, tx); err != nil {
+	messageIDs := make(map[internetMessageRef]struct{})
+	if err := s.validatePhoneMessages(ctx, tx, messageIDs); err != nil {
 		return err
 	}
 	if err := s.validateHostedRoutes(ctx, tx); err != nil {
@@ -429,7 +431,6 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	defer wraps.close()
 	// This bounded set contains only message rows authenticated in this exact
 	// startup transaction. Catalog associations need no repeated SQL probes.
-	messageIDs := make(map[string]struct{})
 	messageBindings := make(map[string]controlMessageBinding)
 	rows, err := tx.QueryContext(ctx, "SELECT id,record,wrapped,outgoing FROM messages LIMIT ?", MaxMessages+1)
 	if err != nil {
@@ -450,7 +451,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 			_ = rows.Close()
 			return ErrStore
 		}
-		messageIDs[m.ID] = struct{}{}
+		messageIDs[internetMessageRef{id: m.ID}] = struct{}{}
 		messageBindings[m.ID] = messageControlBinding(m, outgoing)
 		interrupted := false
 		for index := range m.Paths {
