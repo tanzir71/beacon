@@ -61,6 +61,7 @@ func (s *Service) peerHTTPHandler(r *serviceScope) network.StreamHandler {
 		request = request.WithContext(ctx)
 		request.RemoteAddr = "peer:" + secured
 		response := peerhttp.NewResponse()
+		defer response.Close()
 		if !s.callPeerHTTP(ctx, secured, response, request) || ctx.Err() != nil || !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) {
 			_ = stream.Reset()
 			return

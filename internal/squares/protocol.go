@@ -52,6 +52,7 @@ type Post struct {
 	Body      string `json:"body"`
 	CreatedAt int64  `json:"created_at"`
 	Hops      int    `json:"hops"`
+	Site      *Site  `json:"site,omitempty"`
 }
 
 func ValidScope(scope string) bool {
@@ -79,7 +80,7 @@ func (f Frame) Scope() string {
 	return ""
 }
 func (f Frame) View() Post {
-	return Post{f.Post.ID.Hex(), f.Post.PubKey.Hex(), f.Scope(), f.Post.Content, int64(f.Post.CreatedAt), len(f.Grants)}
+	return Post{ID: f.Post.ID.Hex(), Author: f.Post.PubKey.Hex(), Scope: f.Scope(), Body: f.Post.Content, CreatedAt: int64(f.Post.CreatedAt), Hops: len(f.Grants), Site: parseSite(f.Post.Content, f.Scope(), int64(f.Post.CreatedAt))}
 }
 
 func New(ctx context.Context, id *identity.Identity, scope, body string, now time.Time) (Frame, error) {

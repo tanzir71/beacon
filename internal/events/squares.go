@@ -54,6 +54,7 @@ type squareState struct {
 	peers      map[string]*squarePeer
 	membership *squareMembership
 	cursor     int
+	scopes     map[string]*squareMembership
 }
 
 type squareMembership struct {
@@ -102,14 +103,27 @@ func (s *Service) RefreshSquares() {
 	}
 	a.squares.mu.Lock()
 	var previous *squareMembership
-	if !s.squaresEnabled() {
+	enabled := s.squaresEnabled()
+	if !enabled {
+		for _, scope := range a.squares.scopes {
+			scope.cancel()
+		}
 		clear(a.squares.joined)
 		clear(a.squares.peers)
 		previous = changeSquareMembership(a)
 	}
+	retired := a.squares.scopes
+	if !enabled {
+		a.squares.scopes = make(map[string]*squareMembership)
+	} else {
+		retired = nil
+	}
 	a.squares.mu.Unlock()
 	if previous != nil {
 		previous.requests.Wait()
+	}
+	for _, scope := range retired {
+		scope.requests.Wait()
 	}
 	s.squareSignal(a)
 }
@@ -140,6 +154,9 @@ func (s *Service) JoinSquare(ctx context.Context, scope string, confirmed bool) 
 		return ErrBusy
 	}
 	a.squares.joined[scope] = true
+	if a.squares.scopes[scope] == nil {
+		a.squares.scopes[scope] = newSquareMembership(a.ctx)
+	}
 	previous := changeSquareMembership(a)
 	a.squares.mu.Unlock()
 	previous.requests.Wait()
@@ -158,9 +175,17 @@ func (s *Service) LeaveSquare(ctx context.Context, scope string) error {
 	defer release()
 	a.squares.mu.Lock()
 	delete(a.squares.joined, scope)
+	retired := a.squares.scopes[scope]
+	if retired != nil {
+		retired.cancel()
+		delete(a.squares.scopes, scope)
+	}
 	previous := changeSquareMembership(a)
 	a.squares.mu.Unlock()
 	previous.requests.Wait()
+	if retired != nil {
+		retired.requests.Wait()
+	}
 	s.squareSignal(a)
 	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"net/url"
 
 	"github.com/tanzir71/beacon/internal/events"
+	"github.com/tanzir71/beacon/internal/links/peerhttp"
 	"github.com/tanzir71/beacon/internal/squares"
 )
 
@@ -16,6 +17,7 @@ type SquareActions struct {
 	Leave    func(context.Context, string) error
 	Post     func(context.Context, string, string) (squares.Post, error)
 	Mute     func(context.Context, string, bool) error
+	OpenSite func(context.Context, string) (peerhttp.RemoteSite, error)
 }
 
 func (h *handler) serveSquares(w http.ResponseWriter, r *http.Request) {
@@ -54,9 +56,12 @@ func (h *handler) serveSquares(w http.ResponseWriter, r *http.Request) {
 		Confirmed *bool  `json:"confirmed"`
 		Author    string `json:"author"`
 		Muted     *bool  `json:"muted"`
+		ID        string `json:"id"`
 	}
 	var fields []string
 	switch r.URL.Path {
+	case root + "/open-site":
+		fields = []string{"id"}
 	case root + "/join":
 		fields = []string{"scope", "confirmed"}
 	case root + "/leave":
@@ -74,6 +79,17 @@ func (h *handler) serveSquares(w http.ResponseWriter, r *http.Request) {
 	}
 	var err error
 	switch r.URL.Path {
+	case root + "/open-site":
+		if h.squares.OpenSite == nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		var value peerhttp.RemoteSite
+		value, err = h.squares.OpenSite(r.Context(), payload.ID)
+		if err == nil {
+			h.serveJSON(w, r, value)
+			return
+		}
 	case root + "/join":
 		if h.squares.Join == nil {
 			w.WriteHeader(http.StatusServiceUnavailable)

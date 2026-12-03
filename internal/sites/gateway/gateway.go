@@ -24,6 +24,7 @@ import (
 	"github.com/tanzir71/beacon/internal/sites/scanner"
 	"github.com/tanzir71/beacon/internal/sites/snapshot"
 	"github.com/tanzir71/beacon/internal/sites/supervisor"
+	"github.com/tanzir71/beacon/internal/squares"
 )
 
 const FreshFor = time.Minute
@@ -56,16 +57,22 @@ type Manager struct {
 
 type entry struct {
 	peerhttp.RemoteSite
-	listener net.Listener
-	server   *http.Server
-	next     time.Time
-	copy     *snapshot.Verified
-	mu       sync.Mutex
-	closing  bool
-	users    sync.WaitGroup
-	done     chan struct{}
-	cancel   context.CancelFunc
-	once     sync.Once
+	listener    net.Listener
+	server      *http.Server
+	next        time.Time
+	copy        *snapshot.Verified
+	mu          sync.Mutex
+	closing     bool
+	users       sync.WaitGroup
+	done        chan struct{}
+	cancel      context.CancelFunc
+	once        sync.Once
+	square      *squares.Site
+	access      squares.Access
+	scopeCtx    context.Context
+	cancelScope context.CancelFunc
+	stopScope   func() bool
+	watchDone   func()
 }
 
 func New(ctx context.Context, options Options) *Manager {
@@ -220,6 +227,9 @@ func (m *Manager) bind(ctx context.Context, provisional *entry, entryKey string,
 	provisional.LauncherURL = provisional.GatewayURL + "_beacon/launch"
 	if liveProbe && !m.probe(ctx, provisional) {
 		_ = listener.Close()
+		if provisional.square != nil {
+			return peerhttp.RemoteSite{}, i18n.Errorf("sites.peerUnavailable")
+		}
 		return m.openSaved(ctx, provisional.Peer, provisional.Slug)
 	}
 	entryCtx, entryCancel := context.WithCancel(m.ctx)
@@ -227,7 +237,7 @@ func (m *Manager) bind(ctx context.Context, provisional *entry, entryKey string,
 	provisional.done = make(chan struct{})
 	provisional.server = &http.Server{Handler: m.handler(provisional), ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 2 * time.Second, WriteTimeout: 6 * time.Second, IdleTimeout: 5 * time.Second, MaxHeaderBytes: policy.PeerHTTP().HeaderBytes, BaseContext: func(net.Listener) context.Context { return entryCtx }}
 	m.mu.Lock()
-	if m.closed || ctx.Err() != nil || provisional.copy != nil && (m.options.HasCopy == nil || !m.options.HasCopy(provisional.Peer, provisional.Slug, provisional.SavedID)) {
+	if m.closed || ctx.Err() != nil || provisional.square != nil && provisional.scopeCtx.Err() != nil || provisional.copy != nil && (m.options.HasCopy == nil || !m.options.HasCopy(provisional.Peer, provisional.Slug, provisional.SavedID)) {
 		m.mu.Unlock()
 		entryCancel()
 		_ = listener.Close()
@@ -247,6 +257,19 @@ func (m *Manager) bind(ctx context.Context, provisional *entry, entryKey string,
 	}
 	m.entries[entryKey] = provisional
 	m.wg.Add(1)
+	if provisional.square != nil {
+		m.wg.Add(1)
+		provisional.watchDone = sync.OnceFunc(m.wg.Done)
+		provisional.stopScope = context.AfterFunc(provisional.scopeCtx, func() {
+			defer provisional.watchDone()
+			m.mu.Lock()
+			if m.entries[entryKey] == provisional {
+				delete(m.entries, entryKey)
+			}
+			m.mu.Unlock()
+			provisional.close()
+		})
+	}
 	m.mu.Unlock()
 	go func() {
 		defer m.wg.Done()
@@ -292,7 +315,25 @@ func (m *Manager) probe(ctx context.Context, e *entry) bool {
 	if e.copy != nil {
 		return m.fact(e).Saved
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodHead, "http://"+e.Peer+"/"+e.Slug+"/", nil)
+	if e.square != nil {
+		var release func()
+		var err error
+		ctx, release, err = e.access.Acquire(ctx)
+		if err != nil {
+			m.offline(e)
+			return false
+		}
+		defer release()
+		ctx, cancel := context.WithCancel(ctx)
+		stop := context.AfterFunc(e.scopeCtx, cancel)
+		defer func() { stop(); cancel() }()
+		return m.probePath(ctx, e, e.square.Path()+"/")
+	}
+	return m.probePath(ctx, e, "/"+e.Slug+"/")
+}
+
+func (m *Manager) probePath(ctx context.Context, e *entry, path string) bool {
+	request, err := http.NewRequestWithContext(ctx, http.MethodHead, "http://"+e.Peer+path, nil)
 	if err != nil {
 		return false
 	}
@@ -328,6 +369,9 @@ func (m *Manager) fact(e *entry) peerhttp.RemoteSite {
 	closed := m.closed
 	m.mu.Unlock()
 	fact.Live = fact.Live && !closed && fact.ExpiresAt > time.Now().Unix() && m.options.Connected != nil && m.options.Connected(fact.Peer)
+	if e.square != nil {
+		fact.Live = fact.Live && e.scopeCtx.Err() == nil && e.access.Allowed()
+	}
 	fact.Saved = fact.Saved && !closed && m.options.HasCopy != nil && m.options.HasCopy(fact.Peer, fact.Slug, fact.SavedID)
 	if !fact.Live {
 		fact.ExpiresAt = 0
@@ -406,6 +450,9 @@ func (m *Manager) handler(e *entry) http.Handler {
 	proxy := &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
 		r.SetURL(&url.URL{Scheme: "http", Host: e.Peer})
 		r.Out.URL.Path = "/" + e.Slug + r.In.URL.Path
+		if e.square != nil {
+			r.Out.URL.Path = e.square.Path() + r.In.URL.Path
+		}
 		r.Out.URL.RawPath = ""
 		r.Out.Host = r.In.Host
 		peerhttp.Strip(r.Out.Header)
@@ -423,7 +470,7 @@ func (m *Manager) handler(e *entry) http.Handler {
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, _ error) {
 			m.offline(e)
 			peerhttp.Protect(w.Header())
-			if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			if e.square == nil && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
 				if saved, err := m.openSaved(r.Context(), e.Peer, e.Slug); err == nil && saved.Saved {
 					http.Redirect(w, r, saved.LauncherURL, http.StatusSeeOther)
 					return
@@ -448,6 +495,22 @@ func (m *Manager) handler(e *entry) http.Handler {
 		e.users.Add(1)
 		e.mu.Unlock()
 		defer e.users.Done()
+		if e.square != nil {
+			var releaseAccess func()
+			ctx, releaseAccess, err = e.access.Acquire(ctx)
+			if err != nil || e.scopeCtx.Err() != nil {
+				if releaseAccess != nil {
+					releaseAccess()
+				}
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			defer releaseAccess()
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithCancel(ctx)
+			stop := context.AfterFunc(e.scopeCtx, cancel)
+			defer func() { stop(); cancel() }()
+		}
 		r = r.WithContext(ctx)
 		w.Header().Set("Cache-Control", "no-store")
 		expected := strings.TrimSuffix(strings.TrimPrefix(e.GatewayURL, "http://"), "/")

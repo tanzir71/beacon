@@ -34,6 +34,10 @@ func (m *Manager) launch(w http.ResponseWriter, r *http.Request, e *entry) {
 	status := t("sites.remoteOffline")
 	disclosure := t("sites.remoteDisclosure")
 	confirmed := t("sites.remoteConfirmed")
+	eyebrow := t("sites.remoteLauncher")
+	if fact.Scope != "" {
+		eyebrow = i18n.Text(locale, "sites.squareLauncher", fact.Scope)
+	}
 	if fact.Live {
 		status = t("sites.remoteLive")
 	}
@@ -76,7 +80,7 @@ func (m *Manager) launch(w http.ResponseWriter, r *http.Request, e *entry) {
 		CSS                                                                                                                        template.CSS
 		Mark                                                                                                                       template.HTML
 	}{
-		Language: i18n.Language(locale), Theme: theme, Nonce: nonce, Name: fact.Name, Peer: fact.Peer, Eyebrow: t("sites.remoteLauncher"), Status: status, HostLabel: t("sites.remoteHostedBy"), Confirmed: confirmed, Observed: observed, Open: t("sites.remoteOpen"), Refresh: t("sites.remoteCheck"), RefreshURL: r.URL.RequestURI(), Disclosure: disclosure, Live: fact.Live, Available: fact.Live || fact.Saved,
+		Language: i18n.Language(locale), Theme: theme, Nonce: nonce, Name: fact.Name, Peer: fact.Peer, Eyebrow: eyebrow, Status: status, HostLabel: t("sites.remoteHostedBy"), Confirmed: confirmed, Observed: observed, Open: t("sites.remoteOpen"), Refresh: t("sites.remoteCheck"), RefreshURL: r.URL.RequestURI(), Disclosure: disclosure, Live: fact.Live, Available: fact.Live || fact.Saved,
 		// #nosec G203 -- only fixed embedded product resources are trusted markup.
 		CSS: template.CSS(css), Mark: template.HTML(mark),
 	}

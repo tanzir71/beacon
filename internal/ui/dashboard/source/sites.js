@@ -284,7 +284,7 @@ function hostingAppCard(item, index) {
   menu.append(actionButton(text('uiOpenFolder'), 'open-folder'));
   menu.append(actionButton(item.pinned ? text('uiUnpin') : text('uiPinToTop'), 'pin'));
   menu.append(actionButton(item.hidden ? text('uiUnhide') : text('uiHideFromIndex'), 'hide'));
-  if (window.beaconPeerSites) menu.append(window.beaconPeerSites.shareButton(item));
+  if (window.beaconPeerSites) menu.append(window.beaconPeerSites.shareButton(item),window.beaconPeerSites.squareButton(item));
   if (item.type === 'command') {
     menu.append(actionButton(text('uiViewLogs'), 'logs'));
     if (item.status !== 'starting') menu.append(actionButton(text('uiRestart'), 'restart'));
@@ -343,6 +343,7 @@ function hostingAppCard(item, index) {
     if (button.dataset.action === 'restart') await hostingRestartApp(item, button);
     if (button.dataset.action === 'database') hostingShowDatabase(item, button.dataset.file);
     if (button.dataset.action === 'peer-share') await window.beaconPeerSites?.toggleShare(item);
+    if (button.dataset.action === 'square-share') window.beaconPeerSites?.showSquare(item);
     menu.hidden = true;
     toggle.setAttribute('aria-expanded', 'false');
     article.dataset.actionsOpen = 'false';

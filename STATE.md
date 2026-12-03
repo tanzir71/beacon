@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 123, focused smoke checks only
+**Latest implementation checkpoint:** iteration 124, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6600,6 +6600,39 @@ known failures are not promoted to complete by this policy change.
   No milestone is promoted. Only focused smoke checks ran; no full gate, broad
   matrix, push, Actions, product tag, release or publication occurred.
 
+### 124: Per-site Public Square Sharing (smoke checked)
+
+- Added explicit per-site/per-scope public sharing and stop controls in Sites,
+  signed bounded site listings in Public Squares, and matching private API/CLI
+  commands. Joining a scope or sharing with contacts never publishes a site.
+  Existing site/config files are not written. The labelled demo was regenerated.
+- Root stages a fresh inactive source/scope/nonce grant and activates it only
+  after signed admission. Grants expire within seven days and are session-owned;
+  source changes/removal, stop, leave, feature disable and service exit revoke
+  access. Rejoining cannot resurrect old consent. Separate scope leases preserve
+  earlier grants when the user joins an unrelated scope.
+- Native public site access checks the secured peer's declared scope, exact
+  source grant and live policy without adding contacts, publishing a contact
+  catalog or dialing listing URLs. Existing protocol/source/request bounds and
+  credential stripping remain. Stream writes retain the operation lease.
+- Public site openings resolve an authenticated retained nonmuted post by ID and
+  require a real native HEAD. Gateways have separate host/site/scope/nonce origins,
+  a scope-labelled launcher, CSP sandbox and owned withdrawal/expiry cleanup.
+  They cannot inherit contact authority or fall back to a contact's saved copy.
+  Public Keep/redistribution remains a separate unfinished task.
+- Final actual-main native smoke passed per-site confirmation, native listing,
+  CLI share/open, unchanged sandboxed bytes without contacts, independent joins,
+  leave/rejoin refusal, fresh nonce/origin and viewer retirement (9.242s). Existing
+  contact sharing/gateways passed with the first public smoke (8.822s). Existing
+  Squares service smoke passed (2.360s), catalog parity and initial Home budget
+  passed. One actual two-main browser flow passed cancel/confirm, signed listing,
+  launcher, sandbox/cookie isolation, stop and 390px layout. Final screenshot was
+  inspected with no outside requests/page errors. A final consent-check ordering
+  error was corrected and the affected native/browser flows passed again.
+- ADR-122 records the authority and evidence. All wider milestone/field/release
+  acceptance stays open. Only focused smoke checks ran; no full gate, broad
+  matrix, push, Actions, product tag, release or publication occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6830,13 +6863,13 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-121. Squares dashboard/CLI now has scoped
-native/browser evidence (iteration 123), and the backend retains iteration 122
-proof. Next implement explicit per-site public listing consent and gateways,
-retaining all other unfinished milestones. Bind each listing grant to the exact
-site, public scope, nonce and current membership lease; leaving/disabling/rejoining
-must not resurrect earlier site consent. A public listing must not require
-silently adding its participants as contacts. Cautious controls retain scoped evidence (iteration
+Continue the full handover from ADR-122. Per-site public Square consent, signed
+listings, non-contact native access and separately scoped gateways now have
+focused actual-main/CLI/browser evidence (iteration 124). Next implement explicit
+saved-copy redistribution over peers, including separate public-scope authority;
+public gateways currently offer live reads only. Retain wider Squares/S5/network,
+desktop/install, field and release acceptance as open. Squares dashboard/CLI and
+backend retain iterations 122–123 evidence. Cautious controls retain scoped evidence (iteration
 121). Runtime Safety,
 managed-state/source exclusion, kernel state ownership, quiesced typed panic wipe
 and provider copy retain scoped evidence (iteration 120).

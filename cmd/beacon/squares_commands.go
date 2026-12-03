@@ -12,6 +12,7 @@ import (
 
 	"github.com/tanzir71/beacon/internal/app/delivery"
 	"github.com/tanzir71/beacon/internal/i18n"
+	"github.com/tanzir71/beacon/internal/links/peerhttp"
 	"github.com/tanzir71/beacon/internal/squares"
 )
 
@@ -25,7 +26,7 @@ func squareCommand(arguments []string, options map[string]string, stdout, stderr
 	}
 	action := arguments[0]
 	switch action {
-	case "list", "join", "leave", "post", "mute", "unmute":
+	case "list", "join", "leave", "post", "mute", "unmute", "open-site":
 	default:
 		return fail(2, i18n.Errorf("cli.unknownCommandUseHelp", "messages squares "+action))
 	}
@@ -41,7 +42,7 @@ func squareCommand(arguments []string, options map[string]string, stdout, stderr
 	if len(arguments) == 2 {
 		value = arguments[1]
 	}
-	if action == "mute" || action == "unmute" {
+	if action == "mute" || action == "unmute" || action == "open-site" {
 		value = strings.ToLower(value)
 		if !squares.ValidPublic(value) {
 			return fail(2, squares.ErrPost)
@@ -65,6 +66,16 @@ func squareCommand(arguments []string, options map[string]string, stdout, stderr
 	const root = "/_beacon/api/squares"
 	var result any
 	switch action {
+	case "open-site":
+		var site peerhttp.RemoteSite
+		err = api.postJSON(ctx, root+"/open-site", map[string]string{"id": value}, &site)
+		if err == nil {
+			err = validatePeerLauncher(site, site.Peer, site.Slug)
+			if site.Listing != value || !squares.ValidScope(site.Scope) || !site.Live {
+				err = squares.ErrPost
+			}
+		}
+		result = site
 	case "list":
 		path := root
 		if value != "" {

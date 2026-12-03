@@ -8,21 +8,25 @@ import (
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/peerhttp"
 	"github.com/tanzir71/beacon/internal/sites/snapshot"
+	"github.com/tanzir71/beacon/internal/squares"
 )
 
 type PeerSiteActions struct {
-	List     func(context.Context) ([]peerhttp.Site, error)
-	Share    func(context.Context, string, bool) error
-	Stop     func(context.Context, string) error
-	Catalog  func(context.Context, string, string) (peerhttp.Catalog, error)
-	Open     func(context.Context, string, string) (peerhttp.RemoteSite, error)
-	Remote   func(context.Context) ([]peerhttp.RemoteSite, error)
-	Saved    func(context.Context) (snapshot.KeptState, error)
-	Keep     func(context.Context, string, string) (snapshot.KeepJob, error)
-	Cancel   func(context.Context, string) error
-	Forget   func(context.Context, string) error
-	OpenCopy func(context.Context, string, string) (peerhttp.RemoteSite, error)
-	Discard  func(context.Context, string, string) error
+	List        func(context.Context) ([]peerhttp.Site, error)
+	Share       func(context.Context, string, bool) error
+	Stop        func(context.Context, string) error
+	Catalog     func(context.Context, string, string) (peerhttp.Catalog, error)
+	Open        func(context.Context, string, string) (peerhttp.RemoteSite, error)
+	Remote      func(context.Context) ([]peerhttp.RemoteSite, error)
+	Saved       func(context.Context) (snapshot.KeptState, error)
+	Keep        func(context.Context, string, string) (snapshot.KeepJob, error)
+	Cancel      func(context.Context, string) error
+	Forget      func(context.Context, string) error
+	OpenCopy    func(context.Context, string, string) (peerhttp.RemoteSite, error)
+	Discard     func(context.Context, string, string) error
+	SquareList  func(context.Context) ([]squares.SharedSite, error)
+	SquareShare func(context.Context, string, string, bool) (squares.Post, error)
+	SquareStop  func(context.Context, string, string) error
 }
 
 func (h *handler) servePeerSites(w http.ResponseWriter, r *http.Request) {
@@ -35,6 +39,70 @@ func (h *handler) servePeerSites(w http.ResponseWriter, r *http.Request) {
 	}
 	var err error
 	switch r.URL.Path {
+	case root + "/squares", root + "/squares/share", root + "/squares/stop":
+		if r.URL.RawQuery != "" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if r.URL.Path != root+"/squares" {
+			if r.Method != http.MethodPost {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			var body struct {
+				Slug      string `json:"slug"`
+				Scope     string `json:"scope"`
+				Confirmed bool   `json:"confirmed"`
+			}
+			fields := []string{"slug", "scope"}
+			if r.URL.Path == root+"/squares/share" {
+				fields = append(fields, "confirmed")
+			}
+			if !h.decodeSeedMutation(w, r, &body, fields) {
+				return
+			}
+			if r.URL.Path == root+"/squares/share" {
+				if !body.Confirmed {
+					http.Error(w, localizedDiagnostic(r, i18n.Errorf("sites.squareConsent")), http.StatusForbidden)
+					return
+				}
+				if h.peerSites.SquareShare == nil {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
+				post, err := h.peerSites.SquareShare(r.Context(), body.Slug, body.Scope, body.Confirmed)
+				if err != nil {
+					h.squareError(w, r, err)
+					return
+				}
+				h.serveJSONStatus(w, r, post, http.StatusAccepted)
+				return
+			}
+			if h.peerSites.SquareStop == nil {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			if err = h.peerSites.SquareStop(r.Context(), body.Slug, body.Scope); err != nil {
+				h.squareError(w, r, err)
+				return
+			}
+		} else if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		if h.peerSites.SquareList == nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		sites, err := h.peerSites.SquareList(r.Context())
+		if err != nil {
+			h.squareError(w, r, err)
+			return
+		}
+		h.serveJSON(w, r, struct {
+			Sites []squares.SharedSite `json:"sites"`
+		}{sites})
+		return
 	case root + "/saved":
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.WriteHeader(http.StatusMethodNotAllowed)

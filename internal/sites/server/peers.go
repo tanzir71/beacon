@@ -14,6 +14,7 @@ import (
 	"github.com/tanzir71/beacon/internal/sites/app"
 	"github.com/tanzir71/beacon/internal/sites/router"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
+	"github.com/tanzir71/beacon/internal/squares"
 )
 
 type peerSiteGrant struct {
@@ -77,6 +78,12 @@ func (s *Server) UnsharePeerSite(_ context.Context, slug string) error {
 func (s *Server) retirePeerGrants(mounts map[string]router.Mount) {
 	s.peerMu.Lock()
 	defer s.peerMu.Unlock()
+	for key, grant := range s.squareGrants {
+		if !grant.matches(mounts[grant.site.Slug]) {
+			grant.cancel()
+			delete(s.squareGrants, key)
+		}
+	}
 	for slug, grant := range s.peerGrants {
 		if !grant.matches(mounts[slug]) {
 			grant.cancel()
@@ -111,9 +118,13 @@ func (s *Server) SharedPeerSites(ctx context.Context) ([]peerhttp.Site, error) {
 	return result, nil
 }
 
-// PeerHTTP is called only by the secured contact boundary, never the app's HTTP
-// router. It bypasses no dashboard/PIN route and mounts only this exact grant.
+// PeerHTTP is called only by the secured contact or Square boundary, never the
+// app's HTTP router. It mounts only the corresponding exact session grant.
 func (s *Server) PeerHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, squares.SitePrefix) {
+		s.squareHTTP(w, r)
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, "/_beacon/snapshots/") {
 		s.peerSnapshotHTTP(w, r)
 		return

@@ -132,11 +132,19 @@ func ReadResponse(wire io.Reader, request *http.Request) (*http.Response, error)
 // Response buffers at most one bounded peer response. It supports ordinary
 // HTTP, not upgrades or unbounded streaming, and never injects page markup.
 type Response struct {
-	header http.Header
-	status int
-	body   bytes.Buffer
-	failed bool
-	Owner  context.Context // Optional captured site grant; never serialized.
+	header  http.Header
+	status  int
+	body    bytes.Buffer
+	failed  bool
+	Owner   context.Context // Optional captured site grant; never serialized.
+	Release func()          // Optional operation lease, released after the native write.
+}
+
+func (r *Response) Close() {
+	if r.Release != nil {
+		r.Release()
+		r.Release = nil
+	}
 }
 
 func NewResponse() *Response            { return &Response{header: make(http.Header)} }

@@ -30,7 +30,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     const content='<img src="https://invalid.example/x" onerror="window.squareInjected=1"> public text';
     await source.locator('#square-body').fill(content);await source.locator('#square-send').click();await source.locator('#squares-state').filter({hasText:'Delivery is not confirmed.'}).waitFor();
     await viewer.locator('#square-posts .square-post').getByText(content,{exact:true}).waitFor({timeout:20000});assert.equal(await viewer.locator('#square-posts img').count(),0);assert.equal(await viewer.evaluate(()=>window.squareInjected),undefined);
-    await viewer.locator('#square-posts .square-post button').click();await viewer.locator('#squares-state').filter({hasText:'Author muted.'}).waitFor();assert.equal(await viewer.locator('#square-posts .square-post').count(),0);
+    await viewer.locator('#square-posts .square-post button:not([data-action])').click();await viewer.locator('#squares-state').filter({hasText:'Author muted.'}).waitFor();assert.equal(await viewer.locator('#square-posts .square-post').count(),0);
     await viewer.locator('#squares-panel summary').click();await viewer.getByRole('button',{name:'Unmute',exact:true}).waitFor();
     // Moving existing conversation controls into the direct view must preserve
     // their actual native message path, not just their appearance.

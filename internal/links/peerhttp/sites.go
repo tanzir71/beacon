@@ -28,4 +28,6 @@ type RemoteSite struct {
 	Saved       bool   `json:"saved"`
 	SavedID     string `json:"saved_id,omitempty"`
 	SavedAt     int64  `json:"saved_at,omitempty"`
+	Scope       string `json:"scope,omitempty"`
+	Listing     string `json:"listing,omitempty"`
 }

@@ -79,7 +79,7 @@ func (r *Runtime) stopPeerSite(ctx context.Context, slug string) error {
 }
 
 // PeerSiteHTTP is a distinct internal boundary, never mounted on the shared HTTP
-// listener. Links supplies its secured contact after current-source validation.
+// listener. Links supplies its secured peer after contact or Square validation.
 func (r *Runtime) PeerSiteHTTP(w http.ResponseWriter, request *http.Request) {
 	a := r.sites.acquire()
 	if a == nil {

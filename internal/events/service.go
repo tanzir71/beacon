@@ -177,6 +177,7 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 	}
 	a := &invocation{ctx: ctx, db: db, slots: make(chan struct{}, 32), wake: make(chan struct{}, 1), admissionChanged: make(chan struct{}), offline: make(chan struct{}, 1), mailboxWake: make(chan struct{}, 1)}
 	a.squares = &squareState{joined: make(map[string]bool), wake: make(chan struct{}, 1), peers: make(map[string]*squarePeer), version: 1, membership: newSquareMembership(ctx)}
+	a.squares.scopes = make(map[string]*squareMembership)
 	var phoneCount int
 	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM phone_guests").Scan(&phoneCount); err != nil {
 		return err

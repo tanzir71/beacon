@@ -22,6 +22,12 @@ func (e *entry) close() {
 		e.mu.Lock()
 		e.closing = true
 		e.mu.Unlock()
+		if e.stopScope != nil && e.stopScope() {
+			e.watchDone()
+		}
+		if e.cancelScope != nil {
+			e.cancelScope()
+		}
 		e.cancel()
 		_ = e.server.Close()
 		_ = e.listener.Close()

@@ -62,6 +62,7 @@ type Server struct {
 	lastFailure   atomic.Pointer[error]
 	peerMu        sync.Mutex
 	peerGrants    map[string]*peerSiteGrant
+	squareGrants  map[string]*squareSiteGrant
 	peerClosed    bool
 	snapshotGate  chan struct{}
 	snapshotBytes int64 // complete publication bytes, including manifests
@@ -268,6 +269,10 @@ func (server *Server) Close() error {
 	server.closeOnce.Do(func() {
 		server.peerMu.Lock()
 		server.peerClosed = true
+		for key, grant := range server.squareGrants {
+			grant.cancel()
+			delete(server.squareGrants, key)
+		}
 		for slug, grant := range server.peerGrants {
 			grant.cancel()
 			delete(server.peerGrants, slug)

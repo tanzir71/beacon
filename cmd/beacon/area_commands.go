@@ -79,6 +79,9 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 			}
 			if err == nil && area == "sites" {
 				_, err = io.WriteString(stdout, commandText(stdout, "cli.siteCopiesHelp"))
+				if err == nil {
+					_, err = io.WriteString(stdout, commandText(stdout, "sites.squareCLIHelp"))
+				}
 			}
 			if err != nil {
 				return fail(1, err)
@@ -119,6 +122,9 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 		return 2
 	}
 	action := positional[0]
+	if area == "sites" && strings.HasPrefix(action, "square-") {
+		return squareSiteCommand(positional, options, stdout, stderr)
+	}
 	command := area + " " + action
 	allowed := map[string]bool{"--state": true, "--config": true}
 	wantArgs := 1
