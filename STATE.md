@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 131, focused smoke checks only
+**Latest implementation checkpoint:** iteration 132, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6853,6 +6853,39 @@ known failures are not promoted to complete by this policy change.
   configuration change occurred. The full goal stays active; no shipped ID or
   milestone is promoted.
 
+### 132: Native Filtered Reach From Actual Admitted Attempts (smoke checked)
+
+- Connected existing guarded TCP/QUIC completion outcomes to native reach.
+  Recognized TCP connect failures and QUIC errors/timeouts after actual native
+  packet writes can supply negative evidence. Missing paths, bind/control,
+  cancellation, policy/source/admission/resource/budget denial and locally shaped
+  QUIC attempts cannot. Native Windows refusals use Winsock constants; Linux/
+  other platform errno handling remains separate.
+- Book-verified admissions now carry an opaque exact-source observation handle.
+  A completed failure can survive its short dial cleanup while remaining bound
+  to original record/seed epoch and admitted expiry. Changed/disabled sources,
+  book shutdown and expiry remove it. The existing Run gater bounds recent
+  failures at 2,048 exact target/endpoints and sixty seconds. No new probe,
+  worker, timer, dial, default, retry or traffic allowance was added.
+- Reach includes failures only alongside a current authenticated domestic
+  TCP-443 answer for the same key/IP, with matching approved topology, observer,
+  source and policy. Live alternate answers cannot be erased by a later failure
+  on another port. The existing reducer still needs both real failed classes for
+  every answering domestic TCP-443 lighthouse. Validity preserves all original
+  answer/failure/source/observer bounds; reads never renew evidence.
+- Actual native signed-book/scheduler/QUIC timeout/TCP refusal/TCP-443 Noise/
+  Identify/Beacon smoke reached filtered, with exactly three admitted dials and
+  three outcomes; approval withdrawal removed failures. It passed without skips
+  in 5.18s. Focused source/admission exclusion and existing real UDP shaping/LAN
+  smoke passed (final selected Links checks 5.320s). Book source identity/expiry/
+  cleanup/record-replacement smoke passed (0.075s). The affected Links package
+  cross-compiled for Linux amd64; broader Linux runtime proof is separate.
+- ADR-130 records the ownership and evidence. Actual-main WSS/browser/WAN-loss,
+  full GP-5/GP-8/NAT/field/platform/S7/default/release acceptance remain open.
+  Only focused checks ran; no full gate, broad matrix, Actions, push, tag, signing,
+  release, publication or remote configuration change occurred. The full goal
+  and standing holds remain; no milestone or shipped ID is promoted.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7083,11 +7116,12 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-129. Reach now merges fresh owned Internet
+Continue the full handover from ADR-130. Reach now merges fresh owned Internet
 protocol answers with native observations (iteration 130) and connects approved
 audience-bound lighthouse topology to actual native Country/provider/abroad
-answers (iteration 131). Next connect actual failed-attempt evidence for filtered
-reach, and continue actual-main WSS/WAN-loss, B2/B5/GP-5/GP-8/NAT/platform,
+answers (iteration 131). Actual admitted failed-attempt evidence now supplies
+filtered reach (iteration 132). Next continue actual-main WSS/browser/WAN-loss,
+B2/B5/GP-5/GP-8/NAT/platform,
 desktop/install, field and release requirements. All four role controls, mapping
 and spoken-invite software owners already exist; their broader qualification
 remains open. CLI area organization is implemented, independently of that wider
@@ -7266,8 +7300,8 @@ Independent JSON, encrypted-packet, queue and store limits remain enforced.
 Network paths now exposes and changes the real message policy, with distinct
 saved/active/capability evidence, lazy UI and actual command/browser proof.
 Network reach now has a live LAN evidence API/CLI/card and the full six-state
-reducer. Internet and trusted native lighthouse positive observation owners now
-run; filtered-attempt observation and B5 route-loss/NAT/field proof remain open.
+reducer. Internet and trusted native lighthouse positive/failed observation
+owners now run; full B5 route-loss/NAT/field proof remains open.
 QR invite/accept, private saved contacts, explicit safety
 comparison and saved-contact queued messaging now run through the real Links
 lifecycle, API, CLI and UI with original-image/browser/race/fuzz evidence.
@@ -7294,8 +7328,8 @@ protocols and approved defaults remain open. Continue remaining message/
 network integration: S7's signed internet-list and production delivery contract,
 broader role/WAN qualification. Network now offers all four separately confirmed
 lighthouse services, router mapping and spoken invitations with scoped evidence;
-native trusted positive topology/reach integration is implemented; filtered
-attempt evidence and broader acceptance remain unfinished.
+native trusted positive topology and filtered-attempt reach integration are
+implemented; broader acceptance remains unfinished.
 Full Internet
 multipath qualification remains open. Preserve UI-invocation CSRF ownership, fresh client
 status reads and lazy People assets under the original initial-load bounds.

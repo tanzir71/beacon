@@ -14,6 +14,36 @@ type peerEpoch struct {
 	cancel   context.CancelFunc
 }
 
+type dialObservationKey struct{}
+
+// DialObservationAuthority retains the exact verified source of an admitted
+// socket attempt after that attempt retires. It grants no socket/retry permission.
+// Its original book epoch and expiry, rather than the short dial context, govern
+// whether a completed network failure may still be used as reach evidence.
+type DialObservationAuthority struct {
+	source          context.Context
+	public, address string
+	expires         time.Time
+}
+
+// DialObservationSource can only retrieve a book-sealed admission from its own
+// returned lease. Callers cannot manufacture one through exported route fields.
+func DialObservationSource(lease context.Context) *DialObservationAuthority {
+	if lease == nil {
+		return nil
+	}
+	authority, _ := lease.Value(dialObservationKey{}).(*DialObservationAuthority)
+	return authority
+}
+
+// Observation reads current source identity/endpoint/expiry without any I/O.
+func (a *DialObservationAuthority) Observation(now time.Time) (string, string, time.Time) {
+	if a == nil || a.source == nil || a.source.Err() != nil || !now.Before(a.expires) {
+		return "", "", time.Time{}
+	}
+	return a.public, a.address, a.expires
+}
+
 // revokePeer runs under the book lock, only after a changed record commits.
 func (b *Book) revokePeer(public string) {
 	if epoch := b.peerEpochs[public]; epoch != nil {
@@ -164,6 +194,8 @@ func (r *DialReservation) authorizeAddressFor(ctx, lifetime context.Context, add
 		cancel()
 		return nil, nil, err
 	}
+	deadline, _ := lease.Deadline()
+	lease = context.WithValue(lease, dialObservationKey{}, &DialObservationAuthority{source: source, public: r.state.PublicKey, address: address, expires: deadline})
 	return lease, func() { stop(); cancel() }, nil
 }
 

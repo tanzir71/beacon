@@ -15,6 +15,38 @@ type sourceEntryContext struct {
 	entered chan struct{}
 }
 
+func TestCompletedDialObservationRetainsOnlyItsOriginalSource(t *testing.T) {
+	b, remote := offlineTestBook(t, testIdentity(t)), testIdentity(t)
+	record := testRecord(remote, recordTime)
+	r := sourceReceipt(t, b, signedRecord(t, remote, record), recordTime)
+	address := "/ip4/192.168.1.8/tcp/4001"
+	lease, cancel, err := r.AuthorizeAddressFor(t.Context(), t.Context(), address, recordTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cancel()
+	authority := DialObservationSource(lease)
+	public, endpoint, expires := authority.Observation(time.Now())
+	if public != remote.NostrPublicKey().Hex() || endpoint != address || expires.IsZero() || DialObservationSource(t.Context()) != nil {
+		t.Fatal("source identity was unsealed or changed", public, endpoint, expires)
+	}
+	cancel()
+	if public, _, _ := authority.Observation(time.Now()); public == "" {
+		t.Fatal("short attempt retirement erased its completed source fact")
+	}
+	if public, _, _ := authority.Observation(expires); public != "" {
+		t.Fatal("observation source outlived its admitted expiry")
+	}
+	record.IssuedAt++
+	record.ExpiresAt++
+	if _, err := b.Import(t.Context(), signedRecord(t, remote, record), recordTime.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if public, _, _ := authority.Observation(time.Now()); public != "" {
+		t.Fatal("superseded source retained observation authority")
+	}
+}
+
 func (c *sourceEntryContext) Err() error {
 	c.once.Do(func() { close(c.entered) })
 	return c.Context.Err()

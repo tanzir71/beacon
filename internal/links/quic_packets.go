@@ -74,6 +74,9 @@ func (c *admittedQUICPackets) WriteTo(buffer []byte, address net.Addr) (int, err
 	}
 	finish, available := c.gater.traffic.Reserve(len(buffer))
 	if !available {
+		if source.attempt != nil {
+			source.attempt.localShaping.Store(true)
+		}
 		// UDP shaping is loss, never a blocked shared socket. QUIC owns
 		// retransmission; accepting a packet here is not device delivery.
 		return len(buffer), nil
@@ -83,6 +86,9 @@ func (c *admittedQUICPackets) WriteTo(buffer []byte, address net.Addr) (int, err
 		return 0, ErrDialPolicy
 	}
 	n, err := c.udp.WriteTo(buffer, remote)
+	if n > 0 && source.attempt != nil {
+		source.attempt.networkIO.Store(true)
+	}
 	finish(len(buffer) - n)
 	return n, err
 }
@@ -108,6 +114,9 @@ func (c *admittedQUICPackets) WriteMsgUDP(buffer, oob []byte, address *net.UDPAd
 		if segment > 0 && len(buffer) > segment {
 			return c.writeWANQUICSegments(buffer, oob, address, source, segment)
 		}
+		if source.attempt != nil {
+			source.attempt.localShaping.Store(true)
+		}
 		return len(buffer), len(oob), nil
 	}
 	if !c.gater.packetSourceAllowed(source) {
@@ -115,6 +124,9 @@ func (c *admittedQUICPackets) WriteMsgUDP(buffer, oob []byte, address *net.UDPAd
 		return 0, 0, ErrDialPolicy
 	}
 	n, nn, err := c.udp.WriteMsgUDP(buffer, oob, address)
+	if n > 0 && source.attempt != nil {
+		source.attempt.networkIO.Store(true)
+	}
 	finish(len(buffer) - n)
 	return n, nn, err
 }
@@ -133,6 +145,9 @@ func (c *admittedQUICPackets) writeWANQUICSegments(buffer, oob []byte, address *
 				return consumed, 0, ErrDialPolicy
 			}
 			n, nn, err := c.udp.WriteMsgUDP(buffer[:size], oob, address)
+			if n > 0 && source.attempt != nil {
+				source.attempt.networkIO.Store(true)
+			}
 			finish(size - max(0, n))
 			if err != nil {
 				return consumed + max(0, n), nn, err
@@ -140,6 +155,8 @@ func (c *admittedQUICPackets) writeWANQUICSegments(buffer, oob []byte, address *
 			if n != size {
 				return consumed + max(0, n), nn, io.ErrShortWrite
 			}
+		} else if source.attempt != nil {
+			source.attempt.localShaping.Store(true)
 		}
 		// Unfunded datagrams are loss, as for an ordinary UDP write. Native I/O
 		// receives only complete funded segments with unchanged ECN/IP metadata.
@@ -159,6 +176,9 @@ func (c *admittedQUICPackets) admitRead(address *net.UDPAddr, size int) bool {
 	}
 	finish, available := c.gater.traffic.Reserve(size)
 	if !available {
+		if source.attempt != nil {
+			source.attempt.localShaping.Store(true)
+		}
 		return false
 	}
 	// The datagram has completed native receive, but cannot reach the SDK

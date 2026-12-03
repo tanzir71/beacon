@@ -81,6 +81,7 @@ type lanGater struct {
 	acceptedTCP    map[string]*acceptedPeerTCP
 	incomingQUIC   map[peerSocketKey]*incomingPeerQUIC
 	sourceCounts   policy.Counts
+	reachFailures  map[reachFailureKey]reachFailure
 	packets        quicPacketCounts
 }
 

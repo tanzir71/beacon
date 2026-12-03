@@ -105,8 +105,19 @@ func (d *peerTCPDialer) dialNative(ctx context.Context, family, target string, c
 	if err := current(); err != nil {
 		return nil, err
 	}
+	recordFailure := func(err error) {
+		var control *tcpReuseControlError
+		var call *os.SyscallError
+		if errors.As(err, &control) || errors.As(err, &call) && call.Syscall == "bind" {
+			return
+		}
+		if session, ok := ctx.Value(peerDialKey{}).(*peerDialSession); ok && session.g == d.g && session.address.Equal(d.address) {
+			session.recordReachFailure(err, true)
+		}
+	}
 	conn, err := native.DialContext(ctx, family, target)
 	if err == nil || native.LocalAddr == nil || ctx.Err() != nil {
+		recordFailure(err)
 		return conn, err
 	}
 	// Only pre-connect bind/control failure may use an ephemeral local port.
@@ -116,11 +127,14 @@ func (d *peerTCPDialer) dialNative(ctx context.Context, family, target string, c
 	var call *os.SyscallError
 	beforeConnect := errors.As(err, &control) || errors.As(err, &call) && call.Syscall == "bind"
 	if !beforeConnect {
+		recordFailure(err)
 		return conn, err
 	}
 	if err := current(); err != nil {
 		return nil, err
 	}
 	native.LocalAddr, native.Control = nil, nil
-	return native.DialContext(ctx, family, target)
+	conn, err = native.DialContext(ctx, family, target)
+	recordFailure(err)
+	return conn, err
 }

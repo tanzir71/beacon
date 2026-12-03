@@ -39,6 +39,30 @@ type reachAnchor struct {
 	until   time.Time
 }
 
+func (r *serviceScope) classifyReachLocked(public string, address ma.Multiaddr, anchor *reachAnchor, now time.Time) (reach.Scope, time.Time) {
+	if anchor == nil {
+		return "", time.Time{}
+	}
+	var classified string
+	conflict := false
+	bound := anchor.until
+	for _, authority := range r.reachLists {
+		value, expires := authority.Classify(public, address, anchor.public, anchor.address, anchor.ip, now)
+		if value == "" {
+			continue
+		}
+		conflict = conflict || classified != "" && classified != value
+		classified = value
+		if expires.Before(bound) {
+			bound = expires
+		}
+	}
+	if conflict || classified == "" {
+		return "", time.Time{}
+	}
+	return reach.Scope(classified), bound
+}
+
 // reachAnchorLocked uses the maintained Identify observation, bound to the
 // exact live introduced observer. TCP's endpoint cannot migrate on a socket:
 // a fresh Beacon answer on that same connection can sustain its address claim.
@@ -101,6 +125,12 @@ func (s *Service) ReachSnapshot() reach.Snapshot {
 	anchor := r.reachAnchorLocked(identified, live, now)
 	coverage := reach.Coverage{LAN: true, Contacts: s.opts.AllowWAN != nil, Lighthouses: r.observation != nil && len(r.reachLists) > 0}
 	observations := make([]reach.Observation, 0, len(r.observed))
+	type pathKey struct {
+		public    string
+		transport reach.Transport
+	}
+	answered := make(map[pathKey]bool)
+	domestic443 := make(map[string]map[netip.Addr]bool)
 	until := now.Add(reach.FreshFor)
 	for id, answer := range r.observed {
 		conn := live[id]
@@ -120,22 +150,8 @@ func (s *Service) ReachSnapshot() reach.Snapshot {
 			}
 			local, _, localValid := policy.DirectEndpoint(conn.LocalMultiaddr())
 			if anchor != nil && localValid && local.Addr() == anchor.localIP {
-				var classified string
-				conflict := false
-				bound := anchor.until
-				for _, authority := range r.reachLists {
-					value, expires := authority.Classify(answer.NostrPublicKey, address, anchor.public, anchor.address, anchor.ip, now)
-					if value == "" {
-						continue
-					}
-					conflict = conflict || classified != "" && classified != value
-					classified = value
-					if expires.Before(bound) {
-						bound = expires
-					}
-				}
-				if !conflict && classified != "" {
-					scope, source = reach.Scope(classified), reach.Lighthouse
+				if classified, bound := r.classifyReachLocked(answer.NostrPublicKey, address, anchor, now); classified != "" {
+					scope, source = classified, reach.Lighthouse
 					if bound.Before(until) {
 						until = bound
 					}
@@ -143,6 +159,42 @@ func (s *Service) ReachSnapshot() reach.Snapshot {
 			}
 		}
 		observations = append(observations, reach.Observation{Target: answer.NostrPublicKey, Source: source, Scope: scope, Transport: transport, Answered: true, At: answer.LastSeen})
+		answered[pathKey{answer.NostrPublicKey, transport}] = true
+		if source == reach.Lighthouse && scope == reach.Domestic && transport == reach.TCP443 {
+			if domestic443[answer.NostrPublicKey] == nil {
+				domestic443[answer.NostrPublicKey] = make(map[netip.Addr]bool)
+			}
+			domestic443[answer.NostrPublicKey][endpoint.Addr()] = true
+		}
+	}
+	for _, failure := range r.gater.reachFailureSnapshot(now) {
+		public, _, expires := failure.authority.Observation(now)
+		endpoint, protocol, direct := policy.DirectEndpoint(failure.address)
+		if public == "" || !direct || !domestic443[public][endpoint.Addr()] || !r.gater.introducedRoute(failure.proof, failure.address) {
+			continue
+		}
+		transport := reach.TCP
+		if protocol == ma.P_QUIC_V1 {
+			transport = reach.QUIC
+		} else if endpoint.Port() == 443 {
+			continue
+		}
+		// A failed port cannot erase a still-live answer on another port of
+		// the same transport class, even if that failure happened later.
+		if answered[pathKey{public, transport}] {
+			continue
+		}
+		scope, bound := r.classifyReachLocked(public, failure.address, anchor, now)
+		if scope != reach.Domestic {
+			continue
+		}
+		if expires.Before(until) {
+			until = expires
+		}
+		if bound.Before(until) {
+			until = bound
+		}
+		observations = append(observations, reach.Observation{Target: public, Source: reach.Lighthouse, Scope: scope, Transport: transport, At: failure.at})
 	}
 	result := reach.Infer(now, coverage, observations)
 	result.ValidUntil = min(result.ValidUntil, until.Unix())

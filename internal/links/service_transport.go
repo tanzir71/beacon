@@ -137,6 +137,7 @@ func (t *dialLimitedTransport) DialWithUpdates(ctx context.Context, addr ma.Mult
 	}
 	if session != nil {
 		if err != nil {
+			session.recordReachFailure(err, false)
 			if conn != nil {
 				_ = conn.Close()
 			}

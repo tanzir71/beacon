@@ -20,6 +20,7 @@ type peerSocketSource struct {
 	ctx        context.Context
 	cancel     context.CancelFunc
 	restricted bool
+	attempt    *reachDialAttempt
 }
 
 type peerDialSession struct {
@@ -33,6 +34,7 @@ type peerDialSession struct {
 	cancelRoot  context.CancelFunc
 	source      atomic.Pointer[peerSocketSource]
 	established atomic.Bool
+	attempt     reachDialAttempt
 	authMu      sync.Mutex
 	authErr     error
 	startup     func()
@@ -96,7 +98,7 @@ func (s *peerDialSession) authorize(ctx context.Context) (*peerSocketSource, err
 		s.startup = nil
 		return nil, err
 	}
-	source := &peerSocketSource{ctx: lease, cancel: cancel, restricted: restrictedRole(s.lease.proof)}
+	source := &peerSocketSource{ctx: lease, cancel: cancel, restricted: restrictedRole(s.lease.proof), attempt: &s.attempt}
 	s.source.Store(source)
 	return source, s.check()
 }
