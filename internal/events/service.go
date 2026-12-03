@@ -111,22 +111,25 @@ type Service struct {
 }
 
 type invocation struct {
-	ctx              context.Context
-	db               *sql.DB
-	requests         sync.WaitGroup
-	slots            chan struct{}
-	wake             chan struct{}
-	relay            *relayRuntime
-	evidence         sync.Mutex // Serialize short read/merge/write sections, never network I/O.
-	admissionMu      sync.Mutex
-	admissionChanged chan struct{}
-	offline          chan struct{} // One joined manual import/proof operation per Run.
-	attachment       chan struct{} // One bounded manual file operation per Run.
-	mailboxSweep     time.Time
-	phones           phoneInvitations
-	phoneEvidence    sync.Mutex
-	mailboxWake      chan struct{}
-	squares          *squareState
+	ctx                context.Context
+	db                 *sql.DB
+	requests           sync.WaitGroup
+	slots              chan struct{}
+	wake               chan struct{}
+	relay              *relayRuntime
+	evidence           sync.Mutex // Serialize short read/merge/write sections, never network I/O.
+	admissionMu        sync.Mutex
+	admissionChanged   chan struct{}
+	offline            chan struct{} // One joined manual import/proof operation per Run.
+	attachment         chan struct{} // One bounded manual file operation per Run.
+	attachmentJobMu    sync.Mutex
+	attachmentJob      *attachmentJob
+	attachmentClearing bool
+	mailboxSweep       time.Time
+	phones             phoneInvitations
+	phoneEvidence      sync.Mutex
+	mailboxWake        chan struct{}
+	squares            *squareState
 }
 
 // NewService does no I/O. Configuration errors are returned by Run.

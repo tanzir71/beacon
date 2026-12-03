@@ -1,10 +1,10 @@
 # Build State
 
 **Current milestone:** U1 runtime completion with B1/B2 dependency integration
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 145, focused smoke checks only
+**Latest implementation checkpoint:** iteration 146, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7309,6 +7309,40 @@ known failures are not promoted to complete by this policy change.
   does not complete B2 or any milestone. Other full handover requirements and
   publication holds persist; no Actions/push/tag/signing/release/remote mutation.
 
+### 146: Operator Attachment UI, CLI And Owned File Jobs (smoke checked)
+
+- Connected desktop chat to explicit bounded file upload/send, attachment-only
+  messages, authenticated filenames/sizes, Get file, progress, stop and browser
+  download. File status remains separate from chat receipt evidence. All status
+  reads and mutations require the loopback operator capability; mutations also
+  require the current UI nonce/origin. Filenames are text, never interpreted HTML.
+- Events owns one joined background transfer job with a fifteen-minute deadline.
+  The admission request can end independently. Explicit cancellation preserves
+  committed chunks; resume reports real verified progress and whole-file proof.
+  The author's own local file is verified without a network dial.
+- Confirmed cleanup cancels the owner's job and removes only their file tables,
+  including unsent staging, while preserving chat and sealed references. Job
+  admission is held out during cleanup, and stale ready state is removed. The
+  UI explains that sent files may no longer be available after their copy clears.
+- Added `messages files status|send|receive|read|stop|clear`. Source files are read
+  by stable regular handles without changes or sending paths. Read returns JSON
+  with verified filename, digest and base64 bytes; CLI output opens no site or
+  destination path. Existing scoped loopback/no-proxy/no-redirect controls remain.
+- Focused owned-job cancellation/request-lifetime/resume/cleanup smoke passed
+  (0.175s); actual area-dispatcher/two-main file CLI smoke passed (0.490s). The
+  selected real-main browser flow passed, including native file-only messaging,
+  exact browser and external CLI bytes/name, unauthenticated read refusal, 320 px
+  layout and confirmed quota recovery preserving chat and the sender copy. The
+  rendered frame was inspected. Its first run caught the no-current-job UI case;
+  the absent-ID comparison was fixed and the same assertions then passed.
+- Existing focused primitive/runtime checks passed (0.286s/0.424s); catalog parity
+  passed (0.030s). Generated assets/demo are current. ADR-144 records exact scope.
+  No full gate, race/stress/fuzz or platform/browser/language/theme matrix ran.
+- Held-phone file authorization/UI and encrypted offline attachment bytes remain
+  open, as do other full handover requirements. WSS/mailbox/reference delivery
+  does not prove file availability. No milestone is promoted. No Actions, push,
+  tag, signing, release, publication or remote config change; full goal active.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7539,12 +7573,13 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Complete message attachments from ADR-143: operator/phone upload/download UI and
-CLI, bounded progress/cancellation and quota cleanup, independent held-phone file
-authorization, and encrypted offline file transfer. Preserve current sealed
-references and native source/policy budgets; do not treat chat receipts as file
-availability. Audit the first-run read-only Dropserve import and remaining
-handover requirements. Continue focused smoke checks only.
+Continue message attachments from ADR-144. Desktop operator upload/download UI,
+CLI, bounded owned progress/cancellation and quota cleanup now have focused smoke
+proof. Complete independent held-phone file authorization and phone controls,
+and encrypted offline attachment bytes. Preserve current sealed references and
+native source/policy budgets; do not treat chat receipts as file availability.
+Audit the first-run read-only Dropserve import and remaining handover requirements.
+Continue focused smoke checks only.
 
 Continue the full handover from ADR-137. Reach now merges fresh owned Internet
 protocol answers with native observations (iteration 130) and connects approved

@@ -177,7 +177,11 @@ func (runtime *peerRuntime) messages(ctx context.Context, peer string) ([]dashbo
 }
 
 func (runtime *peerRuntime) send(ctx context.Context, recipient, body string) (dashboard.Message, error) {
-	message, err := runtime.events.Send(ctx, recipient, body)
+	return runtime.sendAttachments(ctx, recipient, body, nil)
+}
+
+func (runtime *peerRuntime) sendAttachments(ctx context.Context, recipient, body string, attachments []events.Attachment) (dashboard.Message, error) {
+	message, err := runtime.events.SendAttachments(ctx, recipient, body, attachments)
 	if err == nil {
 		runtime.contacts.AllowIncoming(message.To)
 	}
@@ -187,7 +191,8 @@ func (runtime *peerRuntime) send(ctx context.Context, recipient, body string) (d
 func dashboardMessage(message events.Message) dashboard.Message {
 	result := dashboard.Message{
 		ID: message.ID, From: message.From, To: message.To, Body: message.Body,
-		CreatedAt: message.CreatedAt, Status: message.Status, Path: message.Path,
+		Attachments: append([]events.Attachment(nil), message.Attachments...),
+		CreatedAt:   message.CreatedAt, Status: message.Status, Path: message.Path,
 		FirstPath: string(message.FirstPath), ConfirmedAt: message.ConfirmedAt,
 		Mailbox: message.Mailbox, MailboxExpiresAt: message.MailboxExpiresAt,
 	}

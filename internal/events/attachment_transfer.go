@@ -140,6 +140,10 @@ func (s *Service) requestAttachment(ctx context.Context, message Message, ref At
 // prefix. Only the message author on a currently admitted native path is used.
 // No SQL transaction is retained while waiting for network I/O.
 func (s *Service) FetchAttachment(ctx context.Context, messageID, attachmentID string) error {
+	return s.fetchAttachment(ctx, messageID, attachmentID, nil)
+}
+
+func (s *Service) fetchAttachment(ctx context.Context, messageID, attachmentID string, progress func(int64, int64)) error {
 	a, ctx, release, err := s.acquire(ctx)
 	if err != nil {
 		return err
@@ -151,12 +155,19 @@ func (s *Service) FetchAttachment(ctx context.Context, messageID, attachmentID s
 	}
 	defer unlock()
 	message, err := s.attachmentMessage(ctx, a.db, messageID)
-	if err != nil || message.To != s.options.Identity.NostrPublicKey().Hex() {
+	owner := s.options.Identity.NostrPublicKey().Hex()
+	if err != nil || message.To != owner && message.From != owner {
 		return ErrAttachmentMissing
 	}
 	ref, err := attachmentReference(message, attachmentID)
 	if err != nil {
 		return err
+	}
+	if progress != nil {
+		progress(0, ref.Size)
+	}
+	if message.From == owner {
+		return s.completeAttachment(ctx, a.db, ref)
 	}
 	manifest, _, err := s.attachmentManifest(ctx, a.db, ref)
 	if errors.Is(err, ErrAttachmentMissing) {
@@ -183,9 +194,14 @@ func (s *Service) FetchAttachment(ctx context.Context, messageID, attachmentID s
 	} else if err != nil {
 		return err
 	}
+	var received int64
 	for index, hash := range manifest.Chunks {
 		_, err := s.attachmentChunk(ctx, a.db, hash, manifest.chunkSize(index))
 		if err == nil {
+			received += int64(manifest.chunkSize(index))
+			if progress != nil {
+				progress(received, ref.Size)
+			}
 			continue
 		}
 		if !errors.Is(err, ErrAttachmentMissing) {
@@ -210,6 +226,10 @@ func (s *Service) FetchAttachment(ctx context.Context, messageID, attachmentID s
 		if err != nil {
 			return err
 		}
+		received += int64(len(data))
+		if progress != nil {
+			progress(received, ref.Size)
+		}
 	}
 	return s.completeAttachment(ctx, a.db, ref)
 }
@@ -217,39 +237,46 @@ func (s *Service) FetchAttachment(ctx context.Context, messageID, attachmentID s
 // ReadAttachment returns only a complete locally verified file referenced by
 // this identity's actual message. A chat receipt never substitutes for bytes.
 func (s *Service) ReadAttachment(ctx context.Context, messageID, attachmentID string) ([]byte, error) {
+	_, data, err := s.ReadAttachmentFile(ctx, messageID, attachmentID)
+	return data, err
+}
+
+// ReadAttachmentFile also returns the authenticated filename for an explicit
+// operator download. Client-supplied names never select a file or response name.
+func (s *Service) ReadAttachmentFile(ctx context.Context, messageID, attachmentID string) (Attachment, []byte, error) {
 	a, ctx, release, err := s.acquire(ctx)
 	if err != nil {
-		return nil, err
+		return Attachment{}, nil, err
 	}
 	defer release()
 	unlock, err := acquireAttachment(ctx, a)
 	if err != nil {
-		return nil, err
+		return Attachment{}, nil, err
 	}
 	defer unlock()
 	message, err := s.attachmentMessage(ctx, a.db, messageID)
 	owner := s.options.Identity.NostrPublicKey().Hex()
 	if err != nil || message.From != owner && message.To != owner {
-		return nil, ErrAttachmentMissing
+		return Attachment{}, nil, ErrAttachmentMissing
 	}
 	ref, err := attachmentReference(message, attachmentID)
 	if err != nil {
-		return nil, err
+		return Attachment{}, nil, err
 	}
 	manifest, _, err := s.attachmentManifest(ctx, a.db, ref)
 	if err != nil {
-		return nil, err
+		return Attachment{}, nil, err
 	}
 	data := make([]byte, 0, ref.Size)
 	for index, hash := range manifest.Chunks {
 		chunk, err := s.attachmentChunk(ctx, a.db, hash, manifest.chunkSize(index))
 		if err != nil {
-			return nil, err
+			return Attachment{}, nil, err
 		}
 		data = append(data, chunk...)
 	}
 	if int64(len(data)) != ref.Size || attachmentHash(data) != ref.BLAKE3 {
-		return nil, ErrAttachment
+		return Attachment{}, nil, ErrAttachment
 	}
-	return data, nil
+	return ref, data, nil
 }

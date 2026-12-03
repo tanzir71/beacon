@@ -16,6 +16,7 @@ import (
 	"time"
 
 	qrcode "github.com/skip2/go-qrcode"
+	"github.com/tanzir71/beacon/internal/events"
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/discovery"
 	"github.com/tanzir71/beacon/internal/platform/version"
@@ -60,6 +61,9 @@ type handler struct {
 	people               func(context.Context) (PeopleSnapshot, error)
 	messages             func(context.Context, string) ([]Message, error)
 	sendMessage          func(context.Context, string, string) (Message, error)
+	sendAttachments      func(context.Context, string, string, []events.Attachment) (Message, error)
+	attachments          AttachmentActions
+	attachmentIO         chan struct{}
 	registerSite         func(context.Context, string) error
 	deliveryPaths        pathSnapshot
 	changeDeliveryMode   func(context.Context, string) error
@@ -142,6 +146,8 @@ type Options struct {
 	People               func(context.Context) (PeopleSnapshot, error)
 	Messages             func(context.Context, string) ([]Message, error)
 	SendMessage          func(context.Context, string, string) (Message, error)
+	SendAttachments      func(context.Context, string, string, []events.Attachment) (Message, error)
+	Attachments          AttachmentActions
 	// RegisterSite validates and registers an existing folder by reference, without changing it.
 	RegisterSite       func(context.Context, string) error
 	DeliveryPaths      func(context.Context) (DeliveryPaths, error)
@@ -238,6 +244,9 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		people:               options.People,
 		messages:             options.Messages,
 		sendMessage:          options.SendMessage,
+		sendAttachments:      options.SendAttachments,
+		attachments:          options.Attachments,
+		attachmentIO:         make(chan struct{}, 1),
 		registerSite:         options.RegisterSite,
 		deliveryPaths:        options.DeliveryPaths,
 		changeDeliveryMode:   options.ChangeDeliveryMode,
@@ -309,6 +318,10 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 	}
 	if request.URL.Path == "/_beacon/api/people" || request.URL.Path == "/_beacon/api/messages" {
 		dashboard.serveDomain(response, request)
+		return
+	}
+	if request.URL.Path == "/_beacon/api/attachments" || strings.HasPrefix(request.URL.Path, "/_beacon/api/attachments/") {
+		dashboard.serveAttachments(response, request)
 		return
 	}
 	if request.Method == http.MethodPost && strings.HasPrefix(request.URL.Path, "/_beacon/api/apps/") && strings.HasSuffix(request.URL.Path, "/settings") {

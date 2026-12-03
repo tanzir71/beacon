@@ -185,3 +185,15 @@ dialog p { margin-bottom: 16px; overflow-wrap: anywhere; }
 #network-reach .reach-signal { color: var(--text-primary); font-size: 20px; line-height: 28px; font-weight: 600; }
 #network-reach .reach-marker.confirmed { color: var(--signal-accent); }
 #network-reach li { margin-bottom: 12px; }
+
+#message-files { max-width: 100%; width: 100%; min-height: 44px; margin: 8px 0; font: inherit; }
+#message-files::file-selector-button { min-height: 44px; padding: 8px 12px; border: 1px solid var(--text-secondary); color: var(--text-primary); background: var(--bg-sunken); font: inherit; }
+#attachment-picked, .message-files { padding: 0; list-style: none; }
+#attachment-picked li, .message-files li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block: 8px; }
+#attachment-picked li span, .message-files li span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+#attachment-picked button, .message-files button { min-height: 44px; }
+#attachment-storage { margin-top: 24px; overflow-wrap: anywhere; }
+#attachment-storage summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
+#attachment-storage progress, #attachment-upload-progress { width: 100%; margin-block: 12px; }
+.attachment-confirm { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-block: 16px; }
+.attachment-confirm input { width: 20px; min-width: 20px; height: 20px; }

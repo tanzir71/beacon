@@ -282,7 +282,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 			runtime.relay.ServeHTTP(response, request)
 		case request.Method == http.MethodPost && request.URL.Path == "/_beacon/api/network/paths" && !runtime.operatorAuthorized(request):
 			http.Error(response, i18n.Text(i18n.Select(request), "paths.operatorOnly"), http.StatusForbidden)
-		case (strings.HasPrefix(request.URL.Path, "/_beacon/api/messages") || request.URL.Path == "/_beacon/api/sites") && !runtime.operatorAuthorized(request):
+		case (strings.HasPrefix(request.URL.Path, "/_beacon/api/messages") || strings.HasPrefix(request.URL.Path, "/_beacon/api/attachments") || request.URL.Path == "/_beacon/api/sites") && !runtime.operatorAuthorized(request):
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)
 		case request.URL.Path == "/_beacon/api/services":
 			if request.Method != http.MethodGet {

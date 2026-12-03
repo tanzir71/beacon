@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/tanzir71/beacon/internal/app/delivery"
+	"github.com/tanzir71/beacon/internal/events"
 	"github.com/tanzir71/beacon/internal/i18n"
 )
 
@@ -45,19 +46,20 @@ type PeopleSnapshot struct {
 // Message is a stored event and its private delivery evidence. CreatedAt is Unix
 // seconds; confirmation/attempt observation times are Unix milliseconds.
 type Message struct {
-	ID               string           `json:"id"`
-	From             string           `json:"from"`
-	To               string           `json:"to"`
-	Body             string           `json:"body"`
-	CreatedAt        int64            `json:"created_at"`
-	Status           string           `json:"status"`
-	Path             string           `json:"path"`
-	FirstPath        string           `json:"first_path,omitempty"`
-	Paths            []MessagePath    `json:"paths,omitempty"`
-	ConfirmedAt      int64            `json:"confirmed_at,omitempty"` // Local observation, Unix milliseconds.
-	Receipts         []MessageReceipt `json:"receipts,omitempty"`
-	Mailbox          string           `json:"mailbox,omitempty"`
-	MailboxExpiresAt int64            `json:"mailbox_expires_at,omitempty"` // Unix seconds, signed retention deadline.
+	ID               string              `json:"id"`
+	From             string              `json:"from"`
+	To               string              `json:"to"`
+	Body             string              `json:"body"`
+	Attachments      []events.Attachment `json:"attachments,omitempty"`
+	CreatedAt        int64               `json:"created_at"`
+	Status           string              `json:"status"`
+	Path             string              `json:"path"`
+	FirstPath        string              `json:"first_path,omitempty"`
+	Paths            []MessagePath       `json:"paths,omitempty"`
+	ConfirmedAt      int64               `json:"confirmed_at,omitempty"` // Local observation, Unix milliseconds.
+	Receipts         []MessageReceipt    `json:"receipts,omitempty"`
+	Mailbox          string              `json:"mailbox,omitempty"`
+	MailboxExpiresAt int64               `json:"mailbox_expires_at,omitempty"` // Unix seconds, signed retention deadline.
 }
 
 // MessageReceipt is private authenticated device evidence, separate from offers.
@@ -124,8 +126,9 @@ func (dashboard *handler) serveDomain(response http.ResponseWriter, request *htt
 	isPeople := request.URL.Path == "/_beacon/api/people"
 	if request.Method == http.MethodPost && !isPeople {
 		var payload struct {
-			Recipient string `json:"recipient"`
-			Body      string `json:"body"`
+			Recipient   string              `json:"recipient"`
+			Body        string              `json:"body"`
+			Attachments []events.Attachment `json:"attachments,omitempty"`
 		}
 		if !dashboard.decodeMutation(response, request, &payload) {
 			return
@@ -134,15 +137,21 @@ func (dashboard *handler) serveDomain(response http.ResponseWriter, request *htt
 			http.Error(response, localizedMessage(request, "uiMessageBodyExceeds4096UTF8Bytes"), http.StatusRequestEntityTooLarge)
 			return
 		}
-		if strings.TrimSpace(payload.Recipient) == "" || len(payload.Recipient) > 256 || strings.TrimSpace(payload.Body) == "" {
+		if strings.TrimSpace(payload.Recipient) == "" || len(payload.Recipient) > 256 || len(payload.Attachments) > events.MaxAttachments || strings.TrimSpace(payload.Body) == "" && len(payload.Attachments) == 0 {
 			http.Error(response, localizedMessage(request, "uiChooseARecipientAndEnterAMessage"), http.StatusBadRequest)
 			return
 		}
-		if dashboard.sendMessage == nil {
+		if len(payload.Attachments) == 0 && dashboard.sendMessage == nil || len(payload.Attachments) > 0 && dashboard.sendAttachments == nil {
 			http.Error(response, localizedMessage(request, "uiMessagingUnavailableInThisBuild"), http.StatusServiceUnavailable)
 			return
 		}
-		message, err := dashboard.sendMessage(request.Context(), payload.Recipient, payload.Body)
+		var message Message
+		var err error
+		if len(payload.Attachments) > 0 {
+			message, err = dashboard.sendAttachments(request.Context(), payload.Recipient, payload.Body, payload.Attachments)
+		} else {
+			message, err = dashboard.sendMessage(request.Context(), payload.Recipient, payload.Body)
+		}
 		if err != nil {
 			http.Error(response, localizedMessage(request, "uiMessageNotAcceptedDetail")+localizedDiagnostic(request, err), http.StatusServiceUnavailable)
 			return

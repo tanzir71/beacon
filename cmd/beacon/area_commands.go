@@ -55,6 +55,9 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 			if area == "messages" && len(positional) > 0 && positional[0] == "squares" {
 				help = "squares.cliHelp"
 			}
+			if area == "messages" && len(positional) > 0 && positional[0] == "files" {
+				help = "cli.attachmentHelp"
+			}
 			if area == "network" && len(positional) > 0 && positional[0] == "seeds" {
 				help = "seeds.cliHelp"
 			}
@@ -73,6 +76,9 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 			_, err := io.WriteString(stdout, commandText(stdout, help))
 			if err == nil && area == "messages" && help == "cli.areaHelp" {
 				_, err = io.WriteString(stdout, commandText(stdout, "squares.cliHelp"))
+				if err == nil {
+					_, err = io.WriteString(stdout, commandText(stdout, "cli.attachmentHelp"))
+				}
 			}
 			if err == nil && area == "network" && help == "cli.areaHelp" {
 				_, err = io.WriteString(stdout, commandText(stdout, "safety.cautiousCLIHelp"))
@@ -135,6 +141,8 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 	allowed := map[string]bool{"--state": true, "--config": true}
 	wantArgs := 1
 	switch command {
+	case "messages files":
+		return attachmentCommand(positional[1:], options, stdout, stderr)
 	case "messages squares":
 		return squareCommand(positional[1:], options, stdout, stderr)
 	case "people spoken":
