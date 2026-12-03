@@ -73,6 +73,7 @@ type handler struct {
 	router               RouterActions
 	peerSites            PeerSiteActions
 	safety               SafetyActions
+	squares              SquareActions
 }
 
 // LocalHTTPSStatus is the live opt-in local TLS and trust state.
@@ -155,6 +156,7 @@ type Options struct {
 	Router             RouterActions
 	PeerSites          PeerSiteActions
 	Safety             SafetyActions
+	Squares            SquareActions
 	// CSRFToken is supplied by the owning UI invocation, never by HTTP/config.
 	// Nil/zero creates an independent random token for this standalone handler.
 	CSRFToken *CSRFToken
@@ -206,6 +208,7 @@ func NewWithOptions(applications []indexer.Entry, options Options) (http.Handler
 		router:               options.Router,
 		peerSites:            options.PeerSites,
 		safety:               options.Safety,
+		squares:              options.Squares,
 		localizedIndex:       localizedIndex,
 		language:             i18n.Normalize(options.Language),
 		stylesheet:           stylesheet,
@@ -268,6 +271,10 @@ func (dashboard *handler) ServeHTTP(response http.ResponseWriter, request *http.
 	}
 	if request.URL.Path == "/_beacon/api/safety" || strings.HasPrefix(request.URL.Path, "/_beacon/api/safety/") {
 		dashboard.serveSafety(response, request)
+		return
+	}
+	if request.URL.Path == "/_beacon/api/squares" || strings.HasPrefix(request.URL.Path, "/_beacon/api/squares/") {
+		dashboard.serveSquares(response, request)
 		return
 	}
 	if strings.HasPrefix(request.URL.Path, "/_beacon/api/drill/") {

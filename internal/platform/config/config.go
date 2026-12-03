@@ -39,6 +39,7 @@ type People struct {
 // Messages selects the allowed family of delivery paths.
 type Messages struct {
 	DeliveryMode string `toml:"delivery_mode"`
+	Squares      bool   `toml:"squares"`
 }
 
 // Safety constrains delivery; cautious mode requires Beacon mailbox delivery.
@@ -140,7 +141,7 @@ type Runtimes struct {
 // Default returns the zero-configuration product defaults.
 func Default() Config {
 	return Config{
-		Messages:  Messages{DeliveryMode: "automatic"},
+		Messages:  Messages{DeliveryMode: "automatic", Squares: true},
 		Dashboard: Dashboard{Title: "Beacon", Theme: "auto"},
 		Discovery: Discovery{MDNS: true, MDNSName: "beacon", Tailscale: true},
 		Runtimes:  Runtimes{PHPVersion: "8.3", LazyStart: "auto"},

@@ -10,9 +10,14 @@ import (
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/peerhttp"
 	"github.com/tanzir71/beacon/internal/sites/snapshot"
+	"github.com/tanzir71/beacon/internal/squares"
 )
 
 func (p *peerRuntime) servePeerHTTP(ctx context.Context, secured string, w http.ResponseWriter, request *http.Request) {
+	if request.URL.Path == squares.Endpoint {
+		p.serveSquareExchange(ctx, secured, w, request)
+		return
+	}
 	accepted, err := p.contacts.Accepted(ctx, secured)
 	if err != nil || !accepted {
 		http.Error(w, i18n.Text(i18n.Select(request), "sites.peerDenied"), http.StatusForbidden)

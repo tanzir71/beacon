@@ -153,7 +153,7 @@ func applyDeliveryConfiguration(live *atomic.Pointer[config.Config], updated con
 	if previous == nil || !(delivery.Policy{Mode: updated.Messages.DeliveryMode, Cautious: updated.Safety.Cautious, MailboxOnly: updated.Safety.MailboxOnly}).Valid() {
 		return i18n.Errorf("paths.changeUnavailable")
 	}
-	if previous.Messages == updated.Messages && previous.Safety == updated.Safety {
+	if previous.Messages.DeliveryMode == updated.Messages.DeliveryMode && previous.Safety == updated.Safety {
 		return nil
 	}
 	current := *previous

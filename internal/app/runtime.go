@@ -227,6 +227,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		routerAPI := request.URL.Path == "/_beacon/api/network/router" || strings.HasPrefix(request.URL.Path, "/_beacon/api/network/router/")
 		peerSitesAPI := request.URL.Path == "/_beacon/api/sites/peers" || strings.HasPrefix(request.URL.Path, "/_beacon/api/sites/peers/")
 		safetyAPI := request.URL.Path == "/_beacon/api/safety" || strings.HasPrefix(request.URL.Path, "/_beacon/api/safety/")
+		squareAPI := request.URL.Path == "/_beacon/api/squares" || strings.HasPrefix(request.URL.Path, "/_beacon/api/squares/")
 		if seedAPI {
 			response.Header().Set("Cache-Control", "no-store")
 		}
@@ -239,7 +240,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		case api && mutation && !runtime.operatorAuthorized(request):
 			response.Header().Set("Cache-Control", "no-store")
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorActionsOnly"), http.StatusForbidden)
-		case (bundleAPI || drillAPI || lighthouseAPI || routerAPI || peerSitesAPI || safetyAPI) && !runtime.operatorAuthorized(request):
+		case (bundleAPI || drillAPI || lighthouseAPI || routerAPI || peerSitesAPI || safetyAPI || squareAPI) && !runtime.operatorAuthorized(request):
 			response.Header().Set("Cache-Control", "no-store")
 			http.Error(response, i18n.Text(i18n.Select(request), "service.httpOperatorOnly"), http.StatusForbidden)
 		case request.URL.Path == "/_beacon/api/bundle" || request.URL.Path == "/_beacon/api/bundle/shelf" || strings.HasPrefix(request.URL.Path, "/_beacon/api/bundle/jobs/"):

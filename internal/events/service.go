@@ -90,6 +90,7 @@ type Options struct {
 	// PhonePaths selects already-authorized routes for this exact hosted
 	// author/recipient. It must not substitute the host's transport identity.
 	PhonePaths func(context.Context, string, string) ([]DeliveryPath, error)
+	Squares    *SquareOptions
 }
 
 // Service owns the encrypted message store and its context-bound workers.
@@ -119,11 +120,16 @@ type invocation struct {
 	phones           phoneInvitations
 	phoneEvidence    sync.Mutex
 	mailboxWake      chan struct{}
+	squares          *squareState
 }
 
 // NewService does no I/O. Configuration errors are returned by Run.
 func NewService(options Options) *Service {
 	s := &Service{options: options}
+	if options.Squares != nil {
+		owned := *options.Squares
+		s.options.Squares = &owned
+	}
 	if options.Internet != nil {
 		owned := *options.Internet
 		s.options.Internet = &owned
@@ -170,6 +176,7 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 		return err
 	}
 	a := &invocation{ctx: ctx, db: db, slots: make(chan struct{}, 32), wake: make(chan struct{}, 1), admissionChanged: make(chan struct{}), offline: make(chan struct{}, 1), mailboxWake: make(chan struct{}, 1)}
+	a.squares = &squareState{joined: make(map[string]bool), wake: make(chan struct{}, 1), peers: make(map[string]*squarePeer), version: 1, membership: newSquareMembership(ctx)}
 	var phoneCount int
 	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM phone_guests").Scan(&phoneCount); err != nil {
 		return err
@@ -227,6 +234,21 @@ func (s *Service) Run(ctx context.Context) (runErr error) {
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
 	peerAvailable := s.options.PeerAvailable
+	if s.options.Squares != nil && s.options.Squares.Exchange != nil {
+		finished := make(chan error, 1)
+		go func() {
+			var err error
+			defer func() {
+				if recover() != nil {
+					err = ErrUnavailable
+				}
+				finished <- err
+				cancel()
+			}()
+			err = s.runSquares(ctx, a)
+		}()
+		defer func() { cancel(); runErr = i18n.Join(runErr, <-finished) }()
+	}
 	for {
 		if now := time.Now(); !now.Before(a.mailboxSweep) {
 			prune, stop := context.WithTimeout(ctx, 2*time.Second)
@@ -376,7 +398,12 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		CREATE INDEX IF NOT EXISTS phone_messages_peer ON phone_messages(owner,peer,created,id);
 		CREATE INDEX IF NOT EXISTS phone_messages_due ON phone_messages(outgoing,status,next);
 		CREATE INDEX IF NOT EXISTS phone_receipts_due ON phone_messages(receipt_pending,receipt_next,id);
-		CREATE INDEX IF NOT EXISTS phone_completions_due ON phone_messages(completion_pending,completion_next,id);`)
+		CREATE INDEX IF NOT EXISTS phone_completions_due ON phone_messages(completion_pending,completion_next,id);
+		CREATE TABLE IF NOT EXISTS square_posts(id TEXT PRIMARY KEY,scope TEXT NOT NULL,author TEXT NOT NULL,received INTEGER NOT NULL,expires INTEGER NOT NULL,hops INTEGER NOT NULL,record TEXT NOT NULL);
+		CREATE INDEX IF NOT EXISTS square_posts_scope ON square_posts(scope,received,id);
+		CREATE TABLE IF NOT EXISTS square_seen(id TEXT PRIMARY KEY,expires INTEGER NOT NULL);
+		CREATE TABLE IF NOT EXISTS square_rates(author TEXT PRIMARY KEY,started INTEGER NOT NULL,count INTEGER NOT NULL);
+		CREATE TABLE IF NOT EXISTS square_mutes(author TEXT PRIMARY KEY,record TEXT NOT NULL);`)
 	if err != nil {
 		return i18n.Errorf("message.errorInitializeMessageStore", err)
 	}
@@ -389,7 +416,7 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 	err = tx.QueryRowContext(ctx, "SELECT proof FROM owner WHERE singleton=1").Scan(&proof)
 	if errors.Is(err, sql.ErrNoRows) {
 		var count int
-		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)+(SELECT count(*) FROM receipt_completions)+(SELECT count(*) FROM internet_sources)+(SELECT count(*) FROM internet_seen)+(SELECT count(*) FROM offline_imports)+(SELECT count(*) FROM mailbox_events)+(SELECT count(*) FROM phone_guests)+(SELECT count(*) FROM phone_sessions)+(SELECT count(*) FROM phone_messages)+(SELECT count(*) FROM hosted_routes)").Scan(&count); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM messages)+(SELECT count(*) FROM giftwraps)+(SELECT count(*) FROM receipt_outbox)+(SELECT count(*) FROM receipt_completions)+(SELECT count(*) FROM internet_sources)+(SELECT count(*) FROM internet_seen)+(SELECT count(*) FROM offline_imports)+(SELECT count(*) FROM mailbox_events)+(SELECT count(*) FROM phone_guests)+(SELECT count(*) FROM phone_sessions)+(SELECT count(*) FROM phone_messages)+(SELECT count(*) FROM hosted_routes)+(SELECT count(*) FROM square_posts)+(SELECT count(*) FROM square_seen)+(SELECT count(*) FROM square_rates)+(SELECT count(*) FROM square_mutes)").Scan(&count); err != nil {
 			return err
 		}
 		if count != 0 {
@@ -413,6 +440,9 @@ func (s *Service) initialize(ctx context.Context, db *sql.DB) error {
 		return ErrStore
 	}
 	if err := s.validatePhoneStore(ctx, tx); err != nil {
+		return err
+	}
+	if err := s.validateSquareStore(ctx, tx); err != nil {
 		return err
 	}
 	messageIDs := make(map[internetMessageRef]struct{})

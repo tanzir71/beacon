@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 121, focused smoke checks only
+**Latest implementation checkpoint:** iteration 122, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6528,6 +6528,44 @@ known failures are not promoted to complete by this policy change.
   unfinished. No milestone is promoted. Only focused smoke checks ran; no full
   gate, broad matrix, push, Actions, product tag, release or publication occurred.
 
+### 122: Scoped Public Squares Backend (smoke checked)
+
+- Added exact public network/provider/area channel names and SDK-signed posts.
+  Explicit joins are session-only. Each forwarding grant binds the original
+  post, previous grant, recipient and hop; the secured sender and final recipient
+  must match. Three hops are the maximum, and a fourth/shortened chain is refused.
+  Named scopes do not assert ISP/location membership or perform outside lookups.
+- Events owns the encrypted retained frames/mutes, durable dedup/rate inventory
+  and bounded gossip worker in the existing messages.db. Limits are eight scopes,
+  200 retained posts, 50/query, 256 mutes/rate authors, 10,000 dedup IDs, seven-day
+  retention, five new IDs/author/admission minute, 4096-byte bodies and 32 KiB wire
+  exchanges. Existing message/SQLite/network/resource ceilings remain unchanged.
+  Duplicates cost no quota; a shorter valid witness improves forwarding without
+  adding a post or renewing expiry. Muted authors are filtered before API output.
+- The native exchange uses already admitted connections and existing authenticated
+  HTTP/stream/traffic guards, with no new dial/listener/service. Explicit interest
+  intersection and one exchange/second bound gossip. Membership cancellation joins
+  pending work before withdrawal is acknowledged. Events/root shutdown joins the
+  worker before database close, including panic wipe. Cautious mode blocks public
+  peer traffic through the existing live policy.
+- `[messages] squares = true` is the default. Disabling revokes participation;
+  re-enabling/restart cannot silently restore it. Other services/private-message
+  policy do not depend on this flag. Private operator APIs support explicit join,
+  post, read, leave and persistent mute. Local acceptance does not claim public
+  delivery. Safety copy distinguishes public posts from encrypted direct messages.
+- Focused core smoke passed 3-hop/counter-reset refusal, dedup/shorter-route and
+  author quota, mute filtering, encryption, restart and pending-exchange withdrawal
+  (2.349s). Two actual mains passed native post delivery, private metadata, exact
+  author/body/hop evidence, ordinary HTTP refusal, mute/leave and feature off/on
+  revocation (5.608s).
+  Actual-main wipe/cautious smoke (1.317s), catalog parity and initial Home budget
+  passed. ADR-120 records the bounds and scope.
+- Squares dashboard/CLI and per-site public listing consent remain next; this
+  backend checkpoint does not complete B8. Saved-copy redistribution and broader
+  network/platform/field/release work remain. No milestone is promoted. Only
+  focused smoke checks ran; no full gate, broad matrix, push, Actions, product
+  tag, release or publication occurred.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6758,9 +6796,11 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-119. Cautious controls now use the real saved
-and active delivery policy with focused native/CLI/browser smoke (iteration 121).
-Next implement Squares, retaining all other unfinished milestones. Runtime Safety,
+Continue the full handover from ADR-120. The scoped public Squares backend has
+focused protocol/store/actual-native-stream proof (iteration 122). Next complete
+Squares dashboard/CLI and explicit per-site public listing consent, retaining all
+other unfinished milestones. Cautious controls retain scoped evidence (iteration
+121). Runtime Safety,
 managed-state/source exclusion, kernel state ownership, quiesced typed panic wipe
 and provider copy retain scoped evidence (iteration 120).
 Private first-run backup/restore retains its scoped evidence (iteration 119).
