@@ -46,50 +46,52 @@ type InternetClient struct {
 }
 
 type internetIncoming struct {
-	packet       []byte
-	challenge    string
-	authClosed   bool
-	eose         bool
-	subscription string
-	negMessage   string
-	historyError bool
+	packet             []byte
+	challenge          string
+	authClosed         bool
+	eose               bool
+	subscription       string
+	negMessage         string
+	historyError       bool
+	historyUnavailable bool
 }
 type internetPending struct {
 	id     nostr.ID
 	answer chan bool
 }
 type internetSession struct {
-	ctx               context.Context
-	cancel            context.CancelCauseFunc
-	conn              *websocket.Conn
-	incoming          chan internetIncoming
-	done              chan struct{}
-	requests          sync.WaitGroup
-	publish           chan struct{}
-	ready             atomic.Bool
-	answeredAt        atomic.Int64 // Actual matching protocol response, never a local status read.
-	authSeen          atomic.Bool
-	mu                sync.Mutex
-	pending           map[*internetPending]struct{}
-	endpoint          string
-	incomingBudget    chan struct{}
-	historyIncoming   chan internetIncoming
-	historyGate       chan struct{}
-	historyTrigger    chan struct{}
-	historyWorkers    sync.WaitGroup
-	historyAvailable  atomic.Bool
-	reconciled        atomic.Bool
-	historySequence   int64
-	historyID         string
-	fetchID           string
-	fetchEvent        nostr.ID
-	hasDeferred       atomic.Bool
-	deferredEpoch     uint64 // protected by mu; live deferral invalidates an older snapshot.
-	historyStore      *invocation
-	transport         *internet.Client
-	acceptedOriginals map[nostr.ID]time.Time // same-source/Run positive OK pacing; protected by mu
-	recipients        []string               // Authenticated held keys; protected by mu.
-	phoneChanges      <-chan struct{}        // Owned by the single history worker.
+	ctx                context.Context
+	cancel             context.CancelCauseFunc
+	conn               *websocket.Conn
+	incoming           chan internetIncoming
+	done               chan struct{}
+	requests           sync.WaitGroup
+	publish            chan struct{}
+	ready              atomic.Bool
+	answeredAt         atomic.Int64 // Actual matching protocol response, never a local status read.
+	authSeen           atomic.Bool
+	mu                 sync.Mutex
+	pending            map[*internetPending]struct{}
+	endpoint           string
+	incomingBudget     chan struct{}
+	historyIncoming    chan internetIncoming
+	historyGate        chan struct{}
+	historyTrigger     chan struct{}
+	historyWorkers     sync.WaitGroup
+	historyAvailable   atomic.Bool
+	historyUnsupported atomic.Bool
+	reconciled         atomic.Bool
+	historySequence    int64
+	historyID          string
+	fetchID            string
+	fetchEvent         nostr.ID
+	hasDeferred        atomic.Bool
+	deferredEpoch      uint64 // protected by mu; live deferral invalidates an older snapshot.
+	historyStore       *invocation
+	transport          *internet.Client
+	acceptedOriginals  map[nostr.ID]time.Time // same-source/Run positive OK pacing; protected by mu
+	recipients         []string               // Authenticated held keys; protected by mu.
+	phoneChanges       <-chan struct{}        // Owned by the single history worker.
 }
 
 // NewInternetClient allocates configuration only; Run owns all native resources.
@@ -431,7 +433,16 @@ func (c *InternetClient) readInternet(a *internetSession) {
 			item.subscription, item.eose = message.SubscriptionID, true
 			a.noteReachAnswer()
 		case *nostr.NoticeEnvelope:
-			continue
+			if !disabledInternetNegentropy(string(*message)) || c.options.History == nil {
+				continue
+			}
+			a.mu.Lock()
+			id := a.historyID
+			a.mu.Unlock()
+			if id == "" {
+				continue
+			}
+			item.subscription, item.historyUnavailable, historical = id, true, true
 		default:
 			a.cancel(ErrDeliveryPaths)
 			return

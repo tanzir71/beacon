@@ -1,7 +1,8 @@
 # Handover implementation and acceptance audit
 
 Date: 2026-12-04. Baseline: `99b202a`, followed by consistency repairs and the
-iteration-152 macOS adapter and iteration-153/154 delivery/traffic contracts. Scope: the full revision 1.2 handover, including revisions, invariants,
+iteration-152 macOS adapter, iteration-153/154 delivery/traffic contracts and
+iteration-155 public-relay compatibility repair. Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 
 This inventory does **not** certify completion. `B` means implementation with
@@ -45,11 +46,17 @@ releases, publication and remote configuration remain in force.
    reconciliation with the no-host-literal rule; do not exclude whole packages
    merely to make the forthcoming source check pass. Full I11 reach/site and I12
    different-network acceptance remain wider than these delivery smokes.
-3. **M/E — S7 and the default list are still unfinished.** ADR-057/066 explicitly
-   leave defaults empty and unapproved. No retention-qualified S7 proposal/ADR or
-   human approval was found. The required default is three to five reviewed,
-   signed, editable endpoints unless the owner explicitly changes that decision.
-   Empty defaults are a safe development state, not completion of this criterion.
+3. **B/M/E — S7 has actual reader evidence; retention/defaults remain unfinished.**
+   Iteration 155/ADR-153 records fresh-key, read-only public observations. NOS,
+   Primal and Damus establish private subscriptions but explicitly disable
+   optional retained-set reconciliation. That refusal formerly retired usable
+   connections; the repaired client preserves live private delivery while keeping
+   complete-history proof false. A real local TLS gift-wrap/commit smoke and an
+   existing supported-history restart smoke passed. No public EVENT publish,
+   stored readback or retention duration has been established; 0xchat failed local
+   DNS resolution. These are shortlist observations, not approved defaults.
+   The required three to five signed, editable endpoints and §13 approval remain
+   missing. Empty development defaults are not completion of this criterion.
 4. **P/E — the NAT/route/field and platform scope is wider than current smokes.**
    `scripts/lab/README.md` explicitly distinguishes routed-subnet experiments
    from the requested NAT matrix. ADR-139/140 record local native upgrades and
@@ -140,7 +147,7 @@ releases, publication and remote configuration remain in force.
 | S4 size/RSS | ADR-029, `docs/measurements/s4-2026-11-25.json` | B/P: measured historical cost/deltas; not a measurement of every later loaded current build. |
 | S5 ReverseProxy/WebSocket/large downloads | gateway/native HTTP owners, ADR-110/111/115/125 | P: partial native/browser results; a matching full-scope spike/acceptance proof must be reconciled explicitly. |
 | S6 lookup | ADR-016 and landing language sources | B/P: recorded browser-origin CORS evidence; no current /docs publication verification here. |
-| S7 default public relays and retention | ADR-057/066 and empty development defaults | M/E: proposal, real retention evidence, approval and shipped list absent. |
+| S7 default public relays and retention | ADR-057/066/153; actual fresh-key read-only readers; empty development defaults | B/M/E: live readers observed, complete-history unavailable; new-key publish/readback/retention, qualified proposal, approval and shipped list absent. |
 | 9.1 order/copy/languages | scripts/landing, docs/index/en, authoritative companion copy | B: recorded generated-page/copy checks; no feature promoted in this audit. |
 | 9.2 precedence/privacy/lookup | landing generator/JS, ADR-016 | B/P: query/storage/country/fallback and no-lookup cases have recorded browser tests; live origin/publication scope remains separate. |
 | 9.3 OS/phone downloads/checksums | release generator, same-origin metadata, null releases | B/E: no-release buttons and phone sharing are implemented; real release download/SHA evidence absent. |

@@ -3,6 +3,7 @@ package internet_test
 import (
 	"context"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -112,6 +113,13 @@ func (h *historyFixture) serveWithRecipientFault(t *testing.T, w http.ResponseWr
 		}
 		switch message := envelope.(type) {
 		case *nip77.OpenEnvelope:
+			if mode == "disabled-notice" {
+				notice := nostr.NoticeEnvelope("ERROR: bad msg: negentropy disabled")
+				if err := write(&notice); err != nil {
+					return
+				}
+				continue
+			}
 			if h.opened != nil {
 				select {
 				case h.opened <- struct{}{}:
@@ -436,6 +444,83 @@ func TestEventsWSSRecoversBeyondTwoHundredSameSecondPacketsWithoutRedownloadingK
 	defer hub.mu.Unlock()
 	if len(hub.fetched) != 1 {
 		t.Fatal("completed source inventory did not suppress redownload")
+	}
+}
+
+func TestEventsWSSDisabledNegentropyKeepsLivePrivateDeliveryWithoutSnapshotClaim(t *testing.T) {
+	a, b := fixtureIdentity(t), fixtureIdentity(t)
+	hub := &historyFixture{stored: map[nostr.ID]nostr.Event{}, mode: "disabled-notice", forwardLive: true}
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hub.serve(t, w, r) }))
+	defer server.Close()
+	capacity, traffic := policy.NewConnectionBudget(), policy.NewTrafficBudget()
+	t.Cleanup(func() {
+		if capacity.Snapshot().Total != 0 {
+			t.Error("live-only source leaked sockets")
+		}
+	})
+	var clients []*events.InternetClient
+	var stores []*events.Service
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	for _, id := range []*identity.Identity{a, b} {
+		store := events.NewService(events.Options{Identity: id, DatabasePath: filepath.Join(t.TempDir(), "messages.db")})
+		runHistoryStore(t, store)
+		stores = append(stores, store)
+		book, route := internet.ApprovedFixtureRoute(t, strings.Replace(server.URL, "https:", "wss:", 1)+"/inbox/")
+		roots := x509.NewCertPool()
+		roots.AddCert(server.Certificate())
+		client := events.NewInternetClient(events.InternetClientOptions{Identity: id, History: store, Transport: internet.NewFixtureTransport(book, capacity, traffic, roots, func() bool { return true }), KeepaliveAllowed: func() bool { return false }})
+		invocation, stop := context.WithCancel(ctx)
+		done := make(chan error, 1)
+		go func() { done <- client.Run(invocation, route) }()
+		t.Cleanup(func() {
+			stop()
+			if err := <-done; err != nil {
+				t.Error(err)
+			}
+		})
+		for !client.RetainedSetUnavailable() || !client.Ready() {
+			select {
+			case <-ctx.Done():
+				t.Fatal("explicit disabled sync retired private reader")
+			case <-time.After(time.Millisecond):
+			}
+		}
+		if client.Reconciled() {
+			t.Fatal("disabled sync qualified a retained set")
+		}
+		clients = append(clients, client)
+	}
+	_, wrapped, err := nip17.PrepareMessage(ctx, "live private delivery survives optional sync refusal", nil, a.Signer(), b.NostrPublicKey(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	packet, err := json.Marshal(wrapped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := clients[0].Publish(ctx, b.NostrPublicKey().Hex(), packet)
+	if err != nil || !value.Accepted || value.Acknowledged {
+		t.Fatal("relay acceptance changed semantics", value, err)
+	}
+	for {
+		messages, err := stores[1].Messages(ctx, a.NostrPublicKey().Hex())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(messages) == 1 && messages[0].Body == "live private delivery survives optional sync refusal" {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal("live message did not commit")
+		case <-time.After(time.Millisecond):
+		}
+	}
+	for _, client := range clients {
+		if !client.Ready() || !client.RetainedSetUnavailable() || client.Reconciled() {
+			t.Fatal("live arrival fabricated complete history evidence")
+		}
 	}
 }
 

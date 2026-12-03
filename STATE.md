@@ -7830,6 +7830,36 @@ known failures are not promoted to complete by this policy change.
   matrix, physical field run, push, PR, Actions, product signing/tag, release,
   publication or remote configuration. Full goal and standing holds stay active.
 
+### 155: Public Relay Optional-History Compatibility (smoke checked)
+
+- Fresh-key read-only probes exposed a real public compatibility failure: NOS
+  answered EOSE then `ERROR: bad msg: negentropy disabled`; Beacon retired its
+  otherwise usable private subscription when optional history sync timed out.
+  Explicit disabled-capability responses now preserve live private delivery.
+  Generic blocked/auth/invalid/incomplete history failures retain their checks.
+- Complete-history proof stays false. Known deferred IDs may use existing exact
+  recipient-bound queries; no truncated page or live EOSE becomes retained-set
+  evidence. The existing live-only subscription cannot recover unknown older
+  messages on these relays. No new default, limit, service or runtime dependency.
+- The bounded explicit-input development probe uses fresh private locked state,
+  reviewed runtime seeds and the actual guarded transport/shared budgets. Its
+  history store has no delivery backend and cannot publish automatic receipts.
+  Reader/store/socket owners join before lock release. Committed observations
+  omit local state paths/keys; no public application EVENT was published.
+- NOS, Primal and Damus readers stayed live and reported optional sync disabled
+  in 1.3–1.6 seconds, with zero connection/pending-byte reservations after join.
+  Metadata supplied no retention duration; 0xchat failed local DNS resolution.
+  ADR-153 and measurement JSON preserve exact results and qualification limits.
+  New-key publish/readback/retention, three to five approved defaults and signed
+  shipment remain unfinished. The host-literal inventory records current fixed
+  update/runtime sources; no exception or passing source contract is claimed.
+- Focused explicit-refusal, actual TLS private delivery/commit, existing negative
+  history and parser smokes passed (0.090s/0.622s/0.061s). Existing supported
+  history disconnect/store restart passed separately (0.187s). No broad gate,
+  unchanged timing retry, stress/fuzz/platform/field matrix, push, PR, Actions,
+  product signing/tag, release, publication or remote configuration. Full goal
+  and standing holds remain active; commits stay local on main.
+
 ## Next Target
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
@@ -7842,7 +7872,8 @@ external acceptance remain distinct. No broad milestone is complete.
    5,000-record pressure proves bounded input/admission, not 5,000 admitted rows.
    Reconcile fixed update and optional-runtime download URLs with the host-literal
    rule rather than exempting entire code areas or obscuring host strings.
-2. Prepare concrete S7 default-relay/retention evidence and a reviewable proposal
+2. Extend iteration 155's read-only S7 evidence to new-key publish/readback and
+   measured retention, and prepare a qualified default-relay proposal
    for the required three to five signed, visible, editable endpoints. Current
    empty development defaults are not S7 fulfillment; approval remains required
    before changing them. Reconcile S5's exact large-stream/WebSocket scope too.

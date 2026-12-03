@@ -9,6 +9,7 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"strings"
 
 	"fiatjaf.com/nostr"
 	"fiatjaf.com/nostr/nip77"
@@ -20,6 +21,19 @@ import (
 
 const internetReconcileBytes = 4096
 const internetReconcileRounds = 256
+
+var errInternetHistoryUnsupported = errors.New("retained-set reconciliation is unavailable on this connection")
+
+// Recognize an explicit disabled capability only. Authentication, malformed
+// responses, blocked queries and incomplete sets retain their existing failure
+// semantics. A generic NOTICE cannot qualify or disable a history snapshot.
+func disabledInternetNegentropy(reason string) bool {
+	switch strings.ToLower(strings.TrimSpace(reason)) {
+	case "negentropy disabled", "error: bad msg: negentropy disabled", "blocked: negentropy disabled", "unsupported: negentropy disabled":
+		return true
+	}
+	return false
+}
 
 func validReconcileMessage(wire string) bool {
 	if len(wire) == 0 || len(wire) > 2*internetReconcileBytes || len(wire)%2 != 0 {
@@ -151,6 +165,10 @@ func (a *internetSession) historyNext(ctx context.Context, subscription string) 
 			if item.subscription != subscription {
 				continue // A retired invocation's response cannot enter this query.
 			}
+			if item.historyUnavailable {
+				a.historyUnsupported.Store(true)
+				return internetIncoming{}, errInternetHistoryUnsupported
+			}
 			if item.historyError {
 				return internetIncoming{}, ErrNoPath
 			}
@@ -177,6 +195,15 @@ func (c *InternetClient) Reconciled() bool {
 	default:
 		return reconciled
 	}
+}
+
+// RetainedSetUnavailable reports an explicit unsupported-capability response in
+// this live source invocation. It grants neither retention nor snapshot proof.
+func (c *InternetClient) RetainedSetUnavailable() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	a := c.active
+	return a != nil && a.ctx.Err() == nil && a.transport.IsCurrent(a.ctx) && a.historyUnsupported.Load()
 }
 
 // Reconcile uses the admitted WSS connection and SDK NIP-77, then fetches each
@@ -237,7 +264,7 @@ func (c *InternetClient) reconcile(ctx context.Context, wait bool) (runErr error
 		if failure := recover(); failure != nil {
 			runErr = ErrUnavailable
 		}
-		if runErr != nil && !errors.Is(runErr, errInternetDeferred) {
+		if runErr != nil && !errors.Is(runErr, errInternetDeferred) && !errors.Is(runErr, errInternetHistoryUnsupported) {
 			a.cancel(runErr)
 		}
 		if errors.Is(runErr, errInternetDeferred) {
@@ -262,6 +289,23 @@ func (c *InternetClient) reconcile(ctx context.Context, wait bool) (runErr error
 	if len(deferred) > 0 {
 		a.hasDeferred.Store(true)
 	}
+	filter := a.recipientFilter()
+	if a.historyUnsupported.Load() {
+		// Retry only already-known deferred IDs with the existing exact NIP-01
+		// fetches. Never replace a complete retained set with a truncated page or
+		// claim reconciliation from EOSE on the live-only subscription.
+		if err := c.retryInternetDeferred(ctx, a, deferred, filter); err != nil {
+			return err
+		}
+		a.mu.Lock()
+		if a.deferredEpoch != epoch {
+			a.mu.Unlock()
+			return errInternetDeferred
+		}
+		a.hasDeferred.Store(false)
+		a.mu.Unlock()
+		return errInternetHistoryUnsupported
+	}
 	data.Seal()
 	protocol := negentropy.New(data, internetReconcileBytes, false, true)
 	defer protocol.Abort()
@@ -272,7 +316,6 @@ func (c *InternetClient) reconcile(ctx context.Context, wait bool) (runErr error
 	a.mu.Lock()
 	a.historyID = id
 	a.mu.Unlock()
-	filter := a.recipientFilter()
 	wire := protocol.Start()
 	if !validReconcileMessage(wire) {
 		return ErrBusy
@@ -473,7 +516,7 @@ func (c *InternetClient) historyLoop(a *internetSession) {
 		changed := observed != nil && observed != changes
 		observed = changes
 		if changed && a.hasDeferred.Load() && a.historyAvailable.Load() {
-			if err := c.reconcile(a.ctx, true); err != nil && !errors.Is(err, ErrBusy) {
+			if err := c.reconcile(a.ctx, true); err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, errInternetHistoryUnsupported) {
 				a.cancel(err)
 				return
 			}
@@ -483,7 +526,7 @@ func (c *InternetClient) historyLoop(a *internetSession) {
 		case <-a.ctx.Done():
 			return
 		case <-a.historyTrigger:
-			if err := c.reconcile(a.ctx, true); err != nil && !errors.Is(err, ErrBusy) {
+			if err := c.reconcile(a.ctx, true); err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, errInternetHistoryUnsupported) {
 				a.cancel(err)
 				return
 			}
@@ -515,7 +558,8 @@ func parseInternetNeg(wire []byte) (internetIncoming, bool) {
 		if message.FromJSON(string(wire)) != nil || len(message.Reason) > 1024 {
 			return internetIncoming{}, false
 		}
-		item.historyError = true
+		item.historyUnavailable = disabledInternetNegentropy(message.Reason)
+		item.historyError = !item.historyUnavailable
 	default:
 		return internetIncoming{}, false
 	}

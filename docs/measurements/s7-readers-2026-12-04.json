@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "results": [
+    {
+      "endpoint": "wss://nos.lol/",
+      "observed_at": "2026-12-03T23:07:30Z",
+      "elapsed_millis": 1306,
+      "fresh_key": true,
+      "read_only": true,
+      "private_reader_reconciled": false,
+      "retained_set_unavailable": true,
+      "transport_supported": true,
+      "private_subscription_sent": true,
+      "joined": true
+    },
+    {
+      "endpoint": "wss://relay.primal.net/",
+      "observed_at": "2026-12-03T23:09:04Z",
+      "elapsed_millis": 1592,
+      "fresh_key": true,
+      "read_only": true,
+      "private_reader_reconciled": false,
+      "retained_set_unavailable": true,
+      "transport_supported": true,
+      "private_subscription_sent": true,
+      "joined": true
+    },
+    {
+      "endpoint": "wss://relay.damus.io/",
+      "observed_at": "2026-12-03T23:09:04Z",
+      "elapsed_millis": 1452,
+      "fresh_key": true,
+      "read_only": true,
+      "private_reader_reconciled": false,
+      "retained_set_unavailable": true,
+      "transport_supported": true,
+      "private_subscription_sent": true,
+      "joined": true
+    }
+  ],
+  "scope": "Fresh-key read-only private reader; no application EVENT publication, no retention duration or complete-set claim",
+  "observations": [
+    {
+      "run": "nos.lol only",
+      "connections_after_join": {
+        "Total": 0,
+        "Internet": 0,
+        "PeerInternet": 0
+      },
+      "socket_payload_bytes": 7404,
+      "pending_bytes": 0
+    },
+    {
+      "run": "primal and damus together",
+      "connections_after_join": {
+        "Total": 0,
+        "Internet": 0,
+        "PeerInternet": 0
+      },
+      "socket_payload_bytes": 14105,
+      "pending_bytes": 0
+    }
+  ],
+  "before_fix": {
+    "endpoint": "wss://nos.lol/",
+    "observed_at": "2026-12-03T22:55:13Z",
+    "incoming_envelope_types": [
+      "EOSE",
+      "NOTICE"
+    ],
+    "notice": "ERROR: bad msg: negentropy disabled",
+    "subscription_sent": true,
+    "reconciled": false,
+    "result": "Client retired with context deadline exceeded",
+    "elapsed_millis": 3175
+  }
+}
