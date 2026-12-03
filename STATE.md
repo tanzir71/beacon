@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 149, focused smoke checks only
+**Latest implementation checkpoint:** iteration 150, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7667,13 +7667,50 @@ known failures are not promoted to complete by this policy change.
   open. No Actions, push, tags, product signing, release, publication, physical
   field tests or remote configuration changes. Full goal stays active.
 
+### 150: Read-Only First-Run Folder and Settings Import (smoke checked)
+
+- Setup now offers optional review of a detected earlier local server config or
+  an explicitly selected absolute path. The compatibility reader follows the
+  earlier project's actual typed schema/defaults, bounds regular-file input to
+  256 KiB and 128 folder references, and never writes/copies/executes sources.
+- The invocation owns one immutable review plan, random token and file digest.
+  All import choices start unchecked. Start refuses changed source settings,
+  stale tokens or invalid folder selections before managed writes. Missing or
+  relative folders cannot be selected. The PIN hash never enters rendered/hidden
+  form fields. Existing private-route/Origin/Host/body guards remain in force.
+- Individual collections/sites and appearance, runtime/default site, discovery,
+  PIN, release-check and listener/app-port preferences are explicitly selectable.
+  Unchecked ports retain separate defaults; Beacon keeps its own product/local
+  name, identity/state/certificates/startup. Setup language/profile and autostart
+  remain explicit. Selected sources are config references, not file copies.
+- Resolved source/output checks run before state ownership creates files. Managed
+  state cannot overlap prior trees; config cannot be written inside one. A config
+  file sharing a higher parent remains allowed. Final config also passes ordinary
+  state/source validation. Imported folders reach the read-only scanner and the
+  existing desktop folder action without adding a service or listener.
+- Final import smoke passed (0.122s), including source-change and collision
+  refusals, actual scanner and source byte/mtime/site-entry preservation. Existing
+  focused setup/recovery/Origin/Host group passed (0.245s); catalog parity passed
+  (0.041s); command setup-to-desktop handoff passed (0.070s). The no-script browser
+  smoke passed with automatic default-path detection, persistent draft selections,
+  missing-folder/PIN boundaries, actual saved preferences/scanner and joined
+  cleanup. The 320px Day/English review was inspected; labels/alignment improved.
+  ADR-148 records exact evidence, the checked-attribute assertion correction and
+  output-boundary corrections, including existing Beacon source checks before
+  lock creation. Earlier checkout remains unchanged.
+- Full U1/B0–B9 acceptance still requires its outstanding evidence. No broad
+  gate, platform/browser matrix, native installation rerun, physical field test,
+  Actions, push, product tags/signing, release, publication or remote config.
+
 ## Next Target
 
-Continue the first-run read-only Dropserve folder/settings import and remaining
-handover requirements. Desktop operator/CLI, phones, recipient-private offline
-file bytes and selected-phone host quota recovery now have scoped smoke proof.
-Preserve sealed references and current native source/policy budgets; never equate
-chat receipts with file availability.
+Audit the complete handover against current owners and authoritative evidence.
+Identify/fix remaining concrete software gaps and distinguish pending human,
+physical-network and publication acceptance without promoting partial proof.
+Desktop operator/CLI, phones, recipient-private offline file bytes, selected-phone
+host quota recovery and first-run read-only import now have scoped smoke proof.
+Preserve sealed references and current source/policy budgets; never equate chat
+receipts with file availability.
 Continue focused smoke checks only.
 
 Continue the full handover from ADR-137. Reach now merges fresh owned Internet

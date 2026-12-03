@@ -46,6 +46,26 @@
         <label for="restore-code">{{.Text.recoveryRestoreLabel}}</label><input id="restore-code" type="password" name="recovery_code" maxlength="128" autocomplete="off" spellcheck="false" aria-describedby="recovery-warning">
         <button class="secondary" type="submit" formaction="{{.FormPrefix}}restore?lang={{.Locale}}&amp;theme={{.Theme}}" formnovalidate>{{.Text.recoveryRestore}}</button>
       </details>{{end}}
+      {{if .RecoveryAllowed}}<details id="setup-import" {{if .Previous}}open{{end}}><summary>{{.Text.importTitle}}</summary>
+        <p class="hint">{{.Text.importHelp}}</p>
+        <label for="previous-config">{{.Text.importConfig}}</label><input id="previous-config" type="text" name="previous_config" value="{{.PreviousPath}}" maxlength="4096" autocomplete="off" spellcheck="false" aria-describedby="import-help">
+        <p id="import-help" class="hint">{{.Text.importConfigHelp}}</p>
+        <button class="secondary" type="submit" formaction="{{.FormPrefix}}review-import?lang={{.Locale}}&amp;theme={{.Theme}}" formnovalidate>{{.Text.importReview}}</button>
+        {{if .Previous}}<div id="import-review">
+          <input type="hidden" name="import_token" value="{{.Previous.Token}}">
+          <p class="hint">{{.Text.importChoose}}</p>
+          <fieldset class="import-folders"><legend>{{.Text.importFolders}}</legend>
+          {{range $index,$folder := .Previous.Folders}}<label class="check"><input type="checkbox" name="import_folder" value="{{$index}}" {{if $.Import.HasFolder $index}}checked{{end}} {{if not $folder.Available}}disabled{{end}}><span>{{if $folder.Collection}}{{$.Text.importCollection}}{{else}}{{$.Text.importSite}}{{end}}<code>{{$folder.Path}}</code>{{if not $folder.Available}}<span class="hint">{{$.Text.importFolderUnavailable}}</span>{{end}}</span></label>{{end}}
+          </fieldset>
+          <label class="check"><input type="checkbox" name="import_appearance" {{if .Import.Appearance}}checked{{end}}><span>{{.Text.importAppearance}}: {{.PreviousTheme}}</span></label>
+          <label class="check"><input type="checkbox" name="import_sites" {{if .Import.Sites}}checked{{end}}><span>{{.Text.importSites}}: PHP {{.Previous.Configuration.Runtimes.PHPVersion}} · {{.Text.importLazyStart}}: {{.Previous.Configuration.Runtimes.LazyStart}}{{if .Previous.Configuration.Dashboard.PinToRoot}} · {{.Text.importDefaultSite}}: {{.Previous.Configuration.Dashboard.PinToRoot}}{{end}}</span></label>
+          <label class="check"><input type="checkbox" name="import_discovery" {{if .Import.Discovery}}checked{{end}}><span>{{.Text.importDiscovery}}: mDNS {{if .Previous.Configuration.Discovery.MDNS}}{{.Text.importOn}}{{else}}{{.Text.importOff}}{{end}} · Tailscale {{if .Previous.Configuration.Discovery.Tailscale}}{{.Text.importOn}}{{else}}{{.Text.importOff}}{{end}}</span></label>
+          <label class="check"><input type="checkbox" name="import_access" {{if .Import.Access}}checked{{end}}><span>{{.Text.importAccess}}: {{if .Previous.Configuration.Security.PINEnabled}}{{.Text.importOn}}{{else}}{{.Text.importOff}}{{end}}</span></label>
+          <label class="check"><input type="checkbox" name="import_updates" {{if .Import.Updates}}checked{{end}}><span>{{.Text.importUpdates}}: {{if .Previous.Configuration.Updates.Check}}{{.Text.importOn}}{{else}}{{.Text.importOff}}{{end}}</span></label>
+          <label class="check"><input type="checkbox" name="import_network" {{if .Import.Network}}checked{{end}}><span>{{.Text.importNetwork}}: <code>{{.Previous.Configuration.Server.Bind}} · HTTP {{.Previous.Configuration.Server.HTTPPort}} · HTTPS {{.Previous.Configuration.Server.HTTPSPort}} · {{index .Previous.Configuration.Server.AppPortRange 0}}–{{index .Previous.Configuration.Server.AppPortRange 1}}</code></span></label>
+          <p class="hint">{{.Text.importNetworkHelp}}</p><p class="hint">{{.Text.importKeep}}</p>
+        </div>{{end}}
+      </details>{{end}}
     </form>
     <p class="note">{{.Text.note}}</p>
     {{end}}

@@ -28,14 +28,15 @@ var wizardTemplate = template.Must(template.New("wizard.html").Option("missingke
 
 // Options supplies the private paths and platform actions used during setup.
 type Options struct {
-	Theme           string
-	StatePath       string
-	ConfigPath      string
-	DefaultAppsRoot string // Retained for callers; setup never preselects a folder.
-	Executable      string
-	OpenBrowser     func(string) error
-	EnableAutostart func(string) error
-	routePrefix     string // Invocation-only private setup capability, assigned by Run.
+	Theme              string
+	StatePath          string
+	ConfigPath         string
+	DefaultAppsRoot    string // Retained for callers; setup never preselects a folder.
+	Executable         string
+	OpenBrowser        func(string) error
+	EnableAutostart    func(string) error
+	PreviousConfigPath string // Optional earlier settings candidate; read only after Review.
+	routePrefix        string // Invocation-only private setup capability, assigned by Run.
 }
 
 // Result describes whether setup was shown and the choices that were saved.
@@ -43,7 +44,7 @@ type Result struct {
 	Shown           bool
 	DisplayName     string
 	IdentityKeyPath string
-	AppsRoot        string // Optional existing site folder, registered read-only.
+	AppsRoot        string // Explicit folder or first selected imported folder; read-only.
 	Autostart       bool
 }
 
@@ -65,6 +66,10 @@ type wizardData struct {
 	RecoveryAllowed         bool
 	RecoveryCode            string
 	Recovered               bool
+	PreviousPath            string
+	Previous                *previousPlan
+	Import                  previousSelection
+	PreviousTheme           string
 }
 
 // Needed reports true only when the state file is absent.
@@ -104,6 +109,9 @@ func Run(ctx context.Context, options Options) (Result, error) {
 	completed := make(chan completion, 1)
 	origin := "http://" + listener.Addr().String()
 	options.routePrefix = "/setup/" + rand.Text() + "/"
+	if options.PreviousConfigPath == "" {
+		options.PreviousConfigPath = previousDefaultPath()
+	}
 	server := &http.Server{
 		Handler:           setupHandler(ctx, options, origin, completed),
 		ReadHeaderTimeout: 5 * time.Second,
@@ -157,6 +165,9 @@ func completeWithPreferences(ctx context.Context, options Options, displayName, 
 	if err := config.ValidateDisplayName(displayName); err != nil {
 		return false, err
 	}
+	if err := preferences.Previous.validate(ctx, options); err != nil {
+		return false, err
+	}
 	if appsRoot != "" {
 		if err := statepaths.ValidateSources(filepath.Dir(options.StatePath), nil, []string{appsRoot}); err != nil {
 			return false, err
@@ -168,6 +179,15 @@ func completeWithPreferences(ctx context.Context, options Options, displayName, 
 		if !info.IsDir() {
 			return false, i18n.Errorf("platform.errorChooseAnExistingSiteFolderNotAFile")
 		}
+	}
+	// An existing Beacon config can also name sources. Refuse overlap before
+	// even the ownership lock creates a managed entry inside one of those trees.
+	initial, err := config.Load(options.ConfigPath)
+	if err != nil {
+		return false, err
+	}
+	if err := statepaths.ValidateSources(filepath.Dir(options.StatePath), initial.Server.AppsRoots, initial.Server.RegisteredApps); err != nil {
+		return false, err
 	}
 	owner, err := statelock.Acquire(filepath.Dir(options.StatePath), options.StatePath, options.ConfigPath)
 	if err != nil {
@@ -182,11 +202,12 @@ func completeWithPreferences(ctx context.Context, options Options, displayName, 
 	if err != nil {
 		return false, err
 	}
+	preferences.Previous.apply(&configuration)
 	configuration.People.DisplayName = displayName
 	if preferences.Language != "" {
 		configuration.People.Language = preferences.Language
 	}
-	if preferences.Theme != "" {
+	if preferences.Theme != "" && (preferences.Previous == nil || !preferences.Previous.Appearance) {
 		configuration.Dashboard.Theme = preferences.Theme
 	}
 	if appsRoot != "" {
@@ -201,6 +222,9 @@ func completeWithPreferences(ctx context.Context, options Options, displayName, 
 		}
 	}
 	if err := config.Validate(configuration); err != nil {
+		return false, err
+	}
+	if err := statepaths.ValidateSources(filepath.Dir(options.StatePath), configuration.Server.AppsRoots, configuration.Server.RegisteredApps); err != nil {
 		return false, err
 	}
 	if _, err := identity.Open(filepath.Join(filepath.Dir(options.StatePath), "identity.key")); err != nil {

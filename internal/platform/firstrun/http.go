@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -17,7 +18,10 @@ import (
 	"github.com/tanzir71/beacon/internal/ui/resources"
 )
 
-type setupPreferences struct{ Language, Theme string }
+type setupPreferences struct {
+	Language, Theme string
+	Previous        *previousSelection
+}
 
 func setupTheme(request *http.Request, fallback string) string {
 	value := request.URL.Query().Get("theme")
@@ -32,9 +36,10 @@ func setupTheme(request *http.Request, fallback string) string {
 
 func setupHandler(ctx context.Context, options Options, origin string, completed chan<- completion) http.Handler {
 	var submitMu sync.Mutex
+	var previous *previousPlan
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(response http.ResponseWriter, request *http.Request) {
-		renderWizard(response, request, options, wizardData{}, http.StatusOK)
+		renderWizard(response, request, options, wizardData{PreviousPath: options.PreviousConfigPath}, http.StatusOK)
 	})
 	handleForm := func(response http.ResponseWriter, request *http.Request, action string) {
 		locale := i18n.Select(request)
@@ -53,7 +58,44 @@ func setupHandler(ctx context.Context, options Options, origin string, completed
 			renderWizard(response, request, options, wizardData{Message: i18n.Text(locale, "setup.formError")}, http.StatusBadRequest)
 			return
 		}
-		data := wizardData{DisplayName: request.PostForm.Get("display_name"), AppsRoot: request.PostForm.Get("apps_root"), Autostart: request.PostForm.Get("autostart") == "on"}
+		for field, values := range request.PostForm {
+			allowed := field == "display_name" || field == "apps_root" || field == "autostart" || field == "recovery_code" || field == "previous_config" || field == "import_token" || field == "import_appearance" || field == "import_sites" || field == "import_discovery" || field == "import_access" || field == "import_updates" || field == "import_network" || field == "import_folder"
+			if !allowed || field != "import_folder" && len(values) != 1 || len(values) > maxPreviousFolders {
+				http.Error(response, i18n.Text(locale, "setup.formError"), http.StatusBadRequest)
+				return
+			}
+		}
+		data := wizardData{DisplayName: request.PostForm.Get("display_name"), AppsRoot: request.PostForm.Get("apps_root"), Autostart: request.PostForm.Get("autostart") == "on", PreviousPath: request.PostForm.Get("previous_config")}
+		if previous != nil && request.PostForm.Get("import_token") == previous.Token && filepath.Clean(data.PreviousPath) == previous.Path {
+			data.Previous = previous
+			data.Import = previousSelection{Plan: previous, Appearance: request.PostForm.Get("import_appearance") == "on", Sites: request.PostForm.Get("import_sites") == "on", Discovery: request.PostForm.Get("import_discovery") == "on", Access: request.PostForm.Get("import_access") == "on", Updates: request.PostForm.Get("import_updates") == "on", Network: request.PostForm.Get("import_network") == "on"}
+			seen := make(map[int]bool)
+			for _, value := range request.PostForm["import_folder"] {
+				index, err := strconv.Atoi(value)
+				if err != nil || strconv.Itoa(index) != value || index < 0 || index >= len(previous.Folders) || seen[index] {
+					http.Error(response, i18n.Text(locale, "setup.formError"), http.StatusBadRequest)
+					return
+				}
+				seen[index] = true
+				data.Import.Folders = append(data.Import.Folders, index)
+			}
+		}
+		if action == "review-import" {
+			if options.routePrefix == "" {
+				http.Error(response, i18n.Text(locale, "setup.originError"), http.StatusForbidden)
+				return
+			}
+			plan, err := reviewPrevious(request.Context(), strings.TrimSpace(data.PreviousPath))
+			if err != nil {
+				data.Message = i18n.ErrorText(locale, err)
+				renderWizard(response, request, options, data, http.StatusBadRequest)
+				return
+			}
+			previous = plan
+			data.Previous, data.PreviousPath, data.Import = plan, plan.Path, previousSelection{Plan: plan}
+			renderWizard(response, request, options, data, http.StatusOK)
+			return
+		}
 		if action == "backup" || action == "restore" {
 			if options.routePrefix == "" {
 				http.Error(response, i18n.Text(locale, "setup.originError"), http.StatusForbidden)
@@ -70,12 +112,6 @@ func setupHandler(ctx context.Context, options Options, origin string, completed
 			if err != nil || !needed {
 				http.Error(response, i18n.Text(locale, "setup.recoveryUnavailable"), http.StatusConflict)
 				return
-			}
-			for field, values := range request.PostForm {
-				if len(values) != 1 || field != "display_name" && field != "apps_root" && field != "autostart" && field != "recovery_code" {
-					http.Error(response, i18n.Text(locale, "setup.formError"), http.StatusBadRequest)
-					return
-				}
 			}
 			path := filepath.Join(filepath.Dir(options.StatePath), "identity.key")
 			var id *identity.Identity
@@ -115,7 +151,18 @@ func setupHandler(ctx context.Context, options Options, origin string, completed
 			}
 			appsRoot = absolute
 		}
-		initialized, err := completeWithPreferences(ctx, options, displayName, appsRoot, data.Autostart, setupPreferences{locale, setupTheme(request, options.Theme)})
+		var selected *previousSelection
+		for field := range request.PostForm {
+			if strings.HasPrefix(field, "import_") && field != "import_token" {
+				if data.Previous == nil {
+					data.Message = i18n.ErrorText(locale, errPreviousChanged)
+					renderWizard(response, request, options, data, http.StatusBadRequest)
+					return
+				}
+				selected = &data.Import
+			}
+		}
+		initialized, err := completeWithPreferences(ctx, options, displayName, appsRoot, data.Autostart, setupPreferences{Language: locale, Theme: setupTheme(request, options.Theme), Previous: selected})
 		if err != nil {
 			data.Message = i18n.Text(locale, "setup.completionError", err)
 			renderWizard(response, request, options, data, http.StatusBadRequest)
@@ -125,6 +172,9 @@ func setupHandler(ctx context.Context, options Options, origin string, completed
 		_ = http.NewResponseController(response).Flush()
 		result := Result{}
 		if initialized {
+			if appsRoot == "" && selected != nil && len(selected.Folders) > 0 {
+				appsRoot = selected.Plan.Folders[selected.Folders[0]].Path
+			}
 			result = Result{Shown: true, DisplayName: displayName, IdentityKeyPath: filepath.Join(filepath.Dir(options.StatePath), "identity.key"), AppsRoot: appsRoot, Autostart: data.Autostart}
 		}
 		select {
@@ -138,6 +188,9 @@ func setupHandler(ctx context.Context, options Options, origin string, completed
 	mux.HandleFunc("POST /start", func(response http.ResponseWriter, request *http.Request) { handleForm(response, request, "start") })
 	mux.HandleFunc("POST /backup", func(response http.ResponseWriter, request *http.Request) { handleForm(response, request, "backup") })
 	mux.HandleFunc("POST /restore", func(response http.ResponseWriter, request *http.Request) { handleForm(response, request, "restore") })
+	mux.HandleFunc("POST /review-import", func(response http.ResponseWriter, request *http.Request) {
+		handleForm(response, request, "review-import")
+	})
 	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Cache-Control", "no-store")
 		response.Header().Set("X-Content-Type-Options", "nosniff")
@@ -197,6 +250,16 @@ func renderWizard(response http.ResponseWriter, request *http.Request, options O
 	locale := i18n.Select(request)
 	data.Language, data.Locale, data.Theme = i18n.Language(locale), locale, setupTheme(request, options.Theme)
 	data.Text = i18n.TableFor(locale, "setup")
+	if data.Previous != nil {
+		key := "setup.themeAuto"
+		if data.Previous.Configuration.Dashboard.Theme == "dark" {
+			key = "setup.themeDark"
+		}
+		if data.Previous.Configuration.Dashboard.Theme == "light" {
+			key = "setup.themeLight"
+		}
+		data.PreviousTheme = i18n.Text(locale, key)
+	}
 	data.FormPrefix = options.routePrefix
 	if data.FormPrefix == "" {
 		data.FormPrefix = "/"

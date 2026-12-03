@@ -25,4 +25,12 @@ button { width: 100%; min-height: 44px; padding: 14px 16px; border: 0; border-ra
 #setup-recovery .hint { margin-block: 12px; }
 #setup-recovery .secondary { margin-top: 12px; background: var(--bg-selected); color: var(--text-primary); }
 #recovery-code { font-family: "JetBrains Mono", monospace; font-size: 13px; overflow-wrap: anywhere; resize: vertical; }
+#setup-import { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--bg-selected); }
+#setup-import summary { cursor: pointer; font-weight: 600; }
+#setup-import .secondary { margin-top: 12px; background: var(--bg-selected); color: var(--text-primary); }
+#previous-config, #setup-import code { font-family: "JetBrains Mono", monospace; font-size: 12px; overflow-wrap: anywhere; }
+#setup-import code { display: block; margin-top: 6px; }
+#setup-import .check { align-items: flex-start; }
+#setup-import .check input { margin-top: 2px; }
+.import-folders { min-width: 0; margin-top: 20px; padding: 0; border: 0; }
 @media (max-width: 480px) { main { padding: 24px 20px; } h1 { font-size: 28px; line-height: 34px; } }
