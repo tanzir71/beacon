@@ -47,6 +47,7 @@ type RuntimeOptions struct {
 	Backoff               Options
 	PeerSites             gateway.Options
 	SquareSites           SquareSiteOptions
+	SiteProviders         func() []string
 	KeepContact           func(context.Context, string) (bool, error)
 	ManagedStateDirectory string
 	Safety                *safety.Controller
@@ -93,6 +94,7 @@ type Runtime struct {
 	managedStateDirectory string
 	safety                *safety.Controller
 	squareSites           SquareSiteOptions
+	siteProviders         func() []string
 }
 
 // NewRuntime creates the application without scanning, binding or starting work.
@@ -100,7 +102,7 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 	if options.Sites == nil {
 		return nil, i18n.Errorf("service.errorTheSitesResourceFactoryIsRequired")
 	}
-	runtime := &Runtime{drill: options.Drill, managedStateDirectory: options.ManagedStateDirectory, safety: options.Safety, squareSites: options.SquareSites}
+	runtime := &Runtime{drill: options.Drill, managedStateDirectory: options.ManagedStateDirectory, safety: options.Safety, squareSites: options.SquareSites, siteProviders: options.SiteProviders}
 	var err error
 	runtime.bundles, err = newBundleJobs(options.Bundles)
 	if err != nil {
@@ -158,11 +160,13 @@ func NewRuntime(options RuntimeOptions) (*Runtime, error) {
 		current.PeerSites.CopyStop = runtime.stopCopy
 		current.PeerSites.CopyCatalog = runtime.remoteCopies
 		current.PeerSites.KeepFrom = runtime.keepCopyFrom
+		current.PeerSites.OpenAvailable = runtime.openAvailableSite
 		current.PeerSites.SquareCopyList = runtime.sharedSquareCopies
 		current.PeerSites.SquareCopyShare = runtime.shareSquareCopy
 		current.PeerSites.SquareCopyStop = runtime.stopSquareCopy
 		current.Squares.OpenSite = runtime.openSquareSite
 		current.Squares.KeepSite = runtime.keepSquareListing
+		current.Squares.OpenAvailable = runtime.openAvailableSquare
 		current.Safety = dashboard.SafetyActions{Snapshot: runtime.safety.Snapshot, Backup: runtime.safety.Backup, Wipe: runtime.safety.Request, Start: runtime.safety.Start}
 		current.Drill = dashboard.DrillActions{
 			Start: func(ctx context.Context, seconds int) (string, error) {

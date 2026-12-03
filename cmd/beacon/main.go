@@ -651,7 +651,8 @@ func serveCommandContextWithReady(
 		Bundles:               bundleOptions,
 		Drill:                 peers.drill,
 		PeerSites:             gateway.Options{RoundTrip: peers.siteRoundTrip, Connected: peers.sitePeerConnected, ProbeAllowed: peers.activity.KeepaliveAllowed},
-		SquareSites:           application.SquareSiteOptions{Access: peers.events.SquareAccess, Publish: peers.events.SquarePost, Resolve: peers.events.ResolveSquareSite, ResolveListing: peers.events.ResolveSquareListing, Prepare: peers.prepareSquareSite},
+		SquareSites:           application.SquareSiteOptions{Access: peers.events.SquareAccess, Publish: peers.events.SquarePost, Resolve: peers.events.ResolveSquareSite, ResolveListing: peers.events.ResolveSquareListing, CopyCandidates: peers.events.SquareCopyCandidates, CopyAccess: peers.events.SquareCopyAccess, Prepare: peers.prepareSquareSite},
+		SiteProviders:         peers.squarePeers,
 		KeepContact:           peers.contacts.Accepted,
 		Events:                peers.events,
 		Sites: func(siteContext context.Context) (application.SitesResources, error) {

@@ -1924,5 +1924,10 @@
   "sites.squareCopyConfirm": "Share the saved copy of {0} publicly in {1}? Anyone in this scope may download and keep it, even while its original host is offline. This is separate from keeping a local copy or sharing with contacts.",
   "sites.squareCopyPublished": "Public copy listing posted. People in the selected scope may now download this copy.",
   "squares.copyKeep": "Keep a copy",
-  "squares.copyListing": "Offered saved copy: {0}. Claimed date: {1}. Original publisher: {2}. Verified when kept."
+  "squares.copyListing": "Offered saved copy: {0}. Claimed date: {1}. Original publisher: {2}. Verified when kept.",
+  "sites.savedSearching": "Host unavailable. Looking for a permitted saved copy…",
+  "sites.savedFallbackUnavailable": "No permitted, verified saved copy is available. Try again when a sharing computer is reachable.",
+  "sites.savedFallbackCanceled": "Opening the saved copy was canceled.",
+  "sites.savedLauncher": "A saved site",
+  "sites.savedPublisher": "Original publisher"
 }

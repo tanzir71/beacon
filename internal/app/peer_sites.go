@@ -94,6 +94,10 @@ func (r *Runtime) PeerSiteHTTP(w http.ResponseWriter, request *http.Request) {
 	ctx, cancel := context.WithCancel(request.Context())
 	stop := context.AfterFunc(a.ctx, cancel)
 	defer func() { stop(); cancel() }()
+	if strings.HasPrefix(request.URL.Path, squares.CopyFindPrefix) {
+		a.copies.ServeFindSquareHTTP(w, request.WithContext(ctx))
+		return
+	}
 	if strings.HasPrefix(request.URL.Path, squares.CopyPrefix) {
 		a.copies.ServeSquareHTTP(w, request.WithContext(ctx))
 		return

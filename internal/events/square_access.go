@@ -2,6 +2,8 @@ package events
 
 import (
 	"context"
+	"errors"
+	"sort"
 	"sync"
 	"time"
 
@@ -13,6 +15,84 @@ type squareAccess struct {
 	active      *invocation
 	scope, peer string
 	membership  *squareMembership
+}
+
+// SquareCopyCandidates scans the bounded retained scope inventory. Copy metadata
+// remains a claim until its original manifest is verified by the downloader.
+func (s *Service) SquareCopyCandidates(ctx context.Context, scope, signer, slug string) ([]squares.Post, error) {
+	if !squares.ValidScope(scope) || !squares.ValidPublic(signer) || !squares.ValidSlug(slug) {
+		return nil, squares.ErrPost
+	}
+	a, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	a.squares.mu.Lock()
+	defer a.squares.mu.Unlock()
+	if !s.squareAllowed() || !a.squares.joined[scope] {
+		return nil, ErrSquareConsent
+	}
+	muted := make(map[string]bool)
+	mutes, err := a.db.QueryContext(ctx, "SELECT author,record FROM square_mutes LIMIT ?", MaxSquareMutes+1)
+	if err != nil {
+		return nil, err
+	}
+	for mutes.Next() {
+		var index, record string
+		if err = mutes.Scan(&index, &record); err != nil {
+			break
+		}
+		var author string
+		author, err = s.decodeSquareMute(ctx, index, record)
+		if err != nil {
+			break
+		}
+		muted[author] = true
+	}
+	err = errors.Join(err, mutes.Err(), mutes.Close())
+	if err != nil || len(muted) > MaxSquareMutes {
+		return nil, ErrStore
+	}
+	rows, err := a.db.QueryContext(ctx, `SELECT p.id,p.record FROM square_posts p LEFT JOIN square_mutes m ON m.author=p.author WHERE p.scope=? AND p.expires>? AND m.author IS NULL ORDER BY p.received DESC,p.id DESC LIMIT ?`, squareIndex("scope", scope), time.Now().Unix(), MaxSquarePosts+1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := []squares.Post{}
+	count := 0
+	for rows.Next() {
+		count++
+		if count > MaxSquarePosts {
+			return nil, ErrStore
+		}
+		var id, record string
+		if err = rows.Scan(&id, &record); err != nil {
+			return nil, err
+		}
+		frame, err := s.decodeSquare(ctx, id, record)
+		if err != nil {
+			return nil, err
+		}
+		post := frame.View()
+		if post.Scope != scope {
+			return nil, ErrStore
+		}
+		if post.Copy != nil && post.Copy.Signer == signer && post.Copy.Slug == slug && post.Copy.ExpiresAt > time.Now().Unix() && !muted[post.Author] {
+			result = append(result, post)
+		}
+	}
+	sort.Slice(result, func(i, j int) bool {
+		a, b := result[i], result[j]
+		if a.Copy.AsOf != b.Copy.AsOf {
+			return a.Copy.AsOf > b.Copy.AsOf
+		}
+		if a.CreatedAt != b.CreatedAt {
+			return a.CreatedAt > b.CreatedAt
+		}
+		return a.ID > b.ID
+	})
+	return result, rows.Err()
 }
 
 func (a *squareAccess) Context() context.Context { return a.membership.ctx }
@@ -73,6 +153,30 @@ func (s *Service) SquareAccess(ctx context.Context, scope, peer string) (squares
 		return nil, ErrSquareConsent
 	}
 	return &squareAccess{s, a, scope, peer, membership}, nil
+}
+func (s *Service) SquareCopyAccess(ctx context.Context, scope, provider string) (squares.Access, error) {
+	if !squares.ValidPublic(provider) {
+		return nil, squares.ErrPost
+	}
+	access, err := s.SquareAccess(ctx, scope, "")
+	if err != nil {
+		return nil, err
+	}
+	a, ctx, release, err := s.acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	a.squares.mu.Lock()
+	defer a.squares.mu.Unlock()
+	var muted int
+	if err = a.db.QueryRowContext(ctx, "SELECT count(*) FROM square_mutes WHERE author=?", squareIndex("author", provider)).Scan(&muted); err != nil {
+		return nil, err
+	}
+	if muted != 0 {
+		return nil, ErrSquareConsent
+	}
+	return access, nil
 }
 
 // ResolveSquareSite reads the authenticated retained post, not caller-supplied

@@ -163,6 +163,13 @@ func (s *Store) download(ctx context.Context, provider, peer, slug, root string,
 		}
 		copy, err = s.PromoteIncoming(ctx, peer, slug)
 		if err != nil {
+			// Unverified manifest bytes must not poison a later attempt from a
+			// different keeper offering the same signed ID. Verified chunks stay.
+			if errors.Is(err, ErrInvalid) && ctx.Err() == nil {
+				if discardErr := s.DiscardIncoming(ctx, peer, slug); discardErr != nil {
+					return SavedSite{}, errors.Join(err, discardErr)
+				}
+			}
 			return SavedSite{}, err
 		}
 	} else {

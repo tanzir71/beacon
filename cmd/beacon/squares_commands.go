@@ -13,6 +13,7 @@ import (
 	"github.com/tanzir71/beacon/internal/app/delivery"
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/peerhttp"
+	"github.com/tanzir71/beacon/internal/sites/snapshot"
 	"github.com/tanzir71/beacon/internal/squares"
 )
 
@@ -61,7 +62,11 @@ func squareCommand(arguments []string, options map[string]string, stdout, stderr
 		return fail(1, err)
 	}
 	defer api.client.CloseIdleConnections()
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	requestTimeout := 8 * time.Second
+	if action == "open-site" {
+		requestTimeout = 30 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
 	const root = "/_beacon/api/squares"
 	var result any
@@ -72,10 +77,18 @@ func squareCommand(arguments []string, options map[string]string, stdout, stderr
 		result = raw
 	case "open-site":
 		var site peerhttp.RemoteSite
-		err = api.postJSON(ctx, root+"/open-site", map[string]string{"id": value}, &site)
+		var opened snapshot.OpenResult
+		opened, err = api.openSiteResult(ctx, root+"/open-site", map[string]string{"id": value})
+		if err == nil && opened.Job != nil {
+			result = *opened.Job
+			break
+		}
+		if err == nil && opened.Site != nil {
+			site = *opened.Site
+		}
 		if err == nil {
 			err = validatePeerLauncher(site, site.Peer, site.Slug)
-			if site.Listing != value || !squares.ValidScope(site.Scope) || !site.Live {
+			if site.Listing != value || !squares.ValidScope(site.Scope) || (!site.Live && !site.Saved) {
 				err = squares.ErrPost
 			}
 		}

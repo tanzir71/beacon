@@ -10,6 +10,7 @@ import (
 
 const CopyDomain = "beacon/square-copy/v1"
 const CopyPrefix = "/_beacon/square-copy/"
+const CopyFindPrefix = "/_beacon/square-copy-find/"
 const copyMarker = "beacon-square-copy:"
 
 // A keeper signs its public offer. The referenced immutable manifest still
@@ -76,4 +77,17 @@ func ParseCopyPath(path string) (scope, nonce, id, remainder string, ok bool) {
 		remainder = parts[3]
 	}
 	return parts[0], parts[1], parts[2], remainder, true
+}
+func CopyFindPath(scope, signer, slug string) string {
+	return CopyFindPrefix + scope + "/" + signer + "/" + slug
+}
+func ParseCopyFindPath(path string) (scope, signer, slug string, ok bool) {
+	if !strings.HasPrefix(path, CopyFindPrefix) {
+		return
+	}
+	parts := strings.Split(strings.TrimPrefix(path, CopyFindPrefix), "/")
+	if len(parts) != 3 || !ValidScope(parts[0]) || !ValidPublic(parts[1]) || !ValidSlug(parts[2]) {
+		return
+	}
+	return parts[0], parts[1], parts[2], true
 }

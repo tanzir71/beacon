@@ -12,6 +12,7 @@ import (
 )
 
 type PeerSiteActions struct {
+	OpenAvailable   func(context.Context, string, string) (snapshot.OpenResult, error)
 	List            func(context.Context) ([]peerhttp.Site, error)
 	Share           func(context.Context, string, bool) error
 	Stop            func(context.Context, string) error
@@ -226,7 +227,14 @@ func (h *handler) servePeerSites(w http.ResponseWriter, r *http.Request) {
 				result, err = h.peerSites.OpenCopy(r.Context(), body.Peer, body.Slug)
 			}
 		} else if r.URL.Path == root+"/open" {
-			if h.peerSites.Open == nil {
+			if h.peerSites.OpenAvailable != nil {
+				var opened snapshot.OpenResult
+				opened, err = h.peerSites.OpenAvailable(r.Context(), body.Peer, body.Slug)
+				if err == nil {
+					h.serveOpenResult(w, r, opened)
+					return
+				}
+			} else if h.peerSites.Open == nil {
 				err = i18n.Errorf("sites.peerUnavailable")
 			} else {
 				result, err = h.peerSites.Open(r.Context(), body.Peer, body.Slug)

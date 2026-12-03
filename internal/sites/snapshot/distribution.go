@@ -227,6 +227,15 @@ func (d *Distributor) List(after, exact string) Offers {
 	return d.list(after, exact, peerhttp.CatalogPage)
 }
 func (d *Distributor) Local() Offers { return d.list("", "", policy.MaxPeers) }
+func (d *Distributor) Find(signer, slug string) Offers {
+	result := Offers{Copies: []Offer{}}
+	for _, o := range d.Local().Copies {
+		if o.Signer == signer && o.Slug == slug && (len(result.Copies) == 0 || o.AsOf > result.Copies[0].AsOf || o.AsOf == result.Copies[0].AsOf && o.ID > result.Copies[0].ID) {
+			result.Copies = []Offer{o}
+		}
+	}
+	return result
+}
 func (d *Distributor) list(after, exact string, limit int) Offers {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -261,6 +270,17 @@ func (d *Distributor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		query, err := url.ParseQuery(r.URL.RawQuery)
+		if err == nil && (query.Has("signer") || query.Has("slug")) {
+			if len(query) != 2 || len(query["signer"]) != 1 || len(query["slug"]) != 1 || !ValidHash(query.Get("signer")) || !squares.ValidSlug(query.Get("slug")) {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			if r.Method != http.MethodHead {
+				_ = json.NewEncoder(w).Encode(d.Find(query.Get("signer"), query.Get("slug")))
+			}
+			return
+		}
 		if err != nil || len(query) > 1 || len(query) == 1 && (!query.Has("after") && !query.Has("id")) || query.Has("after") && len(query["after"]) != 1 || query.Has("id") && len(query["id"]) != 1 || query.Get("after") != "" && !ValidHash(query.Get("after")) || query.Has("id") && !ValidHash(query.Get("id")) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
@@ -309,6 +329,63 @@ func (d *Distributor) ServeSquareHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.serveTransfer(w, r, g, parts)
+}
+func (d *Distributor) ServeFindSquareHTTP(w http.ResponseWriter, r *http.Request) {
+	scope, signer, slug, valid := squares.ParseCopyFindPath(r.URL.Path)
+	if !valid || !peerhttp.ValidPath(r.URL.Path) || r.URL.RawQuery != "" {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	var chosen *squares.SharedCopy
+	for _, c := range d.Squares() {
+		if c.Scope == scope && c.Signer == signer && c.Slug == slug && (chosen == nil || c.AsOf > chosen.AsOf || c.AsOf == chosen.AsOf && c.ID > chosen.ID) {
+			copy := c
+			chosen = &copy
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	if chosen == nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	if r.Method != http.MethodHead {
+		_ = json.NewEncoder(w).Encode(chosen)
+	}
+}
+func FindSquareCopy(ctx context.Context, provider, scope, signer, slug string, roundTrip RoundTrip) (squares.SharedCopy, error) {
+	if !squares.ValidPublic(provider) || !squares.ValidScope(scope) || !squares.ValidPublic(signer) || !squares.ValidSlug(slug) || roundTrip == nil {
+		return squares.SharedCopy{}, ErrInvalid
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+provider+squares.CopyFindPath(scope, signer, slug), nil)
+	if err != nil {
+		return squares.SharedCopy{}, err
+	}
+	response, err := roundTrip(ctx, provider, request)
+	if err != nil {
+		return squares.SharedCopy{}, err
+	}
+	if response == nil || response.Body == nil {
+		return squares.SharedCopy{}, ErrInvalid
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return squares.SharedCopy{}, ErrMissing
+	}
+	var c squares.SharedCopy
+	decoder := json.NewDecoder(io.LimitReader(response.Body, int64(policy.PeerHTTP().ResponseBytes)+1))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&c) != nil || decoder.Decode(new(any)) != io.EOF || !c.Valid() || !ValidHash(c.PostID) || c.Scope != scope || c.Signer != signer || c.Slug != slug || c.ExpiresAt <= time.Now().Unix() {
+		return squares.SharedCopy{}, ErrInvalid
+	}
+	if _, err := SquareOffer(c.Copy); err != nil {
+		return squares.SharedCopy{}, err
+	}
+	return c, nil
 }
 func (d *Distributor) serveTransfer(w http.ResponseWriter, r *http.Request, grant *copyGrant, parts []string) {
 	if response, ok := w.(*peerhttp.Response); ok {
@@ -414,6 +491,41 @@ func ReadOffers(ctx context.Context, provider, after, exact string, roundTrip Ro
 	} else if exact != "" {
 		path += "?id=" + exact
 	}
+	result, err := readOffers(ctx, provider, path, roundTrip)
+	if err != nil {
+		return Offers{}, err
+	}
+	previous := after
+	for _, offer := range result.Copies {
+		if offer.ID <= previous || exact != "" && offer.ID != exact {
+			return Offers{}, ErrInvalid
+		}
+		previous = offer.ID
+	}
+	if result.Next != "" && (len(result.Copies) != peerhttp.CatalogPage || result.Next != previous || exact != "") {
+		return Offers{}, ErrInvalid
+	}
+	return result, nil
+}
+func FindOffers(ctx context.Context, provider, signer, slug string, roundTrip RoundTrip) (Offers, error) {
+	if !ValidHash(provider) || !ValidHash(signer) || !squares.ValidSlug(slug) || roundTrip == nil {
+		return Offers{}, ErrInvalid
+	}
+	result, err := readOffers(ctx, provider, CopiesPath+"?signer="+signer+"&slug="+url.QueryEscape(slug), roundTrip)
+	if err != nil {
+		return Offers{}, err
+	}
+	if len(result.Copies) > 1 || result.Next != "" {
+		return Offers{}, ErrInvalid
+	}
+	for _, o := range result.Copies {
+		if o.Signer != signer || o.Slug != slug {
+			return Offers{}, ErrInvalid
+		}
+	}
+	return result, nil
+}
+func readOffers(ctx context.Context, provider, path string, roundTrip RoundTrip) (Offers, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+provider+path, nil)
 	if err != nil {
 		return Offers{}, err
@@ -435,15 +547,10 @@ func ReadOffers(ctx context.Context, provider, after, exact string, roundTrip Ro
 	if decoder.Decode(&result) != nil || decoder.Decode(new(any)) != io.EOF || len(result.Copies) > peerhttp.CatalogPage {
 		return Offers{}, ErrInvalid
 	}
-	previous := after
 	for _, offer := range result.Copies {
-		if !offer.Valid() || offer.ID <= previous || exact != "" && offer.ID != exact {
+		if !offer.Valid() {
 			return Offers{}, ErrInvalid
 		}
-		previous = offer.ID
-	}
-	if result.Next != "" && (len(result.Copies) != peerhttp.CatalogPage || result.Next != previous || exact != "") {
-		return Offers{}, ErrInvalid
 	}
 	return result, nil
 }

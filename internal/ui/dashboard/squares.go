@@ -13,13 +13,14 @@ import (
 )
 
 type SquareActions struct {
-	Snapshot func(context.Context, string) (events.SquareSnapshot, error)
-	Join     func(context.Context, string, bool) error
-	Leave    func(context.Context, string) error
-	Post     func(context.Context, string, string) (squares.Post, error)
-	Mute     func(context.Context, string, bool) error
-	OpenSite func(context.Context, string) (peerhttp.RemoteSite, error)
-	KeepSite func(context.Context, string) (snapshot.KeepJob, error)
+	OpenAvailable func(context.Context, string) (snapshot.OpenResult, error)
+	Snapshot      func(context.Context, string) (events.SquareSnapshot, error)
+	Join          func(context.Context, string, bool) error
+	Leave         func(context.Context, string) error
+	Post          func(context.Context, string, string) (squares.Post, error)
+	Mute          func(context.Context, string, bool) error
+	OpenSite      func(context.Context, string) (peerhttp.RemoteSite, error)
+	KeepSite      func(context.Context, string) (snapshot.KeepJob, error)
 }
 
 func (h *handler) serveSquares(w http.ResponseWriter, r *http.Request) {
@@ -93,6 +94,15 @@ func (h *handler) serveSquares(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case root + "/open-site":
+		if h.squares.OpenAvailable != nil {
+			var opened snapshot.OpenResult
+			opened, err = h.squares.OpenAvailable(r.Context(), payload.ID)
+			if err == nil {
+				h.serveOpenResult(w, r, opened)
+				return
+			}
+			break
+		}
 		if h.squares.OpenSite == nil {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return

@@ -398,16 +398,17 @@
                 'X-Beacon-CSRF': status.csrf_token
             },
             body: JSON.stringify(payload),
-            signal: AbortSignal.timeout(8e3)
+            signal: AbortSignal.timeout(action==='open-site'?30e3:8e3)
         });
-        if (response.status === (action === 'post'||action==='keep-site' ? 202 : action==='open-site'?200:204)) return ['post','open-site','keep-site'].includes(action) ? response.json() : null;
+        if (response.status === (action === 'post'||action==='keep-site' ? 202 : action==='open-site'?200:204)||action==='open-site'&&response.status===202) return ['post','open-site','keep-site'].includes(action) ? response.json() : null;
         throw new Error((await response.text()).slice(0, 4096) || say('unavailable'));
     }
     async function openSite(post){
         const site=await mutation('open-site',{id:post.id});
+        if(site.automatic===true){if(site.peer!==post.author||site.slug!==post.site.slug||site.scope!==post.scope||site.listing!==post.id)throw new Error(say('unavailable'));location.hash='#sites';await ensureSites();await window.beaconSites.loadPeerSites();window.beaconPeerSites.watchOpen(site);return}
         let url;try{url=new URL(site.launcher_url)}catch{throw new Error(say('unavailable'))}
         const port=Number(url.port);
-        if(site.peer!==post.author||site.scope!==post.scope||site.listing!==post.id||site.slug!==post.site.slug||site.live!==true||url.protocol!=='http:'||url.hostname!=='127.0.0.1'||port<7400||port>7999||url.username||url.password||url.pathname!=='/_beacon/launch'||url.search||url.hash||site.gateway_url!==url.origin+'/')throw new Error(say('unavailable'));
+        if(site.peer!==post.author||site.scope!==post.scope||site.listing!==post.id||site.slug!==post.site.slug||!(site.live===true||site.saved===true&&hex(site.saved_id)&&Number.isSafeInteger(site.saved_at)&&site.saved_at>0)||url.protocol!=='http:'||url.hostname!=='127.0.0.1'||port<7400||port>7999||url.username||url.password||url.pathname!=='/_beacon/launch'||url.search||url.hash||site.gateway_url!==url.origin+'/')throw new Error(say('unavailable'));
         url.searchParams.set('lang',language);const theme=document.documentElement.dataset.beaconTheme;if(['light','dark'].includes(theme))url.searchParams.set('theme',theme);location.assign(url.href);
     }
     async function keepListing(post){

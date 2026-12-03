@@ -238,9 +238,13 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 			// Redirects must not turn a local command into an external request.
 			expectedRootURL := api.baseURL
 			api.client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-			api.client.Timeout = 5 * time.Second
+			requestTimeout := 5 * time.Second
+			if command == "sites remote-open" {
+				requestTimeout = 30 * time.Second
+			}
+			api.client.Timeout = requestTimeout
 			defer api.client.CloseIdleConnections()
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 			defer cancel()
 			switch command {
 			case "sites remote-list":
@@ -253,7 +257,19 @@ func areaCommandWithOpener(area string, arguments []string, stdout, stderr io.Wr
 				if command == "sites open-copy" {
 					path += "-copy"
 				}
-				err = api.postJSON(ctx, path, map[string]string{"peer": options["--peer"], "slug": positional[1]}, &site)
+				if command == "sites remote-open" {
+					var opened snapshot.OpenResult
+					opened, err = api.openSiteResult(ctx, path, map[string]string{"peer": options["--peer"], "slug": positional[1]})
+					if err == nil && opened.Job != nil {
+						result = *opened.Job
+						break
+					}
+					if err == nil && opened.Site != nil {
+						site = *opened.Site
+					}
+				} else {
+					err = api.postJSON(ctx, path, map[string]string{"peer": options["--peer"], "slug": positional[1]}, &site)
+				}
 				if err == nil {
 					err = validatePeerLauncher(site, options["--peer"], positional[1])
 				}

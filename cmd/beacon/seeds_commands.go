@@ -133,7 +133,7 @@ func (api *localAPI) postJSON(ctx context.Context, path string, payload, result 
 	return api.postJSONStatus(ctx, path, payload, result, http.StatusOK)
 }
 
-func (api *localAPI) postJSONStatus(ctx context.Context, path string, payload, result any, expected int) error {
+func (api *localAPI) postJSONStatus(ctx context.Context, path string, payload, result any, expected int, extra ...int) error {
 	var status struct {
 		Token string `json:"csrf_token"`
 	}
@@ -161,7 +161,11 @@ func (api *localAPI) postJSONStatus(ctx context.Context, path string, payload, r
 		return i18n.Errorf("cli.reachTheRunningBeaconServer", err)
 	}
 	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != expected {
+	accepted := response.StatusCode == expected
+	for _, code := range extra {
+		accepted = accepted || response.StatusCode == code
+	}
+	if !accepted {
 		return responseError(response)
 	}
 	wire, err := io.ReadAll(io.LimitReader(response.Body, maximumCLIResponse+1))

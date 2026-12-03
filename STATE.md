@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 126, focused smoke checks only
+**Latest implementation checkpoint:** iteration 127, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6703,6 +6703,41 @@ known failures are not promoted to complete by this policy change.
   no full gate, broad matrix, push, Actions, product tag, release or publication
   occurred. No full milestone is promoted.
 
+### 127: Automatic Saved-site Fallback (smoke checked)
+
+- Open retains the existing live path order and verified local cache, then can
+  start an owned automatic Keep job to find an exact signer/slug copy through
+  already connected permitted sources. Contact lookup requires accepted keepers;
+  public lookup retains the original scope and filters muted providers. Provider
+  snapshots are connection-bounded; at most four eligible sources are queried
+  per attempt. No new dial/address source, contact, join or publication is added.
+- Exact scoped native lookup reads the keeper's current active grant, avoiding
+  stale announced nonces. Signed retained offers provide hints; the authenticated
+  native source supplies current metadata and the original SDK manifest/bytes
+  remain independently verified. Public jobs retain scope cancellation/expiry,
+  source selection, encrypted progress, retry/backoff and existing cancellation.
+- Open APIs preserve flat proved-origin HTTP 200 responses and use HTTP 202 for
+  pending automatic work, with no speculative URL. Browser intent follows only
+  its job and opens the saved/as-of launcher after verification; navigation/hidden
+  state prevents stale redirects. CLI Open waits within a bounded thirty seconds
+  and returns job JSON for longer work. Lazy copy/demo assets were regenerated.
+- Invalid full unverified manifest progress is discarded after verification
+  failure so another keeper can recover the same signed ID; verified chunks stay.
+  Saved launchers identify a saved site and its original publisher, including
+  non-contact public copies. Sandbox, as-of and separate-origin behavior remain.
+- Actual-main contact/public fallback smoke passed consent refusal, offline host,
+  CLI wait/open, exact scope, fresh nonce lookup and verified saved result (9.664s).
+  Invalid-manifest/different-keeper recovery passed (0.102s). Existing Keep CLI/
+  gateway smoke passed. Catalog parity and complete initial Home budget passed.
+  One actual three-main browser flow passed automatic public keeper lookup,
+  background verification, automatic saved/as-of launcher and sandboxed page.
+  Final English/dark 390px output was inspected with no overflow/outside request/
+  page error. ADR-125 records authority, limits and evidence.
+- Remaining S5/WebSocket/large-download, network, lighthouse-role, desktop/install,
+  field and release requirements remain open. Only focused smoke checks ran;
+  no full gate, broad matrix, push, Actions, product tag, release or publication
+  occurred. No full milestone is promoted.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -6933,13 +6968,16 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-124. Public static-site Keep and separately
+Continue the full handover from ADR-125. Automatic saved-provider lookup and
+verified opening now have focused actual-main/CLI/browser evidence (iteration
+127), with exact signer/site/scope, current keeper nonces, no new dialing and
+owned cancellable work. Next continue remaining B5/B6/S5 site transport behavior
+and qualification, including WebSocket/large downloads, plus lighthouse roles,
+desktop/install, field and release acceptance. These remain part of the full goal.
+Public static-site Keep and separately
 confirmed public copy offers/redistribution now have focused three-main native/
 CLI/browser evidence (iteration 126), with no silent contact addition, original
-signer/as-of verification and scope-owned revocation/cancellation. Next implement
-automatic saved-provider lookup and fallback over already admitted policy paths,
-retaining all wider S5/network/platform/field/release requirements. These remain
-part of the full goal. Contact saved-copy redistribution now
+signer/as-of verification and scope-owned revocation/cancellation. Contact saved-copy redistribution now
 has focused three-main native/CLI/browser evidence (iteration 125), preserving
 original signer/as-of with the host offline and explicit session consent on the
 keeper. Per-site public Square consent, signed

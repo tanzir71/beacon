@@ -16,6 +16,7 @@
   let words, known = [], kept={available:false,sites:[],pending:[]}, shared = new Set(), sharedSignature = '', contactsSignature = '', selected = '', next = '', busy = false, timer, expiryTimer, controller, version = 0, browseVersion = 0, observed = 0, observedHere = 0;
   let publicShares=[],publicCopies=[],publicScopes=[],publicAllowed=false,squareItem=null;
   let copyShares=new Map(),copyNext='';
+  let pendingOpen=null,openingPending=false,openVersion=0;
   const copyMore=document.createElement('button');copyMore.type='button';copyMore.className='mini-button';copyMore.id='remote-copy-more';copyMore.hidden=true;more.after(copyMore);
   const squareDialog=document.createElement('dialog');squareDialog.id='site-square-dialog';
   const squareTitle=document.createElement('h2'),squareHelp=document.createElement('p'),squareForm=document.createElement('form'),squareLabel=document.createElement('label'),squareScope=document.createElement('select'),squareSubmit=document.createElement('button'),squareClose=document.createElement('button'),squareGrants=document.createElement('div'),squareNote=document.createElement('p');
@@ -71,16 +72,25 @@
     for(const site of [...kept.sites.filter(site=>!site.complete),...kept.pending]){const article=document.createElement('article'),label=document.createElement('p'),resume=actionButton(pText('savedContinue'),'resume-copy'),remove=actionButton(pText('savedRemove'),'forget-copy');article.className='home-site';article.style.flexWrap='wrap';label.textContent=pText('savedInProgress')+' · '+(site.name || site.slug);resume.className=remove.className='mini-button';resume.disabled=remove.disabled=busy || !!saving();resume.addEventListener('click',()=>keepSite(site.peer,site.slug));remove.addEventListener('click',()=>{if(window.confirm(pText('savedForgetConfirm')))mutateCopy(site.complete===undefined?'discard':'forget',site.complete===undefined?{peer:site.peer,slug:site.slug}:{id:site.id})});article.append(label,resume,remove);knownList.append(article)}
     const current=cards.filter(item=>item.ready);home.hidden=current.length===0;home.querySelector('h2').textContent=pText('remoteTitle');home.querySelector('[data-remote-list]').replaceChildren(...current.map(item=>row(item.site,true,item.saved)));
     const expires=cards.filter(item=>item.ready && !item.saved).map(item=>item.site.expires_at-serverNow());if(expires.length && !document.hidden)expiryTimer=setTimeout(renderKnown,Math.max(1,Math.min(...expires)*1000));
-    const job=kept.job;copyCancel.hidden=!saving();copyCancel.disabled=busy || job?.state==='canceling';copyCancel.textContent=pText('savedCancel');copyState.textContent=!job?'':pText(job.state==='completed'?'savedComplete':job.state==='failed'?'savedFailed':job.state==='canceled'?'savedCanceled':job.state==='canceling'?'savedWorking':job.state==='waiting'?'savedWaiting':job.phase==='capture'?'savedCapture':job.phase==='verifying'?'savedVerifying':job.total?'savedProgress':'savedWorking',job.done,job.total);
+    const job=kept.job;copyCancel.hidden=!saving();copyCancel.disabled=busy || job?.state==='canceling';copyCancel.textContent=pText('savedCancel');copyState.textContent=!job?'':pText(job.state==='completed'?'savedComplete':job.state==='failed'?(job.automatic?'savedFallbackUnavailable':'savedFailed'):job.state==='canceled'?'savedCanceled':job.state==='canceling'?'savedWorking':job.phase==='search'?'savedSearching':job.state==='waiting'?'savedWaiting':job.phase==='capture'?'savedCapture':job.phase==='verifying'?'savedVerifying':job.total?'savedProgress':'savedWorking',job.done,job.total);
+  }
+  function watchOpen(job){if(!job||!/^[a-f0-9]{32}$/.test(job.id||'')||job.automatic!==true||!validKey(job.peer)||typeof job.slug!=='string'||!/^[a-z0-9][a-z0-9-]*$/.test(job.slug))throw new Error(pText('savedInvalid'));openVersion++;pendingOpen={id:job.id,peer:job.peer,slug:job.slug};state.textContent=pText('savedSearching');refresh()}
+  async function finishPendingOpen(){
+    if(!pendingOpen||openingPending||busy||document.hidden||!['home','sites'].includes(activeArea))return;
+    const requested=pendingOpen,job=kept.job,version=openVersion;if(!job||job.id!==requested.id||job.peer!==requested.peer||job.slug!==requested.slug){pendingOpen=null;return}
+    if(['failed','canceled'].includes(job.state)){pendingOpen=null;state.textContent=pText(job.state==='failed'?'savedFallbackUnavailable':'savedFallbackCanceled');return}
+    if(job.state!=='completed')return;
+    pendingOpen=null;openingPending=true;
+    try{const site=await checked(await postSharing(root+'/open-copy',{peer:requested.peer,slug:requested.slug}));if(!validSite(site)||!site.saved||site.live||site.peer!==requested.peer||site.slug!==requested.slug)throw new Error(pText('savedInvalid'));if(version===openVersion&&!document.hidden&&['home','sites'].includes(activeArea))location.assign(launcher(site).href)}catch(error){state.textContent=error.message}finally{openingPending=false}
   }
   async function openSite(peer,slug,copy=false){
-    if(busy || !operator())return;lock(true);state.textContent=pText('remoteChecking');
-    try{const site=await checked(await postSharing(root+(copy?'/open-copy':'/open'),{peer,slug}));if(!validSite(site) || site.peer!==peer || site.slug!==slug || !(site.live || site.saved && validKey(site.saved_id) && Number.isSafeInteger(site.saved_at) && site.saved_at>0))throw new Error(pText('peerUnavailable'));location.assign(launcher(site).href)}
+    if(busy || !operator())return;pendingOpen=null;openVersion++;lock(true);state.textContent=pText('remoteChecking');
+    try{const response=await postSharing(root+(copy?'/open-copy':'/open'),{peer,slug}),site=await checked(response);if(response.status===202&&!copy){if(site.peer!==peer||site.slug!==slug)throw new Error(pText('savedInvalid'));watchOpen(site);return}if(!validSite(site) || site.peer!==peer || site.slug!==slug || !(site.live || site.saved && validKey(site.saved_id) && Number.isSafeInteger(site.saved_at) && site.saved_at>0))throw new Error(pText('peerUnavailable'));location.assign(launcher(site).href)}
     catch(error){state.textContent=error.message;await refresh()}finally{lock(false)}
   }
   async function openSquare(listing){
     if(busy || !operator())return;lock(true);state.textContent=pText('remoteChecking');
-    try{const site=await checked(await postSharing('/_beacon/api/squares/open-site',{id:listing.listing}));if(!validSite(site)||!site.live||site.scope!==listing.scope||site.listing!==listing.listing||site.peer!==listing.peer)throw new Error(pText('peerUnavailable'));location.assign(launcher(site).href)}catch(error){state.textContent=error.message;await refresh()}finally{lock(false)}
+    try{const response=await postSharing('/_beacon/api/squares/open-site',{id:listing.listing}),site=await checked(response);if(response.status===202){if(site.peer!==listing.peer||site.slug!==listing.slug)throw new Error(pText('savedInvalid'));watchOpen(site);return}if(!validSite(site)||!(site.live||site.saved&&validKey(site.saved_id)&&site.saved_at>0)||site.scope!==listing.scope||site.listing!==listing.listing||site.peer!==listing.peer)throw new Error(pText('peerUnavailable'));location.assign(launcher(site).href)}catch(error){state.textContent=error.message;await refresh()}finally{lock(false)}
   }
   function renderCatalog(sites,append=false){
     if(!append)catalogList.replaceChildren();
@@ -141,6 +151,7 @@
         const signature=JSON.stringify([language,contacts.contacts.map(c=>[c.public_key,c.name])]);if(signature!==contactsSignature){contactsSignature=signature;const blank=document.createElement('option');blank.value='';blank.textContent=pText('remoteChoose');select.replaceChildren(blank,...contacts.contacts.map(contact=>{const option=document.createElement('option');option.value=contact.public_key;option.textContent=contact.name || contact.public_key.slice(0,16);return option}));if(selected && ![...select.options].some(o=>o.value===selected)){const option=document.createElement('option');option.value=selected;option.textContent=selected.slice(0,16);select.append(option)}select.value=selected}
       }
       renderKnown();
+      await finishPendingOpen();
     }catch(error){if(current===version && error.name!=='AbortError'){known=[];kept={available:false,sites:[],pending:[]};renderKnown();state.textContent=error.message}}
     finally{if(current===version && !document.hidden && ['home','sites'].includes(activeArea))timer=setTimeout(refresh,saving()?2000:15000)}
   }
@@ -167,7 +178,8 @@
   }
   squareForm.addEventListener('submit',event=>{event.preventDefault();mutateSquare('share',squareScope.value)});squareClose.addEventListener('click',()=>squareDialog.close());
   document.addEventListener('visibilitychange',refresh);
+  window.addEventListener('hashchange',()=>{if(!['home','sites'].includes(activeArea)){pendingOpen=null;openVersion++}});
   new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-  window.beaconPeerSites={refresh,browse,shareButton,toggleShare,squareButton,showSquare};
+  window.beaconPeerSites={refresh,browse,shareButton,toggleShare,squareButton,showSquare,watchOpen};
   refresh().then(()=>window.beaconSites?.render());
 })();

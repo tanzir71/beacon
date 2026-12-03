@@ -64,7 +64,7 @@ func (r *Runtime) keepSquareListing(ctx context.Context, id string) (snapshot.Ke
 	} else {
 		return snapshot.KeepJob{}, snapshot.ErrInvalid
 	}
-	return r.saved.beginKeep(ctx, post.Author, peer, slug, offer, public)
+	return r.saved.beginKeep(ctx, post.Author, peer, slug, offer, public, nil)
 }
 func (r *Runtime) sharedSquareCopies(ctx context.Context) ([]squares.SharedCopy, error) {
 	a := r.sites.acquire()

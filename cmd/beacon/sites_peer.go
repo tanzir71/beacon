@@ -19,7 +19,7 @@ func (p *peerRuntime) servePeerHTTP(ctx context.Context, secured string, w http.
 		p.serveSquareExchange(ctx, secured, w, request)
 		return
 	}
-	if strings.HasPrefix(request.URL.Path, squares.SitePrefix) || strings.HasPrefix(request.URL.Path, squares.SnapshotPrefix) || strings.HasPrefix(request.URL.Path, squares.CopyPrefix) {
+	if strings.HasPrefix(request.URL.Path, squares.SitePrefix) || strings.HasPrefix(request.URL.Path, squares.SnapshotPrefix) || strings.HasPrefix(request.URL.Path, squares.CopyPrefix) || strings.HasPrefix(request.URL.Path, squares.CopyFindPrefix) {
 		parse := squares.ParseSitePath
 		if strings.HasPrefix(request.URL.Path, squares.SnapshotPrefix) {
 			parse = squares.ParseSnapshotPath
@@ -27,6 +27,9 @@ func (p *peerRuntime) servePeerHTTP(ctx context.Context, secured string, w http.
 			parse = squares.ParseCopyPath
 		}
 		scope, _, _, _, valid := parse(request.URL.Path)
+		if strings.HasPrefix(request.URL.Path, squares.CopyFindPrefix) {
+			scope, _, _, valid = squares.ParseCopyFindPath(request.URL.Path)
+		}
 		if !valid || p.siteHTTP == nil {
 			w.WriteHeader(http.StatusForbidden)
 			return
@@ -43,6 +46,7 @@ func (p *peerRuntime) servePeerHTTP(ctx context.Context, secured string, w http.
 		}
 		if response, ok := w.(*peerhttp.Response); ok {
 			response.Release = release
+			response.Owner = ctx
 		} else {
 			defer release()
 		}

@@ -14,6 +14,8 @@ type SquareSiteOptions struct {
 	Publish        func(context.Context, string, string) (squares.Post, error)
 	Resolve        func(context.Context, string) (string, squares.Site, squares.Access, error)
 	ResolveListing func(context.Context, string) (squares.Post, squares.Access, error)
+	CopyCandidates func(context.Context, string, string, string) ([]squares.Post, error)
+	CopyAccess     func(context.Context, string, string) (squares.Access, error)
 	Prepare        func(context.Context, string, string) error
 }
 
