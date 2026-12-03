@@ -91,6 +91,12 @@ func (o *observationScope) rememberIdentify(value event.EvtPeerIdentificationCom
 	o.identified = &identifiedObservation{source: source, conn: value.Conn, address: value.ObservedAddr, at: time.Now()}
 	o.r.gater.rememberTopologyObserver(o.ctx, *o.identified)
 	o.mu.Unlock()
+	// Fresh Identify can make a session-approved incoming source eligible. Wake
+	// its existing bounded owner; the persisted dial scheduler still owns retries.
+	select {
+	case o.r.routingWake <- struct{}{}:
+	default:
+	}
 }
 
 func (o *observationScope) candidates(observed *identifiedObservation) []ma.Multiaddr {

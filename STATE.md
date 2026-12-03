@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-03
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 135, focused smoke checks only
+**Latest implementation checkpoint:** iteration 136, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -6974,6 +6974,40 @@ known failures are not promoted to complete by this policy change.
   B5 or the full handover; broader GP-5/GP-8/NAT/S7/default/platform/install/field
   and release requirements remain open under the existing holds.
 
+### 136: Incoming Native Beacon Connections (smoke checked)
+
+- Incoming TCP/QUIC sockets can now use Beacon permission with Internet delivery
+  disabled. Ephemeral source ports are classified by a sealed metadata helper
+  binding the exact curator-introduced public key, peer ID and numeric IP. A
+  current independently verified subject record, explicit session reception
+  consent, live observer/audience and matching actual local IP remain mandatory.
+  Exact outgoing endpoint/one-use dial authority is unchanged.
+- The existing record router installs eligible incoming source epochs even in
+  Beacon-only mode; stored records or a shared IP alone cannot grant reception.
+  Pre-identity TCP/QUIC traffic is restricted to eligible signed IPs and the
+  observed local interface; the secured gater checks the actual peer again.
+  Accepted native sources keep current consent, record epoch and topology checks
+  on private traffic and socket I/O. Physical off-link accounting is unchanged.
+  Fresh Identify and changed approval epochs coalesce a wake to the existing
+  record router, avoiding a minute's wait without adding workers or retries.
+- Real stream, HTTP, record/role and peer-evidence consumers now pass their actual
+  local endpoint into policy. Incoming source lookup requires both socket ends;
+  a different UDP socket cannot borrow an accepted QUIC source. Live family and
+  logical Internet counts consume the same authenticated incoming evidence.
+- Actual TCP/QUIC smoke accepts a new incoming connection with Internet disabled,
+  receives and replies privately, refuses the Internet lane and another local
+  socket, preserves exact outgoing dial counts and retires on session withdrawal.
+  The curator and subject listening ports deliberately differ from the incoming
+  source port. Signed metadata checks reject another public key, peer ID or IP
+  and invalidate incoming claims on approval withdrawal. The first selected run
+  passed (0.573s Links / 0.104s book). Final focused incoming/established delivery,
+  existing WAN consent/byte guards, LAN-only lease and metadata checks passed
+  through the actual record-router refresh path (4.319s / 0.073s). ADR-134 records
+  scope. No broad test gate ran.
+- Cold bootstrap without a live observer and circuit destination topology remain
+  implementation work, with the full GP-5/GP-8/NAT/S7/default/platform/install/
+  field/release scope and existing external-action holds intact.
+
 ## Decisions Made This Build
 
 - Revision 1.2 is authoritative. Earlier product architecture decisions and
@@ -7204,7 +7238,7 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
-Continue the full handover from ADR-133. Reach now merges fresh owned Internet
+Continue the full handover from ADR-134. Reach now merges fresh owned Internet
 protocol answers with native observations (iteration 130) and connects approved
 audience-bound lighthouse topology to actual native Country/provider/abroad
 answers (iteration 131). Actual admitted failed-attempt evidence now supplies
@@ -7214,8 +7248,10 @@ Established outgoing domestic/provider sockets now use Beacon family/policy and
 survive Internet-disabled mode without a Links restart (iteration 134). New
 outgoing TCP/QUIC and persisted reconnects now use the same trusted Beacon
 classification with an independently live observer and bound local IP (iteration
-135). Next complete cold-bootstrap, inbound and circuit topology authority;
-do not generalize these outgoing-connection steps into full support.
+135). Incoming TCP/QUIC now bind actual secured identity, independently signed
+source IP, current session consent and exact local endpoint to trusted Beacon
+scope (iteration 136). Next complete cold-bootstrap and circuit destination
+topology authority; do not generalize these steps into full network support.
 Continue
 B2/B5/GP-5/GP-8/different-network/NAT/platform,
 desktop/install, field and release requirements. All four role controls, mapping

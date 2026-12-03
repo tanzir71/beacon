@@ -117,14 +117,14 @@ func (p *holePunchScope) current(id peer.ID) *holePunchAttempt {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	attempt := p.attempts[id]
-	if attempt == nil || !attempt.ready.Load() || attempt.ctx.Err() != nil || !p.allowed() || attempt.conn.IsClosed() || !p.r.gater.connectionAllowed(id, attempt.conn.RemoteMultiaddr()) {
+	if attempt == nil || !attempt.ready.Load() || attempt.ctx.Err() != nil || !p.allowed() || attempt.conn.IsClosed() || !p.r.gater.connectionAllowed(id, attempt.conn.RemoteMultiaddr(), attempt.conn.LocalMultiaddr()) {
 		return nil
 	}
 	return attempt
 }
 
 func (p *holePunchScope) begin(conn network.Conn) (*holePunchAttempt, error) {
-	if conn == nil || !p.allowed() || !conn.Stat().Limited || conn.IsClosed() || !p.r.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr()) || len(p.localAddresses()) == 0 {
+	if conn == nil || !p.allowed() || !conn.Stat().Limited || conn.IsClosed() || !p.r.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) || len(p.localAddresses()) == 0 {
 		return nil, ErrNoIntroduction
 	}
 	circuit := p.r.relayClient.circuit(conn.RemotePeer(), conn.RemoteMultiaddr())

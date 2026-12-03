@@ -111,7 +111,7 @@ func (s *Service) startRecordRouting(r *serviceScope) {
 	if s.opts.Records == nil {
 		return
 	}
-	router := recordRouter{source: s.opts.Records, localID: r.localID, permits: r.gater.permitsRoute,
+	router := recordRouter{source: s.opts.Records, localID: r.localID, permits: func(address ma.Multiaddr) bool { return r.gater.permitsRoute(address) },
 		permitsIntroduced: r.gater.introducedRoute,
 		refresh: func(ctx context.Context, wires [][]byte, now time.Time) error {
 			return s.refreshIngress(ctx, r, wires, now)

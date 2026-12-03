@@ -58,7 +58,7 @@ func (s *Service) ExchangeHostedVia(ctx context.Context, family, securedHost str
 	stop := watchStream(ctx, stream)
 	defer stop()
 	key, err := transportNostrKey(stream.Conn().RemotePublicKey())
-	if err != nil || key != securedHost || stream.Conn().RemotePeer() != id || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr()) {
+	if err != nil || key != securedHost || stream.Conn().RemotePeer() != id || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) {
 		_ = stream.Reset()
 		return nil, ErrPeerUnavailable
 	}
@@ -73,7 +73,7 @@ func (s *Service) ExchangeHostedVia(ctx context.Context, family, securedHost str
 	if kind == 2 {
 		return nil, ErrRejected
 	}
-	if ctx.Err() != nil || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr()) {
+	if ctx.Err() != nil || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) {
 		return nil, ErrPeerUnavailable
 	}
 	if _, err := r.remember(stream.Conn()); err != nil {
@@ -109,7 +109,7 @@ func (s *Service) prepareHosted(r *serviceScope) {
 		return
 	}
 	r.h.SetStreamHandler(hostedProtocol, func(stream network.Stream) {
-		if !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) || !r.admit() {
+		if !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) || !r.admit() {
 			_ = stream.Reset()
 			return
 		}
@@ -135,7 +135,7 @@ func (s *Service) prepareHosted(r *serviceScope) {
 			return
 		}
 		reply, err := s.callHosted(ctx, r.gater.connectionFamily(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()), host, payload)
-		if err != nil || ctx.Err() != nil || len(reply) > maxHostedFrame || !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) {
+		if err != nil || ctx.Err() != nil || len(reply) > maxHostedFrame || !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) {
 			_ = writeFrame(stream, 2, nil)
 			return
 		}

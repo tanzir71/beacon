@@ -129,7 +129,7 @@ func (s *Service) prepareMailbox(r *serviceScope) {
 	// Session.Enable cannot revive the former host after its grant is revoked.
 	serve := func(hosted bool) func(network.Stream) {
 		return func(stream network.Stream) {
-			if !r.gater.publicMailbox() || !r.gater.permitsRoute(stream.Conn().RemoteMultiaddr()) || !r.gater.connectionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) || !s.exchangeBudget.request(stream.Conn().RemotePeer(), time.Now()) || !r.admit() {
+			if !r.gater.publicMailbox() || !r.gater.permitsRoute(stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) || !r.gater.connectionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) || !s.exchangeBudget.request(stream.Conn().RemotePeer(), time.Now()) || !r.admit() {
 				_ = stream.Reset()
 				return
 			}
@@ -233,7 +233,7 @@ func (s *Service) mailboxConnection(ctx context.Context, r *serviceScope, public
 	var conn network.Conn
 	for _, limited := range []bool{false, true} {
 		for _, candidate := range r.h.Network().ConnsToPeer(info.ID) {
-			if candidate.IsClosed() || candidate.Stat().Limited != limited || !r.gater.connectionAllowed(info.ID, candidate.RemoteMultiaddr()) {
+			if candidate.IsClosed() || candidate.Stat().Limited != limited || !r.gater.connectionAllowed(info.ID, candidate.RemoteMultiaddr(), candidate.LocalMultiaddr()) {
 				continue
 			}
 			key, err := transportNostrKey(candidate.RemotePublicKey())

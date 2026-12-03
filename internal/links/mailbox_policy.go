@@ -15,11 +15,11 @@ func (g *lanGater) ordinaryLANAllowed() bool { return g.allowOutbound == nil || 
 func (g *lanGater) ordinaryWANAllowed() bool { return g.allowWAN != nil && g.allowWAN() }
 func (g *lanGater) anyWANAllowed() bool      { return g.ordinaryWANAllowed() || g.mailboxAllowed() }
 
-func (g *lanGater) ordinaryConnectionPolicy(address ma.Multiaddr) bool {
+func (g *lanGater) ordinaryConnectionPolicy(address ma.Multiaddr, local ...ma.Multiaddr) bool {
 	if g.permits(address) {
 		return g.ordinaryLANAllowed()
 	}
-	if source := g.establishedNativeSource(address); source != nil {
+	if source := g.establishedNativeSource(address, local...); source != nil {
 		return g.nativeSourcePolicy(source)
 	}
 	return g.ordinaryWANAllowed()
@@ -138,6 +138,9 @@ func (g *lanGater) packetSourceAllowed(source *peerSocketSource) bool {
 	}
 	if source.pending != nil {
 		return g.nativeDialCurrent(source.pending)
+	}
+	if source.ingress != nil {
+		return g.incomingOrdinaryAllowed(source.ingress, source.remoteIP, source.localIP) || source.restricted && g.mailboxAllowed()
 	}
 	return g.ordinaryWANAllowed() || source.restricted && g.mailboxAllowed()
 }

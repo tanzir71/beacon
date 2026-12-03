@@ -28,7 +28,7 @@ func (s *Service) prepareHTTP(r *serviceScope) {
 
 func (s *Service) peerHTTPHandler(r *serviceScope) network.StreamHandler {
 	return func(stream network.Stream) {
-		if !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) || !r.admit() {
+		if !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) || !r.admit() {
 			_ = stream.Reset()
 			return
 		}
@@ -56,7 +56,7 @@ func (s *Service) peerHTTPHandler(r *serviceScope) network.StreamHandler {
 			return
 		}
 		conn := &siteHTTPConn{Stream: stream, ctx: ctx, allowed: func() bool {
-			return r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr())
+			return r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr())
 		}}
 		request, reader, err := peerhttp.ReadStreamRequest(conn)
 		if err != nil {
@@ -73,7 +73,7 @@ func (s *Service) peerHTTPHandler(r *serviceScope) network.StreamHandler {
 		})
 		defer response.Close()
 		served := s.callPeerHTTP(ctx, secured, response, request)
-		if !served && !response.Rejected() || ctx.Err() != nil || !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) {
+		if !served && !response.Rejected() || ctx.Err() != nil || !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) {
 			_ = stream.Reset()
 			return
 		}
@@ -194,7 +194,7 @@ func (r *serviceScope) exchangePeerHTTP(ctx context.Context, stream network.Stre
 		return nil, err
 	}
 	key, err := transportNostrKey(stream.Conn().RemotePublicKey())
-	if err != nil || key != public || stream.Conn().RemotePeer() != id || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr()) {
+	if err != nil || key != public || stream.Conn().RemotePeer() != id || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) {
 		_ = stream.Reset()
 		return nil, ErrPeerUnavailable
 	}
@@ -213,7 +213,7 @@ func (r *serviceScope) exchangePeerHTTP(ctx context.Context, stream network.Stre
 		_ = stream.Reset()
 		return nil, err
 	}
-	if ctx.Err() != nil || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr()) {
+	if ctx.Err() != nil || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) {
 		return nil, ErrPeerUnavailable
 	}
 	if _, err := r.remember(stream.Conn()); err != nil {

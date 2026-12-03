@@ -37,7 +37,7 @@ func (l *peerQUICListener) Accept() (transport.CapableConn, error) {
 			return conn, err
 		}
 		allowed := l.g.incomingConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr())
-		if allowed == nil {
+		if allowed == nil || !l.g.incomingLocalAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 			_ = conn.Close()
 			continue
 		}
@@ -47,7 +47,14 @@ func (l *peerQUICListener) Accept() (transport.CapableConn, error) {
 			continue
 		}
 		owned, cancel := context.WithCancel(allowed)
-		session := &incomingPeerQUIC{source: peerSocketSource{ctx: owned, cancel: cancel, restricted: l.g.restrictedConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr()) != nil || l.g.publicMailbox()}, key: peerSocketKey{endpoint, ma.P_QUIC_V1}, g: l.g}
+		session := &incomingPeerQUIC{key: peerSocketKey{endpoint, ma.P_QUIC_V1}, g: l.g}
+		// Initialize before publication; the atomic native pointer is never copied.
+		session.source.ctx, session.source.cancel = owned, cancel
+		session.source.restricted = l.g.restrictedConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr()) != nil || l.g.publicMailbox()
+		if ingress := l.g.incomingPeer(conn.RemotePeer(), conn.RemoteMultiaddr()); ingress != nil {
+			session.source.ingress = ingress
+			session.source.native.Store(&nativeConnection{public: ingress.public, id: conn.RemotePeer(), address: conn.RemoteMultiaddr(), conn: conn, incoming: true})
+		}
 		l.g.mu.Lock()
 		if l.g.incomingQUIC == nil {
 			l.g.incomingQUIC = make(map[peerSocketKey]*incomingPeerQUIC)
@@ -67,7 +74,7 @@ func (l *peerQUICListener) Accept() (transport.CapableConn, error) {
 	}
 }
 
-func (g *lanGater) quicPacketSource(address *net.UDPAddr, write bool) (*peerSocketSource, bool) {
+func (g *lanGater) quicPacketSource(address *net.UDPAddr, write bool, localIP netip.Addr) (*peerSocketSource, bool) {
 	if address == nil || address.Port <= 0 || address.Port > 65535 || address.Zone != "" {
 		return nil, false
 	}
@@ -94,6 +101,12 @@ func (g *lanGater) quicPacketSource(address *net.UDPAddr, write bool) (*peerSock
 		return source, source != nil && source.ctx.Err() == nil
 	}
 	if incoming != nil {
+		if native := incoming.source.native.Load(); native != nil {
+			local, _, valid := policy.DirectEndpoint(native.conn.LocalMultiaddr())
+			if !valid || local.Addr() != localIP {
+				return nil, false
+			}
+		}
 		return &incoming.source, g.packetSourceAllowed(&incoming.source)
 	}
 	if g.publicWANAllowed() {
@@ -107,8 +120,8 @@ func (g *lanGater) quicPacketSource(address *net.UDPAddr, write bool) (*peerSock
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, source := range g.incomingByIP[endpoint.Addr()] {
-		if source.ctx.Err() == nil && (g.ordinaryWANAllowed() || (source.mailbox || source.relay) && g.mailboxAllowed()) {
-			return &peerSocketSource{ctx: source.ctx, restricted: source.mailbox || source.relay}, true
+		if source.ctx.Err() == nil && (g.incomingOrdinaryAllowed(source, endpoint.Addr(), localIP) || (source.mailbox || source.relay) && g.mailboxAllowed()) {
+			return &peerSocketSource{ctx: source.ctx, restricted: source.mailbox || source.relay, ingress: source, remoteIP: endpoint.Addr(), localIP: localIP}, true
 		}
 	}
 	return nil, false

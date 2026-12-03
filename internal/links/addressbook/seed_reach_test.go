@@ -47,6 +47,22 @@ func TestSignedSeedReachIsAudienceBoundExactAndRevocable(t *testing.T) {
 	if got, until := authority.Classify(public, address, public, address, audience, recordTime); got != "domestic" || until.Unix() != m.ExpiresAt {
 		t.Fatal("exact approved topology missing", got, until)
 	}
+	targetIP := netip.MustParseAddr("192.168.1.8")
+	if got, _ := authority.ClassifyPeerIP(public, target.PeerID().String(), targetIP, public, address, audience, recordTime); got != "domestic" {
+		t.Fatal("introduced incoming identity/IP topology missing", got)
+	}
+	for _, check := range []struct {
+		public, peer string
+		ip           netip.Addr
+	}{
+		{curator.NostrPublicKey().Hex(), target.PeerID().String(), targetIP},
+		{public, curator.PeerID().String(), targetIP},
+		{public, target.PeerID().String(), netip.MustParseAddr("192.168.1.9")},
+	} {
+		if got, _ := authority.ClassifyPeerIP(check.public, check.peer, check.ip, public, address, audience, recordTime); got != "" {
+			t.Fatal("incoming topology accepted a different identity/IP", check, got)
+		}
+	}
 	for _, check := range []struct {
 		target, observer string
 		address          ma.Multiaddr
@@ -85,6 +101,9 @@ func TestSignedSeedReachIsAudienceBoundExactAndRevocable(t *testing.T) {
 	}
 	if got, _ := authority.Classify(public, address, public, address, audience, recordTime); got != "" || routes[0].ReachAuthority(recordTime) != nil {
 		t.Fatal("withdrawn source retained topology", got)
+	}
+	if got, _ := authority.ClassifyPeerIP(public, target.PeerID().String(), targetIP, public, address, audience, recordTime); got != "" {
+		t.Fatal("withdrawn source retained incoming topology", got)
 	}
 }
 

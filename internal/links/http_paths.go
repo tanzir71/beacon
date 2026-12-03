@@ -41,7 +41,7 @@ func (r *serviceScope) httpPathCandidates(id peer.ID, attempted map[string]bool)
 	for _, conn := range r.h.Network().ConnsToPeer(id) {
 		// Label/measurement freshness is not source authority. A deliberate HTTP
 		// exchange may renew stale evidence on this still-admitted secured socket.
-		if attempted[conn.ID()] || now.Before(failed[conn.ID()]) || conn.IsClosed() || !r.gater.privateConnectionAllowed(id, conn.RemoteMultiaddr()) {
+		if attempted[conn.ID()] || now.Before(failed[conn.ID()]) || conn.IsClosed() || !r.gater.privateConnectionAllowed(id, conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 			continue
 		}
 		address := conn.RemoteMultiaddr()
@@ -137,7 +137,7 @@ func (r *serviceScope) forgetHTTPPath(id peer.ID, connection string) {
 }
 
 func (r *serviceScope) negotiateSiteHTTP(ctx context.Context, id peer.ID, path httpPath) (network.Stream, error) {
-	if ctx.Err() != nil || path.conn.IsClosed() || !r.gater.privateConnectionAllowed(id, path.conn.RemoteMultiaddr()) {
+	if ctx.Err() != nil || path.conn.IsClosed() || !r.gater.privateConnectionAllowed(id, path.conn.RemoteMultiaddr(), path.conn.LocalMultiaddr()) {
 		return nil, ErrPeerUnavailable
 	}
 	stream, err := path.conn.NewStream(ctx)
@@ -150,7 +150,7 @@ func (r *serviceScope) negotiateSiteHTTP(ctx context.Context, id peer.ID, path h
 		err = stream.SetProtocol(httpProtocol)
 	}
 	stop()
-	if err != nil || selected != string(httpProtocol) || ctx.Err() != nil || !r.gater.privateConnectionAllowed(id, path.conn.RemoteMultiaddr()) {
+	if err != nil || selected != string(httpProtocol) || ctx.Err() != nil || !r.gater.privateConnectionAllowed(id, path.conn.RemoteMultiaddr(), path.conn.LocalMultiaddr()) {
 		_ = stream.ResetWithError(network.StreamProtocolNegotiationFailed)
 		return nil, ErrPeerUnavailable
 	}
@@ -221,7 +221,7 @@ func (r *serviceScope) openSiteHTTP(ctx context.Context, id peer.ID, attempted m
 			_ = result.stream.Reset()
 		}
 	}
-	if winner == nil || ctx.Err() != nil || !r.gater.privateConnectionAllowed(id, winner.Conn().RemoteMultiaddr()) {
+	if winner == nil || ctx.Err() != nil || !r.gater.privateConnectionAllowed(id, winner.Conn().RemoteMultiaddr(), winner.Conn().LocalMultiaddr()) {
 		if winner != nil {
 			_ = winner.Reset()
 		}

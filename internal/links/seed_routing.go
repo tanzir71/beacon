@@ -131,7 +131,7 @@ func (s *Service) startSeedRouting(r *serviceScope) {
 	if !ok {
 		return
 	}
-	router := seedRouter{source: source, localID: r.localID, permits: r.gater.permitsRoute,
+	router := seedRouter{source: source, localID: r.localID, permits: func(address ma.Multiaddr) bool { return r.gater.permitsRoute(address) },
 		permitsIntroduced: r.gater.introducedRoute,
 		refreshReach:      r.refreshReachAuthorities,
 		connected: func(id peer.ID, public string) bool {

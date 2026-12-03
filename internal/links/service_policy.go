@@ -270,13 +270,14 @@ func (g *lanGater) reserveDial(ctx context.Context, addr ma.Multiaddr, introduce
 }
 func (g *lanGater) InterceptAccept(c network.ConnMultiaddrs) bool {
 	if circuit, ok := c.(interface{ allowCircuitAccept() bool }); ok {
-		return circuit.allowCircuitAccept() && g.permitsRoute(c.RemoteMultiaddr())
+		return circuit.allowCircuitAccept() && g.permitsRoute(c.RemoteMultiaddr(), c.LocalMultiaddr())
 	}
 	if g.permits(c.RemoteMultiaddr()) {
-		return g.permitsRoute(c.RemoteMultiaddr())
+		return g.permitsRoute(c.RemoteMultiaddr(), c.LocalMultiaddr())
 	}
 	endpoint, _, valid := policy.DirectEndpoint(c.RemoteMultiaddr())
-	return valid && g.incomingIP(endpoint.Addr())
+	local, _, localValid := policy.DirectEndpoint(c.LocalMultiaddr())
+	return valid && localValid && g.incomingIPOn(endpoint.Addr(), local.Addr())
 }
 func (g *lanGater) InterceptSecured(direction network.Direction, id peer.ID, c network.ConnMultiaddrs) bool {
 	if circuit, ok := c.(interface {
@@ -284,10 +285,10 @@ func (g *lanGater) InterceptSecured(direction network.Direction, id peer.ID, c n
 	}); ok {
 		return circuit.allowCircuitPeer(direction, id)
 	}
-	return g.connectionAllowed(id, c.RemoteMultiaddr())
+	return g.connectionAllowed(id, c.RemoteMultiaddr(), c.LocalMultiaddr())
 }
 func (g *lanGater) InterceptUpgraded(c network.Conn) (bool, control.DisconnectReason) {
-	return g.connectionAllowed(c.RemotePeer(), c.RemoteMultiaddr()), 0
+	return g.connectionAllowed(c.RemotePeer(), c.RemoteMultiaddr(), c.LocalMultiaddr()), 0
 }
 
 // libp2p resolves DNS before InterceptAddrDial. Refuse it here as well so

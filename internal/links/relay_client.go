@@ -206,7 +206,7 @@ func (s *relayClientScope) refresh(now time.Time, next map[string]time.Time) {
 		if checked == 4 {
 			break
 		}
-		if conn.IsClosed() || !s.r.gater.permitsRoute(conn.RemoteMultiaddr()) {
+		if conn.IsClosed() || !s.r.gater.permitsRoute(conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 			continue
 		}
 		if _, _, valid := policy.DirectEndpoint(conn.RemoteMultiaddr()); !valid || now.Before(next[conn.ID()]) {
@@ -241,7 +241,7 @@ func (s *relayClientScope) refresh(now time.Time, next map[string]time.Time) {
 					matched = address
 				}
 			}
-			if verifyErr == nil && proof.Relay && info.ID == conn.RemotePeer() && matched != nil && s.r.gater.connectionAllowed(info.ID, conn.RemoteMultiaddr()) {
+			if verifyErr == nil && proof.Relay && info.ID == conn.RemotePeer() && matched != nil && s.r.gater.connectionAllowed(info.ID, conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 				ctx, cancel, authErr := s.store.AuthorizePeerRecordFor(op, s.r.ctx, wire, time.Now())
 				if authErr == nil {
 					source := &relaySource{owner: s, conn: conn, ctx: ctx, cancel: cancel, address: matched}
@@ -505,7 +505,7 @@ func (s *relayClientStream) ResetWithError(code network.StreamErrorCode) error {
 	return s.finish(func() error { return s.Stream.ResetWithError(code) })
 }
 func (s *relayClientStream) allowed() bool {
-	return s.owner.allowed() && s.ctx.Err() == nil && !s.Conn().IsClosed() && s.owner.r.gater.permitsRoute(s.Conn().RemoteMultiaddr())
+	return s.owner.allowed() && s.ctx.Err() == nil && !s.Conn().IsClosed() && s.owner.r.gater.permitsRoute(s.Conn().RemoteMultiaddr(), s.Conn().LocalMultiaddr())
 }
 func (s *relayClientStream) Read(data []byte) (int, error) {
 	if !s.allowed() {

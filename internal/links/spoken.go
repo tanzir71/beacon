@@ -133,7 +133,7 @@ func (x *spokenScope) serve(stream network.Stream) {
 			_ = stream.Reset()
 		}
 	}()
-	if !x.r.gater.publicRendezvous() || !x.r.gater.permitsRoute(stream.Conn().RemoteMultiaddr()) || !x.r.gater.connectionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) || !x.s.exchangeBudget.request(stream.Conn().RemotePeer(), time.Now()) || !x.r.admit() {
+	if !x.r.gater.publicRendezvous() || !x.r.gater.permitsRoute(stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) || !x.r.gater.connectionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) || !x.s.exchangeBudget.request(stream.Conn().RemotePeer(), time.Now()) || !x.r.admit() {
 		_ = stream.Reset()
 		return
 	}

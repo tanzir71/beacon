@@ -123,6 +123,35 @@ func (a *SeedReachAuthority) Classify(target string, address ma.Multiaddr, obser
 	if !ok || entry.ReachScope == "" {
 		return "", time.Time{}
 	}
+	return a.classifyEntry(entry, observer, observerAddress, observedIP, now)
+}
+
+// ClassifyPeerIP handles an incoming peer's ephemeral source port. Callers must
+// independently verify its secured peer ID, current subject-signed IP and session
+// consent. This metadata cannot authorize a new destination or listener port.
+func (a *SeedReachAuthority) ClassifyPeerIP(target, peerID string, targetIP netip.Addr, observer string, observerAddress ma.Multiaddr, observedIP netip.Addr, now time.Time) (string, time.Time) {
+	if !a.current(now) || !targetIP.IsValid() || !observedIP.IsValid() {
+		return "", time.Time{}
+	}
+	entry, ok := a.entries[target]
+	if !ok || entry.PeerID != peerID || entry.ReachScope == "" {
+		return "", time.Time{}
+	}
+	for _, raw := range entry.Addresses {
+		address, err := ma.NewMultiaddr(raw)
+		if err != nil {
+			continue
+		}
+		direct, _ := ma.SplitLast(address)
+		endpoint, _, valid := policy.DirectEndpoint(direct)
+		if valid && endpoint.Addr() == targetIP {
+			return a.classifyEntry(entry, observer, observerAddress, observedIP, now)
+		}
+	}
+	return "", time.Time{}
+}
+
+func (a *SeedReachAuthority) classifyEntry(entry SeedEntry, observer string, observerAddress ma.Multiaddr, observedIP netip.Addr, now time.Time) (string, time.Time) {
 	observing, ok := a.introduced(observer, observerAddress)
 	if !ok || !slices.Contains(observing.Roles, "observation") {
 		return "", time.Time{}

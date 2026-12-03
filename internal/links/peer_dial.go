@@ -22,6 +22,9 @@ type peerSocketSource struct {
 	restricted bool
 	attempt    *reachDialAttempt
 	pending    *nativeDialRoute
+	ingress    *incomingAuthorization
+	remoteIP   netip.Addr
+	localIP    netip.Addr
 	native     atomic.Pointer[nativeConnection]
 }
 
@@ -183,7 +186,7 @@ func (g *lanGater) outgoingSession(address ma.Multiaddr) *peerDialSession {
 	return g.outgoing[peerSocketKey{endpoint, protocol}]
 }
 
-func (g *lanGater) connectionAllowed(id peer.ID, address ma.Multiaddr) bool {
+func (g *lanGater) connectionAllowed(id peer.ID, address ma.Multiaddr, local ...ma.Multiaddr) bool {
 	if _, _, circuit := policy.CircuitEndpoint(address); circuit {
 		owner := g.relayClient.Load()
 		return g.permitsRoute(address) && owner != nil && owner.circuit(id, address) != nil
@@ -194,11 +197,11 @@ func (g *lanGater) connectionAllowed(id peer.ID, address ma.Multiaddr) bool {
 	if session := g.outgoingSession(address); session != nil && session.id == id && session.source.Load() != nil && (session.source.Load().native.Load() != nil || session.pending != nil) {
 		return session.check() == nil
 	}
-	if !g.permitsWAN(address) && g.restrictedConnectionContext(id, address) == nil && !(g.mailboxAllowed() && g.publicMailbox()) {
+	if !g.permitsWAN(address) && g.incomingPeer(id, address) == nil && g.restrictedConnectionContext(id, address) == nil && !(g.mailboxAllowed() && g.publicMailbox()) {
 		return false
 	}
 	if session := g.outgoingSession(address); session != nil && session.id == id && session.source.Load() != nil && session.check() == nil {
 		return true
 	}
-	return g.incomingConnectionContext(id, address) != nil
+	return g.incomingConnectionContext(id, address) != nil && (len(local) == 0 || len(local) == 1 && g.incomingLocalAllowed(id, address, local[0]))
 }

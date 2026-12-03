@@ -165,7 +165,7 @@ func (h *holePunchHost) Connect(ctx context.Context, info peer.AddrInfo) error {
 	var direct network.Conn
 	for direct == nil && op.Err() == nil && attempt.ctx.Err() == nil {
 		for _, conn := range h.Host.Network().ConnsToPeer(info.ID) {
-			if _, _, valid := policy.DirectEndpoint(conn.RemoteMultiaddr()); valid && !conn.IsClosed() && !conn.Stat().Limited && g.connectionAllowed(info.ID, conn.RemoteMultiaddr()) {
+			if _, _, valid := policy.DirectEndpoint(conn.RemoteMultiaddr()); valid && !conn.IsClosed() && !conn.Stat().Limited && g.connectionAllowed(info.ID, conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 				direct = conn
 				break
 			}
@@ -240,7 +240,7 @@ func (s *holePunchStream) ResetWithError(code network.StreamErrorCode) error {
 	return s.finish(func() error { return s.Stream.ResetWithError(code) })
 }
 func (s *holePunchStream) allowed() bool {
-	return s.attempt.ctx.Err() == nil && s.attempt.owner.allowed() && !s.Conn().IsClosed() && s.attempt.owner.r.gater.connectionAllowed(s.Conn().RemotePeer(), s.Conn().RemoteMultiaddr())
+	return s.attempt.ctx.Err() == nil && s.attempt.owner.allowed() && !s.Conn().IsClosed() && s.attempt.owner.r.gater.connectionAllowed(s.Conn().RemotePeer(), s.Conn().RemoteMultiaddr(), s.Conn().LocalMultiaddr())
 }
 func (s *holePunchStream) Read(data []byte) (int, error) {
 	if !s.allowed() {

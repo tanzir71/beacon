@@ -134,7 +134,8 @@ func (l *peerTCPGatedListener) Accept() (manet.Conn, network.ConnManagementScope
 			return conn, resources, err
 		}
 		endpoint, _, valid := policy.DirectEndpoint(conn.RemoteMultiaddr())
-		if !valid || !l.g.incomingIP(endpoint.Addr()) {
+		local, _, localValid := policy.DirectEndpoint(conn.LocalMultiaddr())
+		if !valid || !localValid || !l.g.incomingIPOn(endpoint.Addr(), local.Addr()) {
 			_ = conn.Close()
 			resources.Done()
 			continue
@@ -148,16 +149,13 @@ func (l *peerTCPGatedListener) Accept() (manet.Conn, network.ConnManagementScope
 		accepted := &acceptedPeerTCP{startup: finish}
 		key := tcpConnectionKey(conn)
 		check := func() error {
-			if !l.g.anyWANAllowed() {
-				return ErrDialPolicy
-			}
 			if source := accepted.source.Load(); source != nil {
 				if !l.g.packetSourceAllowed(source) {
 					return ErrDialPolicy
 				}
 				return nil
 			}
-			if !l.g.incomingIP(endpoint.Addr()) {
+			if !l.g.incomingIPOn(endpoint.Addr(), local.Addr()) {
 				return ErrNoIntroduction
 			}
 			return nil
@@ -215,12 +213,12 @@ func (l *peerTCPListener) Accept() (transport.CapableConn, error) {
 		accepted := l.g.acceptedTCP[key]
 		l.g.mu.Unlock()
 		source := l.g.incomingConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr())
-		if accepted == nil || source == nil {
+		if accepted == nil || source == nil || !l.g.incomingLocalAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 			_ = conn.Close()
 			continue
 		}
 		owned, cancel := context.WithCancel(source)
-		accepted.source.Store(&peerSocketSource{ctx: owned, cancel: cancel, restricted: l.g.restrictedConnectionContext(conn.RemotePeer(), conn.RemoteMultiaddr()) != nil || l.g.publicMailbox()})
+		accepted.source.Store(l.g.incomingSocketSource(owned, cancel, conn))
 		accepted.established.Store(true)
 		accepted.finishStartup()
 		bound, err := bindSourceConnection(owned, conn, func() { cancel(); accepted.guard.cancel() })

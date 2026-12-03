@@ -395,7 +395,7 @@ func (s *Service) PrivatePeerFamilies(maxAge time.Duration) []Peer {
 	now := time.Now()
 	for _, conn := range r.h.Network().Conns() {
 		peer, ok := observed[conn.ID()]
-		if !ok || conn.IsClosed() || now.Sub(peer.LastSeen) < 0 || now.Sub(peer.LastSeen) >= maxAge || !r.gater.privateConnectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr()) {
+		if !ok || conn.IsClosed() || now.Sub(peer.LastSeen) < 0 || now.Sub(peer.LastSeen) >= maxAge || !r.gater.privateConnectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 			continue
 		}
 		peer.Addresses = append([]string(nil), peer.Addresses...)
@@ -428,7 +428,7 @@ func (s *Service) peersLocked(now time.Time) []Peer {
 	defer s.scope.mu.Unlock()
 	active := make(map[string]network.Conn)
 	for _, conn := range s.scope.h.Network().Conns() {
-		if !conn.IsClosed() && s.scope.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr()) {
+		if !conn.IsClosed() && s.scope.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 			active[conn.ID()] = conn
 		}
 	}
@@ -916,7 +916,7 @@ func (s *Service) refreshPeerEvidence(ctx context.Context, r *serviceScope, conn
 		return ErrBusy
 	}
 	defer r.release()
-	if conn.IsClosed() || !r.gater.permitsRoute(conn.RemoteMultiaddr()) {
+	if conn.IsClosed() || !r.gater.permitsRoute(conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 		return ErrPeerUnavailable
 	}
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
@@ -989,7 +989,7 @@ func (s *Service) SendVia(ctx context.Context, family, recipientNostrHex string,
 	stop := watchStream(ctx, stream)
 	defer stop()
 	key, err := transportNostrKey(stream.Conn().RemotePublicKey())
-	if err != nil || key != recipientNostrHex || stream.Conn().RemotePeer() != id || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr()) {
+	if err != nil || key != recipientNostrHex || stream.Conn().RemotePeer() != id || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) {
 		_ = stream.Reset()
 		return ErrPeerUnavailable
 	}
@@ -1028,7 +1028,7 @@ func (s *Service) receive(r *serviceScope, stream network.Stream) {
 		_, _ = stream.Write([]byte{1})
 		return
 	}
-	if !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) {
+	if !r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) {
 		_ = stream.Reset()
 		return
 	}
@@ -1081,7 +1081,7 @@ func (r *serviceScope) remember(conn network.Conn) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !r.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr()) {
+	if !r.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 		return "", errLANOnly
 	}
 	id, err := peer.IDFromPublicKey(conn.RemotePublicKey())

@@ -72,7 +72,10 @@ func (g *lanGater) peerCapacity() int {
 }
 
 // Permission to offer a public directory is not personal-message permission.
-func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr) bool {
+func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr, local ...ma.Multiaddr) bool {
+	if source := g.establishedNativeSource(address, local...); source != nil && source.ingress != nil && source.native.Load().id == id {
+		return source.ingress.personal && g.nativeSourcePolicy(source)
+	}
 	if session := g.outgoingSession(address); session != nil && session.id == id {
 		if source := session.source.Load(); source != nil && source.native.Load() != nil {
 			return g.nativeSourcePolicy(source) && session.check() == nil
@@ -104,7 +107,10 @@ func (g *lanGater) privateConnectionAllowed(id peer.ID, address ma.Multiaddr) bo
 // Automatic signed-record routing may discover a directory client and open a
 // reciprocal socket. That socket is not the operator's private-message choice.
 // Existing explicit seed approval and current contact/Send choices still apply.
-func (g *lanGater) privateReceptionAllowed(id peer.ID, address ma.Multiaddr) bool {
+func (g *lanGater) privateReceptionAllowed(id peer.ID, address ma.Multiaddr, local ...ma.Multiaddr) bool {
+	if source := g.establishedNativeSource(address, local...); source != nil && source.ingress != nil && source.native.Load().id == id {
+		return source.ingress.personal && g.nativeSourcePolicy(source)
+	}
 	if session := g.outgoingSession(address); session != nil && session.id == id {
 		if source := session.source.Load(); source != nil && source.native.Load() != nil {
 			proof := session.lease.proof

@@ -90,7 +90,7 @@ func newObservationDialer(s *Service, r *serviceScope) (*observationDialer, erro
 // protobuf address or matching an IP cannot create callback dial authority.
 func (d *observationDialer) guard(handler network.StreamHandler) network.StreamHandler {
 	return func(stream network.Stream) {
-		if !d.permission.Has(lighthouse.Observation) || d.r.ctx.Err() != nil || !d.r.gater.ordinaryConnectionPolicy(stream.Conn().RemoteMultiaddr()) || !d.r.gater.permitsRoute(stream.Conn().RemoteMultiaddr()) || !d.r.admit() {
+		if !d.permission.Has(lighthouse.Observation) || d.r.ctx.Err() != nil || !d.r.gater.ordinaryConnectionPolicy(stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) || !d.r.gater.permitsRoute(stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) || !d.r.admit() {
 			_ = stream.Reset()
 			return
 		}

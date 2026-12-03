@@ -29,7 +29,23 @@ func (r *serviceScope) refreshReachAuthorities(routes []addressbook.SeedRoute, n
 	r.mu.Lock()
 	r.reachLists = authorities
 	r.mu.Unlock()
+	previous := r.gater.topologyLists.Load()
+	changed := previous == nil || len(previous.authorities) != len(authorities)
+	if !changed {
+		for index, authority := range authorities {
+			if previous.authorities[index].Context(now) != authority.Context(now) {
+				changed = true
+				break
+			}
+		}
+	}
 	r.gater.topologyLists.Store(&nativeTopologyLists{authorities: authorities})
+	if changed {
+		select {
+		case r.routingWake <- struct{}{}:
+		default:
+		}
+	}
 }
 
 type reachAnchor struct {
@@ -119,7 +135,7 @@ func (s *Service) ReachSnapshot() reach.Snapshot {
 	defer r.mu.Unlock()
 	live := make(map[string]network.Conn)
 	for _, conn := range r.h.Network().Conns() {
-		if !conn.IsClosed() && r.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr()) {
+		if !conn.IsClosed() && r.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 			live[conn.ID()] = conn
 		}
 	}

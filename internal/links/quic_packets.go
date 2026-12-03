@@ -66,6 +66,15 @@ func (c *admittedQUICPackets) nativeLocalRoute(address *net.UDPAddr) bool {
 	return valid && ip.Unmap() == session.pending.localIP
 }
 
+func (c *admittedQUICPackets) localIP() netip.Addr {
+	if local, ok := c.udp.LocalAddr().(*net.UDPAddr); ok {
+		if ip, valid := netip.AddrFromSlice(local.IP); valid {
+			return ip.Unmap()
+		}
+	}
+	return netip.Addr{}
+}
+
 func (c *admittedQUICPackets) ReadFrom(buffer []byte) (int, net.Addr, error) {
 	n, _, _, address, err := c.ReadMsgUDP(buffer, nil)
 	return n, address, err
@@ -93,7 +102,7 @@ func (c *admittedQUICPackets) WriteTo(buffer []byte, address net.Addr) (int, err
 	if !c.nativeLocalRoute(remote) {
 		return 0, ErrDialPolicy
 	}
-	source, admitted := c.gater.quicPacketSource(remote, true)
+	source, admitted := c.gater.quicPacketSource(remote, true, c.localIP())
 	if !admitted || source.ctx.Err() != nil {
 		c.gater.packets.refusedWrite.Add(1)
 		if !c.gater.anyWANAllowed() {
@@ -133,7 +142,7 @@ func (c *admittedQUICPackets) WriteMsgUDP(buffer, oob []byte, address *net.UDPAd
 	if err != nil {
 		return 0, 0, err
 	}
-	source, admitted := c.gater.quicPacketSource(address, true)
+	source, admitted := c.gater.quicPacketSource(address, true, c.localIP())
 	if !admitted || source.ctx.Err() != nil {
 		c.gater.packets.refusedWrite.Add(1)
 		if !c.gater.anyWANAllowed() {
@@ -205,7 +214,7 @@ func (c *admittedQUICPackets) admitRead(address *net.UDPAddr, size int) bool {
 	if !c.nativeLocalRoute(address) {
 		return false
 	}
-	source, admitted := c.gater.quicPacketSource(address, false)
+	source, admitted := c.gater.quicPacketSource(address, false, c.localIP())
 	if !admitted || source.ctx.Err() != nil {
 		return false
 	}

@@ -140,7 +140,7 @@ func (s *Service) roundTripSiteStream(ctx context.Context, public string, reques
 
 func (r *serviceScope) exchangeSiteStream(ctx context.Context, stream network.Stream, id peer.ID, public string, request *http.Request, headersUntil time.Time, cleanup func()) (*http.Response, error) {
 	key, err := transportNostrKey(stream.Conn().RemotePublicKey())
-	if err != nil || key != public || stream.Conn().RemotePeer() != id || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr()) {
+	if err != nil || key != public || stream.Conn().RemotePeer() != id || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) {
 		_ = stream.Reset()
 		return nil, ErrPeerUnavailable
 	}
@@ -151,7 +151,7 @@ func (r *serviceScope) exchangeSiteStream(ctx context.Context, stream network.St
 	}
 	stop := watchStream(ctx, stream)
 	conn := &siteHTTPConn{Stream: stream, ctx: ctx, allowed: func() bool {
-		return r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr())
+		return r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr())
 	}}
 	success := false
 	defer func() {
@@ -172,7 +172,7 @@ func (r *serviceScope) exchangeSiteStream(ctx context.Context, stream network.St
 	if err != nil {
 		return nil, err
 	}
-	if ctx.Err() != nil || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr()) {
+	if ctx.Err() != nil || !r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) {
 		return nil, ErrPeerUnavailable
 	}
 	if _, err := r.remember(stream.Conn()); err != nil {

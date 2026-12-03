@@ -56,7 +56,7 @@ func (s *Service) startPeerPolicy(r *serviceScope) {
 				r.gater.retireWAN()
 			}
 			for _, conn := range r.h.Network().Conns() {
-				if !r.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr()) {
+				if !r.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 					_ = conn.Close()
 				}
 			}

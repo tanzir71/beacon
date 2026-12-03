@@ -30,10 +30,11 @@ type nativeTopologyObserver struct {
 }
 
 type nativeConnection struct {
-	public  string
-	id      peer.ID
-	address ma.Multiaddr
-	conn    transport.CapableConn
+	public   string
+	id       peer.ID
+	address  ma.Multiaddr
+	conn     transport.CapableConn
+	incoming bool
 }
 
 func peerFamilyEvidence(family string, onLink bool) string {
@@ -89,6 +90,13 @@ func (g *lanGater) nativeSourceIsBeacon(source *peerSocketSource) bool {
 	}
 	local, _, valid := policy.DirectEndpoint(native.conn.LocalMultiaddr())
 	proof, known := g.nativeBeaconProof(native.public, native.address, time.Now())
+	if native.incoming {
+		endpoint, _, direct := policy.DirectEndpoint(native.address)
+		if !direct || source.ingress == nil || source.ingress.id != native.id || source.ingress.public != native.public || !source.ingress.ips[endpoint.Addr()] || !source.ingress.personal || g.incomingChoice != nil && !g.incomingChoice(native.public) {
+			return false
+		}
+		proof, known = g.nativePeerProof(native.public, native.id, endpoint.Addr(), time.Now())
+	}
 	return valid && known && local.Addr() == proof.localIP
 }
 
@@ -103,9 +111,18 @@ type nativeBeaconProof struct {
 // Metadata can select a family and an owned source IP, but never replace the
 // independent signed record/seed receipt needed for a new socket attempt.
 func (g *lanGater) nativeBeaconProof(public string, address ma.Multiaddr, now time.Time) (nativeBeaconProof, bool) {
+	if public == "" {
+		return nativeBeaconProof{}, false
+	}
+	return g.nativeTopologyProof(now, func(authority *addressbook.SeedReachAuthority, observed identifiedObservation, observerAddress ma.Multiaddr, audience netip.Addr) (string, time.Time) {
+		return authority.Classify(public, address, observed.source.public, observerAddress, audience, now)
+	})
+}
+
+func (g *lanGater) nativeTopologyProof(now time.Time, classify func(*addressbook.SeedReachAuthority, identifiedObservation, ma.Multiaddr, netip.Addr) (string, time.Time)) (nativeBeaconProof, bool) {
 	var proof nativeBeaconProof
 	lists, observer := g.topologyLists.Load(), g.topologyObserver.Load()
-	if public == "" || lists == nil || observer == nil || observer.lifetime == nil || observer.lifetime.Err() != nil {
+	if lists == nil || observer == nil || observer.lifetime == nil || observer.lifetime.Err() != nil {
 		return proof, false
 	}
 	observed := observer.identified
@@ -129,7 +146,7 @@ func (g *lanGater) nativeBeaconProof(public string, address ma.Multiaddr, now ti
 	proof.localIP, proof.until, proof.observer = observer.localIP, at.Add(reach.FreshFor), observer
 	var scope string
 	for _, authority := range lists.authorities {
-		value, expires := authority.Classify(public, address, observed.source.public, observer.remote, endpoint.Addr(), now)
+		value, expires := classify(authority, observed, observer.remote, endpoint.Addr())
 		if value == "" {
 			continue
 		}
@@ -153,6 +170,11 @@ func (g *lanGater) nativeSourcePolicy(source *peerSocketSource) bool {
 	if native := source.native.Load(); native != nil && g.permits(native.address) {
 		return g.ordinaryLANAllowed()
 	}
+	if native := source.native.Load(); native != nil && native.incoming {
+		remote, _, valid := policy.DirectEndpoint(native.address)
+		local, _, localValid := policy.DirectEndpoint(native.conn.LocalMultiaddr())
+		return valid && localValid && !native.conn.IsClosed() && g.incomingOrdinaryAllowed(source.ingress, remote.Addr(), local.Addr())
+	}
 	if g.nativeSourceIsBeacon(source) {
 		return g.ordinaryLANAllowed()
 	}
@@ -160,11 +182,36 @@ func (g *lanGater) nativeSourcePolicy(source *peerSocketSource) bool {
 }
 
 // This lookup never grants an introduction. It applies only after a real
-// secured outgoing connection has its independently admitted source attached.
-func (g *lanGater) establishedNativeSource(address ma.Multiaddr) *peerSocketSource {
+// secured connection has its independently admitted source attached. Incoming
+// lookups must also identify the exact local socket.
+func (g *lanGater) establishedNativeSource(address ma.Multiaddr, local ...ma.Multiaddr) *peerSocketSource {
 	if session := g.outgoingSession(address); session != nil && session.ctx.Err() == nil {
 		if source := session.source.Load(); source != nil && source.ctx.Err() == nil && source.native.Load() != nil {
+			if len(local) == 0 || len(local) == 1 && source.native.Load().conn.LocalMultiaddr().Equal(local[0]) {
+				return source
+			}
+		}
+	}
+	if len(local) != 1 {
+		return nil // Incoming evidence must name the actual local socket as well.
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	match := func(source *peerSocketSource) bool {
+		if source == nil || source.ctx.Err() != nil {
+			return false
+		}
+		native := source.native.Load()
+		return native != nil && native.address.Equal(address) && native.conn.LocalMultiaddr().Equal(local[0])
+	}
+	for _, accepted := range g.acceptedTCP {
+		if source := accepted.source.Load(); match(source) {
 			return source
+		}
+	}
+	for _, accepted := range g.incomingQUIC {
+		if match(&accepted.source) {
+			return &accepted.source
 		}
 	}
 	return nil

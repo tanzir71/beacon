@@ -87,7 +87,7 @@ func (s *Service) RecordSnapshot() policy.RecordSnapshot {
 }
 
 func (x *recordExchangeScope) authenticated(conn network.Conn) (string, bool) {
-	if !x.allowed() || !x.r.gater.permitsRoute(conn.RemoteMultiaddr()) || !x.r.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr()) {
+	if !x.allowed() || !x.r.gater.permitsRoute(conn.RemoteMultiaddr(), conn.LocalMultiaddr()) || !x.r.gater.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 		return "", false
 	}
 	public, err := transportNostrKey(conn.RemotePublicKey())
@@ -264,7 +264,7 @@ func (x *recordExchangeScope) handle(ctx context.Context, stream network.Stream,
 	if err := x.importRecords(ctx, []json.RawMessage{request.Self}); err != nil {
 		return err
 	}
-	if !x.r.gater.ordinaryConnectionPolicy(stream.Conn().RemoteMultiaddr()) || !x.r.gater.permits(stream.Conn().RemoteMultiaddr()) && !x.r.gater.publicRendezvous() {
+	if !x.r.gater.ordinaryConnectionPolicy(stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr()) || !x.r.gater.permits(stream.Conn().RemoteMultiaddr()) && !x.r.gater.publicRendezvous() {
 		request.Cursor, request.Want = 0, 1 // Non-directory roles serve only their signed self record.
 	}
 	response, err := x.response(ctx, request, remote)
