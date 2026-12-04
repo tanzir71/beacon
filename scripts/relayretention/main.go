@@ -31,12 +31,16 @@ import (
 )
 
 type observation struct {
+	Mode             string    `json:"mode,omitempty"`
 	StartedAt        time.Time `json:"started_at"`
 	FinishedAt       time.Time `json:"finished_at"`
 	Verified         bool      `json:"exact_readback_verified"`
 	Absent           bool      `json:"exact_query_finished_without_event"`
 	RetentionSeconds int64     `json:"observed_retention_floor_seconds"`
 	Failure          string    `json:"failure,omitempty"`
+	Reconciled       bool      `json:"retained_set_reconciled,omitempty"`
+	StoreVerified    bool      `json:"encrypted_store_message_verified,omitempty"`
+	WaitedForTraffic bool      `json:"waited_for_shared_traffic,omitempty"`
 }
 
 type sample struct {
@@ -194,14 +198,14 @@ func verifyReadback(ctx context.Context, recipient *identity.Identity, sender st
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	flags := flag.NewFlagSet("relayretention", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	mode := flags.String("mode", "", "publish once or recheck without publication")
+	mode := flags.String("mode", "", "publish once, recheck an exact ID, or recover through a fresh encrypted Events store")
 	state := flags.String("state", "", "dedicated research directory; publish requires a new directory")
 	candidateFile := flags.String("candidates", "", "explicit candidate JSON; publish only")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || *state == "" || (*mode != "publish" && *mode != "recheck") || (*mode == "publish" && *candidateFile == "") || (*mode == "recheck" && *candidateFile != "") {
-		return errors.New("use -mode publish -candidates FILE -state NEW_DIRECTORY, or -mode recheck -state DIRECTORY")
+	if flags.NArg() != 0 || *state == "" || (*mode != "publish" && *mode != "recheck" && *mode != "recover") || (*mode == "publish" && *candidateFile == "") || (*mode != "publish" && *candidateFile != "") {
+		return errors.New("use -mode publish -candidates FILE -state NEW_DIRECTORY, or -mode recheck|recover -state DIRECTORY")
 	}
 	directory, err := filepath.Abs(*state)
 	if err != nil {
@@ -282,7 +286,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	}
 	connections, traffic := policy.NewConnectionBudget(), policy.NewTrafficBudget()
 	index, id := 0, sender
-	if *mode == "recheck" {
+	if *mode != "publish" {
 		index, id = 1, recipient
 	}
 	transport := internet.New(books[index], connections, traffic, func() bool { return ctx.Err() == nil }, internet.Options{StateDirectory: directory})
@@ -337,13 +341,22 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			if item.AcceptedAt == nil {
 				continue
 			}
-			observation := observation{StartedAt: time.Now().UTC()}
-			verified, err := observe(ctx, transport, *route, id, nil, item.EventID, func(ctx context.Context, event nostr.Event) error {
-				return verifyReadback(ctx, recipient, value.Sender, *item, event)
-			})
+			observation := observation{Mode: *mode, StartedAt: time.Now().UTC()}
+			var verified bool
+			var err error
+			if *mode == "recover" {
+				var result recoveryResult
+				result, err = recoverStored(ctx, directory, transport, *route, recipient, value.Sender, *item, traffic)
+				verified, observation.Reconciled, observation.WaitedForTraffic = result.verified, result.reconciled, result.waitedForTraffic
+				observation.StoreVerified = verified && err == nil
+			} else {
+				verified, err = observe(ctx, transport, *route, id, nil, item.EventID, func(ctx context.Context, event nostr.Event) error {
+					return verifyReadback(ctx, recipient, value.Sender, *item, event)
+				})
+			}
 			observation.FinishedAt = time.Now().UTC()
 			observation.Verified = verified && err == nil
-			observation.Absent = !verified && err == nil
+			observation.Absent = *mode == "recheck" && !verified && err == nil
 			if err != nil {
 				observation.Failure = reportedFailure(err)
 			}

@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 163, focused smoke checks only
+**Latest implementation checkpoint:** iteration 164, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -8079,6 +8079,37 @@ known failures are not promoted to complete by this policy change.
   open. No default endpoint changed. Only disposable research test events were
   sent; no product release/push/publication or remote configuration changed.
 
+## Iteration 164 — Real public offline recovery and current-source snapshot proof
+
+- Added `relayretention -mode recover`: existing disposable identities/approvals,
+  a fresh encrypted Events store for each observation, and the real product WSS/
+  NIP-77 recovery client. No delivery backend is present. Success requires complete
+  reconciliation plus the exact source event and expected authenticated/decrypted
+  stored message. Recheck/recovery cannot approve candidates or publish an EVENT.
+- Actual Bitcoiner.social and Ditto observations recovered their unknown offline
+  events into fresh stores, with complete retained-set exchanges and a latest
+  conservative age of 314 seconds. NOS/Primal original events were retrievable at
+  1,187 seconds. Damus remains unqualified; all failures remain recorded (ADR-162).
+- The first Ditto recovery cutoff was too short for shared ordinary-byte admission.
+  Corrected research recovery permits one bounded window wait (90-second candidate
+  lifetime), recording the wait explicitly. Ditto then completed after about 59.6
+  seconds with actual waiting observed. Product response/attempt deadlines and the
+  59,000-byte limit are unchanged; no budget resets or active credits were added.
+  The final 12,677-byte counter is current-window usage, not cumulative run usage.
+  All readers/stores joined with zero connection/pending/waiting/active owners.
+- A selected actual-TLS smoke exposed stale completed-history status between
+  signed-source disable and asynchronous lease cancellation. Route approval now
+  has a no-I/O original-epoch/expiry check; transport currentness and Reconciled
+  consult it. The source disable immediately clears status without new authority.
+- Selected research input/state and encrypted-message/source verification smokes
+  passed (0.113s), and actual guarded-TLS restart/revocation/current-source smokes
+  passed (0.474s). No broad gate/matrix or unchanged timing retry was run.
+  The shared transport's guarded-resource/reviewed-redirect smoke passed (0.096s).
+- `docs/s7-relay-proposal.md` prepares Bitcoiner, Ditto and NOS as three concrete
+  candidates, with explicit recovery and retention limits. Longer observations,
+  §13 approval and actual SDK-signed editable default shipment remain unfinished.
+  No installed default, product signing/release/push or remote configuration changed.
+
 ## Next Target
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
@@ -8094,12 +8125,12 @@ external acceptance remain distinct. No broad milestone is complete.
    live Network counts. Iteration 159 adds shipped-Go/embedded-asset inspection
    and fixes a route-probe finding. Do not exempt entire code areas or obscure
    host strings. Approval alone admits no download.
-2. Continue iteration 163/ADR-161's resumable S7 retention evidence without
-   regenerating test identities or republishing events. NOS/Primal have bounded
-   exact readback; Damus has acceptance but no confirmed retention. Find a suitable
-   third candidate and resolve unknown older-event recovery on relays that disable
-   complete-history reconciliation. Prepare a qualified proposal
-   for the required three to five signed, visible, editable endpoints. Current
+2. Continue ADR-161/162's resumable S7 retention evidence without regenerating test
+   identities or republishing events. Bitcoiner/Ditto have actual unknown-ID
+   encrypted-store recovery; NOS/Primal have later exact readback. The three-relay
+   draft proposal is docs/s7-relay-proposal.md. Obtain longer retention observations
+   and §13 approval before actual SDK-signed visible/editable default shipment.
+   Keep history-disabled-source limitations explicit. Current
    empty development defaults are not S7 fulfillment; approval remains required
    before changing them. ADR-126/158 implement the exact S5 spike and direct-native
    site bulk behavior; iteration 161 adds attachment/snapshot/copy object credit

@@ -4,6 +4,10 @@ Date: 2026-12-04. Status: research probe implemented; bounded public observation
 recorded. S7 offline recovery, a qualified three-to-five-relay proposal, approval
 and shipped defaults remain open. Scope: B2/S7; no installed endpoint changes.
 
+Follow-up ADR-162 adds a fresh encrypted-store recovery mode, actual Bitcoiner/
+Ditto retained-set recovery, later NOS/Primal observations and a concrete draft
+three-relay proposal. The original observations below remain unchanged.
+
 ## Result and limits
 
 Three public relays accepted one SDK NIP-17/NIP-59 gift wrap each, addressed only

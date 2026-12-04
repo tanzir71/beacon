@@ -106,7 +106,12 @@ same signed-source, DNS/offline TLS, retry and socket-budget guards. Recheck may
 authenticate but cannot publish an EVENT or approve a new endpoint. Never commit
 research keys, source books or plaintext. Relay acceptance and observed exact
 readback do not establish device delivery, complete offline recovery or guaranteed
-retention; see ADR-161. Research results cannot change installed default lists.
+retention; see ADR-161. ADR-162's separate recovery mode requires the real product
+retained-set exchange plus the exact committed source/message in a fresh encrypted
+store, with no delivery backends. It can wait for bounded shared traffic admission
+without increasing product I/O deadlines or byte limits. Current snapshot status
+checks the original approval epoch immediately after source disable/replacement.
+Research results cannot change installed default lists.
 
 Release checksums, SBOMs, provenance, Sigstore bundles and Authenticode provide
 integrity evidence, not trust in arbitrary hosted code or SmartScreen reputation.

@@ -1,0 +1,49 @@
+{
+  "observation": {
+    "version": 1,
+    "created_at": "2026-12-04T03:20:20.9003993Z",
+    "disposable_sender": "6e488af9b0a3410cbdabfc5504b403b50bf2f7e53848a5ad45f11a87b04e6424",
+    "disposable_recipient": "56c1ecc07ed55daa5599c7793b5577bcea40a71f238665ecdd2024886bbc5039",
+    "samples": [
+      {
+        "endpoint": "wss://nostr.bitcoiner.social",
+        "event_id": "5c3b11c042b647e3e93111a0f31b0a4f628954878d51c15050558205cf23bab6",
+        "rumor_id": "3ae6e3ed019946c98e536db9fb196fdc8d2072c1105fe7b5efe65116c1a99866",
+        "body_sha256": "0c3199b5c498c8e3e2415db4c87282b319508029b1b5ae4c3187546647fb564f",
+        "randomized_event_created_at": 1796347700,
+        "publish_attempted_at": "2026-12-04T03:20:20.9348173Z",
+        "positive_ok_at": "2026-12-04T03:20:22.368869Z",
+        "observations": []
+      },
+      {
+        "endpoint": "wss://relay.ditto.pub",
+        "event_id": "c75335a4f8211dd5dad7690b486eb30508c5e4bcffeade084694c40e8d5f5951",
+        "rumor_id": "db25044dd2d34822764aca133ffda64f98aeb8ab0c34cee54b8b734b2523678b",
+        "body_sha256": "a58265bb185324a2c4fd78460ca3df5af9c404086cb8c7d6851973f8c306e3ad",
+        "randomized_event_created_at": 1796337380,
+        "publish_attempted_at": "2026-12-04T03:20:22.3793801Z",
+        "positive_ok_at": "2026-12-04T03:20:24.2121303Z",
+        "observations": []
+      }
+    ]
+  },
+  "connections_after_join": {
+    "Total": 0,
+    "Internet": 0,
+    "PeerInternet": 0
+  },
+  "traffic_after_join": {
+    "PayloadBytes": 18469,
+    "PendingBytes": 0,
+    "LimitBytes": 59000,
+    "WaitingExchanges": 0,
+    "StartingConnections": 0,
+    "ActivePayloadBytes": 0,
+    "ActivePendingBytes": 0,
+    "ActiveTransfers": 0,
+    "RuntimeTransfers": 0,
+    "SiteTransfers": 0,
+    "FileTransfers": 0,
+    "RelayTransfers": 0
+  }
+}

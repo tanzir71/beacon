@@ -1,0 +1,63 @@
+# Proposed Public Relay Defaults
+
+Date: 2026-12-04. Draft research proposal, pending longer retention observations
+and handover §13 approval. This is not an installed or signed default list.
+
+Propose Bitcoiner.social, Ditto and NOS for continued qualification. Each accepted
+a probe-owned disposable NIP-17/NIP-59 event and returned that exact event on a
+later independent connection. Bitcoiner and Ditto also recovered unknown event
+IDs into fresh encrypted Events stores using the existing product NIP-77 client.
+NOS supplies a separately observed live/retained-event path, with complete-history
+unavailability kept explicit. No service purchase or operator account was needed
+for these observed test events. Operator independence and long-term availability
+are not established by these observations.
+
+| Exact candidate | Latest observed retrievability age | Fresh encrypted-store recovery | Guaranteed future retention |
+| --- | --- | --- | --- |
+| `wss://nostr.bitcoiner.social` | At least 314 seconds | Expected unknown event discovered, fetched, authenticated and committed; retained-set exchange complete | Unknown |
+| `wss://relay.ditto.pub` | At least 314 seconds | Same real product recovery; shared byte-admission wait observed | Unknown |
+| `wss://nos.lol` | At least 1,187 seconds | Complete-history explicitly disabled; live delivery/known-ID retrieval only | Unknown |
+
+These ages are conservative lower bounds at the start of each successful revisit,
+measured from positive publication OKs. They do not prove uninterrupted retention
+or a future duration. No day-scale retention measurement exists yet. Keep the
+existing disposable keys and events, revisit at longer ages while other work
+continues, and record negative queries and unavailable connections separately.
+The public [Bitcoiner operator page](https://nostr.bitcoiner.social/) advertises
+NIP-77 and backups; neither claim is treated as a guaranteed retention duration.
+The [NOS operator page](https://nos.lol/) likewise does not establish one. Ditto's
+website was unavailable to the web research tool; actual guarded WSS observations
+are the evidence used here, not a fabricated operator retention policy.
+
+The explicit machine-readable [candidate document](measurements/s7-proposed-candidates-2026-12-04.json)
+is development research input. The app does not read it as defaults. After the
+retention decision and owner approval, produce and verify the real SDK-signed
+editable seed list through the existing default-list shipment path. Do not turn
+the research signer, public candidate JSON or an unsigned manifest into installed
+authority. The current empty development defaults remain an unfinished criterion.
+
+## Compatibility and alternatives
+
+Actual root publication fans out to available clients. A complete-history
+capability on one source does not confer it on another; recovering a message
+requires that a compatible source actually accepted and still retains its copy.
+The two observed NIP-77 sources provide recovery options without claiming that
+NOS can recover an unknown older set. No limit-one/limited timestamp query is
+substituted for complete retained-set proof. Inference from the
+[NIP-01 filter model](https://github.com/nostr-protocol/nips/blob/master/01.md): a
+limited timestamp page cannot prove full retrieval when more events share its
+boundary timestamp than fit in that page. The existing SDK NIP-77 path remains
+responsible for complete set reconciliation.
+
+Primal is a retained-event alternative: its original test event remained
+retrievable at 1,187 seconds, but complete-history reconciliation was explicitly
+disabled. Damus accepted a test event, then had an empty exact query and guarded
+connection failures; it is not proposed. A fresh-key empty-set exchange succeeded
+for Bitcoiner and Ditto. Nostr.net's empty exchange failed despite advertised
+support; Snort and Noswhere did not complete within the bounded reader probe.
+No further compatibility or storage claims are inferred for those candidates.
+
+See [ADR-162](adr/162-public-offline-recovery-and-relay-proposal.md) for the
+real recovery owner, byte-admission diagnosis, immediate source-revocation fix,
+selected smokes and complete public evidence links. No product defaults, releases,
+pushes, tags, signing or remote configuration changed.

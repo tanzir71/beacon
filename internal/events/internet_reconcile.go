@@ -183,7 +183,7 @@ func (c *InternetClient) Reconciled() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	a := c.active
-	if a == nil || a.ctx.Err() != nil {
+	if a == nil || a.ctx.Err() != nil || a.transport == nil || !a.transport.IsCurrent(a.ctx) {
 		return false
 	}
 	a.mu.Lock()

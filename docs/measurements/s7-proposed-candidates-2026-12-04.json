@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "candidates": [
+    "wss://nostr.bitcoiner.social",
+    "wss://relay.ditto.pub",
+    "wss://nos.lol"
+  ]
+}

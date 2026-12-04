@@ -167,7 +167,7 @@ func (c *Client) IsCurrent(ctx context.Context) bool {
 	c.mu.Lock()
 	closing := c.closing
 	c.mu.Unlock()
-	return !closing && c.check(ctx) == nil
+	return !closing && c.route.ApprovalCurrent(time.Now()) && c.check(ctx) == nil
 }
 
 // HandshakeSucceeded is called only AFTER the WSS library validates the complete

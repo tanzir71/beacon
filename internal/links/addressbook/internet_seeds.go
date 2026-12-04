@@ -29,6 +29,14 @@ type InternetSeedRoute struct {
 	resource  *ResourceSeedRoute
 }
 
+// ApprovalCurrent inspects this issued route's original approval epoch without
+// I/O. It observes disable/replacement synchronously, before an AfterFunc has
+// propagated cancellation to a transport lease. This grants no dial, signature
+// verification or destination permission; callers must still authorize the route.
+func (route InternetSeedRoute) ApprovalCurrent(now time.Time) bool {
+	return route.epoch != nil && route.epoch.ctx.Err() == nil && route.URL == route.url && now.Unix() < route.ExpiresAt
+}
+
 // canonicalInternetEndpoint performs no resolver or network I/O. URLs are public
 // list data: credentials, query secrets, fragments and ambiguous paths are refused.
 func canonicalInternetEndpoint(raw string) (string, bool) {

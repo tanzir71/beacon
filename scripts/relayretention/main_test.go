@@ -2,16 +2,19 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"fiatjaf.com/nostr"
 	"fiatjaf.com/nostr/nip42"
 	"github.com/coder/websocket"
+	"github.com/tanzir71/beacon/internal/events"
 	"github.com/tanzir71/beacon/internal/identity"
 )
 
@@ -174,5 +177,66 @@ func TestResearchCandidateAndFreshStateBoundariesSmoke(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(directory, "sender.key")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("refused publication created an identity")
+	}
+	if err := run(context.Background(), []string{"-mode", "recover", "-state", directory, "-candidates", candidates}, io.Discard, io.Discard); err == nil {
+		t.Fatal("recovery accepted fresh source grants")
+	}
+}
+
+func TestRecoveryRequiresExpectedEncryptedMessageAndExactSourceInventorySmoke(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	sender, err := identity.FromSecret(nostr.Generate())
+	if err != nil {
+		t.Fatal(err)
+	}
+	recipient, err := identity.FromSecret(nostr.Generate())
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, packets, err := createSamples(ctx, sender, recipient, []string{"wss://retention.invalid"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := events.NewService(events.Options{Identity: recipient, DatabasePath: filepath.Join(t.TempDir(), "messages.db")})
+	storeContext, stop := context.WithCancel(ctx)
+	done := make(chan error, 1)
+	go func() { done <- service.Run(storeContext) }()
+	defer func() {
+		stop()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}()
+	for !service.Ready() {
+		select {
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		case <-time.After(time.Millisecond):
+		}
+	}
+	item := state.Samples[0]
+	if verified, err := verifyRecoveredStore(ctx, service, recipient, state.Sender, item); err != nil || verified {
+		t.Fatalf("empty local store counted as readback: %v %v", verified, err)
+	}
+	wire, err := json.Marshal(packets[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.ReceiveInternet(ctx, item.Endpoint, wire); err != nil {
+		t.Fatal(err)
+	}
+	if verified, err := verifyRecoveredStore(ctx, service, recipient, state.Sender, item); err != nil || !verified {
+		t.Fatalf("committed encrypted source message not verified: %v %v", verified, err)
+	}
+	otherSource := item
+	otherSource.Endpoint = "wss://other.invalid"
+	if verified, err := verifyRecoveredStore(ctx, service, recipient, state.Sender, otherSource); err != nil || verified {
+		t.Fatalf("different source counted as readback: %v %v", verified, err)
+	}
+	wrongBody := item
+	wrongBody.BodySHA256 = strings.Repeat("0", 64)
+	if verified, err := verifyRecoveredStore(ctx, service, recipient, state.Sender, wrongBody); err == nil || verified {
+		t.Fatalf("different body counted as recovery: %v %v", verified, err)
 	}
 }

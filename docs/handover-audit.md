@@ -7,7 +7,8 @@ authority/review, iteration-157 guarded resource HTTP and iteration-158 root
 update/runtime migration, iteration-159 shipped-source host-literal contract and
 iteration-160 finite direct-native site transfers, iteration-161 object transfers
 and iteration-162 guarded circuit bulk transfers, followed by iteration-163
-disposable public-relay acceptance and retention observations.
+disposable public-relay acceptance and retention observations, and iteration-164
+actual public offline recovery/current-source proof and draft relay proposal.
 Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 
@@ -74,10 +75,13 @@ releases, publication and remote configuration remain in force.
    existing supported-history restart smoke passed. Iteration 163/ADR-161 adds
    a bounded resumable probe: NOS, Primal and Damus accepted one probe-owned
    disposable gift wrap each. Independent connections authenticated/decrypted
-   NOS/Primal events at a latest age of 107 seconds; Damus later returned an empty
-   exact query. Longer retention, a suitable third candidate and actual unknown
-   older-event recovery on history-disabled relays remain open. 0xchat previously
-   failed local DNS. These are bounded research observations, not approved defaults.
+   NOS/Primal events later remained retrievable at 1,187 seconds; Damus returned
+   an empty exact query and had guarded connection failures. Iteration 164/ADR-162
+   records actual unknown-ID recovery into fresh encrypted Events stores on
+   Bitcoiner and Ditto at a latest conservative age of 314 seconds. A draft
+   Bitcoiner/Ditto/NOS proposal exists. Longer retention and approval remain open;
+   history-disabled sources still cannot prove unknown older-set recovery.
+   These are bounded research observations, not approved defaults.
    The required three to five signed, editable endpoints and §13 approval remain
    missing. Empty development defaults are not completion of this criterion.
 4. **P/E — the NAT/route/field and platform scope is wider than current smokes.**
@@ -170,7 +174,7 @@ releases, publication and remote configuration remain in force.
 | S4 size/RSS | ADR-029, `docs/measurements/s4-2026-11-25.json` | B/P: measured historical cost/deltas; not a measurement of every later loaded current build. |
 | S5 ReverseProxy/WebSocket/large downloads | gateway/native HTTP owners, ADR-126/158/160 | B: real two-main delayed five-MiB download/form/WebSocket through both proxies/native stream, direct off-link TCP/QUIC byte/grant smokes, and three-node TCP circuit site/file/WebSocket/source-withdrawal smoke. Full B6 NAT/native/field qualification remains separate. |
 | S6 lookup | ADR-016 and landing language sources | B/P: recorded browser-origin CORS evidence; no current /docs publication verification here. |
-| S7 default public relays and retention | ADR-057/066/153/161; actual disposable SDK acceptance and independent exact readback; empty development defaults | B/M/E: NOS/Primal retrievable at 107 seconds, Damus accepted but not read back; longer retention, third candidate, unknown-history recovery, qualified proposal, approval and shipped list absent. |
+| S7 default public relays and retention | ADR-057/066/153/161/162; real public encrypted-store NIP-77 recovery on Bitcoiner/Ditto, later NOS/Primal readback, draft three-relay proposal | B/M/E: longer retention, final qualification, §13 approval and installed signed defaults remain absent; empty development defaults are unfinished. |
 | 9.1 order/copy/languages | scripts/landing, docs/index/en, authoritative companion copy | B: recorded generated-page/copy checks; no feature promoted in this audit. |
 | 9.2 precedence/privacy/lookup | landing generator/JS, ADR-016 | B/P: query/storage/country/fallback and no-lookup cases have recorded browser tests; live origin/publication scope remains separate. |
 | 9.3 OS/phone downloads/checksums | release generator, same-origin metadata, null releases | B/E: no-release buttons and phone sharing are implemented; real release download/SHA evidence absent. |
@@ -291,9 +295,10 @@ guards and fixed byte/connection caps remain mandatory. No default relay is adde
 
 Retain the shipped-source contract and outstanding physical whole-wire/
 native-keepalive traffic scope,
-continue ADR-161's resumable retention evidence, qualify a third candidate and
-resolve unknown older-event recovery before the S7 default proposal. Retain the
-exact transfer scopes.
+continue ADR-161/162's resumable longer retention evidence and finalize the concrete
+three-relay proposal for §13 approval before actual signed default shipment.
+Bitcoiner/Ditto have bounded real unknown-ID recovery; preserve history-disabled
+source limitations. Retain the exact transfer scopes.
 ADR-159 implements direct-native attachment/saved-site producing epochs, and
 ADR-160 finite guarded circuit transfers. Broader transfer/native/field acceptance
 still needs its actual evidence. ADR-126/158 resolve the exact S5 spike

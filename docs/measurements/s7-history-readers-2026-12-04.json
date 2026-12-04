@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "results": [
+    {
+      "endpoint": "wss://relay.nostr.net/",
+      "observed_at": "2026-12-04T03:17:27Z",
+      "elapsed_millis": 1442,
+      "fresh_key": true,
+      "read_only": true,
+      "private_reader_reconciled": false,
+      "retained_set_unavailable": false,
+      "transport_supported": true,
+      "private_subscription_sent": true,
+      "joined": true,
+      "failure": "no delivery path is available; your message is queued"
+    },
+    {
+      "endpoint": "wss://relay.snort.social/",
+      "observed_at": "2026-12-04T03:17:27Z",
+      "elapsed_millis": 4797,
+      "fresh_key": true,
+      "read_only": true,
+      "private_reader_reconciled": false,
+      "retained_set_unavailable": false,
+      "transport_supported": true,
+      "private_subscription_sent": true,
+      "joined": true,
+      "failure": "context deadline exceeded"
+    },
+    {
+      "endpoint": "wss://nostr.bitcoiner.social/",
+      "observed_at": "2026-12-04T03:17:27Z",
+      "elapsed_millis": 7617,
+      "fresh_key": true,
+      "read_only": true,
+      "private_reader_reconciled": true,
+      "retained_set_unavailable": false,
+      "transport_supported": true,
+      "private_subscription_sent": true,
+      "joined": true
+    },
+    {
+      "endpoint": "wss://relay.ditto.pub/",
+      "observed_at": "2026-12-04T03:17:29Z",
+      "elapsed_millis": 6179,
+      "fresh_key": true,
+      "read_only": true,
+      "private_reader_reconciled": true,
+      "retained_set_unavailable": false,
+      "transport_supported": true,
+      "private_subscription_sent": true,
+      "joined": true
+    },
+    {
+      "endpoint": "wss://relay.noswhere.com/",
+      "observed_at": "2026-12-04T03:17:27Z",
+      "elapsed_millis": 7089,
+      "fresh_key": true,
+      "read_only": true,
+      "private_reader_reconciled": false,
+      "retained_set_unavailable": false,
+      "transport_supported": true,
+      "private_subscription_sent": true,
+      "joined": true,
+      "failure": "context deadline exceeded"
+    }
+  ],
+  "connections_after_join": {
+    "Total": 0,
+    "Internet": 0,
+    "PeerInternet": 0
+  },
+  "traffic_after_join": {
+    "PayloadBytes": 38387,
+    "PendingBytes": 0,
+    "LimitBytes": 59000,
+    "WaitingExchanges": 0,
+    "StartingConnections": 0,
+    "ActivePayloadBytes": 0,
+    "ActivePendingBytes": 0,
+    "ActiveTransfers": 0,
+    "RuntimeTransfers": 0,
+    "SiteTransfers": 0,
+    "FileTransfers": 0,
+    "RelayTransfers": 0
+  }
+}
