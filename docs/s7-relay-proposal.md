@@ -68,6 +68,11 @@ key. The draft remains historical review material; it is not runtime authority.
 The approved signed output explicitly replaced the compiled asset. No research
 signer, candidate JSON or unsigned manifest supplies installed authority.
 
+The [clean-source unsigned review artifacts](measurements/release-review-approved-defaults-2026-12-04.json)
+from 50fcbc2 contain the exact public document in all eight binaries. The Windows
+installer uses those same reviewed payloads. Product signing/publication remain
+held; these local artifacts are not a public release.
+
 ## Compatibility and alternatives
 
 Actual root publication fans out to available clients. A complete-history

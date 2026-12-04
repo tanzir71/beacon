@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 173, focused smoke checks only
+**Latest implementation checkpoint:** iteration 175, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -8329,6 +8329,29 @@ known failures are not promoted to complete by this policy change.
   signing, push, Actions, tags, releases, publication and remote configuration
   remain held; public release metadata stays empty. Native/field/human acceptance
   in docs/owner-handover-inputs.md remains open. No broad milestone is completed.
+
+## Iteration 175 — Unsigned artifacts with approved defaults
+
+- Built clean source 50fcbc20aad59b9c3456eef3bfc53e10673d5f75 through the
+  maintained GoReleaser configuration, using a local output directory and skipped
+  before/publish/sign/announce stages. The eight zero-CGO binaries, six archives
+  and four Linux packages completed in 78.44 seconds at parallelism two.
+- Verified clean VCS/target build metadata, all twenty GoReleaser checksums,
+  ten SPDX documents and twelve packaged executable bindings. All eight binaries
+  contain the exact SDK-signed approved public document, SHA-256
+  caafab07ba001f36f917d992aa1fd377c3e6e861c5fd2af1951c257b57703a4a.
+- Compiled the unsigned Windows installer from those exact reviewed payloads
+  in 29.12 seconds; 25,894,774 bytes, SHA-256
+  bbb8574145608c3fb2cd9140d1e096240d81bcbefb7efb51ae2bd1b6acbccb65.
+  Native CLI version and no-target maintenance entry smokes pass. The installer
+  was not executed. Its SPDX matches all five exact inputs and payload modules;
+  the combined twenty-two-file checksum ledger and eleven SPDX documents verify.
+- Local outputs are bin/review-50fcbc2-current/. Public evidence is
+  docs/measurements/release-review-approved-defaults-2026-12-04.json. Earlier
+  fd20de4 artifacts remain historical and do not contain these relay defaults.
+  No product signing, attestation, push, Actions, tag, publication, installation
+  or remote configuration was performed. No additional test matrix or full gate
+  ran. Wider native/field/human and held release acceptance remain open.
 
 ## Next Target
 
