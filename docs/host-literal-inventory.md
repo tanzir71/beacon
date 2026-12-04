@@ -2,8 +2,8 @@
 
 Date: 2026-12-04. The handover §11.2 permits host/IP literals only in tests,
 signed seed lists and the landing lookup constant. No update/runtime exception
-has been approved. The remaining named contract is
-`TestNoHostLiteralsOutsideSeedLists`.
+has been approved. Iteration 159 implements
+`TestNoHostLiteralsOutsideSeedLists` with actual shipped-source inspection.
 
 The two previously fixed autonomous download owners are now migrated:
 
@@ -35,20 +35,36 @@ before import, remain editable, and reject expired or mismatched resources.
 Redirect destinations also need explicit authority; existing default HTTP
 redirect behavior does not establish that authority.
 
-The source contract must inspect shipped Go and embedded product assets and
-recognize network destinations without turning non-network identifiers into
-new dialing permissions. Local listening addresses, the synthetic peer HTTP
-origin, schema/namespace strings and user-opened documentation links need
-explicit, narrow classification. Tests, research-only input documents and the
-one permitted landing lookup constant must retain their actual boundaries;
-no blanket application-directory exception is acceptable.
+The source contract traverses the product's reachable Go packages, including
+both replaced SDK modules and platform-selected source for the supported release
+targets. It follows actual `go:embed` patterns, including hidden `all:` inputs,
+and checks maintained dashboard source, compiled assets and the public website
+inputs. Build-profile selection is static inspection, not a platform test matrix.
+Tests and unimported research tools are outside the shipped graph, rather than
+excluded by an entire application/SDK directory rule.
 
-The remaining implementation is the substantive shipped-source/embedded-asset
-contract and its narrow local/non-network classifications. The completed caller
-migration does not prove that every other literal or actual egress path meets I8.
-See ADR-156 for the actual source/cancellation/installation smoke evidence and
-`docs/resource-sources.md` for the review workflow.
+| Literal role | Inspection boundary |
+|---|---|
+| Signed seed data | Actual SDK proof verification; filename or directory alone grants no exemption. |
+| Landing country lookup | One exact `COUNTRY_LOOKUP` declaration in each identical source/deployed mirror; only the country lookup and relative release-metadata fetch inputs are recognized. |
+| Loopback/unspecified and network prefixes | Local address or prefix data; not public destination authority. |
+| OS identifiers, XML/SVG namespaces, certificate SAN | Exact values in their actual file/function or markup role; moving a value into a known request/dial/resolver argument loses its inert classification. |
+| Files/catalog keys | Non-network values only; literals and same-file constant references in known network sinks are checked again. |
+| Private peer HTTP origin | Exact synthetic authority in the stream-backed square exchange; no DNS transport. |
+| LAN SSDP | Exact discovery multicast in its existing consented, interface-scoped, TTL-one owner. |
+| Help/release links | Explicit safe anchors; four guide URLs live in a checked DOM-only factory, with no fetch/dial side effects. |
+| Font licenses | Embedded inert legal text preserves required publisher/license notices. |
 
-The written rule was followed without an update/runtime exception or obfuscated
-host strings. No passing host-literal contract is claimed yet. Endpoint defaults,
-approved signing authority and publication remain separate decisions.
+The check found and removed a fixed UDP route-selection probe. LAN selection now
+uses the already depended-on native routing library and opens no IP probe socket.
+The optional SDK relay software-documentation URL is also removed. Dashboard
+manual links now consistently carry `noopener noreferrer`; the local demo is
+regenerated from current shipped assets.
+
+The named contract plus moved/escaped/numeric targets, graph/embed and actual
+signed-data rejection smokes passed (1.449s together with the invariant-name
+check). The source/compiled guide DOM smoke passed. See ADR-157 for the scope and
+ADR-156 for source/cancellation/installation evidence; `docs/resource-sources.md`
+documents review. This is a source guard, not a general static data-flow proof,
+whole-wire measurement or native/field acceptance. Endpoint defaults, approved
+signing authority and publication remain separate decisions.

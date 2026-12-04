@@ -1,16 +1,16 @@
 package discovery
 
 import (
-	"context"
 	"net"
 	"net/netip"
-	"time"
+
+	"github.com/libp2p/go-netroute"
 
 	"github.com/tanzir71/beacon/internal/i18n"
 )
 
 // ProbeLANIP selects the primary private IPv4 from the host's current network
-// surface. A UDP dial discovers the default route without sending traffic.
+// surface. Native route-table inspection opens no IP socket or probe target.
 func ProbeLANIP() (netip.Addr, error) {
 	defaultAddress := defaultRouteAddress()
 	interfaces, err := net.Interfaces()
@@ -49,19 +49,16 @@ func ProbeLANIP() (netip.Addr, error) {
 }
 
 func defaultRouteAddress() netip.Addr {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	connection, err := (&net.Dialer{}).DialContext(ctx, "udp4", "192.0.2.1:80")
+	routes, err := netroute.New()
 	if err != nil {
 		return netip.Addr{}
 	}
-	defer func() { _ = connection.Close() }()
-	host, _, err := net.SplitHostPort(connection.LocalAddr().String())
+	_, _, source, err := routes.Route(net.IPv4zero)
 	if err != nil {
 		return netip.Addr{}
 	}
-	address, err := netip.ParseAddr(host)
-	if err != nil {
+	address, valid := netip.AddrFromSlice(source)
+	if !valid {
 		return netip.Addr{}
 	}
 	return address.Unmap()

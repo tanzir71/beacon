@@ -4,7 +4,8 @@ Date: 2026-12-04. Baseline: `99b202a`, followed by consistency repairs and the
 iteration-152 macOS adapter, iteration-153/154 delivery/traffic contracts and
 iteration-155 public-relay compatibility repair and iteration-156 signed resource
 authority/review, iteration-157 guarded resource HTTP and iteration-158 root
-update/runtime migration. Scope: the full revision 1.2 handover, including revisions, invariants,
+update/runtime migration and iteration-159 shipped-source host-literal contract.
+Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 
 This inventory does **not** certify completion. `B` means implementation with
@@ -30,7 +31,7 @@ releases, publication and remote configuration remain in force.
    actual root wires the state option; constructors do no I/O. Focused portable
    owner smokes and an arm64 cross-build do not prove native macOS execution.
    The dedicated Mac smoke and full native acceptance remain pending; see ADR-150.
-2. **B/M/P — delivery/traffic contracts exist; the host-literal contract is missing.**
+2. **B/P — delivery, traffic and shipped-source host-literal contracts exist.**
    Iteration 153 adds `TestShownStateMatchesStoredState`: forty deterministically
    randomized transitions across eight encrypted messages, real mailbox commits
    and recipient receipts, restart and sixty source/shipped-renderer snapshots.
@@ -42,10 +43,9 @@ releases, publication and remote configuration remain in force.
    persisted 20/60/200 destination admission and retry, shared SDK 32/512 plus
    WSS-four capacity, native raw byte accounting, signed broadcast and jitter.
    It exposed/fixed unmetered kernel TCP keepalive at the raw WAN handoff.
-   `TestNoHostLiteralsOutsideSeedLists` remains absent. Whole-wire idle overhead,
+   Whole-wire idle overhead,
    full native application keepalive/battery behavior and adversarial field
-   acceptance remain unproved. Fixed update and optional-runtime download URLs need
-   reconciliation with the no-host-literal rule. Iteration 156/ADR-154 adds
+   acceptance remain unproved. Iteration 156/ADR-154 adds
    purpose-bound signed resource-only lists, private approval/revocable authority
    and source/shipped operator review. Iteration 157/ADR-155 adds actual resource
    HTTP on shared guarded DNS/TLS/destination/retry/connection owners, exact
@@ -54,10 +54,13 @@ releases, publication and remote configuration remain in force.
    ordinary/idle cap. Iteration 158/ADR-156 migrates the actual root callers,
    removes all four fixed autonomous download targets and their default clients,
    binds policy/source ownership through verification/registration, and adds live
-   Network counts/limits. The substantive named source contract remains absent;
-   the migration does not prove every shipped literal/egress path meets I8.
-   Do not exclude whole packages
-   merely to make the forthcoming source check pass. Full I11 reach/site and I12
+   Network counts/limits. Iteration 159/ADR-157 adds the substantive named
+   `TestNoHostLiteralsOutsideSeedLists`: reachable Go/replaced SDK source,
+   platform-selected files, embeds and maintained/shipped/public assets. Actual
+   SDK proofs classify seed data; narrow local/non-network roles grant no public
+   authority. It exposed and removed a fixed UDP route probe; guide links use a
+   checked DOM-only factory. Source and rejection smokes passed. This is not a
+   general data-flow or physical egress proof. Full I11 reach/site and I12
    different-network acceptance remain wider than these delivery smokes.
 3. **B/M/E — S7 has actual reader evidence; retention/defaults remain unfinished.**
    Iteration 155/ADR-153 records fresh-key, read-only public observations. NOS,
@@ -105,7 +108,7 @@ releases, publication and remote configuration remain in force.
 | I5 | Session-specific consent for beyond-LAN exposure/trust | B: sharing/HTTPS/router/lighthouse/Square consent owners and smokes; administrative/trust/OS interaction acceptance still open. |
 | I6 | Every WAN dial has introduction/user provenance | B/P: `TestNoDialWithoutIntroduction`, `TestRecordSchedulerHasProvenanceAcross10000Ticks`, address-book/internet guards; actual wire/field scope remains. |
 | I7 | Every traffic limit under adversarial input | B/P: iteration 154 named contract covers 5,000-record/source and hostile exchange input bounds, persisted destination/retry, shared SDK/byte caps and broadcast/jitter. Kernel TCP keepalive bypass fixed. The 500-entry warm-book cap remains; no 5,000 admitted-row or whole-wire/native battery/field claim is made. |
-| I8 | Every Beacon behavior with internet absent; no hidden hosts | B/M/P: `TestWorksWithInternetPathAbsent`, drill/runtime and blocked-source tests; named host-literal entry point absent and all-behavior/platform scope unproven. |
+| I8 | Every Beacon behavior with internet absent; no hidden hosts | B/P: `TestWorksWithInternetPathAbsent`, drill/runtime and blocked-source tests; substantive `TestNoHostLiteralsOutsideSeedLists` source guard and rejection smokes at iteration 159. All-behavior/platform and physical egress scope remain unproven. |
 | I9 | Any of four services may fail independently | B: `TestServiceFailureIsContained` and actual supervisor/runtime owners. Recent features do not create another service. |
 | I10 | Relays/mailboxes/store never retain private plaintext | B/P: SDK NIP-17/44/59, `TestMailboxStoresOnlyCiphertext`, encrypted owner stores and recipient-private offline files. Hosted-phone plain HTTP is a disclosed architecture limitation; do not call it independent phone end-to-end encryption. |
 | I11 | Shown states/reach/URLs require true fresh stored facts | B/P: named randomized encrypted-store/source-and-shipped label contract added at iteration 153; stale mailbox caching repaired. Existing reach/gateway freshness fragments remain distinct from broad native/end-to-end acceptance. |
@@ -199,7 +202,7 @@ Numbers below follow each bullet in handover section 10, preserving its scope.
 | B1.3 | Simulated LAN discovery <5s | B/P — LAN tests/records, not physical all-platform proof. |
 | B1.4 | Signed/name-private/tamper-dropped broadcast | B — LAN datagrams and ADR-026. |
 | B1.5 | Read-only legacy discovery/listing | B — listener and API legacy flag; no legacy sends. |
-| B1.6 | 60s empty-list zero WAN dials and no hidden hosts | B/M/P — historical idle checks; required host-literal test absent and whole current wire scope pending. |
+| B1.6 | 60s empty-list zero WAN dials and no hidden hosts | B/P — historical idle checks and iteration-159 shipped-source host-literal contract; whole current wire scope pending. |
 | B1.7 | I9 includes Links | B — supervisor integration. |
 | B1.8 | Every string en/bn-Latn | B/P/E — catalog parity/scoped UI checks; human review/current full surface pending. |
 | B1.9 | Network group and live demo | B/E — local Home/demo; live publication absent. |
@@ -279,8 +282,8 @@ resolver selection never falls back from a selected private domain to an unrelat
 default. Existing signed-source leases, per-attempt contexts, numeric DNS socket
 guards and fixed byte/connection caps remain mandatory. No default relay is added.
 
-Then implement the remaining named host-literal contract, retain the outstanding
-physical whole-wire/native-keepalive traffic scope,
+Retain the shipped-source contract and outstanding physical whole-wire/
+native-keepalive traffic scope,
 prepare the S7 proposal/retention evidence, and resolve exact S5/current acceptance
 records. Request human items only with concrete reviewable material. Do not
 restart extensive qualification loops, relabel isolated tests as field results,

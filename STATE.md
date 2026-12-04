@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 154, focused smoke checks only
+**Latest implementation checkpoint:** iteration 159, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7952,21 +7952,44 @@ known failures are not promoted to complete by this policy change.
   retry, public download, push, PR, Actions, product signing/tag, release,
   publication or remote configuration. Full goal and holds remain active.
 
+### 159: Shipped-Source Host-Literal Contract (smoke checked)
+
+- Implemented the actual `TestNoHostLiteralsOutsideSeedLists`, traversing reachable
+  product and replaced-SDK Go packages, supported platform source selections,
+  real embeds including hidden `all:` inputs, maintained/compiled dashboard and
+  public website sources. SDK proof verification is mandatory for signed seed
+  data; narrow local/non-network roles grant no public destination permission.
+- Source inspection exposed a fixed UDP LAN route probe. Replaced it with the
+  existing native route-table dependency, with no IP probe target or new module.
+  Removed optional SDK relay software-documentation metadata. Guide URLs now
+  live in a checked pure safe-anchor factory; release anchors carry the same
+  `noopener noreferrer` policy. Regenerated affected assets and the local demo.
+- Named/source-boundary/graph/embed/actual-signed-data and invariant-name smokes
+  passed together (1.449s); source/compiled manual-guide DOM smoke passed. Earlier
+  focused adapter-filtering and demo-currency checks passed (0.035s/0.050s).
+  Selected shipped-copy and dashboard size/catalog checks passed (0.463s/0.044s).
+  All fourteen specified invariant entry points now exist substantively; full
+  native/field/whole-wire acceptance remains wider than these bounded scopes.
+- ADR-157 and the host-literal inventory record exact roles and limits. This is
+  a source regression guard, not arbitrary data-flow or physical egress proof.
+  No full gate, broad matrix, timing retry, PR, push, Actions, product signing,
+  tag, release, publication or remote configuration. Full goal remains active.
+
 ## Next Target
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
 inventory is docs/handover-audit.md; bounded implementation, missing software and
 external acceptance remain distinct. No broad milestone is complete.
 
-1. Implement the remaining exact TestNoHostLiteralsOutsideSeedLists contract
-   with substantive coverage. Keep traffic's whole-wire idle, native application
+1. Preserve the substantive TestNoHostLiteralsOutsideSeedLists contract and its
+   narrow source-role boundaries. Keep traffic's whole-wire idle, native application
    keepalive/battery and physical/field evidence limits explicit; iteration 154's
    5,000-record pressure proves bounded input/admission, not 5,000 admitted rows.
    Iterations 156–158 now provide reviewed resource sources, guarded HTTP and
    actual update/runtime caller migration, with policy/registration ownership and
-   live Network counts. Complete shipped-Go/embedded-asset inspection and narrow
-   local/non-network classifications for the source contract; do not exempt
-   entire code areas or obscure host strings. Approval alone admits no download.
+   live Network counts. Iteration 159 adds shipped-Go/embedded-asset inspection
+   and fixes a route-probe finding. Do not exempt entire code areas or obscure
+   host strings. Approval alone admits no download.
 2. Extend iteration 155's read-only S7 evidence to new-key publish/readback and
    measured retention, and prepare a qualified default-relay proposal
    for the required three to five signed, visible, editable endpoints. Current

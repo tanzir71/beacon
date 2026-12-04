@@ -3,6 +3,18 @@ function hostingInitials(name) {
 }
 
 let hostingPeersLoading;
+
+// These addresses are exposed only as deliberate browser navigation. The helper
+// returns a safe anchor, never a client endpoint or an automatically loaded asset.
+function hostingManualGuide(topic, label) {
+  const targets = { node: 'https://nodejs.org/en/download', python: 'https://www.python.org/downloads/', command: 'https://github.com/tanzir71/beacon#command-apps', tailscale: 'https://tailscale.com/download' };
+  const anchor = document.createElement('a');
+  anchor.href = Object.hasOwn(targets, topic) ? targets[topic] : targets.command;
+  anchor.target = '_blank';
+  anchor.rel = 'noopener noreferrer';
+  anchor.textContent = label;
+  return anchor;
+}
 function hostingLoadPeerSites(){
   if(!hostingPeersLoading)hostingPeersLoading=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=new URL('peer-sites.js',assetBase);script.onload=()=>window.beaconPeerSites?resolve():reject(new Error('unavailable'));script.onerror=()=>{hostingPeersLoading=undefined;script.remove();reject(new Error('unavailable'))};document.head.append(script)});
   return hostingPeersLoading.then(()=>window.beaconPeerSites.refresh());
@@ -361,7 +373,7 @@ function hostingAppCard(item, index) {
     const install = actionButton(runtime === 'php' ? text('uiInstallPHPFromAddOns') : text('uiGet0InstallHelp', runtime || text('uiRuntime')), 'runtime-help');
     install.className = 'card-runtime';
     install.addEventListener('click', () => {
-      if (runtime === 'php') hostingSetAddonsOpen(true); else if (runtime === 'node') window.open('https://nodejs.org/en/download', '_blank', 'noopener'); else if (runtime === 'python') window.open('https://www.python.org/downloads/', '_blank', 'noopener'); else window.open('https://github.com/tanzir71/beacon#command-apps', '_blank', 'noopener');
+      if (runtime === 'php') hostingSetAddonsOpen(true); else hostingManualGuide(runtime, text('uiGet0InstallHelp', runtime || text('uiRuntime'))).click();
     });
     article.append(install);
   }
@@ -417,11 +429,7 @@ function hostingSharingRow(item) {
     message.textContent = item.message || text('uiThisSharingOptionIsNotAvailableYet');
     details.append(message);
     if (item.kind === 'tailscale' && item.state === 'NotInstalled') {
-      const install = document.createElement('a');
-      install.href = 'https://tailscale.com/download';
-      install.target = '_blank';
-      install.rel = 'noopener';
-      install.textContent = text('uiGetTailscale');
+      const install = hostingManualGuide('tailscale', text('uiGetTailscale'));
       details.append(install);
     }
     row.append(details);

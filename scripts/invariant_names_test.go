@@ -14,8 +14,7 @@ import (
 func TestProductInvariantTestsKeepTheirSpecifiedNames(t *testing.T) {
 	t.Parallel()
 	// Guard the implemented contracts, not a claim of full handover acceptance.
-	// I8's host-literal entry point is still recorded as missing in the audit;
-	// add it when substantive coverage exists. Whole-wire/field scope is wider.
+	// Whole-wire, native and field acceptance scope remains wider.
 	wanted := map[string]bool{
 		"TestDropFolderBecomesReachable":        false,
 		"TestAppFolderIsReadOnlyToUs":           false,
@@ -26,6 +25,7 @@ func TestProductInvariantTestsKeepTheirSpecifiedNames(t *testing.T) {
 		"TestNoDialWithoutIntroduction":         false,
 		"TestTrafficBudgetHolds":                false,
 		"TestWorksWithInternetPathAbsent":       false,
+		"TestNoHostLiteralsOutsideSeedLists":    false,
 		"TestServiceFailureIsContained":         false,
 		"TestMailboxStoresOnlyCiphertext":       false,
 		"TestShownStateMatchesStoredState":      false,
