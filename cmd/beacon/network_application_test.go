@@ -36,6 +36,10 @@ func startPathApplicationIn(t *testing.T, directory string, routerFactories ...r
 }
 
 func startPathApplicationConfigured(t *testing.T, directory string, configure func(*config.Config), routerFactories ...router.Factory) pathApplication {
+	return startPathApplicationProfile(t, directory, configure, false, routerFactories...)
+}
+
+func startPathApplicationProfile(t *testing.T, directory string, configure func(*config.Config), freshDefaults bool, routerFactories ...router.Factory) pathApplication {
 	t.Helper()
 	configuration := config.Default()
 	configuration.People.DisplayName = "Network fixture"
@@ -47,6 +51,9 @@ func startPathApplicationConfigured(t *testing.T, directory string, configure fu
 	configPath, statePath := filepath.Join(directory, "config.toml"), filepath.Join(directory, "state.json")
 	if err := config.Save(configPath, configuration); err != nil {
 		t.Fatal(err)
+	}
+	if !freshDefaults {
+		disableFixtureBundledDefaults(t, directory, configuration)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	var stdout, stderr lockedBuffer

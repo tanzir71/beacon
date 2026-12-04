@@ -1,1 +1,28 @@
-{"version":1,"signers":[],"bundle":null}
+{
+  "version": 1,
+  "signers": [
+    "ff67ec8787a977bf1fcfa5da3bcc39b6ab4d688d34861cf5ba0a184df0ac3f64"
+  ],
+  "bundle": {
+    "manifest": {
+      "version": 2,
+      "id": "beacon-default-internet",
+      "name": "Beacon internet relays",
+      "issued_at": 1796367335,
+      "expires_at": 1798959335,
+      "entries": [],
+      "internet_endpoints": [
+        "wss://nos.lol",
+        "wss://nostr.bitcoiner.social",
+        "wss://relay.ditto.pub"
+      ]
+    },
+    "signatures": [
+      {
+        "public_key": "ff67ec8787a977bf1fcfa5da3bcc39b6ab4d688d34861cf5ba0a184df0ac3f64",
+        "event_id": "7609fadb29c03c8c8d55896a2580bc92686ae71c0199f1d36db79b0f10683119",
+        "signature": "7a43cbdb06911c886d3fc9acf8b2b303fd1713cdff73c9eaed0b7a7415c7ca974f23d22ac0cb5659ed997d5623f2e7975fc8abc95fa02e71a98666d26fd2eba9"
+      }
+    ]
+  }
+}

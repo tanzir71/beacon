@@ -59,8 +59,12 @@ func TestSeedOwnerEditOperatorAPISmoke(t *testing.T) {
 	var listed struct {
 		Lists []addressbook.SeedSummary `json:"lists"`
 	}
-	if code != 200 || json.Unmarshal(body, &listed) != nil || len(listed.Lists) != 2 {
+	if code != 200 || json.Unmarshal(body, &listed) != nil {
 		t.Fatal(code, string(body))
+	}
+	listed.Lists = explicitFixtureSeeds(t, listed.Lists)
+	if len(listed.Lists) != 2 {
+		t.Fatal("unexpected explicit lists", listed.Lists)
 	}
 	for _, list := range listed.Lists {
 		if !list.Installed || list.Enabled != (list.Key == review.Key) {

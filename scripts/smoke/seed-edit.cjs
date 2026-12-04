@@ -26,6 +26,11 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       catch (error) { if (error.code !== 'ENOENT') throw error; await delay(20); }
     }
     const cli = (app, ...args) => JSON.parse(execFileSync(process.env.BEACON_SEEDS_COMMAND_BINARY, ['--lang','en',...args,'--state',app.State], {encoding:'utf8',windowsHide:true,timeout:10000}));
+    const explicitLists = app => {
+      const lists = cli(app,'network','seeds','list').lists, included = lists.filter(value=>value.included);
+      assert.equal(included.length,1,'compiled default disappeared'); assert.equal(included[0].enabled,false,'fixture default was re-enabled');
+      return lists.filter(value=>!value.included);
+    };
     const readyUntil = Date.now()+10000;
     for (;;) {
       try { cli(session.a,'network','seeds','list'); cli(session.b,'network','seeds','list'); break; }
@@ -48,8 +53,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.locator('#seed-review-button').click();
     await page.locator('#seed-review').waitFor({state:'visible'});
     await page.locator('#seed-confirm').check(); await page.locator('#seed-import').click();
-    await page.locator('#seed-lists article').waitFor();
-    const source = cli(session.a,'network','seeds','list').lists[0];
+    await page.locator('#seed-lists article h4').filter({hasText:'Relay edit smoke'}).waitFor();
+    const source = explicitLists(session.a)[0];
     const card = page.locator(`#seed-lists article[data-key="${source.key}"]`);
     await card.locator('[data-seed-action="edit"]').click();
     await page.locator('#seed-endpoints').fill('wss://edited.example');
@@ -57,7 +62,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.locator('#seed-review').waitFor({state:'visible'});
     assert.ok((await page.locator('#seed-signers').innerText()).includes(owner.public_key),'owner signature is not visible');
     assert.ok((await page.locator('#seed-review').innerText()).includes('wss://edited.example'));
-    assert.equal(cli(session.a,'network','seeds','list').lists.length,1,'preparation approved a replacement');
+    assert.equal(explicitLists(session.a).length,1,'preparation approved a replacement');
     await page.locator('#seed-confirm').check();
     await page.locator('#seed-endpoints').fill('wss://renewed.example');
     assert.equal(await page.locator('#seed-import').isDisabled(),true,'edited endpoints retained approval');
@@ -67,7 +72,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.ok((await page.locator('#seed-review').innerText()).includes('wss://renewed.example'));
     await page.locator('#seed-confirm').check(); await page.locator('#seed-import').click();
     await page.waitForFunction(key => document.querySelector(`#seed-lists article[data-key="${key}"] .seed-enabled`)?.textContent.includes('Disabled'),source.key);
-    const lists = cli(session.a,'network','seeds','list').lists;
+    const lists = explicitLists(session.a);
     assert.equal(lists.length,2);
     assert.equal(lists.find(value=>value.key===source.key).enabled,false);
     const replacement = lists.find(value=>value.key!==source.key);

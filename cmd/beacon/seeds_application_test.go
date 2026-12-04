@@ -168,7 +168,11 @@ func TestSeedOperatorAPIReviewsEverySignerAndApprovesOnlyExactContent(t *testing
 	var before struct {
 		Lists []addressbook.SeedSummary `json:"lists"`
 	}
-	if code != 200 || json.Unmarshal(raw, &before) != nil || len(before.Lists) != 0 {
+	if code != 200 || json.Unmarshal(raw, &before) != nil {
+		t.Fatal("seed list response", code, string(raw))
+	}
+	before.Lists = explicitFixtureSeeds(t, before.Lists)
+	if len(before.Lists) != 0 {
 		t.Fatal("review/rejection changed store", code, string(raw))
 	}
 	if code, raw := seedApplicationRequest(t, apiA, http.MethodPost, "/import", map[string]any{"bundle": json.RawMessage(wire), "digest": review.Digest, "confirmed": true}, false); code != 403 {
@@ -204,7 +208,11 @@ func TestSeedOperatorAPIReviewsEverySignerAndApprovesOnlyExactContent(t *testing
 	var after struct {
 		Lists []addressbook.SeedSummary `json:"lists"`
 	}
-	if code != 200 || json.Unmarshal(raw, &after) != nil || len(after.Lists) != 1 || after.Lists[0].Enabled {
+	if code != 200 || json.Unmarshal(raw, &after) != nil {
+		t.Fatal("seed list response", code, string(raw))
+	}
+	after.Lists = explicitFixtureSeeds(t, after.Lists)
+	if len(after.Lists) != 1 || after.Lists[0].Enabled {
 		t.Fatal("rejected approval envelope changed state", code, string(raw))
 	}
 	if err := apiA.post(t.Context(), "/_beacon/api/network/paths", map[string]string{"mode": "beacon"}); err != nil {
@@ -226,7 +234,11 @@ func TestSeedOperatorAPIReviewsEverySignerAndApprovesOnlyExactContent(t *testing
 	}
 	waitSeedApplication(t, apiA)
 	code, raw = seedApplicationRequest(t, apiA, http.MethodGet, "", nil, false)
-	if code != 200 || json.Unmarshal(raw, &after) != nil || len(after.Lists) != 1 || after.Lists[0].Enabled || after.Lists[0].Digest != review.Digest {
+	if code != 200 || json.Unmarshal(raw, &after) != nil {
+		t.Fatal("seed list response", code, string(raw))
+	}
+	after.Lists = explicitFixtureSeeds(t, after.Lists)
+	if len(after.Lists) != 1 || after.Lists[0].Enabled || after.Lists[0].Digest != review.Digest {
 		t.Fatal("service restart lost disabled approval", code, string(raw))
 	}
 	var contacts struct {
@@ -285,7 +297,11 @@ func TestSeedCLIUsesActualOperatorStoreWithExplicitDigestConfirmation(t *testing
 	var lists struct {
 		Lists []addressbook.SeedSummary `json:"lists"`
 	}
-	if code != 0 || json.Unmarshal(raw, &lists) != nil || len(lists.Lists) != 1 || lists.Lists[0].Enabled {
+	if code != 0 || json.Unmarshal(raw, &lists) != nil {
+		t.Fatal("CLI seed list response", string(raw))
+	}
+	lists.Lists = explicitFixtureSeeds(t, lists.Lists)
+	if len(lists.Lists) != 1 || lists.Lists[0].Enabled {
 		t.Fatal("CLI persisted state", string(raw))
 	}
 	if code, raw := command("export", review.Key); code != 0 || !json.Valid(raw) {

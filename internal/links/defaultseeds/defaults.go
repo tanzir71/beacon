@@ -1,5 +1,5 @@
 // Package defaultseeds owns compiled public relay data. Only an owner-approved,
-// SDK-signed document may replace the explicit development placeholder.
+// SDK-signed document may be installed here as publisher authority.
 package defaultseeds
 
 import (

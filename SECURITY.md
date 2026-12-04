@@ -119,8 +119,10 @@ checks the original approval epoch immediately after source disable/replacement.
 Research results cannot change installed default lists.
 
 Compiled internet defaults require the exact owner-approved public document,
-pinned publisher keys and verified SDK seed proofs. The current document remains
-empty pending approval. Startup preserves disabled and pre-existing owner relay
+pinned publisher keys and verified SDK seed proofs. The owner-approved Bitcoiner,
+Ditto and NOS document is compiled with a dedicated curator pin and a 30-day
+lifetime; see docs/s7-relay-proposal.md for its public proof and dates.
+Startup preserves disabled and pre-existing owner relay
 choices, and expired/future compiled material grants no routes. Network edits
 prepare an installation-signed replacement for explicit review; confirmed
 activation binds the original source digest and atomically disables the previous

@@ -1,9 +1,11 @@
-# Proposed Public Relay Defaults
+# Approved Public Relay Defaults
 
-Date: 2026-12-04. Draft for handover §13 owner review, with measured retention
-limits below. This is not an installed or signed default list.
+Date: 2026-12-04. The owner approved Bitcoiner, Ditto and NOS as the default relays,
+including SDK signing of the seed list. The signed document is now compiled in
+source. Product distribution and publication remain held; retention limits below
+are unchanged.
 
-Propose Bitcoiner.social, Ditto and NOS for continued qualification. Each accepted
+The approved list contains Bitcoiner.social, Ditto and NOS. Each accepted
 a probe-owned disposable NIP-17/NIP-59 event and returned that exact event on a
 later independent connection. Bitcoiner and Ditto also recovered unknown event
 IDs into fresh encrypted Events stores using the existing product NIP-77 client.
@@ -44,22 +46,27 @@ The explicit machine-readable [candidate document](measurements/s7-proposed-cand
 is development research input. The app does not read it as defaults.
 [ADR-165](adr/165-compiled-relay-defaults-and-owner-edits.md) now implements the
 compiled publisher document, startup preservation of owner choices, visible
-expiry and reviewed owner-signed address editing. The compiled document remains
-explicitly empty. After owner approval of these exact three addresses, produce
-and verify the real SDK-signed editable seed document with a dedicated curator
-identity, distinct from the disposable research and installation identities. Its
-publisher key, actual issuance/expiry and all three endpoints must be reviewable
-in the public document. Existing seed validity is limited to 30 days; the owner
-can explicitly renew an expired internet-only list using the new edit controls.
+expiry and reviewed owner-signed address editing. The actual public
+[compiled document](../internal/links/defaultseeds/internet.json) was generated
+with the strict SDK producer and verified by the application's compiled reader.
+Its dedicated curator is separate from research and installation identities;
+the private key is retained outside the repository.
+
+- Publisher: `ff67ec8787a977bf1fcfa5da3bcc39b6ab4d688d34861cf5ba0a184df0ac3f64`.
+- Issued: 2026-12-04 06:55:35 UTC; expires: 2027-01-03 06:55:35 UTC.
+- Public document SHA-256: `caafab07ba001f36f917d992aa1fd377c3e6e861c5fd2af1951c257b57703a4a`.
+
+Existing seed validity remains limited to 30 days; an owner can explicitly renew
+an expired internet-only list using the edit controls. Fresh installations import
+this verified list. Existing internet-list choices, including disabled ones,
+remain authoritative; startup does not replace them with a fresh enabled choice.
 The [unsigned manifest draft](measurements/s7-default-manifest-draft-2026-12-04.json)
 shows the exact public profile and addresses; its dates must be refreshed for
 actual signing. The [local producer](../scripts/defaultseeds/README.md) prepares
 and re-verifies the pinned SDK-signed document using a dedicated private curator
-key. Neither draft nor producer output changes the app until the compiled asset
-is explicitly replaced after approval.
-Do not turn
-the research signer, public candidate JSON or an unsigned manifest into installed
-authority. The current empty development defaults remain an unfinished criterion.
+key. The draft remains historical review material; it is not runtime authority.
+The approved signed output explicitly replaced the compiled asset. No research
+signer, candidate JSON or unsigned manifest supplies installed authority.
 
 ## Compatibility and alternatives
 
@@ -84,5 +91,6 @@ No further compatibility or storage claims are inferred for those candidates.
 
 See [ADR-162](adr/162-public-offline-recovery-and-relay-proposal.md) for the
 real recovery owner, byte-admission diagnosis, immediate source-revocation fix,
-selected smokes and complete public evidence links. No product defaults, releases,
-pushes, tags, signing or remote configuration changed.
+selected smokes and complete public evidence links. The approved compiled seed
+data and its SDK signature changed locally. No release, push, tag, product binary
+signing or remote configuration changed.

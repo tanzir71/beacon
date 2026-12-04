@@ -1,15 +1,14 @@
 # Remaining Owner Inputs and Held Work
 
-Reviewed 2026-12-04 after implementation checkpoint 173. The objective remains
+Reviewed 2026-12-04 after owner approval of the signed relay defaults. The objective remains
 the complete revision-1.2 U1/B0–B9 handover. This register identifies known
 external dependencies; it does not certify that the full handover is complete.
 The requirement/evidence boundaries remain in [the audit](handover-audit.md).
 
-## Next decision: the default relay document
+## Approved and implemented: the default relay document
 
-Handover §13 reserves approval of the S7 proposed list for the human. The pending
-decision is the exact list below, plus local SDK seed-data signing using a
-dedicated curator identity:
+The owner explicitly approved the exact list below and local SDK seed-data signing
+using a dedicated curator identity on 2026-12-04:
 
 - `wss://nostr.bitcoiner.social`
 - `wss://relay.ditto.pub`
@@ -21,12 +20,13 @@ retention is unknown. Bitcoiner/Ditto have separate real unknown-ID recovery
 evidence; NOS does not supply complete retained-set recovery.
 
 Compiled proof verification, owner-choice preservation, expiry handling and
-reviewed owner-signed editing are implemented. The actual compiled document
-still contains `bundle: null` and zero publisher pins. After approval, the agent
-can create the dedicated private curator outside the repository, refresh the
-reviewed manifest dates, generate/verify the public SDK document and commit it
-locally. That authorization does not lift any product signing or publication
-hold. The unsigned application artifacts must then be rebuilt to include it.
+reviewed owner-signed editing are implemented. The compiled document now contains
+the actual SDK-signed bundle and dedicated public curator pin. The private key
+remains outside the repository. Issuance, expiry and the public document hash are
+in [the approved proposal](s7-relay-proposal.md). A fresh-root smoke installs the
+three endpoints and preserves an explicit disable across restart. This approval
+does not lift any product signing or publication hold. Earlier fd20de4 unsigned
+artifacts predate this data and do not contain it.
 
 ## Human and environment inputs
 

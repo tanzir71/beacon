@@ -8307,16 +8307,35 @@ known failures are not promoted to complete by this policy change.
   relay document remains empty pending §13 approval; broader acceptance and held
   distribution/publication remain unfinished. Full handover goal stays active.
 
+## Iteration 174 — Approved SDK-signed relay defaults
+
+- On 2026-12-04 the owner approved Bitcoiner, Ditto and NOS as defaults, including
+  SDK seed-data signing, direct local main commits and smoke-only validation.
+- Generated the real pinned public document using the existing strict SDK
+  producer and a dedicated protected curator identity outside the repository.
+  The document is compiled in internal/links/defaultseeds/internet.json; its
+  signer, exact dates and SHA-256 are in docs/s7-relay-proposal.md. It expires
+  2027-01-03 06:55:35 UTC; the existing 30-day bound is unchanged.
+- The actual-root smoke verifies fresh installation of all three endpoints and
+  persistence of an explicit disable across restart. Isolated application
+  fixtures disable the actual compiled list through the real encrypted book
+  before startup; production has no new override. Existing custom-list assertions
+  also check that this disabled baseline is preserved.
+- SDK-data/root/owner-edit and source-literal smokes pass. One actual shipped
+  browser-module edit smoke passes with the real command-owned API/store, exact
+  review/consent, local replacement signing and both fixture roots joined.
+  No browser matrix, soak, full gate or public relay probe was run.
+- Earlier fd20de4 unsigned review artifacts predate these defaults. Product
+  signing, push, Actions, tags, releases, publication and remote configuration
+  remain held; public release metadata stays empty. Native/field/human acceptance
+  in docs/owner-handover-inputs.md remains open. No broad milestone is completed.
+
 ## Next Target
 
-Owner-input review after checkpoint 173, 2026-12-04: the focused checks have no
-new failure to repair. Read-only repository searches found no issue-based field
-results. The actual compiled relay bundle / publisher pins and public release
-metadata remain empty. Known remaining acceptance is external/human, held release
-work or verification excluded by the current policy. The exact next inputs and
-reviewable artifacts are in docs/owner-handover-inputs.md. No implementation
-completion claim, test-policy change, new remote action or broad acceptance is
-made by this status review. The relay approval question remains pending.
+The default-list approval and source-data step are complete. Preserve the signed
+document and existing owner choices; continue the full handover within smoke-only
+scope and the existing release/publication holds. Remaining external inputs and
+reviewable material are recorded in docs/owner-handover-inputs.md.
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
 inventory is docs/handover-audit.md; bounded implementation, missing software and
@@ -8334,12 +8353,10 @@ external acceptance remain distinct. No broad milestone is complete.
 2. Continue ADR-161/162's resumable S7 retention evidence without regenerating test
    identities or republishing events. Bitcoiner/Ditto have actual unknown-ID
    encrypted-store recovery; NOS/Primal have later exact readback. The three-relay
-   draft proposal is docs/s7-relay-proposal.md. Continue existing-event observations,
-   preserve ADR-165's default-list/owner-edit implementation, and obtain §13 approval of that exact
-   proposal before actual SDK-signed visible/editable default shipment.
-   Keep history-disabled-source limitations explicit. Current
-   empty development defaults are not S7 fulfillment; approval remains required
-   before changing them. ADR-126/158 implement the exact S5 spike and direct-native
+   approved document is docs/s7-relay-proposal.md. Preserve existing-event history,
+   ADR-165's default-list/owner-edit implementation and the actual approved
+   SDK-signed source document. Keep history-disabled-source limitations explicit;
+   actual product distribution remains held. ADR-126/158 implement the exact S5 spike and direct-native
    site bulk behavior; iteration 161 adds attachment/snapshot/copy object credit
    and producing invocation ownership; iteration 162 adds finite guarded circuit
    forwarding and endpoint carrier ownership. Preserve ordinary/idle caps, source

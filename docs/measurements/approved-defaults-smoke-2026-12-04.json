@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-04",
+  "scope": "owner-approved SDK seed data; focused local smoke checks only",
+  "document": {
+    "path": "internal/links/defaultseeds/internet.json",
+    "sha256": "caafab07ba001f36f917d992aa1fd377c3e6e861c5fd2af1951c257b57703a4a",
+    "publisher": "ff67ec8787a977bf1fcfa5da3bcc39b6ab4d688d34861cf5ba0a184df0ac3f64",
+    "issued_at": "2026-12-04T06:55:35Z",
+    "expires_at": "2027-01-03T06:55:35Z",
+    "endpoints": ["wss://nos.lol", "wss://nostr.bitcoiner.social", "wss://relay.ditto.pub"],
+    "sdk_signature_and_pinned_envelope_verified": true,
+    "dedicated_private_key_outside_repository": true
+  },
+  "smokes": {
+    "compiled_document_exact_endpoints_and_verified_publisher": "passed",
+    "actual_root_fresh_bootstrap_and_disabled_choice_after_restart": "passed",
+    "operator_owner_edit_exact_review_and_atomic_replacement": "passed",
+    "operator_api_every_signer_and_exact_content_confirmation": "passed",
+    "cli_actual_store_explicit_digest_confirmation": "passed",
+    "shipped_source_host_literal_contract": "passed",
+    "changed_browser_runner_syntax": "passed"
+  },
+  "browser": {
+    "runner": "scripts/smoke/seed-edit.cjs",
+    "result": "passed",
+    "language": "en",
+    "viewport": {"width": 1280, "height": 900},
+    "source_signed_by_other_installation": true,
+    "owner_signature_visible": true,
+    "preparation_did_not_approve": true,
+    "typing_revoked_consent": true,
+    "old_source_disabled": true,
+    "replacement_enabled": true,
+    "compiled_fixture_default_remained_disabled": true,
+    "browser_errors": 0,
+    "outside_browser_requests": 0,
+    "served_module_sha256": "39704451be09af83796358e608ba4e262721818b70b8416e2a81c38918853ad2",
+    "fixture_joined": true
+  },
+  "public_relay_probe_performed": false,
+  "extensive_testing_performed": false,
+  "product_binary_signing_performed": false,
+  "publication_performed": false,
+  "full_handover_complete": false
+}

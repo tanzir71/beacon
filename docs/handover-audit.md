@@ -81,7 +81,7 @@ releases, publication and remote configuration remain in force.
    checked DOM-only factory. Source and rejection smokes passed. This is not a
    general data-flow or physical egress proof. Full I11 reach/site and I12
    different-network acceptance remain wider than these delivery smokes.
-3. **B/M/E — S7 has public acceptance/readback evidence; defaults remain unfinished.**
+3. **B/P/E — S7 has public acceptance/readback evidence and approved signed defaults.**
    Iteration 155/ADR-153 records fresh-key, read-only public observations. NOS,
    Primal and Damus establish private subscriptions but explicitly disable
    optional retained-set reconciliation. That refusal formerly retired usable
@@ -95,13 +95,17 @@ releases, publication and remote configuration remain in force.
    records actual unknown-ID recovery into fresh encrypted Events stores on
    Bitcoiner and Ditto at a latest conservative age of 314 seconds. A draft
    Bitcoiner/Ditto/NOS proposal exists; iteration 165's later exact readbacks
-   succeeded at 3,144/3,143 seconds. Approval remains open;
+   succeeded at 3,144/3,143 seconds. The owner approved Bitcoiner/Ditto/NOS and
+   SDK seed-data signing on 2026-12-04;
    history-disabled sources still cannot prove unknown older-set recovery.
-   These are bounded research observations, not approved defaults.
+   These remain bounded research observations, not future-retention guarantees.
    Iteration 167/ADR-165 implements compiled SDK-proof validation, owner-choice
    preservation, visible expiry and confirmed owner-signed relay editing. The
-   required three to five actual signed endpoints and §13 approval remain
-   missing. Empty development defaults are not completion of this criterion.
+   approved three-endpoint SDK document now replaces the development placeholder
+   in source, with its dedicated public curator pin and real 30-day validity.
+   A fresh-root smoke verifies import and disable preservation across restart;
+   one browser edit smoke passes. Distribution, native/field acceptance and
+   longer retention are separate; see the approved proposal and iteration 174.
 4. **P/E — the NAT/route/field and platform scope is wider than current smokes.**
    `scripts/lab/README.md` explicitly distinguishes routed-subnet experiments
    from the requested NAT matrix. ADR-139/140 record local native upgrades and
@@ -161,7 +165,7 @@ releases, publication and remote configuration remain in force.
 | Handover section | Owner/artifact | Status and open scope |
 |---|---|---|
 | Revisions 1.1/1.2, 0.1, 1–3 | `cmd/beacon`, `internal/app`, README/ADRs/history | B: unified product and reused-code separation; no Python sidecar, DHT, telemetry or concealment claim. Full ladder acceptance remains open. |
-| 0.2 defaults | config, seed approval, Squares, language owners | B/M/E: Squares/config defaults exist; S7 default list remains missing; lighthouses are human-supplied. |
+| 0.2 defaults | config, seed approval, Squares, language owners | B/P/E: Squares/config defaults and the owner-approved SDK-signed three-relay source document exist; lighthouses are human-supplied and distribution remains held. |
 | 6.1 | app supervisor and root runtime | B: four equal invocation-owned services, common identity/config/state/HTTP ownership and backoff/containment. |
 | 6.2 | `internal/identity`, first run, hosted owners | B: one installation key, protected storage, QR/safety-number verification and SDK recovery; phone identities are separately held keys. |
 | 6.3 | LAN, address book, signed records/seeds, exchange, lighthouse, invite owners | B/P/E: signed/name-private broadcast, legacy read-only listener, 6h/expiry publication, authenticated bounded exchange, optional private-subnet scanner and four lighthouse roles exist; physical/default-seed acceptance pending. |
@@ -180,7 +184,7 @@ releases, publication and remote configuration remain in force.
 | 8.1–8.3 | shared resources, lazy UI/catalogs, references/demo | B/P/E: bundled OFL fonts/tokens/Beam, words/shapes, themes, initial-load cap and scoped accessibility/browser evidence; whole current screen/keyboard/theme/language acceptance and Banglish read-aloud not certified here. |
 | 11 | gate/scripts/STATE/ADRs/local main history | B/P/E: changes committed on main without PR, source constraints retained; extensive fresh gate/fuzz work superseded by smoke-only policy and remote milestones held. |
 | 12 | tag-only workflow, release tooling, shelves, ADR-163/164 | B/P/E: actual unsigned archives/packages/installer, reviewed checksums and actual-input module/file SPDX exist; maintained producer integration passed locally. Signed/attested release artifacts, metadata and release shelves remain absent. |
-| 13 | human input | E: initial different-network lighthouses/seed, two-SIM results, Banglish review, default relay approval, signing secrets and any needed Pages configuration. |
+| 13 | human input | E: default relay list and SDK seed signing approved/implemented; initial different-network lighthouses/seed, two-SIM results, Banglish review, release signing secrets and any needed Pages configuration remain. |
 
 ## Spikes and landing
 
@@ -192,7 +196,7 @@ releases, publication and remote configuration remain in force.
 | S4 size/RSS | ADR-029, historical deltas, current artifact sizes and `runtime-smokes-2026-12-04.json` | B/P: historical full-profile evidence plus a 10.94s current Windows LAN startup smoke (53.36 MiB peak/final). Current five-minute/native-platform aggregate scope remains unproved. |
 | S5 ReverseProxy/WebSocket/large downloads | gateway/native HTTP owners, ADR-126/158/160 | B: real two-main delayed five-MiB download/form/WebSocket through both proxies/native stream, direct off-link TCP/QUIC byte/grant smokes, and three-node TCP circuit site/file/WebSocket/source-withdrawal smoke. Full B6 NAT/native/field qualification remains separate. |
 | S6 lookup | ADR-016 and landing language sources | B/P: recorded browser-origin CORS evidence; no current /docs publication verification here. |
-| S7 default public relays and retention | ADR-057/066/153/161/162/163/165; actual NIP-77 store recovery, original-event readbacks at 8,060/8,081/8,730 seconds, concrete proposal, compiled loader and real browser owner-edit flow | B/M/E: bounded retention/controls implemented; §13 approval and actual installed SDK-signed default data remain absent. |
+| S7 default public relays and retention | ADR-057/066/153/161/162/163/165; actual NIP-77 store recovery, original-event readbacks at 8,060/8,081/8,730 seconds, approved public document, compiled loader and real browser owner-edit flow | B/P/E: owner-approved SDK-signed Bitcoiner/Ditto/NOS defaults bootstrap in the actual root and preserve disable on restart; bounded retention evidence, wider native/field acceptance and held distribution remain distinct. |
 | 9.1 order/copy/languages | scripts/landing, docs/index/en, authoritative companion copy | B: recorded generated-page/copy checks; no feature promoted in this audit. |
 | 9.2 precedence/privacy/lookup | landing generator/JS, ADR-016 | B/P: query/storage/country/fallback and no-lookup cases have recorded browser tests; live origin/publication scope remains separate. |
 | 9.3 OS/phone downloads/checksums | release generator, same-origin metadata, null releases | B/E: no-release buttons and phone sharing are implemented; real release download/SHA evidence absent. |
@@ -243,7 +247,7 @@ Numbers below follow each bullet in handover section 10, preserving its scope.
 | B2.6 | Randomized shown/stored state equality | B/P — iteration 153 named delivery contract checks sixty stored/source-and-shipped-renderer snapshots; broader native interface acceptance pending. |
 | B2.7 | Lazy chat / 100KB core | B — scoped module/complete initial-load checks. |
 | B2.8 | Browser chat/state/AA | B/P — scoped browser records, no whole current matrix claim. |
-| B2.9 | S7 and shipped signed editable defaults | B/M/E — compiled proof/choice/expiry handling and actual reviewed owner-edit flow exist; measured three-relay proposal awaits §13 approval and the actual signed default document. |
+| B2.9 | S7 and shipped signed editable defaults | B/P/E — compiled proof/choice/expiry handling, owner editing and the approved SDK-signed three-relay source document exist; public signed product shipment and wider acceptance remain unproved. |
 | B2.10 | No-LAN WSS Internet receipt | B/P — actual/stub WSS records; macOS adapter now exists, native execution pending. |
 | B2.11 | Both-path offers, once-only chat, all path details | B/P — iteration 153 named contract retains real encrypted dual offers, once-only presentation and all/first path evidence; full different-network acceptance pending. |
 | B2.12 | Every other B2 behavior with relay blocked | B/P — blocked-path/drill/recovery checks; universal/current-platform scope not proven. |
@@ -313,8 +317,8 @@ guards and fixed byte/connection caps remain mandatory. No default relay is adde
 
 Retain the shipped-source contract and outstanding physical whole-wire/
 native-keepalive traffic scope,
-continue ADR-161/162's resumable longer retention evidence and obtain §13 approval
-of the concrete three-relay proposal before actual signed default shipment.
+preserve ADR-161/162's resumable retention evidence and the owner-approved
+SDK-signed three-relay source document; actual product shipment remains held.
 Preserve ADR-165's startup choice, expiry and reviewed owner-replacement controls.
 Bitcoiner/Ditto have bounded real unknown-ID recovery; preserve history-disabled
 source limitations. Retain the exact transfer scopes.

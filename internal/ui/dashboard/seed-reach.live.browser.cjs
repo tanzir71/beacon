@@ -24,6 +24,11 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       catch (error) { if (error.code !== 'ENOENT') throw error; await delay(20); }
     }
     const cli = (app, ...args) => JSON.parse(execFileSync(process.env.BEACON_SEEDS_COMMAND_BINARY, ['--lang', 'en', ...args, '--state', app.State], {encoding: 'utf8', windowsHide: true, timeout: 15000}));
+    const explicitLists = app => {
+      const lists = cli(app, 'network', 'seeds', 'list').lists, included = lists.filter(value => value.included);
+      assert.equal(included.length, 1, 'compiled default disappeared'); assert.equal(included[0].enabled, false, 'fixture default was re-enabled');
+      return lists.filter(value => !value.included);
+    };
     cli(session.a, 'network', 'paths', '--mode', 'internet');
     const readyUntil = Date.now() + 10000;
     for (;;) {
@@ -36,6 +41,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     const manifestPath = path.join(directory, 'manifest.json');
     await fs.writeFile(manifestPath, JSON.stringify(manifest));
     const bundle = cli(session.a, 'network', 'seeds', 'sign', manifestPath);
+    const bundlePath = path.join(directory, 'bundle.json'); await fs.writeFile(bundlePath, JSON.stringify(bundle));
+    const expected = cli(session.a, 'network', 'seeds', 'review', bundlePath);
     browser = await chromium.launch({headless: true});
     const page = await browser.newPage({viewport: {width: 320, height: 900}}); page.setDefaultTimeout(10000);
     const errors = []; page.on('pageerror', error => errors.push(String(error)));
@@ -46,16 +53,17 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await page.waitForFunction(() => !document.querySelector('#seed-confirm').disabled);
     assert.equal(await page.locator('#seed-review .seed-reach-from code').innerText(), '198.51.100.0/24');
     assert.equal(await page.locator('#seed-review .seed-reach-scope').innerText(), 'Claimed reach: outside my country');
-    assert.equal(cli(session.a, 'network', 'seeds', 'list').lists.length, 0, 'review silently approved a list');
+    assert.equal(explicitLists(session.a).length, 0, 'review silently approved a list');
     await page.locator('#seed-confirm').check(); await page.locator('#seed-import').click();
-    await page.locator('#seed-lists article').waitFor();
-    await page.locator('#seed-lists details').evaluate(node => { node.open = true; });
-    assert.equal(await page.locator('#seed-lists .seed-reach-from code').innerText(), '198.51.100.0/24');
-    assert.equal(await page.locator('#seed-lists .seed-reach-scope').innerText(), 'Claimed reach: outside my country');
-    const stored = cli(session.a, 'network', 'seeds', 'list').lists[0];
+    const cardSelector = `#seed-lists article[data-key="${expected.key}"]`, card = page.locator(cardSelector);
+    await card.waitFor();
+    await card.locator('details').evaluate(node => { node.open = true; });
+    assert.equal(await card.locator('.seed-reach-from code').innerText(), '198.51.100.0/24');
+    assert.equal(await card.locator('.seed-reach-scope').innerText(), 'Claimed reach: outside my country');
+    const stored = explicitLists(session.a)[0];
     assert.deepEqual(stored.reach_from, manifest.reach_from); assert.equal(stored.entries[0].reach_scope, 'abroad');
     await page.locator('#language-toggle').click();
-    await page.waitForFunction(() => document.querySelector('#seed-lists .seed-reach-scope')?.textContent === 'Reach-er dabi: amar desher baire');
+    await page.waitForFunction(selector => document.querySelector(`${selector} .seed-reach-scope`)?.textContent === 'Reach-er dabi: amar desher baire', cardSelector);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, '320px overflow');
     assert.deepEqual(errors, []);
     console.log('PASS signed v3 topology visible before consent and after import, actual private API/CLI store, English/Banglish, 320px');

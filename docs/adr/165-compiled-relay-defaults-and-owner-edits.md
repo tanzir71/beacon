@@ -107,3 +107,23 @@ records that hash and the single-context scope. The focused reusable runner is
 `scripts/smoke/seed-edit.cjs`; it uses the existing contacts browser fixture and
 explicit fixture/CLI/Playwright paths, without running the older browser matrix.
 This verifies editing controls; it does not approve or install publisher defaults.
+
+## Follow-up: owner-approved publisher data, iteration 174
+
+On 2026-12-04 the owner explicitly approved Bitcoiner, Ditto and NOS as defaults,
+including SDK signing of the seed list. The strict local producer generated the
+actual document with a dedicated protected curator identity outside the repository
+and verified it with the application's compiled reader. Only the public pinned
+envelope was installed in `internal/links/defaultseeds/internet.json`. The
+[approved proposal](../s7-relay-proposal.md) records the exact signer, issuance,
+expiry and public-document hash. The 30-day bound and owner-choice rules remain.
+
+A focused real-root smoke confirms fresh installation of all three endpoints and
+preserves a disable through shutdown/restart. Existing isolated root fixtures now
+make that explicit disable in the real encrypted book before launch, without any
+production authority override. API/CLI and single-context browser edit smokes
+retain the custom-list assertions and check that the compiled disabled baseline
+is untouched. The browser fixture joins with exit zero. No public relay probe,
+full gate, browser matrix or soak was run. Product signing and publication holds
+remain separate; this source-data approval does not establish product shipment
+or the full handover's native/field acceptance.
