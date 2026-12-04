@@ -201,11 +201,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	mode := flags.String("mode", "", "publish once, recheck an exact ID, or recover through a fresh encrypted Events store")
 	state := flags.String("state", "", "dedicated research directory; publish requires a new directory")
 	candidateFile := flags.String("candidates", "", "explicit candidate JSON; publish only")
+	selected := flags.String("endpoint", "", "recheck/recover only this exact endpoint already present in research state")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || *state == "" || (*mode != "publish" && *mode != "recheck" && *mode != "recover") || (*mode == "publish" && *candidateFile == "") || (*mode != "publish" && *candidateFile != "") {
-		return errors.New("use -mode publish -candidates FILE -state NEW_DIRECTORY, or -mode recheck|recover -state DIRECTORY")
+	if flags.NArg() != 0 || len(*selected) > 2048 || *state == "" || (*mode != "publish" && *mode != "recheck" && *mode != "recover") || (*mode == "publish" && (*candidateFile == "" || *selected != "")) || (*mode != "publish" && *candidateFile != "") {
+		return errors.New("use -mode publish -candidates FILE -state NEW_DIRECTORY, or -mode recheck|recover -state DIRECTORY [-endpoint EXISTING_ENDPOINT]")
 	}
 	directory, err := filepath.Abs(*state)
 	if err != nil {
@@ -263,10 +264,21 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		if value.Version != 1 || value.Sender != sender.NostrPublicKey().Hex() || value.Recipient != recipient.NostrPublicKey().Hex() || len(value.Samples) < 1 || len(value.Samples) > 5 {
 			return errors.New("research manifest does not match its disposable identities")
 		}
+		matched := *selected == ""
 		for _, item := range value.Samples {
-			if len(item.Observations) >= 32 {
+			target := *selected == "" || item.Endpoint == *selected
+			if item.Endpoint == *selected {
+				matched = true
+				if item.AcceptedAt == nil {
+					return errors.New("selected endpoint has no accepted research event")
+				}
+			}
+			if len(item.Observations) > 32 || target && len(item.Observations) >= 32 {
 				return errors.New("research revisit bound reached")
 			}
+		}
+		if !matched {
+			return errors.New("selected endpoint is not present in existing research state")
 		}
 	}
 	// Each simulated installation retains its signed approvals and durable retry
@@ -307,6 +319,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	}
 	for n := range value.Samples {
 		item := &value.Samples[n]
+		if *selected != "" && item.Endpoint != *selected {
+			continue
+		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -370,10 +385,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		}
 	}
 	report := struct {
+		Selected    string                  `json:"selected_endpoint,omitempty"`
 		Manifest    manifest                `json:"observation"`
 		Connections policy.ConnectionCounts `json:"connections_after_join"`
 		Traffic     policy.TrafficSnapshot  `json:"traffic_after_join"`
-	}{value, connections.Snapshot(), traffic.Snapshot()}
+	}{*selected, value, connections.Snapshot(), traffic.Snapshot()}
 	encoder := json.NewEncoder(stdout)
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(report)

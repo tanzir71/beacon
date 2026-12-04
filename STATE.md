@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 169, focused smoke checks only
+**Latest implementation checkpoint:** iteration 170, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -8223,6 +8223,24 @@ known failures are not promoted to complete by this policy change.
 - Focused checks only; no full gate, broad race/fuzz/stress or platform matrix.
   §13 relay approval, actual signed default data, field acceptance and held
   distribution/publication remain unfinished. Full U1/B0–B9 goal stays active.
+
+## Iteration 170 — Targeted original-event retention after two hours
+
+- Development-only relayretention now selects one exact endpoint from the
+  existing identity-bound research state. Unknown/unaccepted selectors are
+  refused before source-store opening; publication cannot use the selector.
+  Filtering never reindexes samples or creates/refreshes approvals. The focused
+  invalid-selector/publication-boundary smoke passed (0.081s).
+- One bounded original-event revisit of each proposed relay authenticated exact
+  readback at 8,060 seconds (Bitcoiner), 8,081 (Ditto) and 8,730 (NOS). No new
+  messages or identities were created. Each appended one observation, preserved
+  all unselected histories, and joined connections/pending/active transfers to
+  zero. Socket bytes were 9,765/9,041/9,524 under unchanged ordinary caps.
+- Public measurements and the concrete proposal retain exact times/IDs, older
+  observations and future-retention limits. These later readbacks do not enlarge
+  ADR-162's separate unknown-ID recovery proof or give NOS complete history.
+  §13 approval remains pending; compiled defaults stay empty and publication
+  holds remain. Full U1/B0–B9 acceptance is still unfinished.
 
 ## Next Target
 

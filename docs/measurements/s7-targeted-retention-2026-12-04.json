@@ -1,0 +1,242 @@
+{
+  "version": 1,
+  "date": "2026-12-04",
+  "source_base": "ea8f293",
+  "source_worktree": "exact-endpoint research selector",
+  "mode": "recheck",
+  "new_messages_published": false,
+  "source_approvals_refreshed": false,
+  "records": [
+    {
+      "endpoint": "wss://nostr.bitcoiner.social",
+      "disposable_sender": "6e488af9b0a3410cbdabfc5504b403b50bf2f7e53848a5ad45f11a87b04e6424",
+      "disposable_recipient": "56c1ecc07ed55daa5599c7793b5577bcea40a71f238665ecdd2024886bbc5039",
+      "sample": {
+        "endpoint": "wss://nostr.bitcoiner.social",
+        "event_id": "5c3b11c042b647e3e93111a0f31b0a4f628954878d51c15050558205cf23bab6",
+        "rumor_id": "3ae6e3ed019946c98e536db9fb196fdc8d2072c1105fe7b5efe65116c1a99866",
+        "body_sha256": "0c3199b5c498c8e3e2415db4c87282b319508029b1b5ae4c3187546647fb564f",
+        "randomized_event_created_at": 1796347700,
+        "publish_attempted_at": "2026-12-04T03:20:20.9348173Z",
+        "positive_ok_at": "2026-12-04T03:20:22.368869Z",
+        "observations": [
+          {
+            "mode": "recover",
+            "started_at": "2026-12-04T03:21:41.6243451Z",
+            "finished_at": "2026-12-04T03:21:43.6503991Z",
+            "exact_readback_verified": true,
+            "exact_query_finished_without_event": false,
+            "observed_retention_floor_seconds": 79,
+            "retained_set_reconciled": true,
+            "encrypted_store_message_verified": true
+          },
+          {
+            "mode": "recheck",
+            "started_at": "2026-12-04T03:23:01.6475523Z",
+            "finished_at": "2026-12-04T03:23:03.050681Z",
+            "exact_readback_verified": true,
+            "exact_query_finished_without_event": false,
+            "observed_retention_floor_seconds": 159
+          },
+          {
+            "mode": "recover",
+            "started_at": "2026-12-04T03:25:36.721686Z",
+            "finished_at": "2026-12-04T03:25:38.6762755Z",
+            "exact_readback_verified": true,
+            "exact_query_finished_without_event": false,
+            "observed_retention_floor_seconds": 314,
+            "retained_set_reconciled": true,
+            "encrypted_store_message_verified": true
+          },
+          {
+            "mode": "recheck",
+            "started_at": "2026-12-04T04:12:46.799855Z",
+            "finished_at": "2026-12-04T04:12:48.1224107Z",
+            "exact_readback_verified": true,
+            "exact_query_finished_without_event": false,
+            "observed_retention_floor_seconds": 3144
+          },
+          {
+            "mode": "recheck",
+            "started_at": "2026-12-04T05:34:43.00697Z",
+            "finished_at": "2026-12-04T05:34:44.373456Z",
+            "exact_readback_verified": true,
+            "exact_query_finished_without_event": false,
+            "observed_retention_floor_seconds": 8060
+          }
+        ]
+      },
+      "connections_after_join": {
+        "Total": 0,
+        "Internet": 0,
+        "PeerInternet": 0
+      },
+      "traffic_after_join": {
+        "PayloadBytes": 9765,
+        "PendingBytes": 0,
+        "LimitBytes": 59000,
+        "WaitingExchanges": 0,
+        "StartingConnections": 0,
+        "ActivePayloadBytes": 0,
+        "ActivePendingBytes": 0,
+        "ActiveTransfers": 0,
+        "RuntimeTransfers": 0,
+        "SiteTransfers": 0,
+        "FileTransfers": 0,
+        "RelayTransfers": 0
+      },
+      "unselected_samples_preserved": 1
+    },
+    {
+      "endpoint": "wss://relay.ditto.pub",
+      "disposable_sender": "6e488af9b0a3410cbdabfc5504b403b50bf2f7e53848a5ad45f11a87b04e6424",
+      "disposable_recipient": "56c1ecc07ed55daa5599c7793b5577bcea40a71f238665ecdd2024886bbc5039",
+      "sample": {
+        "endpoint": "wss://relay.ditto.pub",
+        "event_id": "c75335a4f8211dd5dad7690b486eb30508c5e4bcffeade084694c40e8d5f5951",
+        "rumor_id": "db25044dd2d34822764aca133ffda64f98aeb8ab0c34cee54b8b734b2523678b",
+        "body_sha256": "a58265bb185324a2c4fd78460ca3df5af9c404086cb8c7d6851973f8c306e3ad",
+        "randomized_event_created_at": 1796337380,
+        "publish_attempted_at": "2026-12-04T03:20:22.3793801Z",
+        "positive_ok_at": "2026-12-04T03:20:24.2121303Z",
+        "observations": [
+          {
+            "mode": "recover",
+            "started_at": "2026-12-04T03:21:43.6525046Z",
+            "finished_at": "2026-12-04T03:21:58.6669913Z",
+            "exact_readback_verified": false,
+            "exact_query_finished_without_event": false,
+            "observed_retention_floor_seconds": 0,
+            "failure": "context deadline exceeded"
+          },
+          {
+            "mode": "recheck",
+            "started_at": "2026-12-04T03:23:03.0612457Z",
+            "finished_at": "2026-12-04T03:23:04.4307761Z",
+            "exact_readback_verified": true,
+            "exact_query_finished_without_event": false,
+            "observed_retention_floor_seconds": 158
+          },
+          {
+            "mode": "recover",
+            "started_at": "2026-12-04T03:25:38.6778841Z",
+            "finished_at": "2026-12-04T03:26:38.2918095Z",
+            "exact_readback_verified": true,
+            "exact_query_finished_without_event": false,
+            "observed_retention_floor_seconds": 314,
+            "retained_set_reconciled": true,
+            "encrypted_store_message_verified": true,
+            "waited_for_shared_traffic": true
+          },
+          {
+            "mode": "recheck",
+            "started_at": "2026-12-04T04:12:48.1328689Z",
+            "finished_at": "2026-12-04T04:12:49.3186482Z",
+            "exact_readback_verified": true,
+            "exact_query_finished_without_event": false,
+            "observed_retention_floor_seconds": 3143
+          },
+          {
+            "mode": "recheck",
+            "started_at": "2026-12-04T05:35:05.4598669Z",
+            "finished_at": "2026-12-04T05:35:06.7371011Z",
+            "exact_readback_verified": true,
+            "exact_query_finished_without_event": false,
+            "observed_retention_floor_seconds": 8081
+          }
+        ]
+      },
+      "connections_after_join": {
+        "Total": 0,
+        "Internet": 0,
+        "PeerInternet": 0
+      },
+      "traffic_after_join": {
+        "PayloadBytes": 9041,
+        "PendingBytes": 0,
+        "LimitBytes": 59000,
+        "WaitingExchanges": 0,
+        "StartingConnections": 0,
+        "ActivePayloadBytes": 0,
+        "ActivePendingBytes": 0,
+        "ActiveTransfers": 0,
+        "RuntimeTransfers": 0,
+        "SiteTransfers": 0,
+        "FileTransfers": 0,
+        "RelayTransfers": 0
+      },
+      "unselected_samples_preserved": 1
+    },
+    {
+      "endpoint": "wss://nos.lol",
+      "disposable_sender": "c24ce60c424b08f3bda7ce9ee257e4184fd7cc8fea12bddfa10bfbcb9aadfb29",
+      "disposable_recipient": "b30f3d1f4052a62bc75edca6bc07c7c5ac263d1dc3665c4a92caff605b51f8cd",
+      "sample": {
+        "endpoint": "wss://nos.lol",
+        "event_id": "e03c99fe31d199fea7fc608949914cdad63c2badfd4a295c1a453069b6870818",
+        "rumor_id": "7aeadbf68fe866c35d4ab92bef819106c2683bc938661dc5ad975c536e4d2591",
+        "body_sha256": "ec23ee8022da54cc5659bbdc43c8a734936d5e915b3ae85598ac87f74346fa06",
+        "randomized_event_created_at": 1796334276,
+        "publish_attempted_at": "2026-12-04T03:09:36.241583Z",
+        "positive_ok_at": "2026-12-04T03:09:37.2922812Z",
+        "observations": [
+          {
+            "started_at": "2026-12-04T03:10:06.2949409Z",
+            "finished_at": "2026-12-04T03:10:07.3193274Z",
+            "exact_readback_verified": true,
+            "exact_query_finished_without_event": false,
+            "observed_retention_floor_seconds": 29
+          },
+          {
+            "started_at": "2026-12-04T03:11:24.70461Z",
+            "finished_at": "2026-12-04T03:11:25.6574567Z",
+            "exact_readback_verified": true,
+            "exact_query_finished_without_event": false,
+            "observed_retention_floor_seconds": 107
+          },
+          {
+            "mode": "recheck",
+            "started_at": "2026-12-04T03:29:24.803471Z",
+            "finished_at": "2026-12-04T03:29:25.8626222Z",
+            "exact_readback_verified": true,
+            "exact_query_finished_without_event": false,
+            "observed_retention_floor_seconds": 1187
+          },
+          {
+            "mode": "recheck",
+            "started_at": "2026-12-04T05:35:07.4118675Z",
+            "finished_at": "2026-12-04T05:35:08.5052646Z",
+            "exact_readback_verified": true,
+            "exact_query_finished_without_event": false,
+            "observed_retention_floor_seconds": 8730
+          }
+        ]
+      },
+      "connections_after_join": {
+        "Total": 0,
+        "Internet": 0,
+        "PeerInternet": 0
+      },
+      "traffic_after_join": {
+        "PayloadBytes": 9524,
+        "PendingBytes": 0,
+        "LimitBytes": 59000,
+        "WaitingExchanges": 0,
+        "StartingConnections": 0,
+        "ActivePayloadBytes": 0,
+        "ActivePendingBytes": 0,
+        "ActiveTransfers": 0,
+        "RuntimeTransfers": 0,
+        "SiteTransfers": 0,
+        "FileTransfers": 0,
+        "RelayTransfers": 0
+      },
+      "unselected_samples_preserved": 2
+    }
+  ],
+  "limits": [
+    "Exact original-event readback only; no future retention or uninterrupted-storage guarantee.",
+    "Earlier real unknown-ID store recovery is separate evidence; NOS complete-history capability remains disabled.",
+    "No installed default changed; handover section 13 approval remains pending."
+  ]
+}

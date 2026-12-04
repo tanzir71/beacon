@@ -16,6 +16,8 @@ Iteration 168 adds an unsigned proposed manifest and local-only SDK producer;
 actual default signing and §13 approval remain pending.
 Iteration 169 repairs command-port ownership during shutdown and records a
 separate unresolved native child-completion limitation (ADR-166).
+Iteration 170 adds exact-endpoint research selection and authenticated original
+event readback after 8,060/8,081/8,730 seconds on the three proposed relays.
 Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 

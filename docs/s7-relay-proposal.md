@@ -14,9 +14,9 @@ are not established by these observations.
 
 | Exact candidate | Latest observed retrievability age | Fresh encrypted-store recovery | Guaranteed future retention |
 | --- | --- | --- | --- |
-| `wss://nostr.bitcoiner.social` | At least 3,144 seconds | Expected unknown event discovered, fetched, authenticated and committed; retained-set exchange complete | Unknown |
-| `wss://relay.ditto.pub` | At least 3,143 seconds | Same real product recovery; shared byte-admission wait observed | Unknown |
-| `wss://nos.lol` | At least 1,187 seconds | Complete-history explicitly disabled; live delivery/known-ID retrieval only | Unknown |
+| `wss://nostr.bitcoiner.social` | At least 8,060 seconds | Expected unknown event discovered, fetched, authenticated and committed; retained-set exchange complete | Unknown |
+| `wss://relay.ditto.pub` | At least 8,081 seconds | Same real product recovery; shared byte-admission wait observed | Unknown |
+| `wss://nos.lol` | At least 8,730 seconds | Complete-history explicitly disabled; live delivery/known-ID retrieval only | Unknown |
 
 These ages are conservative lower bounds at the start of each successful revisit,
 measured from positive publication OKs. They do not prove uninterrupted retention
@@ -27,6 +27,13 @@ The [later observation history](measurements/s7-compatible-retention-later-2026-
 preserves the longer exact readbacks, earlier complete-store recoveries and initial
 cutoff failure. The handover sets no minimum day-scale measurement; these
 observations support review of the concrete list with its actual limits.
+The [targeted longer-age observations](measurements/s7-targeted-retention-2026-12-04.json)
+reused the original disposable identities/events and authenticated exact readback
+after more than two hours. Each run selected only one existing endpoint, appended
+one observation, preserved every unselected sample history and joined all
+connections/transfers. No source approval was refreshed and no new message was
+published. These later exact-ID checks do not repeat or enlarge the earlier
+unknown-ID recovery evidence.
 The public [Bitcoiner operator page](https://nostr.bitcoiner.social/) advertises
 NIP-77 and backups; neither claim is treated as a guaranteed retention duration.
 The [NOS operator page](https://nos.lol/) likewise does not establish one. Ditto's

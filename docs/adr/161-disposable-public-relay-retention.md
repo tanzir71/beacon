@@ -118,3 +118,29 @@ then prepare a three-to-five-relay default proposal. Obtain handover §13 human
 approval before shipping the SDK-signed editable default list. Empty defaults
 remain an unfinished requirement. Local main commits only; publication holds
 remain active.
+
+## Targeted longer-age follow-up, iteration 170
+
+The research CLI now accepts `-endpoint EXISTING_ENDPOINT` for recheck/recover.
+It matches the exact endpoint in the original identity-bound state, refuses an
+unaccepted sample or unknown address before opening source stores, cannot be
+used with publication, and skips all other samples without reindexing them.
+Existing approved sources, retry history and observations remain in their
+original state. This is a development-only selection control, not an app source
+override. A focused invalid-selector/publication-boundary smoke passed (0.081s).
+
+One revisit of each proposed relay returned its original authenticated event at
+8,060 seconds for Bitcoiner, 8,081 for Ditto and 8,730 for NOS. Each appended one
+observation and preserved all unselected histories, including previously failed
+candidates; no failed candidate was retried by this targeted check. Connections,
+pending bytes and active transfers all joined to zero. Raw metered socket bytes
+were 9,765, 9,041 and 9,524 respectively, within the unchanged shared ordinary
+59,000-byte window. These remain socket counters, not physical-wire measurements.
+
+The [public evidence](../measurements/s7-targeted-retention-2026-12-04.json) keeps
+the original event IDs, acceptance times, complete sample histories and actual
+latest readback times. ADR-162 separately establishes real unknown-ID encrypted
+store recovery on Bitcoiner/Ditto; NOS still does not supply that capability.
+No future retention, approved default, day-scale measurement or broad acceptance
+is inferred. ADR-165 implements default loading/editing; the compiled document
+remains empty until the human approves the concrete proposal under §13.

@@ -181,6 +181,37 @@ func TestResearchCandidateAndFreshStateBoundariesSmoke(t *testing.T) {
 	if err := run(context.Background(), []string{"-mode", "recover", "-state", directory, "-candidates", candidates}, io.Discard, io.Discard); err == nil {
 		t.Fatal("recovery accepted fresh source grants")
 	}
+	if err := run(context.Background(), []string{"-mode", "publish", "-state", directory, "-candidates", candidates, "-endpoint", "wss://existing.invalid"}, io.Discard, io.Discard); err == nil || !strings.Contains(err.Error(), "use -mode") {
+		t.Fatal("publication accepted a revisit selector", err)
+	}
+}
+
+func TestResearchEndpointSelectorCannotAddASource(t *testing.T) {
+	directory := t.TempDir()
+	sender, err := identity.Open(filepath.Join(directory, "sender.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	recipient, err := identity.Open(filepath.Join(directory, "recipient.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, _, err := createSamples(t.Context(), sender, recipient, []string{"wss://existing.invalid"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := save(directory, value); err != nil {
+		t.Fatal(err)
+	}
+	for _, check := range []struct{ target, reason string }{{"wss://new.invalid", "not present"}, {"wss://existing.invalid", "no accepted research event"}} {
+		err := run(t.Context(), []string{"-mode", "recheck", "-state", directory, "-endpoint", check.target}, io.Discard, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), check.reason) {
+			t.Fatal("invalid selector reached source owners", check.target, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(directory, "sources-0.db")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("invalid selector created source grants", err)
+	}
 }
 
 func TestRecoveryRequiresExpectedEncryptedMessageAndExactSourceInventorySmoke(t *testing.T) {
