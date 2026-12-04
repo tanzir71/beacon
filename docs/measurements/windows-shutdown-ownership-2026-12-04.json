@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "date": "2026-12-04",
+  "source_base": "e7e9b74",
+  "source_worktree": "local shutdown reservation repair and focused new smoke",
+  "environment": { "os": "windows", "arch": "amd64", "go": "1.27.4", "cgo": false },
+  "reservation_regression": {
+    "test": "TestCommandPortReservationSurvivesUntilShutdownJoins",
+    "baseline": "FAIL: command port was released while its owner was still shutting down",
+    "method": "Hold an owned process close at a channel barrier; another allocator must be refused until shutdown joins, then acquire the same port.",
+    "final": "PASS",
+    "package_seconds": 0.042
+  },
+  "native_restart_smoke": {
+    "test": "TestAssignedCommandPortPersistsAcrossBeaconRestart",
+    "result": "PASS",
+    "package_seconds": 1.623,
+    "assertions_and_deadlines": "unchanged"
+  },
+  "rejected_job_counter_trial": {
+    "implementation": "temporary candidate, not retained in product code",
+    "method": "Owned parent helper is attached to the job before its stdin gate permits creation of a child loopback listener. Request job termination, reap parent and query ActiveProcesses before testing the child process handle.",
+    "first_observation": {
+      "parent_reaped": true,
+      "empty_counter": "inferred from the only successful branch of the candidate wait, while its job handle was still retained",
+      "child_wait_for_single_object_result": 258,
+      "child_wait_result_name": "WAIT_TIMEOUT",
+      "test_failure": "Close returned before child exit 258 <nil>",
+      "test_seconds": 0.07,
+      "member_ids_captured_in_this_observation": false
+    },
+    "diagnostic_followup": {
+      "member_list_before_termination": { "assigned": 2, "returned": 2, "included_reported_child": true },
+      "member_list_after_counter_wait": { "assigned": 0, "returned": 0 },
+      "child_wait_result": "WAIT_OBJECT_0",
+      "test_seconds": 0.06,
+      "interpretation": "Extra membership queries and diagnostic output changed observation timing. This does not repair or invalidate the initial failure."
+    },
+    "decision": "Do not use an empty job counter as proof that every child process object has completed. No new wait, delay or timeout was retained."
+  },
+  "acceptance_limits": [
+    "The reservation repair is independently demonstrated; it is not established as the cause of all historical native timing failures.",
+    "No unqualified native gate, folder-burst acceptance, complete descendant join, platform matrix, stress or fuzz run is claimed.",
+    "Original Windows job shutdown behavior and all existing test assertions remain unchanged."
+  ]
+}

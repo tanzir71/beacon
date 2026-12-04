@@ -14,6 +14,8 @@ iteration-166 actual archive/package SPDX and producer integration, followed by
 iteration-167 compiled default handling and reviewed owner-signed relay editing.
 Iteration 168 adds an unsigned proposed manifest and local-only SDK producer;
 actual default signing and §13 approval remain pending.
+Iteration 169 repairs command-port ownership during shutdown and records a
+separate unresolved native child-completion limitation (ADR-166).
 Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 

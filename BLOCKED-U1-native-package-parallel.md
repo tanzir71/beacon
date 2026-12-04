@@ -2,6 +2,16 @@
 
 Date: 2026-11-25. Status: open acceptance limitation, not whole-goal completion.
 
+Scoped update, 2026-12-04: iteration 169/ADR-166 independently reproduced early
+command-port reservation release during Manager.Close and moved release after
+process-close calls and worker joins. The focused ownership smoke and existing
+native persistent-port restart check passed with unchanged existing assertions.
+This is not evidence that all earlier timing failures had that cause. A separate
+native experiment rejected an empty job counter as sufficient proof of child
+completion: one child-handle wait still reported WAIT_TIMEOUT after the candidate
+wait returned. No counter-only wait, arbitrary delay or larger timeout was
+retained. Complete native descendant joining and default scheduling stay open.
+
 Scoped update, 2026-12-03: iteration 102 traced and fixed a separate Links startup
 deadlock involving an undrained address-event subscription and synchronous
 circuit-listener setup (ADR-100). A deterministic SDK event-bus reproduction and

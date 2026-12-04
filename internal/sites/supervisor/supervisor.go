@@ -688,9 +688,6 @@ func (manager *Manager) Close() error {
 			processes = append(processes, process)
 			delete(manager.processes, key)
 		}
-		if manager.ports != nil {
-			manager.ports.release()
-		}
 		manager.mu.Unlock()
 		var stopErrors []error
 		for _, process := range processes {
@@ -700,6 +697,12 @@ func (manager *Manager) Close() error {
 		}
 		manager.monitors.Wait()
 		manager.notifications.Wait()
+		// Retain claims through process Close and all worker joins. Releasing
+		// before these operations let another manager or gateway allocate the
+		// retiring command's persistent port during shutdown.
+		if manager.ports != nil {
+			manager.ports.release()
+		}
 		if failure := manager.notificationFailure.Load(); failure != nil {
 			stopErrors = append(stopErrors, *failure)
 		}

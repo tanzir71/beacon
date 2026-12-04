@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 168, focused smoke checks only
+**Latest implementation checkpoint:** iteration 169, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -8203,6 +8203,26 @@ known failures are not promoted to complete by this policy change.
 - The focused disposable-key producer smoke passed (0.056s). No actual project
   curator key or proposed-endpoint signature was created. §13 approval is pending;
   the compiled document stays empty and all distribution/publication holds remain.
+
+## Iteration 169 — Command-port ownership through shutdown
+
+- ADR-166 independently reproduces command-port release before process Close and
+  worker joins. Claims now remain held until those existing operations finish,
+  so a competing manager/gateway cannot acquire the retiring owner's reservation
+  during shutdown. Allocation, native controls and stop bounds are unchanged.
+- The new barrier/competing-allocator smoke failed before repair and passed after
+  it (0.042s). The existing actual Windows persistent-port restart test passed
+  once after the change (1.623s), with original assertions/deadlines intact.
+- A temporary Windows child experiment rejected a counter-only join: after
+  parent reap and inferred zero ActiveProcesses, the child process handle still
+  reported WAIT_TIMEOUT. A diagnostic follow-up directly captured two member IDs
+  before/zero after, but changed observation timing. The candidate was removed;
+  no speculative delay or timeout increase remains. Public measurements retain
+  these limits. Complete descendant joining and broader native scheduling remain
+  open in BLOCKED-U1-native-package-parallel.md.
+- Focused checks only; no full gate, broad race/fuzz/stress or platform matrix.
+  §13 relay approval, actual signed default data, field acceptance and held
+  distribution/publication remain unfinished. Full U1/B0–B9 goal stays active.
 
 ## Next Target
 
