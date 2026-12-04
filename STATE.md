@@ -8309,6 +8309,15 @@ known failures are not promoted to complete by this policy change.
 
 ## Next Target
 
+Owner-input review after checkpoint 173, 2026-12-04: the focused checks have no
+new failure to repair. Read-only repository searches found no issue-based field
+results. The actual compiled relay bundle / publisher pins and public release
+metadata remain empty. Known remaining acceptance is external/human, held release
+work or verification excluded by the current policy. The exact next inputs and
+reviewable artifacts are in docs/owner-handover-inputs.md. No implementation
+completion claim, test-policy change, new remote action or broad acceptance is
+made by this status review. The relay approval question remains pending.
+
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
 inventory is docs/handover-audit.md; bounded implementation, missing software and
 external acceptance remain distinct. No broad milestone is complete.
