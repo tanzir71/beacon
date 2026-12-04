@@ -131,7 +131,7 @@ func (f *publishFixture) command(ctx context.Context, dir, name string, args ...
 				path = "/"
 			}
 			return marshal(map[string]any{"public": true, "html_url": "https://pages.example.test/beacon/", "source": map[string]string{"branch": branch, "path": path}})
-		case "repos/owner/beacon/releases/tags/v0.1.0":
+		case "repos/owner/beacon/releases/123":
 			return marshal(f.record)
 		case "repos/owner/beacon/releases/tags/v9.0.0":
 			return marshal(map[string]any{"tag_name": "v9.0.0", "draft": false, "published_at": "2026-11-26T12:00:00Z"})
@@ -157,6 +157,8 @@ func (f *publishFixture) command(ctx context.Context, dir, name string, args ...
 	}
 	if len(args) >= 3 && args[0] == "release" {
 		switch args[1] {
+		case "view":
+			return []byte("https://api.example.test/repos/owner/beacon/releases/123\n"), nil
 		case "download":
 			for i, arg := range args {
 				if arg == "--dir" && i+1 < len(args) {

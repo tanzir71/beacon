@@ -367,7 +367,21 @@ func (p publisher) requireNewerMetadata(ctx context.Context, path string, publis
 }
 
 func (p publisher) release(ctx context.Context, output string) (publicRelease, error) {
-	data, err := p.command(ctx, p.source, "gh", "api", "repos/"+p.repository+"/releases/tags/"+p.tag)
+	// The tag REST endpoint can return 404 for a draft. Resolve its ID through
+	// gh's draft-aware lookup, then fetch the REST record within this repository.
+	address, err := p.command(ctx, p.source, "gh", "release", "view", p.tag, "--repo", p.repository, "--json", "apiUrl", "--jq", ".apiUrl")
+	if err != nil {
+		return publicRelease{}, fmt.Errorf("resolve release ID: %w", err)
+	}
+	parsed, err := url.Parse(strings.TrimSpace(string(address)))
+	if err != nil || len(address) > 4096 || !httpsURL(parsed) || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return publicRelease{}, errors.New("release lookup did not return a valid API identity")
+	}
+	match := regexp.MustCompile(`/repos/` + regexp.QuoteMeta(p.repository) + `/releases/([1-9][0-9]*)$`).FindStringSubmatch(parsed.Path)
+	if match == nil {
+		return publicRelease{}, errors.New("release API identity does not belong to this repository")
+	}
+	data, err := p.command(ctx, p.source, "gh", "api", "repos/"+p.repository+"/releases/"+match[1])
 	if err != nil {
 		return publicRelease{}, fmt.Errorf("read release: %w", err)
 	}

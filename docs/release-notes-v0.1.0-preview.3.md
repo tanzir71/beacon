@@ -1,4 +1,4 @@
-# Blackout Beacon 0.1.0-preview.2
+# Blackout Beacon 0.1.0-preview.3
 
 This is a development preview. The owner requested release and publication now,
 with testing and acceptance deferred. It does not certify U1/B0–B9 completion,
@@ -17,10 +17,12 @@ macOS amd64/arm64 app archives, and a Windows amd64 installer. SHA-256 checksums
 SPDX SBOMs, GitHub provenance attestations and Sigstore bundles accompany them.
 Windows executables and the installer use the project's self-signed Authenticode
 certificate; this does not establish public CA trust or SmartScreen reputation.
+The certificate thumbprint is `82BBBA49C806E8FB4288B6C178D1F79E6FF18F59`
+(`CN=Beacon Open Source Project`). It is distinct from the SDK shelf publisher.
 Check the checksum before installing. Windows may show an unknown-publisher or
 SmartScreen warning; proceed only if you trust this preview and its provenance.
 
-The `beacon_0.1.0-preview.2_installers.beacon-shelf` asset contains the exact final
+The `beacon_0.1.0-preview.3_installers.beacon-shelf` asset contains the exact final
 platform installers for offline redistribution. Its SDK publisher public key is
 `36cc26fb4e8d70a61b8974310b8ad27cec8100c769b340d4e27d15b1d9a638fa`.
 Review that key explicitly when importing a shelf; the shelf signature does not

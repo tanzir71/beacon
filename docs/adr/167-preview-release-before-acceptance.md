@@ -5,7 +5,7 @@ testing and acceptance we'll do later". This lifts the previous holds on the
 necessary source push, tag, Actions, project signing, Pages configuration and
 publication. Local main commits and no PR remain the workflow.
 
-Publish `v0.1.0-preview.2` as a prerelease, without milestone-complete tags or a
+Publish `v0.1.0-preview.3` as a prerelease, without milestone-complete tags or a
 stable 1.0 claim. The tag-only workflow retains its normal checks for other tags;
 this exact preview skips the full gate/lint and installer lifecycle/fresh-machine
 acceptance. Existing assertions are unchanged. The release notes disclose the
