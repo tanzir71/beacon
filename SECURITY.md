@@ -126,3 +126,11 @@ SPDX-compatible SHA-1) values, removes owned private staging paths, refuses unkn
 files and emits no placeholder digests. It reads no signing credentials. ADR-163
 records the real unsigned review artifacts and the remaining archive/package SBOM
 limitations; those previews are not signed or published release evidence.
+
+ADR-164 extends the same input model to actual archive/package payloads. The
+libarchive tool may only list or stream selected members to stdout; validated
+profile paths and bounded staging own filesystem writes. Container/payload bytes,
+embedded module names and final file digests must agree before exclusive SPDX
+publication. Windows archive regeneration occurs after signed bytes are repacked.
+The observed preview documents now cover those inputs; no runtime authority,
+signing credential access or release-publication permission is introduced.

@@ -81,6 +81,14 @@ jobs:
       - name: Add Syft to PATH
         shell: bash
         run: echo "$(dirname '${{ steps.syft-installer.outputs.cmd }}')" >> "$GITHUB_PATH"
+      - name: Prepare actual-payload SBOM producer
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libarchive-tools
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/beacon-artifactbom" ./scripts/artifactbom
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - uses: sigstore/cosign-installer@v4.1.2
       - name: Prove or create the planned draft before packaging
         shell: bash
@@ -176,6 +184,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'release record download failed' }
           go run ./scripts/releases --preflight --release ./dist/release.json --artifacts ./dist/source --repository "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY" --tag $env:GITHUB_REF_NAME
           if ($LASTEXITCODE -ne 0) { throw 'original draft artifact preflight failed' }
+      - name: Prepare Windows archive SBOM producer
+        # The Windows image already supplies libarchive as tar.exe.
+        # Build the same producer used by the unsigned archive job.
+        shell: pwsh
+        run: |
+          go build -trimpath -o "$env:RUNNER_TEMP/beacon-artifactbom.exe" ./scripts/artifactbom
+          if ($LASTEXITCODE -ne 0) { throw 'archive SBOM producer build failed' }
+          $env:RUNNER_TEMP | Out-File -LiteralPath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Restore signing identity
         shell: pwsh
         run: |
@@ -228,8 +244,14 @@ jobs:
         run: |
           $installer = Get-ChildItem -LiteralPath ./dist/installer -Filter '*-setup.exe' | Select-Object -First 1
           $sbom = "$($installer.FullName).sbom.json"
-          go run ./scripts/installerbom --installer $installer.FullName --payload ./dist/windows/bin --output $sbom --version $env:BEACON_RELEASE_VERSION --syft '${{ steps.syft-installer.outputs.cmd }}'
-          if ($LASTEXITCODE -ne 0) { throw 'installer payload SBOM verification failed' }
+          $stagedBom = "$sbom.staging-$([Guid]::NewGuid().ToString('N'))"
+          try {
+            go run ./scripts/installerbom --installer $installer.FullName --payload ./dist/windows/bin --output $stagedBom --version $env:BEACON_RELEASE_VERSION --syft '${{ steps.syft-installer.outputs.cmd }}'
+            if ($LASTEXITCODE -ne 0) { throw 'installer payload SBOM verification failed' }
+            Move-Item -LiteralPath $stagedBom -Destination $sbom -Force
+          } finally {
+            if (Test-Path -LiteralPath $stagedBom) { Remove-Item -LiteralPath $stagedBom -Force }
+          }
           $hashes = [System.Collections.Generic.Dictionary[string,string]]::new([System.StringComparer]::Ordinal)
           foreach ($line in [System.IO.File]::ReadAllLines((Resolve-Path ./dist/windows/checksums.txt).Path)) {
             if ($line -notmatch '^([0-9a-f]{64})  ([A-Za-z0-9][A-Za-z0-9._+-]*)$') { throw 'invalid finalized archive checksum line' }

@@ -9,7 +9,8 @@ iteration-160 finite direct-native site transfers, iteration-161 object transfer
 and iteration-162 guarded circuit bulk transfers, followed by iteration-163
 disposable public-relay acceptance and retention observations, and iteration-164
 actual public offline recovery/current-source proof and draft relay proposal,
-then iteration-165 current unsigned artifacts and repaired installer payload SPDX.
+then iteration-165 current unsigned artifacts/repaired installer payload SPDX and
+iteration-166 actual archive/package SPDX and producer integration.
 Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 
@@ -163,7 +164,7 @@ releases, publication and remote configuration remain in force.
 | 7.3 | source layout and area/global command dispatch | B: required areas and commands are present; no second product shell. |
 | 8.1–8.3 | shared resources, lazy UI/catalogs, references/demo | B/P/E: bundled OFL fonts/tokens/Beam, words/shapes, themes, initial-load cap and scoped accessibility/browser evidence; whole current screen/keyboard/theme/language acceptance and Banglish read-aloud not certified here. |
 | 11 | gate/scripts/STATE/ADRs/local main history | B/P/E: changes committed on main without PR, source constraints retained; extensive fresh gate/fuzz work superseded by smoke-only policy and remote milestones held. |
-| 12 | tag-only workflow, release tooling, shelves, ADR-163 | B/P/E: actual current unsigned archives/packages/installer and 22-file review ledger exist; installer SPDX covers actual inputs/modules. Other SBOM file-level limitations remain explicit. Signed/attested release artifacts, metadata and release shelves remain absent. |
+| 12 | tag-only workflow, release tooling, shelves, ADR-163/164 | B/P/E: actual unsigned archives/packages/installer, reviewed checksums and actual-input module/file SPDX exist; maintained producer integration passed locally. Signed/attested release artifacts, metadata and release shelves remain absent. |
 | 13 | human input | E: initial different-network lighthouses/seed, two-SIM results, Banglish review, default relay approval, signing secrets and any needed Pages configuration. |
 
 ## Spikes and landing

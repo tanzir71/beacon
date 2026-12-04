@@ -137,12 +137,15 @@ func (f *windowsFixture) command(_ context.Context, name string, args ...string)
 			return os.WriteFile(filepath.Join(filepath.Dir(paths[0]), "README.md"), []byte("changed"), 0600)
 		}
 		return nil
-	case "syft":
+	case "beacon-artifactbom":
+		if len(args) != 8 || args[0] != "--artifact" || args[2] != "--output" || args[4] != "--version" || args[5] != "0.1.0-b0" || args[6] != "--syft" || args[7] != "syft" {
+			return errors.New("unexpected exact-payload producer arguments")
+		}
 		if f.mode == "sbom failure" {
 			return errors.New("fixture syft failed")
 		}
-		output := strings.TrimPrefix(args[len(args)-1], "spdx-json=")
-		data, err := json.Marshal(map[string]string{"spdxVersion": "SPDX-2.3", "SPDXID": "SPDXRef-DOCUMENT", "dataLicense": "CC0-1.0", "fixtureArchiveSHA256": fixtureHash(mustFixtureRead(args[0]))})
+		output := args[3]
+		data, err := json.Marshal(map[string]string{"spdxVersion": "SPDX-2.3", "SPDXID": "SPDXRef-DOCUMENT", "dataLicense": "CC0-1.0", "fixtureArchiveSHA256": fixtureHash(mustFixtureRead(args[1]))})
 		if err != nil {
 			return err
 		}
@@ -172,7 +175,7 @@ func TestWindowsFinalizationUsesSignedBytesEverywhere(t *testing.T) {
 	if err := f.finalize(); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(f.calls, ",") != "pwsh,syft,syft" {
+	if strings.Join(f.calls, ",") != "pwsh,beacon-artifactbom,beacon-artifactbom" {
 		t.Fatalf("tool order: %v", f.calls)
 	}
 	for _, arch := range []string{"amd64", "arm64"} {
@@ -304,11 +307,21 @@ func TestSigningManifestRejectsUnsafeInputsBeforeCertificateAccess(t *testing.T)
 	}
 }
 
+// The workflow merge/upload tests replace only the external producer. The
+// producer's real module/file checks have separate SDK/actual-artifact smokes.
+const installerProducerFixture = `
+$env:BEACON_RELEASE_VERSION='0.1.0'
+function go {
+  if ($args.Count -ne 12 -or $args[0] -ne 'run' -or $args[1] -ne './scripts/installerbom' -or $args[2] -ne '--installer' -or $args[4] -ne '--payload' -or $args[5] -ne './dist/windows/bin' -or $args[6] -ne '--output' -or $args[8] -ne '--version' -or $args[9] -ne '0.1.0' -or $args[10] -ne '--syft' -or $args[11] -ne 'SyftFixture') { throw 'unexpected installer producer invocation' }
+  SyftFixture $args[3] '--output' ('spdx-json='+$args[7])
+}
+`
+
 func TestWorkflowChecksumMergeReplacesInstallerRowsOnRerun(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Skip("native PowerShell checksum workflow")
 	}
-	body := strings.ReplaceAll(workflowScript(t, "Generate installer SBOM and finalize release checksums"), "${{ steps.syft-installer.outputs.cmd }}", "SyftFixture")
+	body := installerProducerFixture + strings.ReplaceAll(workflowScript(t, "Generate installer SBOM and finalize release checksums"), "${{ steps.syft-installer.outputs.cmd }}", "SyftFixture")
 	working := t.TempDir()
 	windows := filepath.Join(working, "dist", "windows")
 	installer := filepath.Join(working, "dist", "installer")
@@ -429,7 +442,7 @@ function gh {
   [System.IO.File]::WriteAllText($env:BEACON_FIXTURE_LOG, (ConvertTo-Json -InputObject @($args) -Compress))
 }
 `
-			body := strings.ReplaceAll(workflowScript(t, "Generate installer SBOM and finalize release checksums"), "${{ steps.syft-installer.outputs.cmd }}", "SyftFixture")
+			body := installerProducerFixture + strings.ReplaceAll(workflowScript(t, "Generate installer SBOM and finalize release checksums"), "${{ steps.syft-installer.outputs.cmd }}", "SyftFixture")
 			body += "\n" + workflowScript(t, "Keylessly sign all changed Windows artifacts") + "\n" + workflowScript(t, "Upload signed Windows artifacts and final checksums")
 			script := filepath.Join(t.TempDir(), "workflow.ps1")
 			if err := os.WriteFile(script, []byte(prelude+body), 0600); err != nil {

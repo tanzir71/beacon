@@ -160,7 +160,7 @@ func finalize(ctx context.Context, input, output, version, signer, pfx, syft str
 			}
 		}
 		sbomPath := filepath.Join(stage, name+".sbom.json")
-		if err := command(ctx, syft, filepath.Join(stage, name), "--output", "spdx-json="+sbomPath); err != nil {
+		if err := command(ctx, "beacon-artifactbom", "--artifact", filepath.Join(stage, name), "--output", sbomPath, "--version", version, "--syft", syft); err != nil {
 			return fmt.Errorf("regenerate signed archive SBOM: %w", err)
 		}
 		if err := verifySBOM(sbomPath); err != nil {

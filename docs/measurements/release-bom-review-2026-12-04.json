@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-04T04:43:12.2442424Z",
+  "version": "0.0.0-review.94cad4d",
+  "application_source_commit": "94cad4d4129a182f4f54a6ab66995429f3d69a10",
+  "producer_base_commit": "fc7556d",
+  "archive_reader": "bsdtar 3.8.9 (Windows system tar.exe)",
+  "syft_version": "1.51.1",
+  "documents": [
+    {
+      "artifact": "beacon_0.0.0-review.94cad4d_darwin_amd64.tar.gz",
+      "artifact_sha256": "9c8b092379c308f522b02ec47e3fefc4280e573bea9573f98837bb99e0967d98",
+      "sbom_sha256": "6b718e85d0c5d70d3c995da43bebbdfd3c59b7870cae12b93d7284c832641fc7",
+      "previous_packages": 141,
+      "packages": 141,
+      "files": 6,
+      "binary_sha256_bindings_verified": 1,
+      "all_file_sha1_sha256_present": true,
+      "private_staging_paths_removed": true
+    },
+    {
+      "artifact": "beacon_0.0.0-review.94cad4d_darwin_arm64.tar.gz",
+      "artifact_sha256": "159aae7ca62ade16a8d37b863b4ae463d2fccca9422ecece0cd7e2b1fb25593d",
+      "sbom_sha256": "1bd44dfc372d433b603e7b96b858156d55cabc6f9c8f5b00cb7e95f3157361e4",
+      "previous_packages": 140,
+      "packages": 140,
+      "files": 6,
+      "binary_sha256_bindings_verified": 1,
+      "all_file_sha1_sha256_present": true,
+      "private_staging_paths_removed": true
+    },
+    {
+      "artifact": "beacon_0.0.0-review.94cad4d_linux_amd64.deb",
+      "artifact_sha256": "b34112d6099379006bc6b7c3c1fa88938e8fe24451572e6d1798ccf4d0125023",
+      "sbom_sha256": "89145c3afe3da68d079750baefea5a98c4eab92cbc98ef7d9fc55784e3198025",
+      "previous_packages": 2,
+      "packages": 138,
+      "files": 7,
+      "binary_sha256_bindings_verified": 1,
+      "all_file_sha1_sha256_present": true,
+      "private_staging_paths_removed": true
+    },
+    {
+      "artifact": "beacon_0.0.0-review.94cad4d_linux_amd64.rpm",
+      "artifact_sha256": "84ce84b9aa0893ed902a13228db39ce776002cdc817c5af08561097a6ff5181a",
+      "sbom_sha256": "5f320693d8f6d690947056c82905c4afc8b007e6b077dc8eba6134564a275b67",
+      "previous_packages": 2,
+      "packages": 138,
+      "files": 4,
+      "binary_sha256_bindings_verified": 1,
+      "all_file_sha1_sha256_present": true,
+      "private_staging_paths_removed": true
+    },
+    {
+      "artifact": "beacon_0.0.0-review.94cad4d_linux_amd64.tar.gz",
+      "artifact_sha256": "41926f579e5b2be9f11ade50552776616c2f45ce520bc971e565c1095a64a267",
+      "sbom_sha256": "077d04d4b4fb468ed9cbd5b48a53fc2878835b12848ac17e746eef794909f23c",
+      "previous_packages": 138,
+      "packages": 138,
+      "files": 4,
+      "binary_sha256_bindings_verified": 1,
+      "all_file_sha1_sha256_present": true,
+      "private_staging_paths_removed": true
+    },
+    {
+      "artifact": "beacon_0.0.0-review.94cad4d_linux_arm64.deb",
+      "artifact_sha256": "9b91419564ca4daf1ea43a10ac439d64c015fd994f5ece162a043d38363d37e7",
+      "sbom_sha256": "87950eedeb6f231b5882b591565e946452efca174089ba6f71badd2a755a26a0",
+      "previous_packages": 2,
+      "packages": 137,
+      "files": 7,
+      "binary_sha256_bindings_verified": 1,
+      "all_file_sha1_sha256_present": true,
+      "private_staging_paths_removed": true
+    },
+    {
+      "artifact": "beacon_0.0.0-review.94cad4d_linux_arm64.rpm",
+      "artifact_sha256": "59930d80a58ecf157f8f6ed754e5d4f1b930a514832c95127eedda2c885f86f3",
+      "sbom_sha256": "d21aacae7cdad0b3db6eab1e3e28cc0413e9839dc18dbd14b17cbdcdb5f29db9",
+      "previous_packages": 2,
+      "packages": 137,
+      "files": 4,
+      "binary_sha256_bindings_verified": 1,
+      "all_file_sha1_sha256_present": true,
+      "private_staging_paths_removed": true
+    },
+    {
+      "artifact": "beacon_0.0.0-review.94cad4d_linux_arm64.tar.gz",
+      "artifact_sha256": "ac6d3b10252e31b2513aea670044e98a1bef9351e34a241c397440a779275fc0",
+      "sbom_sha256": "76d6d7dda31c617a7107b4bf3d71f7aa5a02ae72b3772ae9da0625ffec38dcc7",
+      "previous_packages": 137,
+      "packages": 137,
+      "files": 4,
+      "binary_sha256_bindings_verified": 1,
+      "all_file_sha1_sha256_present": true,
+      "private_staging_paths_removed": true
+    },
+    {
+      "artifact": "beacon_0.0.0-review.94cad4d_windows_amd64.zip",
+      "artifact_sha256": "f51274ed118bf07a16299492d2bf8d424da040d032e677f565dc611e4d38a292",
+      "sbom_sha256": "d0658cf675486a6e942dbfacb2d81721f96a7de9ec0d32a6f9f8beebbc52f3cc",
+      "previous_packages": 282,
+      "packages": 282,
+      "files": 5,
+      "binary_sha256_bindings_verified": 2,
+      "all_file_sha1_sha256_present": true,
+      "private_staging_paths_removed": true
+    },
+    {
+      "artifact": "beacon_0.0.0-review.94cad4d_windows_arm64.zip",
+      "artifact_sha256": "25a67c201af462ed95319db794caac2ea4099c1f33eb6307f25058ac1eb9f32d",
+      "sbom_sha256": "f86ad561e278e80c26f7e8fae72b43228eabb6549251e39bf8197a761a6a3c53",
+      "previous_packages": 280,
+      "packages": 280,
+      "files": 5,
+      "binary_sha256_bindings_verified": 2,
+      "all_file_sha1_sha256_present": true,
+      "private_staging_paths_removed": true
+    }
+  ],
+  "normalized_documents": 10,
+  "combined_review_checksum_entries": 22,
+  "product_signing_performed": false,
+  "product_publication_performed": false,
+  "maintained_configuration_integration": {
+    "version": "0.0.0-review.fc7556d",
+    "source_base_commit": "fc7556d",
+    "working_tree_contains_producer_changes": true,
+    "local_review_directory": "bin/review-fc7556d-bom",
+    "goreleaser_version": "2.20.3",
+    "configuration_validated": true,
+    "snapshot_packaging_succeeded": true,
+    "elapsed_seconds": 64,
+    "archives": 6,
+    "linux_packages": 4,
+    "spdx_documents": 10,
+    "all_20_checksums_verified": true,
+    "producer": "beacon-artifactbom",
+    "product_signing_performed": false,
+    "product_publication_performed": false,
+    "documents": [
+      {
+        "name": "beacon_0.0.0-review.fc7556d_darwin_amd64.tar.gz.sbom.json",
+        "sha256": "624f630e930c3c2029e0d2eed8ebde7a1d13a2c634154d2c15188a9feee10276",
+        "packages": 141,
+        "files": 6
+      },
+      {
+        "name": "beacon_0.0.0-review.fc7556d_darwin_arm64.tar.gz.sbom.json",
+        "sha256": "d0cf7a5630f54972c2fbf60c09106327a9fc21b499711bc7a081d50ecc4edf99",
+        "packages": 140,
+        "files": 6
+      },
+      {
+        "name": "beacon_0.0.0-review.fc7556d_linux_amd64.deb.sbom.json",
+        "sha256": "5352040082bfbf1f38a63e757c13f79e2298bcdcb44c64f139a75c79f09ded93",
+        "packages": 138,
+        "files": 7
+      },
+      {
+        "name": "beacon_0.0.0-review.fc7556d_linux_amd64.rpm.sbom.json",
+        "sha256": "cb719aa2ef35032b2e7a2337f1ae15ea3a24eb03f6dceecaad646e285f095e86",
+        "packages": 138,
+        "files": 4
+      },
+      {
+        "name": "beacon_0.0.0-review.fc7556d_linux_amd64.tar.gz.sbom.json",
+        "sha256": "2402de59a616a0b87663a9d98b6b015c27f7d7fe26fa0b02a72f272453aac095",
+        "packages": 138,
+        "files": 4
+      },
+      {
+        "name": "beacon_0.0.0-review.fc7556d_linux_arm64.deb.sbom.json",
+        "sha256": "81ce96a9893a9465a8000cbce916b3acb31a3caad5093d62640ee447c377d95c",
+        "packages": 137,
+        "files": 7
+      },
+      {
+        "name": "beacon_0.0.0-review.fc7556d_linux_arm64.rpm.sbom.json",
+        "sha256": "e302da5949c06a7d52f947f965f57358f3c1b213298233b5396db53bf79db0aa",
+        "packages": 137,
+        "files": 4
+      },
+      {
+        "name": "beacon_0.0.0-review.fc7556d_linux_arm64.tar.gz.sbom.json",
+        "sha256": "837bbd8ada96e77ae9ab9ad03c1ea5bc8bdbeb893cf1393334125098c680b0a6",
+        "packages": 137,
+        "files": 4
+      },
+      {
+        "name": "beacon_0.0.0-review.fc7556d_windows_amd64.zip.sbom.json",
+        "sha256": "b7571ee3191252070a2b6d8ee0c30b2cbb022a902366c27b99ca245b0eef9cfd",
+        "packages": 282,
+        "files": 5
+      },
+      {
+        "name": "beacon_0.0.0-review.fc7556d_windows_arm64.zip.sbom.json",
+        "sha256": "0d337122df420a1f6359d4a3d8413736fa10207c616f59e6a584fe43f5ed9c10",
+        "packages": 280,
+        "files": 5
+      }
+    ],
+    "observed_at": "2026-12-04T04:47:37.2363997Z"
+  }
+}

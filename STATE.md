@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 165, focused smoke checks only
+**Latest implementation checkpoint:** iteration 166, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -8138,6 +8138,34 @@ known failures are not promoted to complete by this policy change.
 - Unsigned local review data does not close signed artifacts, attestations,
   shelves, native/field acceptance or held publication. Full handover stays active.
 
+## Iteration 166 — Actual archive/package SPDX and release workflow wiring
+
+- Shared the exact-input module/file checks in a development-only releasebom
+  package; the installer still selects exactly five inputs. Added artifactbom for
+  actual ZIP/tar/Debian/RPM payloads. Libarchive only lists/streams selected members
+  to stdout; the producer alone writes validated paths in fresh bounded staging.
+  Traversal, links, special/unknown/duplicate entries and missing binaries fail.
+- All ten source-94cad4d archive/package documents now bind real container/payload
+  bytes and embedded Go module names, with actual SHA-1/SHA-256 and no owned private
+  paths. Debian/RPM package counts grew from two to 138/137 for amd64/arm64.
+  Independent inspection verified twelve executable SHA-256 bindings and the
+  combined 22-file local review ledger (ADR-164/public measurement).
+- Both GoReleaser SBOM profiles and the Windows signed-archive finalizer now use
+  the same producer after their final byte streams exist. Linux CI provisions
+  libarchive; Windows uses system tar.exe. Installer staging restores rerun-safe
+  canonical replacement while the producer retains exclusive new output creation.
+- The real maintained-config snapshot using the new producer succeeded in 1m4s:
+  six archives, four Linux packages, ten SPDX documents and twenty verified
+  checksums. Its review version is 0.0.0-review.fc7556d; the worktree contained these
+  tooling changes and is recorded honestly. No remote workflow or signing ran.
+- Focused reader/installer smokes passed (0.141s/0.023s), with the real shared
+  installer still producing 283 packages/five hashed inputs; finalizer/checksum-rerun
+  (0.782s), final inventory/public refusal (1.606s), and existing configuration/
+  signing-inventory checks (0.059s). All prior assertions remain. No broad gate,
+  matrix, stress/fuzz or unchanged timing retry. Runtime limits/dependencies unchanged.
+- Signed distribution, attestations, shelves, native/field requirements and held
+  publication remain unfinished. The full U1/B0–B9 goal stays active.
+
 ## Next Target
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
@@ -8175,9 +8203,10 @@ external acceptance remain distinct. No broad milestone is complete.
 4. Keep human lighthouses/first signed seed, two-SIM results, Banglish read-aloud,
    signing secrets and publication configuration tracked under the full handover.
    Prepare concrete reviewable artifacts before requesting any missing decision.
-5. Continue ADR-163's concrete unsigned review material: finish archive/package
-   SBOM file-digest/input coverage without placeholders or private temporary paths.
-   Signed distribution, installer shelves, release metadata/shipped feature
+5. ADR-163/164 now provide concrete unsigned review material and actual-input
+   installer/archive/package SPDX for the observed profiles. Preserve final-byte
+   binding when signing changes files. Signed distribution, installer shelves,
+   release metadata/shipped feature
    claims, main /docs and live-demo publication remain acceptance work. The
    existing hold on pushes, Actions, product tags/signing, releases, publication
    and remote configuration remains. Commit locally to main without a PR.

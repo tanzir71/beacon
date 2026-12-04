@@ -5,6 +5,10 @@ SBOM producer repaired and smoke checked. Product signing, attestations, signed
 shelves, publication and broader native/field acceptance remain open.
 Scope: U1/B0/B9, with a later existing-event S7 observation.
 
+Follow-up ADR-164 implements actual archive/package payload inventories and file
+bindings, integrates the shared producer, and records successful local packaging.
+The original limitations/evidence below describe this checkpoint's initial state.
+
 ## Concrete local review material
 
 The application source at `94cad4d4129a182f4f54a6ab66995429f3d69a10` produced eight

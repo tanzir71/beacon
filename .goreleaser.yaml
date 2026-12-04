@@ -141,8 +141,12 @@ nfpms:
 sboms:
   - id: archive-sboms
     artifacts: archive
+    cmd: beacon-artifactbom
+    args: ["--artifact", "$artifact", "--output", "$document", "--version", "{{ .Version }}"]
   - id: package-sboms
     artifacts: package
+    cmd: beacon-artifactbom
+    args: ["--artifact", "$artifact", "--output", "$document", "--version", "{{ .Version }}"]
 
 checksum:
   name_template: checksums.txt
