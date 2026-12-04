@@ -78,3 +78,15 @@ created or used. The explicit empty document is retained pending approval of the
 [concrete three-relay proposal](../s7-relay-proposal.md). Actual approved SDK-signed
 data, final native/field acceptance and held distribution/publication are still
 required. No broad milestone or full handover completion is claimed.
+
+## Follow-up: preparing the approved document
+
+Iteration 168 adds the development-only `scripts/defaultseeds` producer and an
+unsigned, concrete proposed manifest. The producer accepts a reviewed unsigned
+manifest and a dedicated trusted-local curator key, requires an explicit flag to
+create a new key, uses the existing strict SDK parser/signer, verifies the entire
+pinned envelope with the application reader, and writes a new public document
+exclusively. It cannot overwrite existing key/output files. It performs no network
+I/O or release action. Actual project-default signing still awaits approval.
+The focused disposable-key producer smoke passed (0.056s); no real curator key or
+proposed-endpoint signature was created by that test.

@@ -12,6 +12,8 @@ actual public offline recovery/current-source proof and draft relay proposal,
 then iteration-165 current unsigned artifacts/repaired installer payload SPDX and
 iteration-166 actual archive/package SPDX and producer integration, followed by
 iteration-167 compiled default handling and reviewed owner-signed relay editing.
+Iteration 168 adds an unsigned proposed manifest and local-only SDK producer;
+actual default signing and §13 approval remain pending.
 Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 

@@ -44,6 +44,12 @@ identity, distinct from the disposable research and installation identities. Its
 publisher key, actual issuance/expiry and all three endpoints must be reviewable
 in the public document. Existing seed validity is limited to 30 days; the owner
 can explicitly renew an expired internet-only list using the new edit controls.
+The [unsigned manifest draft](measurements/s7-default-manifest-draft-2026-12-04.json)
+shows the exact public profile and addresses; its dates must be refreshed for
+actual signing. The [local producer](../scripts/defaultseeds/README.md) prepares
+and re-verifies the pinned SDK-signed document using a dedicated private curator
+key. Neither draft nor producer output changes the app until the compiled asset
+is explicitly replaced after approval.
 Do not turn
 the research signer, public candidate JSON or an unsigned manifest into installed
 authority. The current empty development defaults remain an unfinished criterion.

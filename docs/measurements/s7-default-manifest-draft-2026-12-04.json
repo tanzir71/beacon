@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "id": "beacon-default-internet",
+  "name": "Beacon internet relays",
+  "issued_at": 1796361287,
+  "expires_at": 1798953287,
+  "entries": [],
+  "internet_endpoints": [
+    "wss://nos.lol",
+    "wss://nostr.bitcoiner.social",
+    "wss://relay.ditto.pub"
+  ]
+}

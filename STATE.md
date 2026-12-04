@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 167, focused smoke checks only
+**Latest implementation checkpoint:** iteration 168, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -8190,6 +8190,19 @@ known failures are not promoted to complete by this policy change.
 - No actual default curator key or signed default data, public probe, push,
   Actions, product signing/tag/release or publication. S7, native/field acceptance,
   held distribution and the full U1/B0–B9 handover remain unfinished.
+
+## Iteration 168 — Local compiled seed-data preparation
+
+- ADR-165's follow-up adds scripts/defaultseeds: a local-only SDK producer for an
+  exact reviewed unsigned manifest and dedicated private curator key. New key
+  creation is explicit; existing key/public-output paths are preserved. The
+  producer verifies the complete pinned document before exclusive synced output.
+- A concrete unsigned draft records the three proposed endpoints and public
+  manifest profile. Its dates must be refreshed for actual approved signing.
+  It is review material, not app input or approved authority.
+- The focused disposable-key producer smoke passed (0.056s). No actual project
+  curator key or proposed-endpoint signature was created. §13 approval is pending;
+  the compiled document stays empty and all distribution/publication holds remain.
 
 ## Next Target
 
