@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-04",
+  "application_source_commit": "fd20de4328b83a712cda947f26e5e5c13f1ba028",
+  "browser_fixture_source_commit": "7397a42",
+  "browser_fixture_worktree": "new focused browser smoke; no product-code changes",
+  "compiled_relay_defaults": "empty development placeholder; approval pending",
+  "memory": {
+    "profile": "lan",
+    "platform": "win32",
+    "arch": "x64",
+    "node_version": "v24.23.0",
+    "binary_sha256": "1029a0b3986c49b7dbcb8798e28a018573d1eb7479df1b0415f7f7478f8a215f",
+    "binary_bytes": 43366400,
+    "fixture_sites": 50,
+    "warmup_seconds": 1,
+    "requested_seconds": 10,
+    "elapsed_seconds": 10.9401214,
+    "requests": 145,
+    "samples": [
+      {
+        "elapsed_seconds": 0.03119899999999984,
+        "bytes": 51462144
+      },
+      {
+        "elapsed_seconds": 1.0307041999999997,
+        "bytes": 52424704
+      },
+      {
+        "elapsed_seconds": 2.0189513,
+        "bytes": 53129216
+      },
+      {
+        "elapsed_seconds": 3.0157103000000003,
+        "bytes": 54530048
+      },
+      {
+        "elapsed_seconds": 4.0240598,
+        "bytes": 55394304
+      },
+      {
+        "elapsed_seconds": 5.013741,
+        "bytes": 55521280
+      },
+      {
+        "elapsed_seconds": 6.0024709000000005,
+        "bytes": 55578624
+      },
+      {
+        "elapsed_seconds": 7.0099268000000015,
+        "bytes": 55595008
+      },
+      {
+        "elapsed_seconds": 8.0187837,
+        "bytes": 55619584
+      },
+      {
+        "elapsed_seconds": 9.0294357,
+        "bytes": 55627776
+      },
+      {
+        "elapsed_seconds": 10.004065500000001,
+        "bytes": 55877632
+      },
+      {
+        "elapsed_seconds": 10.9401214,
+        "bytes": 55951360
+      }
+    ],
+    "rss_bytes": {
+      "minimum": 51462144,
+      "median": 55549952,
+      "maximum": 55951360,
+      "final": 55951360
+    },
+    "first_minute_rss_bytes": {
+      "minimum": 51462144,
+      "median": 55549952,
+      "maximum": 55951360,
+      "final": 55951360
+    },
+    "retained_limit_bytes": 62914560,
+    "five_minute_floor_satisfied": null,
+    "sites_unchanged": true,
+    "services_without_restarts": true,
+    "discovery_expected": true,
+    "storage_available_verified": true,
+    "gc_environment": {
+      "GOGC": "default",
+      "GOMEMLIMIT": "default",
+      "GOMAXPROCS": "automatic"
+    },
+    "shutdown": "owned process terminated after observation; not a graceful-shutdown proof"
+  },
+  "browser": {
+    "result": "passed",
+    "profile": {
+      "language": "en",
+      "width": 1280,
+      "height": 900,
+      "preferred_color_scheme": "light"
+    },
+    "source_signed_by_other_installation": true,
+    "owner_signature_visible": true,
+    "preparation_did_not_approve": true,
+    "typing_revoked_consent": true,
+    "old_source_disabled": true,
+    "replacement_enabled": true,
+    "browser_errors": 0,
+    "outside_browser_requests": 0,
+    "served_module_sha256": "39704451be09af83796358e608ba4e262721818b70b8416e2a81c38918853ad2",
+    "fixture_joined": true
+  },
+  "scope": [
+    "One short Windows LAN profile, fifty owned static fixtures and actual four-service/store readiness.",
+    "No five-minute memory acceptance, stress, soak, idle-wire, battery or multi-platform claim.",
+    "One English desktop browser context only; no language/theme/viewport matrix.",
+    "Native Windows observer termination is not a graceful-shutdown proof."
+  ]
+}

@@ -90,3 +90,20 @@ exclusively. It cannot overwrite existing key/output files. It performs no netwo
 I/O or release action. Actual project-default signing still awaits approval.
 The focused disposable-key producer smoke passed (0.056s); no real curator key or
 proposed-endpoint signature was created by that test.
+
+## Follow-up: one actual browser edit, iteration 173
+
+A single English desktop browser context exercised the shipped minified module
+against the actual command-owned private API/store. An imported source was signed
+by a different test installation. The editor displayed the current installation's
+replacement signature and exact addresses, left storage unchanged during
+preparation, cleared consent when the edited addresses changed, and activated
+only after explicit confirmation. The final store and visible card agreed that
+the previous source was disabled and the owner replacement enabled. No browser
+JavaScript error or outside page request occurred, and both owned application
+fixtures joined with exit zero. The served module's SHA-256 matches the current
+checked-in module. [The evidence](../measurements/runtime-smokes-2026-12-04.json)
+records that hash and the single-context scope. The focused reusable runner is
+`scripts/smoke/seed-edit.cjs`; it uses the existing contacts browser fixture and
+explicit fixture/CLI/Playwright paths, without running the older browser matrix.
+This verifies editing controls; it does not approve or install publisher defaults.

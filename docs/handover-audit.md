@@ -22,6 +22,8 @@ Iteration 171 scopes installer process termination and firewall deletion to the
 installation's executable paths, with a real native process-isolation smoke.
 Iteration 172 rebuilds current unsigned distribution artifacts from clean source
 fd20de4, with verified binary/source/module bindings and a real compiled installer.
+Iteration 173 records a short current packaged-runtime Windows working-set smoke
+and one actual shipped-module browser owner-edit flow, with their scope limits.
 Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 
@@ -187,10 +189,10 @@ releases, publication and remote configuration remain in force.
 | S1 shared identity | ADR-019, identity/native link owner | B: SDK secp256k1 installation identity; no new cryptographic construction. |
 | S2 embedded zero-CGO relay | ADR-018/021 and encrypted store | B/P: native/isolated evidence exists; current macOS native scope is not inferred from cross-builds. |
 | S3 negentropy | ADR-021 and Events reconciliation | B/P: bounded SDK/stream spike and later production paths; complete partition/current-platform scope not recertified here. |
-| S4 size/RSS | ADR-029, `docs/measurements/s4-2026-11-25.json` | B/P: measured historical cost/deltas; not a measurement of every later loaded current build. |
+| S4 size/RSS | ADR-029, historical deltas, current artifact sizes and `runtime-smokes-2026-12-04.json` | B/P: historical full-profile evidence plus a 10.94s current Windows LAN startup smoke (53.36 MiB peak/final). Current five-minute/native-platform aggregate scope remains unproved. |
 | S5 ReverseProxy/WebSocket/large downloads | gateway/native HTTP owners, ADR-126/158/160 | B: real two-main delayed five-MiB download/form/WebSocket through both proxies/native stream, direct off-link TCP/QUIC byte/grant smokes, and three-node TCP circuit site/file/WebSocket/source-withdrawal smoke. Full B6 NAT/native/field qualification remains separate. |
 | S6 lookup | ADR-016 and landing language sources | B/P: recorded browser-origin CORS evidence; no current /docs publication verification here. |
-| S7 default public relays and retention | ADR-057/066/153/161/162/163; real encrypted-store NIP-77 recovery, Bitcoiner/Ditto later retrievable at 3,144/3,143 seconds, concrete three-relay proposal | B/M/E: bounded measured retention is explicit; §13 approval and installed signed defaults remain absent; empty development defaults are unfinished. |
+| S7 default public relays and retention | ADR-057/066/153/161/162/163/165; actual NIP-77 store recovery, original-event readbacks at 8,060/8,081/8,730 seconds, concrete proposal, compiled loader and real browser owner-edit flow | B/M/E: bounded retention/controls implemented; §13 approval and actual installed SDK-signed default data remain absent. |
 | 9.1 order/copy/languages | scripts/landing, docs/index/en, authoritative companion copy | B: recorded generated-page/copy checks; no feature promoted in this audit. |
 | 9.2 precedence/privacy/lookup | landing generator/JS, ADR-016 | B/P: query/storage/country/fallback and no-lookup cases have recorded browser tests; live origin/publication scope remains separate. |
 | 9.3 OS/phone downloads/checksums | release generator, same-origin metadata, null releases | B/E: no-release buttons and phone sharing are implemented; real release download/SHA evidence absent. |
@@ -241,7 +243,7 @@ Numbers below follow each bullet in handover section 10, preserving its scope.
 | B2.6 | Randomized shown/stored state equality | B/P — iteration 153 named delivery contract checks sixty stored/source-and-shipped-renderer snapshots; broader native interface acceptance pending. |
 | B2.7 | Lazy chat / 100KB core | B — scoped module/complete initial-load checks. |
 | B2.8 | Browser chat/state/AA | B/P — scoped browser records, no whole current matrix claim. |
-| B2.9 | S7 and shipped signed editable defaults | M/E — no approved/retention-qualified default list. |
+| B2.9 | S7 and shipped signed editable defaults | B/M/E — compiled proof/choice/expiry handling and actual reviewed owner-edit flow exist; measured three-relay proposal awaits §13 approval and the actual signed default document. |
 | B2.10 | No-LAN WSS Internet receipt | B/P — actual/stub WSS records; macOS adapter now exists, native execution pending. |
 | B2.11 | Both-path offers, once-only chat, all path details | B/P — iteration 153 named contract retains real encrypted dual offers, once-only presentation and all/first path evidence; full different-network acceptance pending. |
 | B2.12 | Every other B2 behavior with relay blocked | B/P — blocked-path/drill/recovery checks; universal/current-platform scope not proven. |
@@ -262,7 +264,7 @@ Numbers below follow each bullet in handover section 10, preserving its scope.
 | B4.7 | QR contacts become verified only after safety number | B/P — contact/verification controls and recorded flow; physical verification is user action. |
 | B5.1 | Full named NAT matrix/direct ratio/≤15s symmetric relay | P/E — routed lab explicitly excludes this scope. |
 | B5.2 | 5,000 hostile records, every traffic limit | B/P — iteration 154 named I7 proves bounded owner/admission behavior under oversized input; whole physical idle-wire/native battery/field scope remains open. Warm book stays within §6.3's 500-entry cap. |
-| B5.3 | No bootstrap/DHT/hidden hosts | B/M/P — explicit transport configuration; required literal-test contract absent. |
+| B5.3 | No bootstrap/DHT/hidden hosts | B/P — explicit transport configuration and substantive shipped-source host-literal contract/rejection checks (iterations 159/171). Whole physical egress and native/field scope remain separate. |
 | B5.4 | Fastest sites/files, ordered fallback and GP-8 | B/P — measured selector/native files and ADR-140; different-network scope open. |
 | B5.5 | Every reach label/no fixed ping host | B/P — evidence reducer/topology; no live ISP proof. |
 | B5.6 | Filtered routes → Country only within one interval | P/E — local fixtures/role evidence are not the complete requested lab result. |
@@ -286,7 +288,7 @@ Numbers below follow each bullet in handover section 10, preserving its scope.
 | B8.3 | Square ≤3 hops/dedup/rate/mute | B/P — ADR-120/121 scoped backend/UI; whole network/platform scope bounded. |
 | B8.4 | Safety/provider page both languages | B/E — lazy Safety and catalog parity; human Banglish review pending. |
 | B9.1 | Four parsers fuzzed 60s each | P — some historical parser fuzz records exist; complete exact/current record not established; new broad runs excluded by owner policy. |
-| B9.2 | Vulnerability/static analysis, soak, idle/RSS budgets | P — historical gate/footprint records; current aggregate scope not established. |
+| B9.2 | Vulnerability/static analysis, soak, idle/RSS budgets | B/P — historical gate records plus current short Windows working-set observation; current aggregate vulnerability/soak/whole-wire/native memory acceptance remains unproved. |
 | B9.3 | Signed release, metadata workflow, installer shelves | B/P/E — current unsigned archives/packages/setup, exact-input SPDX and twenty-two-file checksum ledger exist (iteration 172). Signed/attested distribution, release metadata and installer shelf shipment remain held/absent. |
 | B9.4 | Real matching screenshots and truthful feature blocks | B/E — empty shipped ledger remains truthful; shipped screenshot/release acceptance pending. |
 

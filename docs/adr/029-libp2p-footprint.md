@@ -3,6 +3,19 @@
 Status: accepted for the S4 spike, 2026-11-25. Retain go-libp2p v0.52.0 with
 authenticated QUIC v1 and TCP/Noise/Yamux. B1 and B9 acceptance remain open.
 
+Current-source startup follow-up, 2026-12-04 / iteration 173: one short native
+Windows LAN observation used the actual clean-source fd20de4 packaged CLI from
+the current unsigned review. Its SHA-256 matched the reviewed executable. All
+four services and the real Links/Events stores were available without restart;
+all fifty owned static site fixtures remained unchanged. Over 10.94 measured
+seconds / 145 requests, working set ranged from 51,462,144 to 55,951,360 bytes
+(peak/final 53.36 MiB), with the default GC environment. No memory-limit or GC
+override was supplied. The [raw samples and scope](../measurements/runtime-smokes-2026-12-04.json)
+retain `five_minute_floor_satisfied: null`. This is a startup smoke under the
+owner's current policy, not a new five-minute M11 acceptance result, leak/soak,
+battery, idle-wire or other-platform measurement. The Windows observer terminated
+its owned child after observation; it is not graceful-shutdown evidence.
+
 ## Decision and measured scope
 
 The measured cost is workable for the current standalone app: current stripped

@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 172, focused smoke checks only
+**Latest implementation checkpoint:** iteration 173, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -8284,6 +8284,28 @@ known failures are not promoted to complete by this policy change.
   pending §13 approval. They do not establish current loaded RSS, whole-wire/
   battery, native/field acceptance or signed release/shelf/publication. Full
   U1/B0–B9 completion remains unproved and the goal stays active.
+
+## Iteration 173 — Current runtime and relay-edit smokes
+
+- One 10.94s Windows LAN startup observation ran the actual fd20de4 reviewed CLI,
+  with fifty owned static fixtures and all four services / real stores available
+  without restart. It served 145 requests, preserved all site bytes and measured
+  peak/final working set 55,951,360 bytes (53.36 MiB), under the default GC
+  environment. The executable hash matches the current unsigned review.
+  The five-minute result remains null; this is not a soak, leak, idle-wire,
+  battery or graceful Windows shutdown proof (ADR-029 follow-up).
+- One actual English desktop browser flow verified the shipped relay-edit module:
+  separate curator signature, visible local owner signature and exact addresses,
+  preparation without approval, typing clearing consent, confirmed import and
+  atomic previous-source disable/new-source enable. Actual store and UI agreed;
+  no browser error or outside page request, fixture join exit zero. The served
+  module hash matches the checked-in minified asset (ADR-165 follow-up).
+- The new focused runner preserves the existing browser matrix/assertions and
+  executes one context only. Public runtime-smokes-2026-12-04.json records raw
+  memory samples, source/artifact/module bindings and explicit scope limits.
+  No product code, GC limit, timeout or existing assertion changed. The compiled
+  relay document remains empty pending §13 approval; broader acceptance and held
+  distribution/publication remain unfinished. Full handover goal stays active.
 
 ## Next Target
 
