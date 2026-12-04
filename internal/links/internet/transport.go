@@ -410,7 +410,13 @@ func (c *Client) dialTLS(ctx context.Context, network, target string) (net.Conn,
 	if err != nil {
 		return nil, err
 	}
-	conn, err := c.open(ctx, "tcp", net.JoinHostPort(address.String(), port), policy.InternetConnection, func() (context.Context, context.CancelFunc, error) {
+	kind := policy.InternetConnection
+	if c.resource != nil {
+		// Short resource HTTP shares the ordinary cap; the four-slot sublimit
+		// belongs to long-lived WSS relays, including their pending upgrades.
+		kind = policy.AuxiliaryConnection
+	}
+	conn, err := c.open(ctx, "tcp", net.JoinHostPort(address.String(), port), kind, func() (context.Context, context.CancelFunc, error) {
 		if !c.permittedAddress(address) {
 			return nil, nil, ErrAdmission
 		}

@@ -142,6 +142,10 @@ route. Current signed records can reconnect on this LAN without rediscovery;
 failed attempts back off for 30 seconds, 2 minutes, 10 minutes, then 1 hour,
 with up to 20 percent variation. That schedule survives restarts and address
 updates. Network shows the enforced LAN limits and attempt sources.
+Optional runtime downloads and update metadata use
+[reviewed signed sources](docs/resource-sources.md). Runtime installation stays
+an explicit action; update checks remain opt-in. Network shows separate active
+download and background counts and their limits.
 Authenticated Beacon peers exchange bounded pages of signed public records.
 These warm addresses can reconnect; they do not import names or human trust.
 The node renews its own record on listener changes and every six hours, preserving

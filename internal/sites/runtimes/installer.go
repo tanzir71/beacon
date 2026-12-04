@@ -43,6 +43,22 @@ type Pack struct {
 	Executable string
 }
 
+type HTTPClient interface {
+	Do(*http.Request) (*http.Response, error)
+}
+
+// DownloadSource owns the reviewed source through verification and registration,
+// including after its HTTP body closes. Check revalidates at commit boundaries.
+type DownloadSource struct {
+	URL     string
+	Client  HTTPClient
+	Context context.Context
+	Check   func(context.Context) error
+	Close   func()
+}
+
+type SourceResolver func(context.Context, Pack) (DownloadSource, error)
+
 // Progress describes verified download progress without making the HTTP body public.
 type Progress struct {
 	Downloaded int64
@@ -58,14 +74,51 @@ type Installation struct {
 // Installer owns runtime files below Root. It never writes inside an app root.
 type Installer struct {
 	Root     string
-	Client   *http.Client
+	Client   HTTPClient
+	Source   SourceResolver
 	Progress func(Progress)
 }
 
 // Install downloads a pinned pack, rejects and deletes any checksum mismatch,
 // unpacks into a private staging directory, and atomically registers it.
 func (installer Installer) Install(ctx context.Context, pack Pack) (Installation, error) {
+	if err := validatePackMetadata(pack); err != nil {
+		return Installation{}, err
+	}
+	check := func(ctx context.Context) error { return ctx.Err() }
+	if installer.Source != nil {
+		source, err := installer.Source(ctx, pack)
+		if err != nil {
+			return Installation{}, err
+		}
+		if source.Close != nil {
+			defer source.Close()
+		}
+		if source.Client == nil || source.Context == nil || source.Check == nil || source.Close == nil || source.URL == "" {
+			return Installation{}, i18n.Errorf("runtime.errorApprovedSourceRequired")
+		}
+		operation, cancel := context.WithCancel(ctx)
+		stop := context.AfterFunc(source.Context, cancel)
+		defer func() { stop(); cancel() }()
+		ctx = operation
+		check = func(ctx context.Context) error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if err := source.Context.Err(); err != nil {
+				return err
+			}
+			return source.Check(ctx)
+		}
+		pack.URL, installer.Client = source.URL, source.Client
+	}
 	if err := validatePack(pack); err != nil {
+		return Installation{}, err
+	}
+	if installer.Client == nil {
+		return Installation{}, i18n.Errorf("runtime.errorApprovedSourceRequired")
+	}
+	if err := check(ctx); err != nil {
 		return Installation{}, err
 	}
 	expected, err := hex.DecodeString(pack.SHA256)
@@ -92,11 +145,14 @@ func (installer Installer) Install(ctx context.Context, pack Pack) (Installation
 			hex.EncodeToString(actual),
 		)
 	}
+	if err := check(ctx); err != nil {
+		return Installation{}, err
+	}
 	contentPath := filepath.Join(staging, "content")
 	if err := os.Mkdir(contentPath, 0o700); err != nil {
 		return Installation{}, i18n.Errorf("runtime.errorCreateUnpackDirectory", pack.Name, err)
 	}
-	if err := unpack(pack.Format, payloadPath, contentPath, pack.Executable); err != nil {
+	if err := unpack(ctx, pack.Format, payloadPath, contentPath, pack.Executable); err != nil {
 		return Installation{}, i18n.Errorf("runtime.errorUnpackRuntimePack", pack.Name, err)
 	}
 	if pack.Executable != "" {
@@ -109,6 +165,9 @@ func (installer Installer) Install(ctx context.Context, pack Pack) (Installation
 			return Installation{}, i18n.Errorf("runtime.errorRuntimePackExecutableIsNotARegularFile", pack.Name, pack.Executable)
 		}
 	}
+	if err := check(ctx); err != nil {
+		return Installation{}, err
+	}
 	destination := filepath.Join(installer.Root, pack.Name, pack.Version, pack.OS+"-"+pack.Arch)
 	if _, err := os.Stat(destination); err == nil {
 		return Installation{Pack: pack, Path: destination}, nil
@@ -118,9 +177,21 @@ func (installer Installer) Install(ctx context.Context, pack Pack) (Installation
 	if err := os.MkdirAll(filepath.Dir(destination), 0o700); err != nil {
 		return Installation{}, i18n.Errorf("runtime.errorCreateRuntimeRegistrationDirectory", err)
 	}
+	registered := false
+	defer func() {
+		if !registered {
+			// Remove only empty registration parents; other versions stay intact.
+			_ = os.Remove(filepath.Dir(destination))
+			_ = os.Remove(filepath.Dir(filepath.Dir(destination)))
+		}
+	}()
+	if err := check(ctx); err != nil {
+		return Installation{}, err
+	}
 	if err := os.Rename(contentPath, destination); err != nil {
 		return Installation{}, i18n.Errorf("runtime.errorRegisterRuntimePack", pack.Name, err)
 	}
+	registered = true
 	return Installation{Pack: pack, Path: destination}, nil
 }
 
@@ -156,11 +227,7 @@ func (installer Installer) download(ctx context.Context, pack Pack, path string)
 	if err != nil {
 		return nil, i18n.Errorf("runtime.errorCreateDownloadRequest", pack.Name, err)
 	}
-	client := installer.Client
-	if client == nil {
-		client = http.DefaultClient
-	}
-	response, err := client.Do(request) // #nosec G107 -- URL is selected from Beacon's pinned runtime manifest.
+	response, err := installer.Client.Do(request) // #nosec G107 -- explicit injected source owns the exact reviewed URL.
 	if err != nil {
 		return nil, i18n.Errorf("runtime.errorDownloadRuntimePack", pack.Name, err)
 	}
@@ -177,7 +244,7 @@ func (installer Installer) download(ctx context.Context, pack Pack, path string)
 	if installer.Progress != nil {
 		reader = &progressReader{reader: response.Body, total: response.ContentLength, report: installer.Progress}
 	}
-	_, copyErr := io.Copy(io.MultiWriter(file, hash), reader)
+	_, copyErr := io.Copy(io.MultiWriter(file, hash), runtimeContextReader{ctx, reader})
 	syncErr := file.Sync()
 	closeErr := file.Close()
 	if err := errors.Join(copyErr, syncErr, closeErr); err != nil {
@@ -187,6 +254,16 @@ func (installer Installer) download(ctx context.Context, pack Pack, path string)
 }
 
 func validatePack(pack Pack) error {
+	if err := validatePackMetadata(pack); err != nil {
+		return err
+	}
+	if pack.URL == "" {
+		return i18n.Errorf("runtime.errorRuntimePackHasNoDownloadURL", pack.Name)
+	}
+	return nil
+}
+
+func validatePackMetadata(pack Pack) error {
 	if err := validatePackIdentity(pack); err != nil {
 		return err
 	}
@@ -196,9 +273,6 @@ func validatePack(pack Pack) error {
 		if clean == "." || filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) || filepath.VolumeName(clean) != "" {
 			return i18n.Errorf("runtime.errorRuntimePackHasUnsafeExecutablePath", pack.Name, pack.Executable)
 		}
-	}
-	if pack.URL == "" {
-		return i18n.Errorf("runtime.errorRuntimePackHasNoDownloadURL", pack.Name)
 	}
 	switch pack.Format {
 	case FormatZIP, FormatTarGZ, FormatFile:
@@ -233,29 +307,32 @@ func (reader *progressReader) Read(buffer []byte) (int, error) {
 	return count, err
 }
 
-func unpack(format Format, payloadPath, destination, executable string) error {
+func unpack(ctx context.Context, format Format, payloadPath, destination, executable string) error {
 	switch format {
 	case FormatZIP:
-		return unpackZIP(payloadPath, destination)
+		return unpackZIP(ctx, payloadPath, destination)
 	case FormatTarGZ:
-		return unpackTarGZ(payloadPath, destination)
+		return unpackTarGZ(ctx, payloadPath, destination)
 	case FormatFile:
 		if executable == "" {
 			executable = "runtime"
 		}
-		return copyRuntimeFile(payloadPath, filepath.Join(destination, filepath.Base(executable)), 0o700)
+		return copyRuntimeFile(ctx, payloadPath, filepath.Join(destination, filepath.Base(executable)), 0o700)
 	default:
 		return i18n.Errorf("runtime.errorUnsupportedArchiveFormat", format)
 	}
 }
 
-func unpackZIP(path, destination string) error {
+func unpackZIP(ctx context.Context, path, destination string) error {
 	archive, err := zip.OpenReader(path)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = archive.Close() }()
 	for _, entry := range archive.File {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		target, err := archiveTarget(destination, entry.Name)
 		if err != nil {
 			return err
@@ -276,7 +353,7 @@ func unpackZIP(path, destination string) error {
 		if err != nil {
 			return err
 		}
-		err = copyRuntimeReader(source, target, entry.Mode().Perm())
+		err = copyRuntimeReader(ctx, source, target, entry.Mode().Perm())
 		_ = source.Close()
 		if err != nil {
 			return err
@@ -285,7 +362,7 @@ func unpackZIP(path, destination string) error {
 	return nil
 }
 
-func unpackTarGZ(path, destination string) error {
+func unpackTarGZ(ctx context.Context, path, destination string) error {
 	file, err := os.Open(path) // #nosec G304 -- path is the installer's private verified staging file.
 	if err != nil {
 		return err
@@ -296,7 +373,7 @@ func unpackTarGZ(path, destination string) error {
 		return err
 	}
 	defer func() { _ = compressed.Close() }()
-	archive := tar.NewReader(compressed)
+	archive := tar.NewReader(runtimeContextReader{ctx, compressed})
 	for {
 		header, err := archive.Next()
 		if errors.Is(err, io.EOF) {
@@ -318,7 +395,7 @@ func unpackTarGZ(path, destination string) error {
 			if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 				return err
 			}
-			if err := copyRuntimeReader(archive, target, os.FileMode(header.Mode&0o777)); err != nil {
+			if err := copyRuntimeReader(ctx, archive, target, os.FileMode(header.Mode&0o777)); err != nil {
 				return err
 			}
 		default:
@@ -341,16 +418,19 @@ func archiveTarget(root, name string) (string, error) {
 	return target, nil
 }
 
-func copyRuntimeFile(source, destination string, mode os.FileMode) error {
+func copyRuntimeFile(ctx context.Context, source, destination string, mode os.FileMode) error {
 	input, err := os.Open(source) // #nosec G304 -- source is the installer's private verified staging file.
 	if err != nil {
 		return err
 	}
 	defer func() { _ = input.Close() }()
-	return copyRuntimeReader(input, destination, mode)
+	return copyRuntimeReader(ctx, input, destination, mode)
 }
 
-func copyRuntimeReader(source io.Reader, destination string, mode os.FileMode) error {
+func copyRuntimeReader(ctx context.Context, source io.Reader, destination string, mode os.FileMode) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if mode == 0 {
 		mode = 0o600
 	}
@@ -358,8 +438,24 @@ func copyRuntimeReader(source io.Reader, destination string, mode os.FileMode) e
 	if err != nil {
 		return err
 	}
-	_, copyErr := io.Copy(output, source)
+	_, copyErr := io.Copy(output, runtimeContextReader{ctx, source})
 	syncErr := output.Sync()
 	closeErr := output.Close()
 	return errors.Join(copyErr, syncErr, closeErr)
+}
+
+type runtimeContextReader struct {
+	ctx    context.Context
+	reader io.Reader
+}
+
+func (reader runtimeContextReader) Read(buffer []byte) (int, error) {
+	if err := reader.ctx.Err(); err != nil {
+		return 0, err
+	}
+	n, err := reader.reader.Read(buffer)
+	if failure := reader.ctx.Err(); failure != nil {
+		return 0, failure
+	}
+	return n, err
 }

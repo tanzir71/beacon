@@ -27,6 +27,26 @@ func (s *ContactsService) SeedUpdates() <-chan struct{} { return s.seedChanges }
 // InternetSeedUpdates has a separate consumer from LAN seed routing.
 func (s *ContactsService) InternetSeedUpdates() <-chan struct{} { return s.internetChanges }
 
+// ResourceSeedUpdates has one bounded consumer: the already opt-in root update
+// monitor. Store readiness and reviewed update-source edits are local hints.
+func (s *ContactsService) ResourceSeedUpdates() <-chan struct{} { return s.resourceChanges }
+
+func (s *ContactsService) resourceSeedsChanged() {
+	select {
+	case s.resourceChanges <- struct{}{}:
+	default:
+	}
+}
+
+func (s *ContactsService) notifyResourceSources(resources []addressbook.SeedResource) {
+	for _, resource := range resources {
+		if resource.Purpose == "updates" {
+			s.resourceSeedsChanged()
+			return
+		}
+	}
+}
+
 func (s *ContactsService) seedsChanged() {
 	select {
 	case s.internetChanges <- struct{}{}:
@@ -68,6 +88,7 @@ func (s *ContactsService) ImportSeedBundle(ctx context.Context, wire []byte, dig
 	result, err := book.ImportSeedBundle(ctx, wire, digest, now)
 	if err == nil {
 		s.seedsChanged()
+		s.notifyResourceSources(result.Resources)
 	}
 	return result, err
 }
@@ -82,6 +103,7 @@ func (s *ContactsService) SetSeedEnabled(ctx context.Context, key string, enable
 	result, err := book.SetSeedEnabled(ctx, key, enabled, now)
 	if err == nil {
 		s.seedsChanged()
+		s.notifyResourceSources(result.Resources)
 	}
 	return result, err
 }

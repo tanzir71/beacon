@@ -50,6 +50,13 @@ internet paths remain optional and use the same policy budget. At most four
 internet relay connections may be held open. Delivery labels require evidence;
 mailbox acceptance is not device receipt. Deduplicate multipath events by ID.
 
+Update metadata and explicit runtime installs use reviewed, purpose-bound signed
+sources through the same guarded DNS/TLS, connection and destination owners.
+Runtime bytes must match the pinned SHA-256. Explicit runtime transfers have
+finite active allowances accounted separately from ordinary background traffic;
+they do not enlarge the background allowance. Policy/source revocation prevents
+stale or incomplete installation registration. Network exposes both counts.
+
 ## Hosting And Exposure Boundaries
 
 Site folders are read-only to Beacon. Static-file path checks, same-origin/CSRF

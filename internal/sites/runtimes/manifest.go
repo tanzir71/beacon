@@ -25,18 +25,15 @@ func CurrentAddonPacks() []Pack {
 	return []Pack{
 		{
 			Name: "php", Version: phpVersionWindowsAMD64, OS: runtime.GOOS, Arch: runtime.GOARCH,
-			URL:    "https://downloads.php.net/~windows/releases/php-8.3.33-nts-Win32-vs16-x64.zip",
 			SHA256: phpSHA256WindowsAMD64, Format: FormatZIP, Executable: "php-cgi.exe",
 		},
 		{
 			Name: "mariadb", Version: mariaDBVersionWindowsAMD64, OS: runtime.GOOS, Arch: runtime.GOARCH,
-			URL:    "https://downloads.mariadb.org/rest-api/mariadb/11.8.9/mariadb-11.8.9-winx64.zip",
 			SHA256: mariaDBSHA256WindowsAMD64, Format: FormatZIP,
 			Executable: "mariadb-11.8.9-winx64/bin/mariadbd.exe",
 		},
 		{
 			Name: "postgres", Version: postgresVersionWindowsAMD64, OS: runtime.GOOS, Arch: runtime.GOARCH,
-			URL:    "https://get.enterprisedb.com/postgresql/postgresql-18.6-1-windows-x64-binaries.zip",
 			SHA256: postgresSHA256WindowsAMD64, Format: FormatZIP, Executable: "pgsql/bin/postgres.exe",
 		},
 	}

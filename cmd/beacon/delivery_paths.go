@@ -166,15 +166,18 @@ func (runtime *peerRuntime) deliveryPaths(ctx context.Context) (dashboard.Delive
 	if err := ctx.Err(); err != nil {
 		return dashboard.DeliveryPaths{}, err
 	}
-	policy := runtime.deliveryPolicy()
+	viewPolicy := runtime.deliveryPolicy()
 	dialing := runtime.links.DialSnapshot()
 	internet := runtime.events.InternetStatus()
+	traffic := runtime.traffic.Snapshot()
+	resourceLimits := policy.ResourceHTTP()
 	return dashboard.DeliveryPaths{
-		Policy: policy,
-		LAN: dashboard.PathState{Supported: true, Allowed: runtime.allowLAN && policy.Allows("beacon", false),
+		Policy: viewPolicy,
+		LAN: dashboard.PathState{Supported: true, Allowed: runtime.allowLAN && viewPolicy.Allows("beacon", false),
 			Running: dialing.Available && runtime.peerPathsAllowed(), Connections: dialing.LANPeers},
-		Internet: dashboard.PathState{Supported: internet.Supported || runtime.allowLAN, Allowed: policy.Allows("internet", false), Running: internet.Ready+dialing.InternetPeers > 0, Connections: internet.Ready + dialing.InternetPeers},
+		Internet: dashboard.PathState{Supported: internet.Supported || runtime.allowLAN, Allowed: viewPolicy.Allows("internet", false), Running: internet.Ready+dialing.InternetPeers > 0, Connections: internet.Ready + dialing.InternetPeers},
 		Dialing:  &dialing,
+		Traffic:  &traffic, ResourceLimits: &resourceLimits,
 	}, nil
 }
 

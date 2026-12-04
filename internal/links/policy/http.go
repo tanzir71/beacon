@@ -24,8 +24,11 @@ const MaxResourceBodyBytes int64 = 1 << 30
 // Resource transfers require an explicit runtime action and an exact signed
 // artifact. These finite active limits never enlarge the ordinary/idle budget.
 type ResourceHTTPLimits struct {
-	BodyBytes, OverheadBytes, LifetimeMillis int64
-	ActiveTransfers, Redirects               int
+	BodyBytes       int64 `json:"body_bytes"`
+	OverheadBytes   int64 `json:"overhead_bytes"`
+	LifetimeMillis  int64 `json:"lifetime_millis"`
+	ActiveTransfers int   `json:"active_transfers"`
+	Redirects       int   `json:"redirects"`
 }
 
 func ResourceHTTP() ResourceHTTPLimits {

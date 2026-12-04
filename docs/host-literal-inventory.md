@@ -5,12 +5,12 @@ signed seed lists and the landing lookup constant. No update/runtime exception
 has been approved. The remaining named contract is
 `TestNoHostLiteralsOutsideSeedLists`.
 
-Two existing product owners need an implementation decision under that rule:
+The two previously fixed autonomous download owners are now migrated:
 
 | Owner | Current behavior | Required source treatment under the written rule |
 |---|---|---|
-| `internal/platform/updatecheck/updatecheck.go` | Fixed GitHub latest-release API; safe release-link validation; update checks default off and run only when enabled | A verified, purpose-bound, editable update source must supply the endpoint and permitted release-link origin. |
-| `internal/sites/runtimes/manifest.go` and installer | Explicit optional PHP, MariaDB and PostgreSQL downloads use fixed HTTPS URLs and pinned SHA-256 bytes | A verified, purpose-bound resource catalogue must bind runtime/version/platform, endpoint and expected digest before the explicit install action. |
+| `internal/platform/updatecheck/updatecheck.go` | No built-in endpoint or default client; the root supplies a reviewed metadata source and approved release prefix while checks are enabled | Guarded source, policy and final-result revalidation; no assets are fetched. |
+| `internal/sites/runtimes/manifest.go` and installer | Pinned PHP/MariaDB/PostgreSQL metadata has no URLs; explicit install resolves an exact reviewed artifact and uses the guarded client | Name/version/platform/SHA-256 must match; source ownership survives body close through atomic registration. |
 
 Versions 1–3 introduce WSS endpoints and native peers. Iteration 156 adds a
 separate version-4 resource list with reviewed, purpose-bound HTTPS URLs,
@@ -22,7 +22,10 @@ this format. Iteration 157 adds an actual resource HTTP adapter using the same
 guarded DNS/TLS, destination/retry ledger, connection counters and source leases.
 It enforces exact reviewed redirects, body size and joined cancellation; explicit
 runtime requests receive finite active byte ownership while ordinary traffic
-retains its cap. Update/runtime root callers have not yet been migrated to it.
+retains its cap. Iteration 158 migrates the actual root callers, adds separate
+revocable action epochs, holds runtime source authority through registration
+and surfaces active/background counts and limits in Network. The former fixed
+URLs, fixed release hostname and default-client bypasses are removed.
 
 The resource format alone grants no socket or public download permission. Moving URLs into
 unsigned JSON, constructing hostnames from fragments, or exempting either whole
@@ -40,15 +43,12 @@ explicit, narrow classification. Tests, research-only input documents and the
 one permitted landing lookup constant must retain their actual boundaries;
 no blanket application-directory exception is acceptable.
 
-The next implementation must connect those reviewed sources and the guarded
-adapter to the update/runtime actions, bind root policy cancellation, keep
-source ownership through verification/registration, surface active counters and
-limits in Network, and then add the actual host-literal source contract. Fixed
-URLs remain in both existing owners until that migration; source/adapter support
-does not close I8 by itself.
+The remaining implementation is the substantive shipped-source/embedded-asset
+contract and its narrow local/non-network classifications. The completed caller
+migration does not prove that every other literal or actual egress path meets I8.
+See ADR-156 for the actual source/cancellation/installation smoke evidence and
+`docs/resource-sources.md` for the review workflow.
 
-The strict rule is the current implementation target. The alternative put to
-the owner is a narrow explicit exception for opt-in update and runtime download
-actions. Silence does not approve that alternative, and neither an exception
-nor a passing host-literal contract is claimed by this inventory. Endpoint
-defaults, approved signing authority and publication are separate decisions.
+The written rule was followed without an update/runtime exception or obfuscated
+host strings. No passing host-literal contract is claimed yet. Endpoint defaults,
+approved signing authority and publication remain separate decisions.

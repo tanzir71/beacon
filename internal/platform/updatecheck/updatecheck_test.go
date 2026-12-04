@@ -13,6 +13,25 @@ type recordingClient struct {
 	body     string
 }
 
+const testLatestAPI = "https://api.github.com/repos/tanzir71/beacon/releases/latest"
+const testReleasePrefix = "https://github.com/tanzir71/beacon/releases/tag/"
+
+func TestCheckRequiresExplicitSourceSmoke(t *testing.T) {
+	client := &recordingClient{body: `{"tag_name":"v1.4.0","html_url":"https://github.com/tanzir71/beacon/releases/tag/v1.4.0"}`}
+	for _, options := range []Options{
+		{Client: client, CurrentVersion: "1.3.9"},
+		{Client: client, CurrentVersion: "1.3.9", Endpoint: testLatestAPI},
+		{CurrentVersion: "1.3.9", Endpoint: testLatestAPI, ReleasePrefix: testReleasePrefix},
+	} {
+		if _, err := Check(t.Context(), options); err == nil {
+			t.Fatal("implicit or incomplete update source accepted")
+		}
+	}
+	if len(client.requests) != 0 {
+		t.Fatal("incomplete source reached HTTP")
+	}
+}
+
 func (client *recordingClient) Do(request *http.Request) (*http.Response, error) {
 	client.requests = append(client.requests, request)
 	return &http.Response{
@@ -29,7 +48,7 @@ func TestCheckUsesOnlyLatestReleaseAPIAndReturnsLink(t *testing.T) {
   "html_url":"https://github.com/tanzir71/beacon/releases/tag/v1.4.0",
   "assets":[{"browser_download_url":"https://objects.example/beacon.exe"}]
 }`}
-	notice, err := Check(context.Background(), Options{Client: client, CurrentVersion: "1.3.9"})
+	notice, err := Check(context.Background(), Options{Client: client, CurrentVersion: "1.3.9", Endpoint: testLatestAPI, ReleasePrefix: testReleasePrefix})
 	if err != nil {
 		t.Fatalf("check latest release: %v", err)
 	}
@@ -40,7 +59,7 @@ func TestCheckUsesOnlyLatestReleaseAPIAndReturnsLink(t *testing.T) {
 		t.Fatalf("request count = %d, want exactly one API request and no asset download", len(client.requests))
 	}
 	request := client.requests[0]
-	if request.Method != http.MethodGet || request.URL.String() != LatestReleaseAPI {
+	if request.Method != http.MethodGet || request.URL.String() != testLatestAPI {
 		t.Fatalf("update request = %s %s", request.Method, request.URL)
 	}
 	if request.Header.Get("Accept") != "application/vnd.github+json" || request.Header.Get("User-Agent") == "" {
@@ -64,7 +83,7 @@ func TestCheckUsesSemanticVersionOrdering(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			client := &recordingClient{body: `{"tag_name":"` + test.latest + `","html_url":"https://github.com/tanzir71/beacon/releases/tag/` + test.latest + `"}`}
-			notice, err := Check(context.Background(), Options{Client: client, CurrentVersion: test.current})
+			notice, err := Check(context.Background(), Options{Client: client, CurrentVersion: test.current, Endpoint: testLatestAPI, ReleasePrefix: testReleasePrefix})
 			if err != nil {
 				t.Fatalf("check versions: %v", err)
 			}
@@ -83,7 +102,7 @@ func TestCheckRejectsNonReleaseLinks(t *testing.T) {
 		"https://github.com/tanzir71/beacon/releases/tag/v1.4.0/asset",
 	} {
 		client := &recordingClient{body: `{"tag_name":"v1.4.0","html_url":"` + releaseURL + `"}`}
-		if _, err := Check(context.Background(), Options{Client: client, CurrentVersion: "1.3.9"}); err == nil {
+		if _, err := Check(context.Background(), Options{Client: client, CurrentVersion: "1.3.9", Endpoint: testLatestAPI, ReleasePrefix: testReleasePrefix}); err == nil {
 			t.Fatalf("accepted non-release link %q", releaseURL)
 		}
 	}

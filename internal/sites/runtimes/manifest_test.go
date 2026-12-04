@@ -27,7 +27,7 @@ func TestCurrentWindowsAddonManifestPinsAllOptionalEngines(t *testing.T) {
 		if !found {
 			t.Fatalf("unexpected pack %#v", pack)
 		}
-		if pack.Version != want.version || pack.SHA256 != want.sha256 || pack.Executable != want.executable || pack.URL == "" {
+		if pack.Version != want.version || pack.SHA256 != want.sha256 || pack.Executable != want.executable || pack.URL != "" {
 			t.Errorf("pack %s = %#v, want version=%s sha=%s executable=%s", pack.Name, pack, want.version, want.sha256, want.executable)
 		}
 	}

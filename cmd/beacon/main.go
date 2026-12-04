@@ -663,6 +663,7 @@ func serveCommandContextWithReady(
 				var managerErr error
 				manager, managerErr = runtimes.NewManager(runtimes.ManagerOptions{
 					Context: siteContext, StateDirectory: stateDirectory, Output: stderr,
+					Source: peers.runtimeDownloadSource,
 					OnChange: func() {
 						if handler != nil {
 							_ = handler.Reconcile()
@@ -836,7 +837,7 @@ func serveCommandContextWithReady(
 			monitorUpdates(ctx, version.Version, &updateNotice, updateChanged, handler.Reconcile, func() bool {
 				live := liveConfiguration.Load()
 				return live != nil && live.Updates.Check
-			}, updateTriggers, updatecheck.Check)
+			}, updateTriggers, peers.checkReviewedUpdate, peers.contacts.ResourceSeedUpdates())
 		})
 	}
 
@@ -920,8 +921,7 @@ func serveCommandContextWithReady(
 					return
 				}
 				if policyErr := applyDeliveryConfiguration(&liveConfiguration, updated, func() error {
-					peers.events.RefreshInternet()
-					peers.links.RefreshPolicy()
+					peers.refreshPaths()
 					return nil
 				}); policyErr != nil {
 					_, _ = commandPrintf(stderr, "paths.restartFailed", policyErr)
@@ -954,6 +954,7 @@ func serveCommandContextWithReady(
 				peers.events.RefreshSquares()
 				handler.RefreshInterface()
 				if previous != nil && previous.Updates.Check != updated.Updates.Check {
+					peers.invalidateResourceInvocations("updates")
 					if updated.Updates.Check {
 						select {
 						case updateTriggers <- struct{}{}:
@@ -1081,7 +1082,12 @@ func monitorUpdates(
 	enabled func() bool,
 	trigger <-chan struct{},
 	checkUpdate func(context.Context, updatecheck.Options) (updatecheck.Notification, error),
+	resourceChanges ...<-chan struct{},
 ) {
+	var sourcesChanged <-chan struct{}
+	if len(resourceChanges) > 0 {
+		sourcesChanged = resourceChanges[0]
+	}
 	check := func() {
 		if enabled != nil && !enabled() {
 			return
@@ -1109,6 +1115,8 @@ func monitorUpdates(
 		case <-ctx.Done():
 			return
 		case <-trigger:
+			check()
+		case <-sourcesChanged:
 			check()
 		case <-ticker.C:
 			check()

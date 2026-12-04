@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -14,6 +15,40 @@ import (
 	"strings"
 	"testing"
 )
+
+func TestRuntimeSourceMustRemainApprovedThroughRegistrationSmoke(t *testing.T) {
+	payload := runtimeZIP(t, "php-cgi.exe", "verified runtime")
+	digest := sha256.Sum256(payload)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(payload) }))
+	defer server.Close()
+	pack := Pack{Name: "php", Version: "test", OS: "windows", Arch: "amd64", SHA256: hex.EncodeToString(digest[:]), Format: FormatZIP, Executable: "php-cgi.exe"}
+	root := filepath.Join(t.TempDir(), "runtimes")
+	if _, err := (Installer{Root: root}).Install(t.Context(), pack); err == nil {
+		t.Fatal("missing source was installed")
+	}
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Fatal("missing source wrote installation files", err)
+	}
+	lease, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	checks, closed := 0, false
+	installer := Installer{Root: root, Source: func(context.Context, Pack) (DownloadSource, error) {
+		return DownloadSource{URL: server.URL, Client: server.Client(), Context: lease, Check: func(context.Context) error {
+			checks++
+			if checks == 4 {
+				return context.Canceled
+			}
+			return nil
+		}, Close: func() { closed = true; cancel() }}, nil
+	}}
+	if _, err := installer.Install(t.Context(), pack); !errors.Is(err, context.Canceled) {
+		t.Fatal("revoked verified runtime was registered", err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil || len(entries) != 0 || checks != 4 || !closed {
+		t.Fatal("revoked staging/source did not clean up", entries, err, checks, closed)
+	}
+}
 
 func TestPackMissingDeclaredExecutableIsNotRegistered(t *testing.T) {
 	payload := runtimeZIP(t, "README.txt", "no executable here")

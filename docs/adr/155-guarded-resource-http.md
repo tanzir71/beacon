@@ -4,6 +4,9 @@ Date: 2026-12-04. Status: implemented and smoke checked at real local TLS/socket
 boundaries. Update/runtime caller migration and the host-literal contract remain
 unfinished. Scope: U1/B1/B2/B8, I6/I7/I8 and ADR-154 resource introductions.
 
+Follow-up: [ADR-156](156-reviewed-update-runtime-callers.md) implements the root
+caller migration and live Network reporting. The source contract remains open.
+
 ## Bind resources to existing network owners
 
 `ResourceInternetRoute` converts one exact approved resource URL into an opaque

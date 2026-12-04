@@ -48,7 +48,8 @@ type ManagerOptions struct {
 	Context         context.Context
 	StateDirectory  string
 	Packs           []Pack
-	Client          *http.Client
+	Client          HTTPClient
+	Source          SourceResolver
 	Output          io.Writer
 	OnChange        func()
 	PHPStarter      func(context.Context, string, string, io.Writer) (PHPRuntime, error)
@@ -65,7 +66,8 @@ type Manager struct {
 	runtimeRoot     string
 	packs           map[string]Pack
 	order           []string
-	client          *http.Client
+	client          HTTPClient
+	source          SourceResolver
 	output          io.Writer
 	onChange        func()
 	phpStarter      func(context.Context, string, string, io.Writer) (PHPRuntime, error)
@@ -99,6 +101,7 @@ func NewManager(options ManagerOptions) (*Manager, error) {
 	manager := &Manager{
 		ctx: ctx, cancel: cancel, stateDirectory: root, runtimeRoot: filepath.Join(root, "runtimes"),
 		packs: make(map[string]Pack, len(packs)), client: options.Client, output: options.Output,
+		source:   options.Source,
 		onChange: options.OnChange, phpStarter: options.PHPStarter, databaseStarter: options.DatabaseStarter,
 		databases: make(map[string]DatabaseRuntime), busy: make(map[string]bool),
 		progress: make(map[string]int), diagnostics: make(map[string]error),
@@ -113,7 +116,7 @@ func NewManager(options ManagerOptions) (*Manager, error) {
 		manager.databaseStarter = startDatabaseRuntime
 	}
 	for _, pack := range packs {
-		if err := validatePack(pack); err != nil {
+		if err := validatePackMetadata(pack); err != nil {
 			cancel()
 			return nil, i18n.Errorf("runtime.errorCreateAddOnManager", err)
 		}
@@ -246,7 +249,7 @@ func (manager *Manager) runChange(ctx context.Context, name, action string, pack
 			}
 			return nil
 		}
-		installer := Installer{Root: manager.runtimeRoot, Client: manager.client, Progress: func(progress Progress) {
+		installer := Installer{Root: manager.runtimeRoot, Client: manager.client, Source: manager.source, Progress: func(progress Progress) {
 			percent := 0
 			if progress.Total > 0 {
 				percent = int(min(int64(99), progress.Downloaded*100/progress.Total))

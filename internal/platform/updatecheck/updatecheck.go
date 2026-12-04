@@ -14,9 +14,6 @@ import (
 	"github.com/tanzir71/beacon/internal/i18n"
 )
 
-// LatestReleaseAPI is the only endpoint used by the update checker.
-const LatestReleaseAPI = "https://api.github.com/repos/tanzir71/beacon/releases/latest"
-
 const maximumResponseBytes = 64 << 10
 
 // HTTPClient is the update checker's complete network boundary.
@@ -28,34 +25,35 @@ type HTTPClient interface {
 type Options struct {
 	Client         HTTPClient
 	CurrentVersion string
+	Endpoint       string
+	ReleasePrefix  string
 }
 
-// Notification is an optional link to a newer GitHub release page.
+// Notification is an optional link within the approved release-page prefix.
 type Notification struct {
 	Available bool
 	Version   string
 	URL       string
 }
 
-// Check performs one bounded GitHub API request and compares semantic versions.
+// Check performs one explicitly sourced metadata request and compares versions.
 // It never requests an asset URL, writes a file, or starts a process.
 func Check(ctx context.Context, options Options) (Notification, error) {
 	current := normalizeVersion(options.CurrentVersion)
 	if !semver.IsValid(current) {
 		return Notification{}, i18n.Errorf("platform.errorCurrentBeaconVersionIsNotSemantic", options.CurrentVersion)
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, LatestReleaseAPI, nil)
+	if options.Client == nil || !validSourceURL(options.Endpoint) || !validSourceURL(options.ReleasePrefix) || !strings.HasSuffix(options.ReleasePrefix, "/") {
+		return Notification{}, i18n.Errorf("platform.errorApprovedUpdateSourceRequired")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, options.Endpoint, nil)
 	if err != nil {
 		return Notification{}, i18n.Errorf("platform.errorCreateUpdateRequest", err)
 	}
 	request.Header.Set("Accept", "application/vnd.github+json")
 	request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	request.Header.Set("User-Agent", "beacon-update-check/"+strings.TrimPrefix(current, "v"))
-	client := options.Client
-	if client == nil {
-		client = http.DefaultClient
-	}
-	response, err := client.Do(request)
+	response, err := options.Client.Do(request)
 	if err != nil {
 		return Notification{}, i18n.Errorf("platform.errorCheckForABeaconRelease", err)
 	}
@@ -68,8 +66,14 @@ func Check(ctx context.Context, options Options) (Notification, error) {
 		TagName string `json:"tag_name"`
 		HTMLURL string `json:"html_url"`
 	}
-	decoder := json.NewDecoder(io.LimitReader(response.Body, maximumResponseBytes+1))
-	if err := decoder.Decode(&latest); err != nil {
+	wire, err := io.ReadAll(io.LimitReader(response.Body, maximumResponseBytes+1))
+	if err != nil {
+		return Notification{}, i18n.Errorf("platform.errorReadLatestBeaconRelease", err)
+	}
+	if len(wire) > maximumResponseBytes {
+		return Notification{}, i18n.Errorf("platform.errorUpdateMetadataTooLarge")
+	}
+	if err := json.Unmarshal(wire, &latest); err != nil {
 		return Notification{}, i18n.Errorf("platform.errorReadLatestBeaconRelease", err)
 	}
 	version := normalizeVersion(latest.TagName)
@@ -79,7 +83,7 @@ func Check(ctx context.Context, options Options) (Notification, error) {
 	if semver.Compare(version, current) <= 0 {
 		return Notification{}, nil
 	}
-	releaseURL, err := safeReleaseURL(latest.HTMLURL)
+	releaseURL, err := safeReleaseURL(latest.HTMLURL, options.ReleasePrefix)
 	if err != nil {
 		return Notification{}, err
 	}
@@ -94,16 +98,23 @@ func normalizeVersion(value string) string {
 	return value
 }
 
-func safeReleaseURL(value string) (string, error) {
+func validSourceURL(value string) bool {
+	parsed, err := url.Parse(value)
+	return err == nil && len(value) <= 2048 && parsed.Scheme == "https" && parsed.Host != "" && parsed.Opaque == "" && parsed.User == nil && parsed.RawPath == "" && parsed.RawQuery == "" && !parsed.ForceQuery && !strings.ContainsAny(value, "#\\%")
+}
+
+func safeReleaseURL(value, prefix string) (string, error) {
 	parsed, err := url.Parse(value)
 	if err != nil {
 		return "", i18n.Errorf("platform.errorParseLatestReleaseLink", err)
 	}
-	const releaseTagPrefix = "/tanzir71/beacon/releases/tag/"
-	releaseTag := strings.TrimPrefix(parsed.EscapedPath(), releaseTagPrefix)
-	if parsed.Scheme != "https" || !strings.EqualFold(parsed.Host, "github.com") || parsed.User != nil ||
-		releaseTag == parsed.EscapedPath() || releaseTag == "" || strings.Contains(releaseTag, "/") ||
-		parsed.RawQuery != "" || parsed.Fragment != "" {
+	approved, err := url.Parse(prefix)
+	if err != nil || !validSourceURL(prefix) {
+		return "", i18n.Errorf("platform.errorApprovedUpdateSourceRequired")
+	}
+	releaseTag := strings.TrimPrefix(parsed.EscapedPath(), approved.EscapedPath())
+	if !validSourceURL(value) || !strings.EqualFold(parsed.Host, approved.Host) ||
+		releaseTag == parsed.EscapedPath() || releaseTag == "" || releaseTag == "." || releaseTag == ".." || strings.ContainsAny(releaseTag, "/\\%") {
 		return "", i18n.Errorf("platform.errorLatestReleaseLinkIsNotABeaconGitHubReleasePage")
 	}
 	return parsed.String(), nil

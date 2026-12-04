@@ -3,7 +3,8 @@
 Date: 2026-12-04. Baseline: `99b202a`, followed by consistency repairs and the
 iteration-152 macOS adapter, iteration-153/154 delivery/traffic contracts and
 iteration-155 public-relay compatibility repair and iteration-156 signed resource
-authority/review and iteration-157 guarded resource HTTP. Scope: the full revision 1.2 handover, including revisions, invariants,
+authority/review, iteration-157 guarded resource HTTP and iteration-158 root
+update/runtime migration. Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 
 This inventory does **not** certify completion. `B` means implementation with
@@ -50,9 +51,12 @@ releases, publication and remote configuration remain in force.
    HTTP on shared guarded DNS/TLS/destination/retry/connection owners, exact
    redirects/body bounds and joined source cancellation. Explicit signed runtime
    requests have finite active transfer ownership, separate from the unchanged
-   ordinary/idle cap. Current update/runtime root callers and live Network
-   reporting still require migration. The fixed URLs and
-   named source contract remain unfinished. Do not exclude whole packages
+   ordinary/idle cap. Iteration 158/ADR-156 migrates the actual root callers,
+   removes all four fixed autonomous download targets and their default clients,
+   binds policy/source ownership through verification/registration, and adds live
+   Network counts/limits. The substantive named source contract remains absent;
+   the migration does not prove every shipped literal/egress path meets I8.
+   Do not exclude whole packages
    merely to make the forthcoming source check pass. Full I11 reach/site and I12
    different-network acceptance remain wider than these delivery smokes.
 3. **B/M/E — S7 has actual reader evidence; retention/defaults remain unfinished.**

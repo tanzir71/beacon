@@ -46,6 +46,7 @@ type ContactsService struct {
 	changes         chan struct{}
 	seedChanges     chan struct{}
 	internetChanges chan struct{}
+	resourceChanges chan struct{}
 	incoming        map[string]bool // explicit actions in this app session; never persisted
 }
 
@@ -58,7 +59,7 @@ type contactsScope struct {
 
 // NewContactsService performs no I/O. Run owns the trusted local state path.
 func NewContactsService(id *identity.Identity, path string) *ContactsService {
-	return &ContactsService{id: id, path: path, changes: make(chan struct{}, 1), seedChanges: make(chan struct{}, 1), internetChanges: make(chan struct{}, 1)}
+	return &ContactsService{id: id, path: path, changes: make(chan struct{}, 1), seedChanges: make(chan struct{}, 1), internetChanges: make(chan struct{}, 1), resourceChanges: make(chan struct{}, 1)}
 }
 
 // Ready reports whether the store accepts operations, independently of transport.
@@ -92,6 +93,7 @@ func (s *ContactsService) Run(ctx context.Context) (result error) {
 	s.mu.Unlock()
 	s.routingChanged()
 	s.seedsChanged()
+	s.resourceSeedsChanged()
 	defer func() {
 		s.mu.Lock()
 		s.active = nil

@@ -67,6 +67,7 @@ func TestManagerInstallsStartsAndRemovesPHPWithoutAppWrites(t *testing.T) {
 	worker := &fakePHPRuntime{}
 	manager, err := NewManager(ManagerOptions{
 		Context: context.Background(), StateDirectory: state, Packs: []Pack{pack},
+		Client: server.Client(),
 		PHPStarter: func(_ context.Context, executable, iniPath string, _ io.Writer) (PHPRuntime, error) {
 			started++
 			if _, err := os.Stat(executable); err != nil {
@@ -132,6 +133,7 @@ func TestManagerQueuesAddonChangesAndPublishesTerminalStatus(t *testing.T) {
 	}
 	manager, err := NewManager(ManagerOptions{
 		Context: context.Background(), StateDirectory: t.TempDir(), Packs: []Pack{pack},
+		Client: server.Client(),
 		PHPStarter: func(context.Context, string, string, io.Writer) (PHPRuntime, error) {
 			return &fakePHPRuntime{}, nil
 		},
@@ -211,6 +213,7 @@ func TestManagerKeepsDatabaseDataUnderStateAndReturnsConnection(t *testing.T) {
 	process := &fakeDatabaseRuntime{connection: "mysql://root@127.0.0.1:33061/"}
 	manager, err := NewManager(ManagerOptions{
 		Context: context.Background(), StateDirectory: state, Packs: []Pack{pack},
+		Client: server.Client(),
 		DatabaseStarter: func(_ context.Context, received Pack, executable, dataDirectory string, _ io.Writer) (DatabaseRuntime, error) {
 			if received != pack {
 				t.Fatalf("database starter pack = %#v", received)

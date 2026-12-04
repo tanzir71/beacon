@@ -7916,6 +7916,42 @@ known failures are not promoted to complete by this policy change.
   product signing/tag, release, publication or remote configuration. The complete
   handover remains active; commit locally to main with focused smokes only.
 
+### 158: Reviewed Update/Runtime Root Callers and Registration Ownership (smoke checked)
+
+- Removed the fixed update API/release host and all three runtime artifact URLs.
+  Both libraries require an explicit injected HTTP owner; the real root selects
+  reviewed version-4 resources and uses the shared guarded adapter. Runtime
+  name/version/OS/architecture/SHA-256 must match the pinned pack exactly; update
+  metadata stays under its approved release prefix and fetches no assets.
+- Added two bounded root action epochs. Policy/drill refresh revokes both;
+  update disable revokes only update actions. Runtime source ownership survives
+  transport body close through hash checking, context-aware unpacking and fresh
+  pre-registration checks. Failure removes staging and only empty registration
+  parents. Existing installed/start/remove actions need no network source.
+- Contacts emits a separate one-item readiness/update-source hint, consumed by
+  the already opt-in monitor. Newly approved sources need not wait 24 hours;
+  import does not enable updates or create an install. Network receives actual
+  shared ordinary/active payload/reservations and finite download limits; its
+  lazy source/shipped module and English/Banglish copy display those facts.
+- Focused component, pinned-manifest, missing-executable and tamper smokes passed
+  (0.048s/0.068s). Actual root selection/policy plus existing opt-in and add-on
+  lifecycle smokes passed (0.116s/0.089s); readiness/import assertions and catalogs
+  passed afterward (0.116s/0.030s). Final pre-rename source revocation/empty-parent
+  cleanup and the source-ready monitor smoke passed (0.046s/0.047s).
+- Composed local TLS + real installer verified and atomically registered the
+  pinned ZIP/executable while preserving the outer source lease (0.097s).
+  Composed TLS metadata read made one request, returned the approved notice,
+  fetched no assets and released ordinary/socket ownership (0.099s). Selected
+  catalog, embedded-budget and copy checks passed (0.108s/0.049s/0.329s).
+  ADR-156/source guide/inventory distinguish this migration from unfinished I8.
+- Final integration fixes short HTTPS accounting to ordinary auxiliary capacity,
+  leaving the four long-lived relay slots unchanged. The composed install now
+  proves success with all four relay scopes held and preserves/retires their
+  exact counts; it and existing 32-total/four-WSS assertions passed (0.099s/0.024s).
+- No broad gate, stress/fuzz/race/browser/platform/field matrix, unchanged timing
+  retry, public download, push, PR, Actions, product signing/tag, release,
+  publication or remote configuration. Full goal and holds remain active.
+
 ## Next Target
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
@@ -7926,11 +7962,11 @@ external acceptance remain distinct. No broad milestone is complete.
    with substantive coverage. Keep traffic's whole-wire idle, native application
    keepalive/battery and physical/field evidence limits explicit; iteration 154's
    5,000-record pressure proves bounded input/admission, not 5,000 admitted rows.
-   Migrate fixed update and optional-runtime URLs to iteration 156's reviewed
-   resource sources and iteration 157's guarded HTTP adapter. Bind root policy
-   cancellation and installation verification/registration; surface active limits
-   and counts in Network, then enforce the host-literal contract. Do not exempt
-   entire code areas or obscure host strings; approval alone admits no download.
+   Iterations 156–158 now provide reviewed resource sources, guarded HTTP and
+   actual update/runtime caller migration, with policy/registration ownership and
+   live Network counts. Complete shipped-Go/embedded-asset inspection and narrow
+   local/non-network classifications for the source contract; do not exempt
+   entire code areas or obscure host strings. Approval alone admits no download.
 2. Extend iteration 155's read-only S7 evidence to new-key publish/readback and
    measured retention, and prepare a qualified default-relay proposal
    for the required three to five signed, visible, editable endpoints. Current

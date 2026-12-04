@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/tanzir71/beacon/internal/app/drill"
 	"github.com/tanzir71/beacon/internal/events"
@@ -23,19 +24,23 @@ import (
 )
 
 type peerRuntime struct {
-	identity    *identity.Identity
-	links       *peerlinks.Service
-	contacts    *peerlinks.ContactsService
-	events      *events.Service
-	drill       *drill.Controller
-	lighthouse  *lighthouse.Session
-	router      *router.Session
-	config      func() config.Config
-	allowLAN    bool
-	connections *policy.ConnectionBudget
-	traffic     *policy.TrafficBudget
-	siteHTTP    http.Handler // Bound before starting the four-service supervisor.
-	activity    *activity.Monitor
+	identity        *identity.Identity
+	links           *peerlinks.Service
+	contacts        *peerlinks.ContactsService
+	events          *events.Service
+	drill           *drill.Controller
+	lighthouse      *lighthouse.Session
+	router          *router.Session
+	config          func() config.Config
+	allowLAN        bool
+	connections     *policy.ConnectionBudget
+	traffic         *policy.TrafficBudget
+	siteHTTP        http.Handler // Bound before starting the four-service supervisor.
+	activity        *activity.Monitor
+	resources       *internet.Transport
+	resourceMu      sync.Mutex
+	resourceEpochs  map[string]*resourceEpoch
+	resourcesClosed bool
 }
 
 func newPeerRuntime(directory string, allowLAN bool, configuration func() config.Config, routerFactories ...router.Factory) (*peerRuntime, func(), error) {
@@ -57,13 +62,19 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 	runtime.lighthouse = lighthouse.NewSession()
 	runtime.router = router.NewSession()
 	previousCleanup := cleanup
-	cleanup = func() { runtime.router.Close(); runtime.lighthouse.Close(); previousCleanup() }
+	cleanup = func() {
+		runtime.closeResourceInvocations()
+		runtime.router.Close()
+		runtime.lighthouse.Close()
+		previousCleanup()
+	}
 	var routerFactory router.Factory
 	if len(routerFactories) > 0 {
 		routerFactory = routerFactories[0]
 	}
 	runtime.contacts = peerlinks.NewContactsService(key, filepath.Join(directory, "contacts.db"))
 	runtime.activity = activity.NewMonitor()
+	runtime.resources = internet.New(runtime.contacts, runtime.connections, runtime.traffic, runtime.internetPathsAllowed, internet.Options{StateDirectory: directory})
 	peerAvailable := make(chan string, policy.MaxConnections)
 	runtime.events = events.NewService(events.Options{
 		Identity: key, DatabasePath: filepath.Join(directory, "messages.db"),
@@ -74,7 +85,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		PeerAvailable:       peerAvailable,
 		Mailboxes:           runtime.mailboxSources,
 		Squares:             &events.SquareOptions{Enabled: func() bool { return runtime.config().Messages.Squares }, Allowed: func() bool { return runtime.peerPathsAllowed() || runtime.peerInternetPathsAllowed() }, Peers: runtime.squarePeers, Exchange: runtime.exchangeSquare},
-		Internet:            &events.InternetOptions{Sources: runtime.contacts, Transport: internet.New(runtime.contacts, runtime.connections, runtime.traffic, runtime.internetPathsAllowed, internet.Options{StateDirectory: directory}), Activity: runtime.activity},
+		Internet:            &events.InternetOptions{Sources: runtime.contacts, Transport: runtime.resources, Activity: runtime.activity},
 	})
 	runtime.links = peerlinks.NewService(peerlinks.Options{
 		Identity: key, DisplayName: configuration().People.DisplayName,
@@ -102,7 +113,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 		ActivePeerInternet:  runtime.links.InternetConnectionCount,
 		PeerConnectionLimit: runtime.connections.Limit,
 		Reach:               runtime.networkReach,
-		Refresh:             func() { runtime.events.RefreshInternet(); runtime.links.RefreshPolicy() },
+		Refresh:             runtime.refreshPaths,
 	})
 	return runtime, cleanup, nil
 }
