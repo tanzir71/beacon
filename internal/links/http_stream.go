@@ -24,11 +24,15 @@ func (a peerHTTPAddress) String() string  { return string(a) }
 // lifetime bounds; every I/O still checks the live native source policy.
 type siteHTTPConn struct {
 	network.Stream
-	ctx     context.Context
-	allowed func() bool
-	idle    atomic.Bool
-	onClose func()
-	once    sync.Once
+	ctx            context.Context
+	allowed        func() bool
+	idle           atomic.Bool
+	onClose        func()
+	once           sync.Once
+	transferMu     sync.Mutex
+	beginTransfer  func() (func(), error)
+	finishTransfer func()
+	closed         bool
 }
 
 func (c *siteHTTPConn) LocalAddr() net.Addr  { return peerHTTPAddress(c.Conn().LocalPeer().String()) }
@@ -41,8 +45,37 @@ func (c *siteHTTPConn) deadline() time.Time {
 	return until
 }
 func (c *siteHTTPConn) enable() error {
+	if err := c.startTransfer(); err != nil {
+		return err
+	}
 	c.idle.Store(true)
 	return c.SetDeadline(c.deadline())
+}
+
+func (c *siteHTTPConn) startTransfer() error {
+	c.transferMu.Lock()
+	defer c.transferMu.Unlock()
+	if c.closed || c.ctx.Err() != nil {
+		return ErrPeerUnavailable
+	}
+	if c.finishTransfer == nil && c.beginTransfer != nil {
+		finish, err := c.beginTransfer()
+		if err != nil {
+			return err
+		}
+		c.finishTransfer = finish
+	}
+	return nil
+}
+
+func (c *siteHTTPConn) releaseTransfer() {
+	c.transferMu.Lock()
+	finish := c.finishTransfer
+	c.finishTransfer = nil
+	c.transferMu.Unlock()
+	if finish != nil {
+		finish()
+	}
 }
 func (c *siteHTTPConn) Read(b []byte) (int, error) {
 	if c.ctx.Err() != nil || c.allowed != nil && !c.allowed() {
@@ -69,7 +102,11 @@ func (c *siteHTTPConn) Write(b []byte) (int, error) {
 func (c *siteHTTPConn) Close() error {
 	var err error
 	c.once.Do(func() {
+		c.transferMu.Lock()
+		c.closed = true
+		c.transferMu.Unlock()
 		err = c.Stream.Reset()
+		c.releaseTransfer()
 		if c.onClose != nil {
 			c.onClose()
 		}
@@ -159,15 +196,21 @@ func (r *serviceScope) exchangeSiteStream(ctx context.Context, stream network.St
 	stop := watchStream(ctx, stream)
 	conn := &siteHTTPConn{Stream: stream, ctx: ctx, allowed: func() bool {
 		return r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr())
-	}}
+	}, beginTransfer: func() (func(), error) { return r.gater.beginSiteTransfer(ctx, stream.Conn()) }}
 	defer func() {
 		if !success {
 			_ = stream.Reset()
+			conn.releaseTransfer()
 			stop()
 			stream.Scope().ReleaseMemory(memory)
 		}
 	}()
 	if err := stream.SetDeadline(headersUntil); err != nil {
+		return nil, err
+	}
+	// A local gateway action may fund its exact admitted source before request/
+	// response headers. This does not extend the original header deadline.
+	if err := conn.startTransfer(); err != nil {
 		return nil, err
 	}
 	outgoing, err := writePeerHTTPRequest(ctx, stream, public, request)

@@ -30,6 +30,7 @@ type peerSocketSource struct {
 	remoteIP      netip.Addr
 	localIP       netip.Addr
 	native        atomic.Pointer[nativeConnection]
+	siteTraffic   nativeSiteTraffic
 }
 
 type peerDialSession struct {

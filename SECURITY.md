@@ -57,6 +57,15 @@ finite active allowances accounted separately from ordinary background traffic;
 they do not enlarge the background allowance. Policy/source revocation prevents
 stale or incomplete installation registration. Network exposes both counts.
 
+Explicit live-site requests on admitted native connections have finite active
+allowances too. The publisher requires the current site grant; the receiver
+requires its local gateway action. Each response/tunnel retains its payload and
+lifetime limits. Raw encrypted traffic on that exact multiplexed connection
+shares the finite allowance while the operation lives, including queued output
+until the reader closes. Closing permission prevents new reservations; pending
+I/O remains counted until completion. This does not authorize another source,
+increase the idle cap, or extend an allowance to circuit/file protocols.
+
 ## Hosting And Exposure Boundaries
 
 Site folders are read-only to Beacon. Static-file path checks, same-origin/CSRF

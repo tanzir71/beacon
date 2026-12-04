@@ -19,6 +19,7 @@ type peerTCPConn struct {
 	ctx           context.Context
 	cancel        context.CancelFunc
 	traffic       *policy.TrafficBudget
+	active        func(int) (func(int), bool, <-chan struct{})
 	wait          func() bool
 	check         func() error
 	stop          func() bool
@@ -105,12 +106,6 @@ func (c *peerTCPConn) Close() error {
 }
 
 func (c *peerTCPConn) allowance(size int, deadline *peerSocketDeadline) (func(int), error) {
-	if c.wait == nil || !c.wait() {
-		if finish, ok := c.traffic.Reserve(size); ok {
-			return finish, nil
-		}
-		return nil, ErrBusy
-	}
 	for {
 		if err := c.allowed(); err != nil {
 			return nil, err
@@ -118,6 +113,23 @@ func (c *peerTCPConn) allowance(size int, deadline *peerSocketDeadline) (func(in
 		at, changed := deadline.snapshot()
 		if !at.IsZero() && !time.Now().Before(at) {
 			return nil, os.ErrDeadlineExceeded
+		}
+		var activeChanged <-chan struct{}
+		if c.active != nil {
+			finish, owned, changed := c.active(size)
+			if finish != nil {
+				return finish, nil
+			}
+			if owned {
+				return nil, ErrBusy // Exhausted active owners cannot borrow idle bytes.
+			}
+			activeChanged = changed
+		}
+		if c.wait == nil || !c.wait() {
+			if finish, ok := c.traffic.Reserve(size); ok {
+				return finish, nil
+			}
+			return nil, ErrBusy
 		}
 		finish, budgetChanged, retryAt := c.traffic.ReserveOrWait(size)
 		if finish != nil {
@@ -138,6 +150,7 @@ func (c *peerTCPConn) allowance(size int, deadline *peerSocketDeadline) (func(in
 		select {
 		case <-c.ctx.Done():
 		case <-budgetChanged:
+		case <-activeChanged:
 		case <-changed:
 		case <-wake:
 		}

@@ -88,6 +88,7 @@ func (u *peerTCPUpgrader) Upgrade(ctx context.Context, t transport.Transport, co
 	if err != nil {
 		return nil, err
 	}
+	guard.active = source.siteTraffic.take
 	return u.Upgrader.Upgrade(ctx, t, &peerTCPMaConn{peerTCPConn: guard, addresses: conn}, direction, id, resources)
 }
 
@@ -181,6 +182,12 @@ func (l *peerTCPGatedListener) Accept() (manet.Conn, network.ConnManagementScope
 			continue
 		}
 		accepted.guard = guard
+		guard.active = func(size int) (func(int), bool, <-chan struct{}) {
+			if source := accepted.source.Load(); source != nil {
+				return source.siteTraffic.take(size)
+			}
+			return nil, false, nil
+		}
 		l.g.mu.Lock()
 		if l.g.acceptedTCP == nil {
 			l.g.acceptedTCP = make(map[string]*acceptedPeerTCP)

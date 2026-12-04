@@ -124,7 +124,7 @@ func TestReviewedResourceSelectionAndPolicySmoke(t *testing.T) {
 		t.Fatal("disabled list retained install registration authority")
 	}
 	paths, err := owner.deliveryPaths(ctx)
-	if err != nil || paths.Traffic == nil || paths.Traffic.LimitBytes != 59000 || paths.ResourceLimits == nil || paths.ResourceLimits.ActiveTransfers != 4 {
+	if err != nil || paths.Traffic == nil || paths.Traffic.LimitBytes != 59000 || paths.ResourceLimits == nil || paths.ResourceLimits.ActiveTransfers != 4 || paths.SiteLimits == nil || paths.SiteLimits.ResponseBytes != 64<<20 || paths.SiteLimits.WireBytes != 256<<20 {
 		t.Fatal("live root omitted transfer facts", paths, err)
 	}
 	if snapshot := owner.traffic.Snapshot(); snapshot.PayloadBytes != 0 || snapshot.ActivePayloadBytes != 0 || snapshot.ActiveTransfers != 0 || owner.connections.Snapshot().Total != 0 {

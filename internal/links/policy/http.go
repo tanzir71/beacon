@@ -19,6 +19,22 @@ func SiteHTTP() SiteHTTPLimits {
 	return SiteHTTPLimits{64 << 20, 64 << 20, 32 << 10, 30000, 300000}
 }
 
+// Raw native traffic includes both directions, encryption, acknowledgements and
+// retransmission. Closed owners retain pending I/O until native completion: at
+// most one read and one write per admitted connection, plus live requests.
+type SiteTransferLimits struct {
+	WireBytes      int64 `json:"wire_bytes"`
+	ActiveOwners   int   `json:"active_owners"`
+	ResponseBytes  int64 `json:"response_bytes"`
+	TunnelBytes    int64 `json:"tunnel_bytes"`
+	LifetimeMillis int64 `json:"lifetime_millis"`
+}
+
+func SiteTransfers() SiteTransferLimits {
+	limits := SiteHTTP()
+	return SiteTransferLimits{WireBytes: 4 * limits.TunnelBytes, ActiveOwners: 2*LighthouseConnections + MaxRequests, ResponseBytes: limits.ResponseBytes, TunnelBytes: limits.TunnelBytes, LifetimeMillis: limits.LifetimeMillis}
+}
+
 const MaxResourceBodyBytes int64 = 1 << 30
 
 // Resource transfers require an explicit runtime action and an exact signed

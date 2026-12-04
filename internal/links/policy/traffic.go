@@ -25,6 +25,7 @@ type TrafficBudget struct {
 	activeSeconds   [trafficWindowSeconds]activeTrafficSecond
 	activePending   int64
 	activeTransfers int
+	siteTransfers   int
 }
 
 // NewTrafficBudget performs no I/O or clock read.
@@ -32,11 +33,12 @@ func NewTrafficBudget() *TrafficBudget { return &TrafficBudget{} }
 
 // TrafficSnapshot counts ordinary/idle and explicit active payload separately,
 // including still-owned I/O. LimitBytes applies only to ordinary traffic; active
-// owners have finite signed-artifact caps. This is not a wire measurement.
+// owners have finite signed-artifact or granted-site caps. This is not a wire measurement.
 type TrafficSnapshot struct {
 	PayloadBytes, PendingBytes, LimitBytes, WaitingExchanges, StartingConnections int
 	ActivePayloadBytes, ActivePendingBytes                                        int64
 	ActiveTransfers                                                               int
+	RuntimeTransfers, SiteTransfers                                               int
 }
 
 // Snapshot returns aggregate current-window usage without addresses or names.
@@ -53,7 +55,7 @@ func (b *TrafficBudget) Snapshot() TrafficSnapshot {
 		}
 	}
 	idle := b.advance(time.Now().Unix())
-	return TrafficSnapshot{PayloadBytes: idle, PendingBytes: b.pending, LimitBytes: Internet().SocketBytesMinute, WaitingExchanges: waiting, StartingConnections: b.starting, ActivePayloadBytes: b.activePayloadLocked(), ActivePendingBytes: b.activePending, ActiveTransfers: b.activeTransfers}
+	return TrafficSnapshot{PayloadBytes: idle, PendingBytes: b.pending, LimitBytes: Internet().SocketBytesMinute, WaitingExchanges: waiting, StartingConnections: b.starting, ActivePayloadBytes: b.activePayloadLocked(), ActivePendingBytes: b.activePending, ActiveTransfers: b.activeTransfers + b.siteTransfers, RuntimeTransfers: b.activeTransfers, SiteTransfers: b.siteTransfers}
 }
 
 // Reserve fails closed rather than queueing unbounded network work. The caller

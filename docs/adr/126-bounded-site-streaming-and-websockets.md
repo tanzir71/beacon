@@ -87,3 +87,9 @@ TCP/QUIC/WAN/relay/NAT combination, path loss during a download, browser/OS matr
 long-lived load, full S5/B6 acceptance or the full handover. Only focused smoke
 ran; no full gate, race/fuzz/stress matrix, push, Actions, product tag, signing,
 release or publication occurred. The owner holds and the full goal remain.
+
+Follow-up, 2026-12-04: ADR-158 records direct off-link native TCP/QUIC finite
+active allowances, queued-output ownership and revocation evidence, plus a fresh
+focused two-main smoke. The exact S5 spike question is implemented; its scope
+must not be expanded to imply every B6 circuit, network or native platform is
+qualified. Those broader acceptance requirements remain in the handover audit.

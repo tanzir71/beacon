@@ -10,8 +10,8 @@ type activeTrafficSecond struct {
 	bytes  int64
 }
 
-// ActiveTransfer is a finite raw-I/O capability for one explicit signed runtime
-// download. It is not a background/keepalive allowance or destination grant.
+// ActiveTransfer is a finite raw-I/O capability for an explicit runtime download
+// or granted site exchange. It is not a keepalive allowance or destination grant.
 // Its owner must close it on every terminal path and settle all outstanding I/O.
 type ActiveTransfer struct {
 	budget    *TrafficBudget
@@ -19,6 +19,7 @@ type ActiveTransfer struct {
 	pending   int64
 	closed    bool
 	released  bool
+	native    bool
 }
 
 func (b *TrafficBudget) NewActiveTransfer(bodyBytes int64) (*ActiveTransfer, bool) {
@@ -37,8 +38,37 @@ func (b *TrafficBudget) NewActiveTransfer(bodyBytes int64) (*ActiveTransfer, boo
 	return &ActiveTransfer{budget: b, remaining: bodyBytes + bodyBytes/16 + limits.OverheadBytes}, true
 }
 
+// NewSiteTransfer is held only by a current granted site operation. It shares
+// byte accounting with resources but cannot consume their four admission slots.
+func (b *TrafficBudget) NewSiteTransfer() (*ActiveTransfer, bool) {
+	if b == nil {
+		return nil, false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	limits := SiteTransfers()
+	if b.siteTransfers >= limits.ActiveOwners {
+		return nil, false
+	}
+	b.siteTransfers++
+	return &ActiveTransfer{budget: b, remaining: limits.WireBytes, native: true}, true
+}
+
 func (t *ActiveTransfer) Take(size int) (func(int), bool) {
-	if t == nil || t.budget == nil || size <= 0 || size > Internet().SocketChunkBytes {
+	return t.take(size, Internet().SocketChunkBytes)
+}
+
+// TakeNative also accepts a complete bounded UDP/GSO datagram. TCP callers keep
+// the ordinary small socket chunk. This never grants a source or native write.
+func (t *ActiveTransfer) TakeNative(size int) (func(int), bool) {
+	if t == nil || !t.native {
+		return nil, false
+	}
+	return t.take(size, 65535)
+}
+
+func (t *ActiveTransfer) take(size, maximum int) (func(int), bool) {
+	if t == nil || t.budget == nil || size <= 0 || size > maximum {
 		return nil, false
 	}
 	b := t.budget
@@ -86,7 +116,11 @@ func (t *ActiveTransfer) Close() {
 func (t *ActiveTransfer) releaseLocked() {
 	if t.closed && t.pending == 0 && !t.released {
 		t.released = true
-		t.budget.activeTransfers--
+		if t.native {
+			t.budget.siteTransfers--
+		} else {
+			t.budget.activeTransfers--
+		}
 	}
 }
 

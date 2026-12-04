@@ -59,7 +59,8 @@ func (s *Service) peerHTTPHandler(r *serviceScope) network.StreamHandler {
 		}
 		conn := &siteHTTPConn{Stream: stream, ctx: ctx, allowed: func() bool {
 			return r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr())
-		}}
+		}, beginTransfer: func() (func(), error) { return r.gater.beginSiteTransfer(ctx, stream.Conn()) }}
+		defer conn.releaseTransfer()
 		request, reader, err := peerhttp.ReadStreamRequest(conn)
 		if err != nil {
 			_ = stream.Reset()
@@ -85,6 +86,15 @@ func (s *Service) peerHTTPHandler(r *serviceScope) network.StreamHandler {
 		}
 		if response.WriteTo(stream, request) != nil {
 			_ = stream.Reset()
+			return
+		}
+		if conn.idle.Load() {
+			// A successful SDK Write may still own buffered native output. Keep
+			// the grant and finite source allowance until the reader closes its
+			// response, rather than returning the queued tail to idle shaping.
+			if stream.CloseWrite() == nil {
+				_, _ = reader.ReadByte()
+			}
 		}
 	}
 }

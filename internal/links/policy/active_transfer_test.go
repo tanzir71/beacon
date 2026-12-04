@@ -2,6 +2,43 @@ package policy
 
 import "testing"
 
+func TestSiteTransferRetainsPendingWithoutTakingRuntimeSlotsSmoke(t *testing.T) {
+	budget := NewTrafficBudget()
+	var resources []*ActiveTransfer
+	for range ResourceHTTP().ActiveTransfers {
+		owner, ok := budget.NewActiveTransfer(1)
+		if !ok {
+			t.Fatal("runtime admission unavailable")
+		}
+		defer owner.Close()
+		resources = append(resources, owner)
+	}
+	site, ok := budget.NewSiteTransfer()
+	if !ok {
+		t.Fatal("runtime owners starved granted site")
+	}
+	defer site.Close()
+	finish, ok := site.TakeNative(1400)
+	if !ok {
+		t.Fatal("native datagram not funded")
+	}
+	site.Close()
+	if snapshot := budget.Snapshot(); snapshot.RuntimeTransfers != 4 || snapshot.SiteTransfers != 1 || snapshot.ActiveTransfers != 5 || snapshot.ActivePendingBytes != 1400 || snapshot.PendingBytes != 0 {
+		t.Fatal("native pending ownership disappeared", snapshot)
+	}
+	if _, ok := site.TakeNative(1); ok {
+		t.Fatal("closed native owner acquired more bytes")
+	}
+	if _, ok := resources[0].TakeNative(1); ok {
+		t.Fatal("runtime owner became a native grant")
+	}
+	finish(1400)
+	finish(1400)
+	if snapshot := budget.Snapshot(); snapshot.SiteTransfers != 0 || snapshot.ActivePendingBytes != 0 || snapshot.RuntimeTransfers != 4 {
+		t.Fatal("native settlement leaked or took runtime slots", snapshot)
+	}
+}
+
 func TestExplicitTransferKeepsIdleAdmissionAndPendingOwnershipSmoke(t *testing.T) {
 	budget := NewTrafficBudget()
 	if transfer, ok := budget.NewActiveTransfer(0); ok || transfer != nil {

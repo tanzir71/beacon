@@ -175,6 +175,7 @@
   node('p', 'seedDialCounts', dialing);
   node('p', 'transferCounts', dialing).id = 'network-transfer-counts';
   node('p', 'transferLimits', dialing);
+  node('p', 'siteTransferLimits', dialing);
   const records = node('details', 'records', body);
   node('summary', 'recordsTitle', records);
   node('p', 'recordState', records).id = 'record-state';
@@ -197,9 +198,10 @@
   }
 
   function validTransfers(data) {
-    const traffic = data?.traffic, limits = data?.resource_limits;
-    return traffic && limits && ['PayloadBytes', 'PendingBytes', 'ActivePayloadBytes', 'ActivePendingBytes', 'ActiveTransfers'].every(key => Number.isSafeInteger(traffic[key]) && traffic[key] >= 0) && Number.isSafeInteger(traffic.LimitBytes) && traffic.LimitBytes > 0 &&
-      ['body_bytes', 'overhead_bytes', 'lifetime_millis', 'active_transfers', 'redirects'].every(key => Number.isSafeInteger(limits[key]) && limits[key] > 0) && traffic.ActiveTransfers <= limits.active_transfers;
+    const traffic = data?.traffic, limits = data?.resource_limits, sites = data?.site_limits;
+    return traffic && limits && sites && ['PayloadBytes', 'PendingBytes', 'ActivePayloadBytes', 'ActivePendingBytes', 'ActiveTransfers', 'RuntimeTransfers', 'SiteTransfers'].every(key => Number.isSafeInteger(traffic[key]) && traffic[key] >= 0) && Number.isSafeInteger(traffic.LimitBytes) && traffic.LimitBytes > 0 &&
+      ['body_bytes', 'overhead_bytes', 'lifetime_millis', 'active_transfers', 'redirects'].every(key => Number.isSafeInteger(limits[key]) && limits[key] > 0) &&
+      ['wire_bytes', 'active_owners', 'response_bytes', 'tunnel_bytes', 'lifetime_millis'].every(key => Number.isSafeInteger(sites[key]) && sites[key] > 0) && traffic.RuntimeTransfers <= limits.active_transfers && traffic.SiteTransfers <= sites.active_owners && traffic.ActiveTransfers === traffic.RuntimeTransfers + traffic.SiteTransfers;
   }
 
   function operator() {
@@ -244,9 +246,10 @@
     nodes.dialCounts.textContent = present && dial.available ? pText('dialCounts', dial.counts.signed_record, dial.counts.lan_discovery, dial.counts.explicit, dial.counts.unintroduced_refused) : pText('dialUnavailable');
     nodes.seedDialCounts.textContent = present && dial.available && Number.isSafeInteger(dial.counts.approved_seed) ? pText('seedDialCounts', dial.counts.approved_seed) : '';
     const transfers = validTransfers(snapshot);
-    nodes.transferCounts.hidden = nodes.transferLimits.hidden = !transfers;
+    nodes.transferCounts.hidden = nodes.transferLimits.hidden = nodes.siteTransferLimits.hidden = !transfers;
     nodes.transferCounts.textContent = transfers ? pText('transferCounts', snapshot.traffic.ActiveTransfers, snapshot.traffic.ActivePayloadBytes, snapshot.traffic.ActivePendingBytes, snapshot.traffic.PayloadBytes, snapshot.traffic.LimitBytes) : '';
     nodes.transferLimits.textContent = transfers ? pText('transferLimits', snapshot.resource_limits.active_transfers, snapshot.resource_limits.body_bytes / 1048576, snapshot.resource_limits.redirects, snapshot.resource_limits.lifetime_millis / 60000) : '';
+    nodes.siteTransferLimits.textContent = transfers ? pText('siteTransferLimits', snapshot.site_limits.response_bytes / 1048576, snapshot.site_limits.tunnel_bytes / 1048576, snapshot.site_limits.lifetime_millis / 60000) : '';
     nodes.recordsTitle.textContent = pText('recordsTitle');
     const record = dial?.records;
     const current = validRecords(record);

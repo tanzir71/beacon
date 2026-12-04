@@ -117,7 +117,7 @@ func (c *admittedQUICPackets) WriteTo(buffer []byte, address net.Addr) (int, err
 		}
 		return 0, ErrNoIntroduction
 	}
-	finish, available := c.gater.traffic.Reserve(len(buffer))
+	finish, available := source.reserveTraffic(c.gater.traffic, len(buffer))
 	if !available {
 		if source.attempt != nil {
 			source.attempt.localShaping.Store(true)
@@ -157,7 +157,7 @@ func (c *admittedQUICPackets) WriteMsgUDP(buffer, oob []byte, address *net.UDPAd
 		}
 		return 0, 0, ErrNoIntroduction
 	}
-	finish, available := c.gater.traffic.Reserve(len(buffer))
+	finish, available := source.reserveTraffic(c.gater.traffic, len(buffer))
 	if !available {
 		if segment > 0 && len(buffer) > segment {
 			return c.writeWANQUICSegments(buffer, oob, address, source, segment)
@@ -186,7 +186,7 @@ func (c *admittedQUICPackets) writeWANQUICSegments(buffer, oob []byte, address *
 			return consumed, 0, ErrDialPolicy
 		}
 		size := min(segment, len(buffer))
-		finish, available := c.gater.traffic.Reserve(size)
+		finish, available := source.reserveTraffic(c.gater.traffic, size)
 		if available {
 			if !c.gater.packetSourceAllowed(source) {
 				finish(size)
@@ -225,7 +225,7 @@ func (c *admittedQUICPackets) admitRead(address *net.UDPAddr, size int) bool {
 	if !admitted || source.ctx.Err() != nil {
 		return false
 	}
-	finish, available := c.gater.traffic.Reserve(size)
+	finish, available := source.reserveTraffic(c.gater.traffic, size)
 	if !available {
 		if source.attempt != nil {
 			source.attempt.localShaping.Store(true)

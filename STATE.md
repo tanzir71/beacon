@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 159, focused smoke checks only
+**Latest implementation checkpoint:** iteration 160, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -7975,6 +7975,32 @@ known failures are not promoted to complete by this policy change.
   No full gate, broad matrix, timing retry, PR, push, Actions, product signing,
   tag, release, publication or remote configuration. Full goal remains active.
 
+### 160: Finite Active Direct-Native Site Transfers (smoke checked)
+
+- Found that active WAN site bytes still consumed ordinary 59,000-byte minute
+  credit, preventing large downloads from finishing within the existing lifetime.
+  Added finite source-bound site owners to the same TrafficBudget; original
+  grants, 64-MiB payload/tunnel limits, deadlines and connection caps stay intact.
+  Both raw native TCP boundaries and guarded UDP/GSO/batch paths participate.
+- Current site operations share at most 256 MiB of raw traffic each on their
+  exact encrypted multiplexed connection. No unrelated socket may borrow it;
+  exhaustion cannot fall back to idle bytes. Closed pending I/O keeps ownership
+  until actual settlement, separately from the four runtime-download slots.
+- Publisher half-closes a finished response and retains its grant/source owner
+  until the reader closes or existing deadlines/cancellation fire, covering the
+  SDK's queued native output. Network now displays validated aggregate/site/
+  runtime facts and site limits with English/Banglish copy; demo is current.
+- Real signed off-link TCP/QUIC 608-KiB download, source-grant revocation and
+  joined-ownership smoke passed (0.436s). Exact-source wake/isolation and native
+  pending/resource-slot checks passed (0.071s/0.048s). Existing socket/path/
+  runtime checks had passed after integration (0.299s/0.031s). Actual two-main
+  five-MiB/form/WebSocket/revocation and root source/Network checks passed (5.647s).
+  Source/compiled Network validation and selected source/name/copy/catalog/demo/
+  dashboard checks passed (2.012s/0.120s/0.079s/0.053s).
+- ADR-158 reconciles the exact S5 spike question. Broader B6 circuit/native/
+  field qualification and active circuit/file/chunk byte ownership remain open.
+  No broad gate, matrix, unchanged timing retry, remote write or publication.
+
 ## Next Target
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
@@ -7994,7 +8020,9 @@ external acceptance remain distinct. No broad milestone is complete.
    measured retention, and prepare a qualified default-relay proposal
    for the required three to five signed, visible, editable endpoints. Current
    empty development defaults are not S7 fulfillment; approval remains required
-   before changing them. Reconcile S5's exact large-stream/WebSocket scope too.
+   before changing them. ADR-126/158 implement the exact S5 spike and direct-native
+   site bulk behavior; extend finite active ownership to circuit forwarding and
+   file/chunk operations without changing ordinary/idle caps or source admission.
 3. Preserve the outstanding native/platform/field requirements: real Mac offline
    trust execution, Windows default-scheduling blocker exit evidence, desktop/
    administrative trust and lifecycle scope, complete NAT/route/ISP/SIM and
