@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-04T10:45:44.115Z",
+  "release_tag": "v0.1.0-preview.4",
+  "release_source_commit": "7fd53b4efc7dff4c06381c76a4bae22e1053328e",
+  "landing_commit": "8c2cc8441cd2db5d2565b5624e59eb3b2b122e18",
+  "release_url": "https://github.com/tanzir71/beacon/releases/tag/v0.1.0-preview.4",
+  "site_url": "https://tanzir71.github.io/beacon/",
+  "prerelease": true,
+  "testing_and_acceptance_deferred": true,
+  "workflow_url": "https://github.com/tanzir71/beacon/actions/runs/47315498887",
+  "release_asset_count": 53,
+  "platform_download_count": 11,
+  "spdx_documents": 11,
+  "sigstore_bundles": 26,
+  "windows_certificate_thumbprint": "82BBBA49C806E8FB4288B6C178D1F79E6FF18F59",
+  "offline_shelf": {
+    "url": "https://github.com/tanzir71/beacon/releases/download/v0.1.0-preview.4/beacon_0.1.0-preview.4_installers.beacon-shelf",
+    "bytes": 222468096,
+    "sha256": "eeda09103ad6cf4aeb181295907587c798cdcfd86a163106431e7848b9680e8d",
+    "publisher": "36cc26fb4e8d70a61b8974310b8ad27cec8100c769b340d4e27d15b1d9a638fa",
+    "installers": 11
+  },
+  "publication_checks": [
+    {
+      "path": "index.html",
+      "status": 200,
+      "bytes": 16167,
+      "sha256": "d5c2c273a8553c61b9fa96b256e764e9d9e8eb40267d37cb379ac59ee21a0165"
+    },
+    {
+      "path": "en/index.html",
+      "status": 200,
+      "bytes": 16705,
+      "sha256": "e5ca1913cd36067c8dd0ceb2462039f90d9122ef9e22997b841d40926f0d470b"
+    },
+    {
+      "path": "bn/index.html",
+      "status": 200,
+      "bytes": 16189,
+      "sha256": "fdaa30158aa9ac3516498e1da4e300e973b3eb977db0195fe2accd6fb69b7a6d"
+    },
+    {
+      "path": "demo/index.html",
+      "status": 200,
+      "bytes": 40861,
+      "sha256": "2ce37263232229e3de28b84bcd190392e25d2dbca0672c76d1c256320ff589f9"
+    },
+    {
+      "path": "releases.json",
+      "status": 200,
+      "bytes": 3551,
+      "sha256": "358ad06bb4c392f15ec34c3c5bd158c3b1f428c03db576b392f776e0476e519d"
+    },
+    {
+      "path": "assets/favicon.ico",
+      "status": 200,
+      "bytes": 4233,
+      "sha256": "404d2dd14e300a5e1fb97fe21384da4099a54f41ec93018f8a09e39d7e8387b5"
+    },
+    {
+      "path": "assets/favicon.svg",
+      "status": 200,
+      "bytes": 228,
+      "sha256": "b8af0dad907a772c1467fb2b182429fc49a53717ec058a774246bbdbf7784430"
+    },
+    {
+      "path": "assets/landing.css",
+      "status": 200,
+      "bytes": 14410,
+      "sha256": "ed31053177ed8bc638e593084bc5a3ae32314903d589bfbdf61f2f0720e464c0"
+    },
+    {
+      "path": "assets/landing.js",
+      "status": 200,
+      "bytes": 10848,
+      "sha256": "a71640272f833a644317168d9049553a66ddf59d16aa6569fc750e008bb63369"
+    },
+    {
+      "path": "assets/screenshots/desktop-en-light.png",
+      "status": 200,
+      "bytes": 70826,
+      "sha256": "8a48eadbd29db8f14a0e5a103561bb59e9cc712036e0e1c7d8d95d4112848cb0"
+    },
+    {
+      "path": "assets/screenshots/phone-en-light.png",
+      "status": 200,
+      "bytes": 29309,
+      "sha256": "d846c919351d9abaef1c4307a1827df0cabfc4d88c32e5d741f9bbf5b57977f1"
+    },
+    {
+      "path": "assets/screenshots/desktop-en-dark.png",
+      "status": 200,
+      "bytes": 72983,
+      "sha256": "e4cf8aedc18fbc808bbb6e04db3900beebe290ff3552bf36ea4a150bdf41ba1b"
+    },
+    {
+      "path": "assets/screenshots/phone-en-dark.png",
+      "status": 200,
+      "bytes": 29734,
+      "sha256": "84aeead0a36e68f2dc10ae9262c81ed355f273f8ca68c44a87bb13943f1cd4ed"
+    },
+    {
+      "path": "assets/screenshots/desktop-bn-light.png",
+      "status": 200,
+      "bytes": 70079,
+      "sha256": "57c91d7bf686fc77de5ca6cd98902c170f61052bfee5bf9fdf162fd9533e5a55"
+    },
+    {
+      "path": "assets/screenshots/phone-bn-light.png",
+      "status": 200,
+      "bytes": 27721,
+      "sha256": "dec237c2d70ebdf6c588f449daa06fed30509af37858f20d98181aaa13f32e64"
+    },
+    {
+      "path": "assets/screenshots/desktop-bn-dark.png",
+      "status": 200,
+      "bytes": 71906,
+      "sha256": "0641c3397e07c88ee73f0499a90c54d05e54d3898182c797aeb68e509ede6365"
+    },
+    {
+      "path": "assets/screenshots/phone-bn-dark.png",
+      "status": 200,
+      "bytes": 28190,
+      "sha256": "bbd426dfab12e860e290874096840770175f250a088b659ab90ae197dce20572"
+    }
+  ],
+  "acceptance_workflows_disabled": [
+    "CI",
+    "Nightly fuzz",
+    "Memory soak",
+    "Dashboard accessibility"
+  ]
+}

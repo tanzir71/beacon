@@ -79,6 +79,10 @@ The Windows scheduling/descendant-join limits remain in
 - The landing has real desktop/phone captures in English/Banglish and both
   themes. Preview feature labels distinguish included code from pending
   acceptance. The generated demo remains explicitly sample data.
+- [Live publication receipt](measurements/publication-2026-12-04.json): all
+  seventeen checked public files match committed bytes, including landing pages,
+  the demo, metadata, both favicon formats and all eight screenshots. The public
+  shelf summary confirms the expected SDK publisher and all eleven installers.
 - `docs/releases.json` contains the workflow-produced preview metadata, and
   `docs/status.json` identifies the capabilities included in the preview.
 

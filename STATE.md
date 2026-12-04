@@ -8384,7 +8384,12 @@ known failures are not promoted to complete by this policy change.
   without fabricated peers or delivery states. The application UI source is
   unchanged between capture source ce45e71 and release source 7fd53b4. Preview
   labels distinguish included code from deferred acceptance; the static demo
-  remains explicitly sample data. Final live UI byte confirmation follows deployment.
+  remains explicitly sample data. Pages built landing commit 8c2cc84; seventeen
+  live files match their exact committed bytes, including the three landing pages,
+  demo, metadata, SVG/ICO favicons, CSS/JS and eight screenshots. The public SDK
+  shelf summary confirms its publisher and all eleven downloads. The receipt is
+  docs/measurements/publication-2026-12-04.json. Abandoned private drafts/tags
+  were removed; v0.1.0-preview.4 is the sole published release.
 - No full gate, native installer lifecycle, fresh-machine, soak, fuzz, platform
   or browser acceptance matrix ran. CI, nightly fuzz, memory soak and accessibility
   workflows remain manually disabled while acceptance is deferred. Native/field,

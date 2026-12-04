@@ -122,6 +122,8 @@ the full gate, installer lifecycle and field acceptance are not promoted to gree
    uses main /docs. The [release record](measurements/release-publication-2026-12-04.json)
    preserves this evidence; the earlier remote record remains historical.
    Real application captures and preview feature labels replace the mock hero.
+   The [live receipt](measurements/publication-2026-12-04.json) confirms seventeen
+   exact public files, including favicon formats, demo and all eight screenshots.
    Broad native/field and milestone acceptance remain open.
 6. **Repaired — copy checks and security documentation had drifted.** The focused
    product-copy check failed on new compatibility literals, a duplicated snapshot
@@ -168,7 +170,7 @@ the full gate, installer lifecycle and field acceptance are not promoted to gree
 | Handover section | Owner/artifact | Status and open scope |
 |---|---|---|
 | Revisions 1.1/1.2, 0.1, 1–3 | `cmd/beacon`, `internal/app`, README/ADRs/history | B: unified product and reused-code separation; no Python sidecar, DHT, telemetry or concealment claim. Full ladder acceptance remains open. |
-| 0.2 defaults | config, seed approval, Squares, language owners | B/P/E: Squares/config defaults and the owner-approved SDK-signed three-relay source document exist; lighthouses are human-supplied and distribution remains held. |
+| 0.2 defaults | config, seed approval, Squares, language owners | B/P/E: Squares/config defaults and the owner-approved SDK-signed three-relay document ship in the preview; operational lighthouses remain human-supplied. |
 | 6.1 | app supervisor and root runtime | B: four equal invocation-owned services, common identity/config/state/HTTP ownership and backoff/containment. |
 | 6.2 | `internal/identity`, first run, hosted owners | B: one installation key, protected storage, QR/safety-number verification and SDK recovery; phone identities are separately held keys. |
 | 6.3 | LAN, address book, signed records/seeds, exchange, lighthouse, invite owners | B/P/E: signed/name-private broadcast, legacy read-only listener, 6h/expiry publication, authenticated bounded exchange, optional private-subnet scanner and four lighthouse roles exist; physical/default-seed acceptance pending. |
@@ -185,7 +187,7 @@ the full gate, installer lifecycle and field acceptance are not promoted to gree
 | 7.2 | own skeleton/history, manifest compatibility, first-run import | B: local import now implemented with source/hash/output boundaries; prior repositories remain untouched. |
 | 7.3 | source layout and area/global command dispatch | B: required areas and commands are present; no second product shell. |
 | 8.1–8.3 | shared resources, lazy UI/catalogs, references/demo | B/P/E: bundled OFL fonts/tokens/Beam, words/shapes, themes, initial-load cap and scoped accessibility/browser evidence; whole current screen/keyboard/theme/language acceptance and Banglish read-aloud not certified here. |
-| 11 | gate/scripts/STATE/ADRs/local main history | B/P/E: changes committed on main without PR, source constraints retained; extensive fresh gate/fuzz work superseded by smoke-only policy and remote milestones held. |
+| 11 | gate/scripts/STATE/ADRs/main history | B/P/E: main commits and the preview tag are pushed without PR; source constraints remain. Testing/acceptance are deferred and milestone-complete tags are not asserted. |
 | 12 | tag-only workflow, release tooling, shelves, ADR-163/164/167 | B/P/E: public preview has signed/attested artifacts, eleven exact-input SPDX documents, checksums, workflow-produced metadata and an SDK-signed eleven-installer shelf; native/field acceptance remains deferred. |
 | 13 | human input | E: default relay signing, release secrets and main /docs publication are resolved; initial different-network lighthouses/seed, two-SIM results, Banglish review and native/field acceptance remain. |
 
@@ -198,7 +200,7 @@ the full gate, installer lifecycle and field acceptance are not promoted to gree
 | S3 negentropy | ADR-021 and Events reconciliation | B/P: bounded SDK/stream spike and later production paths; complete partition/current-platform scope not recertified here. |
 | S4 size/RSS | ADR-029, historical deltas, current artifact sizes and `runtime-smokes-2026-12-04.json` | B/P: historical full-profile evidence plus a 10.94s current Windows LAN startup smoke (53.36 MiB peak/final). Current five-minute/native-platform aggregate scope remains unproved. |
 | S5 ReverseProxy/WebSocket/large downloads | gateway/native HTTP owners, ADR-126/158/160 | B: real two-main delayed five-MiB download/form/WebSocket through both proxies/native stream, direct off-link TCP/QUIC byte/grant smokes, and three-node TCP circuit site/file/WebSocket/source-withdrawal smoke. Full B6 NAT/native/field qualification remains separate. |
-| S6 lookup | ADR-016 and landing language sources | B/P: recorded browser-origin CORS evidence; no current /docs publication verification here. |
+| S6 lookup | ADR-016 and landing language sources | B/P: browser-origin CORS evidence remains historical; the current main /docs publication is independently byte-verified. |
 | S7 default public relays and retention | ADR-057/066/153/161/162/163/165; actual NIP-77 store recovery, original-event readbacks at 8,060/8,081/8,730 seconds, approved public document, compiled loader and real browser owner-edit flow | B/P/E: owner-approved SDK-signed Bitcoiner/Ditto/NOS defaults ship in the preview, bootstrap in the actual root and preserve disable on restart; bounded retention and wider native/field acceptance remain distinct. |
 | 9.1 order/copy/languages | scripts/landing, docs/index/en, authoritative companion copy | B: recorded generated-page/copy checks; no feature promoted in this audit. |
 | 9.2 precedence/privacy/lookup | landing generator/JS, ADR-016 | B/P: query/storage/country/fallback and no-lookup cases have recorded browser tests; live origin/publication scope remains separate. |
@@ -250,7 +252,7 @@ Numbers below follow each bullet in handover section 10, preserving its scope.
 | B2.6 | Randomized shown/stored state equality | B/P — iteration 153 named delivery contract checks sixty stored/source-and-shipped-renderer snapshots; broader native interface acceptance pending. |
 | B2.7 | Lazy chat / 100KB core | B — scoped module/complete initial-load checks. |
 | B2.8 | Browser chat/state/AA | B/P — scoped browser records, no whole current matrix claim. |
-| B2.9 | S7 and shipped signed editable defaults | B/P/E — compiled proof/choice/expiry handling, owner editing and the approved SDK-signed three-relay source document exist; public signed product shipment and wider acceptance remain unproved. |
+| B2.9 | S7 and shipped signed editable defaults | B/P/E — the public preview includes compiled proof/choice/expiry handling, owner editing and the approved SDK-signed three-relay document; wider native/field acceptance remains unproved. |
 | B2.10 | No-LAN WSS Internet receipt | B/P — actual/stub WSS records; macOS adapter now exists, native execution pending. |
 | B2.11 | Both-path offers, once-only chat, all path details | B/P — iteration 153 named contract retains real encrypted dual offers, once-only presentation and all/first path evidence; full different-network acceptance pending. |
 | B2.12 | Every other B2 behavior with relay blocked | B/P — blocked-path/drill/recovery checks; universal/current-platform scope not proven. |
