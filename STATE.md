@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 170, focused smoke checks only
+**Latest implementation checkpoint:** iteration 171, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -8241,6 +8241,25 @@ known failures are not promoted to complete by this policy change.
   ADR-162's separate unknown-ID recovery proof or give NOS complete history.
   §13 approval remains pending; compiled defaults stay empty and publication
   holds remain. Full U1/B0–B9 acceptance is still unfinished.
+
+## Iteration 171 — Path-scoped Windows installer cleanup
+
+- ADR-167 replaces global taskkill image-name selectors with the installed CLI's
+  fixed maintenance stop. It derives its own native image directory, accepts no
+  target arguments and reads no app config/state. It excludes its own process,
+  verifies sibling executable paths and binds termination/wait to held handles.
+  Unknown/inaccessible foreign processes never authorize a name-based fallback.
+- Install/uninstall firewall deletion now includes the exact installed program
+  path as well as the Beacon rule name. Read-only native netsh help verified the
+  parameter. No actual firewall or other user OS configuration was changed.
+- A real Windows component smoke stopped an owned temporary Beacon process,
+  preserved another same-named process in a different directory and let its own
+  helper exit successfully (0.517s). Existing installer data-preservation checks
+  now also reject unscoped process/firewall cleanup; scripts/literal checks passed
+  (1.159s), locale parity (0.044s). No full gate or broad matrix ran.
+- Actual compiled installer review follows. Administrative/all-user installation,
+  complete descendant joining, broader native/field acceptance, §13 default relay
+  approval and held signing/publication remain unfinished. Full goal stays active.
 
 ## Next Target
 

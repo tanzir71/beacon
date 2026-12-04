@@ -2027,5 +2027,8 @@
   "sites.savedFallbackUnavailable": "No permitted, verified saved copy is available. Try again when a sharing computer is reachable.",
   "sites.savedFallbackCanceled": "Opening the saved copy was canceled.",
   "sites.savedLauncher": "A saved site",
-  "sites.savedPublisher": "Original publisher"
+  "sites.savedPublisher": "Original publisher",
+  "platform.errorStopInstalledProcesses": "Could not stop Beacon processes for this installation: {0}",
+  "platform.errorStopInstallationImage": "Run the installed Beacon diagnostics executable to stop this installation.",
+  "platform.errorStopInstallationWindowsOnly": "This installer maintenance action is available only on Windows."
 }

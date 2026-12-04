@@ -18,6 +18,8 @@ Iteration 169 repairs command-port ownership during shutdown and records a
 separate unresolved native child-completion limitation (ADR-166).
 Iteration 170 adds exact-endpoint research selection and authenticated original
 event readback after 8,060/8,081/8,730 seconds on the three proposed relays.
+Iteration 171 scopes installer process termination and firewall deletion to the
+installation's executable paths, with a real native process-isolation smoke.
 Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 

@@ -97,6 +97,11 @@ headers, reject service workers and cap responses before they ship.
 Only Beacon-owned install/config/state paths and OS registrations may be
 removed. An optional import reads earlier settings and folder references but
 does not change the source installation or site content.
+Windows installer cleanup uses a fixed diagnostics helper that derives its own
+installation directory and verifies actual process image paths on held handles;
+it never stops all processes sharing a Beacon image name. Firewall rule deletion
+also matches the installed executable path. Broader administrative/native
+coexistence acceptance remains separate; see ADR-167.
 
 ## Distribution
 

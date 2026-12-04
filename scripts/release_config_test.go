@@ -131,6 +131,17 @@ func TestWindowsUninstallerRemovesOnlyBeaconOwnedData(t *testing.T) {
 		t.Fatalf("read Windows installer definition: %v", err)
 	}
 	text := string(installer)
+	if strings.Contains(strings.ToLower(text), "taskkill") || strings.Contains(strings.ToLower(text), "/im beacon") {
+		t.Error("Windows uninstall must not stop processes by an unscoped image name")
+	}
+	if !strings.Contains(text, `Filename: "{app}\beacon-cli.exe"; Parameters: "_stop-installation"`) {
+		t.Error("Windows uninstall is missing its installation-scoped stop helper")
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if strings.Contains(line, "advfirewall firewall delete rule") && !strings.Contains(line, `program=""{app}\beacon.exe""`) {
+			t.Error("Windows installer may delete another installation's firewall rule", line)
+		}
+	}
 	for _, marker := range []string{
 		"[UninstallDelete]",
 		`Type: filesandordirs; Name: "{localappdata}\Beacon"`,

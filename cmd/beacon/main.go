@@ -30,6 +30,7 @@ import (
 	"github.com/tanzir71/beacon/internal/platform/doctor"
 	"github.com/tanzir71/beacon/internal/platform/firstrun"
 	"github.com/tanzir71/beacon/internal/platform/httptransport"
+	"github.com/tanzir71/beacon/internal/platform/installstop"
 	"github.com/tanzir71/beacon/internal/platform/launch"
 	"github.com/tanzir71/beacon/internal/platform/state"
 	"github.com/tanzir71/beacon/internal/platform/statelock"
@@ -62,6 +63,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 func runWithConfigPath(args []string, stdout, stderr io.Writer, configPath string) int {
+	// The fixed installer helper acts only on its own executable directory. It
+	// must not load user configuration, create identity/state or accept a target.
+	if len(args) > 0 && args[0] == "_stop-installation" {
+		if len(args) != 1 {
+			return 2
+		}
+		if err := installstop.Stop(context.Background()); err != nil {
+			_, _ = fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
+	}
 	language, parsed, languageErr := commandLanguage(args, configPath)
 	explicitLanguage := len(parsed) != len(args)
 	stdout, stderr = commandOutput{Writer: stdout, language: language, explicit: explicitLanguage}, commandOutput{Writer: stderr, language: language, explicit: explicitLanguage}

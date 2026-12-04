@@ -53,16 +53,15 @@ Name: "{group}\Beacon"; Filename: "{app}\beacon.exe"
 Name: "{group}\Beacon diagnostics"; Filename: "{app}\beacon-cli.exe"; Parameters: "doctor"
 
 [Run]
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Beacon"""; Flags: runhidden waituntilterminated; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Beacon"" program=""{app}\beacon.exe"""; Flags: runhidden waituntilterminated; Check: IsAdminInstallMode
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Beacon"" dir=in action=allow program=""{app}\beacon.exe"" enable=yes profile=private"; Flags: runhidden waituntilterminated; Check: IsAdminInstallMode
 Filename: "{app}\beacon.exe"; Description: "Start Beacon"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/IM beacon.exe /T /F"; Flags: runhidden waituntilterminated; RunOnceId: "StopBeacon"
-Filename: "{sys}\taskkill.exe"; Parameters: "/IM beacon-cli.exe /T /F"; Flags: runhidden waituntilterminated; RunOnceId: "StopBeaconCLI"
+Filename: "{app}\beacon-cli.exe"; Parameters: "_stop-installation"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "StopOwnedBeacon"
 Filename: "{app}\beacon-cli.exe"; Parameters: "autostart disable"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveAutostart"
 Filename: "{app}\beacon-cli.exe"; Parameters: "trust --uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveTrust"
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Beacon"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveFirewall"; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Beacon"" program=""{app}\beacon.exe"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveFirewall"; Check: IsAdminInstallMode
 
 [UninstallDelete]
 ; Beacon owns these two per-user directories. The user's

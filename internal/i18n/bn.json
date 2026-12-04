@@ -2027,5 +2027,8 @@
   "sites.savedFallbackUnavailable": "Onumoti ache emon jachai kora saved copy pawa jacche na. Sharing computer reachable hole abar cheshta korun.",
   "sites.savedFallbackCanceled": "Saved copy khola batil hoyeche.",
   "sites.savedLauncher": "Saved site",
-  "sites.savedPublisher": "Ashol publisher"
+  "sites.savedPublisher": "Ashol publisher",
+  "platform.errorStopInstalledProcesses": "Ei installation-er Beacon process bondho kora jayni: {0}",
+  "platform.errorStopInstallationImage": "Ei installation bondho korte install kora Beacon diagnostics program chalan.",
+  "platform.errorStopInstallationWindowsOnly": "Installer-er ei kaj shudhu Windows-e kora jay."
 }
