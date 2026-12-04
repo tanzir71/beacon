@@ -8,6 +8,12 @@
 
 ## Current Verification Policy
 
+On 2026-12-04 the owner authorized finishing release/publication now, deferring
+testing and acceptance. ADR-167 records the single-tag v0.1.0-preview.1 exception,
+project signing setup, offline shelf production and main /docs Pages publication.
+The earlier remote/signing/publication holds are lifted for this work. No broad
+milestone or native/field acceptance is completed by publication.
+
 On 2026-12-02 the owner requested: "You should skip extensive testing, and only
 do minimal smoke tests." This supersedes earlier instructions to run exhaustive
 gates for ongoing implementation. Use focused smoke checks for changed behavior;

@@ -34,6 +34,7 @@ var ErrInvalid = i18n.Errorf("shelf.errorInvalid")
 var ErrUnavailable = i18n.Errorf("shelf.errorUnavailable")
 var versionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+-]{0,63}$`)
 var artifactPattern = regexp.MustCompile(`^beacon_([A-Za-z0-9.+-]+)_(windows|linux|darwin)_(amd64|arm64)(?:_setup)?\.(tar\.gz|zip|exe|deb|rpm)$`)
+var installerPattern = regexp.MustCompile(`^beacon-([A-Za-z0-9.+-]+)-windows-(amd64|arm64)-setup\.exe$`)
 
 type File struct {
 	Name   string   `json:"name"`
@@ -91,6 +92,9 @@ func Checksums(data string) (map[string]string, error) {
 }
 
 func artifact(name, release string) (string, string, bool) {
+	if parts := installerPattern.FindStringSubmatch(name); parts != nil {
+		return "windows", parts[2], parts[1] == release
+	}
 	parts := artifactPattern.FindStringSubmatch(name)
 	if parts == nil || parts[1] != release {
 		return "", "", false
