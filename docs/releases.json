@@ -1,1 +1,94 @@
-null
+{
+  "version": "0.1.0-preview.4",
+  "date": "2026-12-04",
+  "assets": [
+    {
+      "os": "windows",
+      "arch": "amd64",
+      "kind": "installer",
+      "url": "https://github.com/tanzir71/beacon/releases/download/v0.1.0-preview.4/beacon-0.1.0-preview.4-windows-amd64-setup.exe",
+      "size": 25899400,
+      "sha256": "14e21e9f0f75a7dc215004138f8f2f2f08bbc258bc573aa7e846bcc1d4142049"
+    },
+    {
+      "os": "darwin",
+      "arch": "amd64",
+      "kind": "archive",
+      "url": "https://github.com/tanzir71/beacon/releases/download/v0.1.0-preview.4/beacon_0.1.0-preview.4_darwin_amd64.tar.gz",
+      "size": 17007925,
+      "sha256": "7b6ea9bee3352c4bee5495ca9cb5cf4402181baaed592d9336dc1b8729cf6d31"
+    },
+    {
+      "os": "darwin",
+      "arch": "arm64",
+      "kind": "archive",
+      "url": "https://github.com/tanzir71/beacon/releases/download/v0.1.0-preview.4/beacon_0.1.0-preview.4_darwin_arm64.tar.gz",
+      "size": 15977825,
+      "sha256": "ce66d455ee22243797e3bc65abcda3b33cc8b75eb58ccbd8935722799cc885e9"
+    },
+    {
+      "os": "linux",
+      "arch": "amd64",
+      "kind": "deb",
+      "url": "https://github.com/tanzir71/beacon/releases/download/v0.1.0-preview.4/beacon_0.1.0-preview.4_linux_amd64.deb",
+      "size": 16514794,
+      "sha256": "e006da8678a6acf30cc23bc84bae057c38f3847a195a4ac021214b020ee20a4d"
+    },
+    {
+      "os": "linux",
+      "arch": "amd64",
+      "kind": "rpm",
+      "url": "https://github.com/tanzir71/beacon/releases/download/v0.1.0-preview.4/beacon_0.1.0-preview.4_linux_amd64.rpm",
+      "size": 17133051,
+      "sha256": "6c053d8d9fc0d34369b4a4ab3525e78585d1e167d54337040f62df81ed406a0d"
+    },
+    {
+      "os": "linux",
+      "arch": "amd64",
+      "kind": "archive",
+      "url": "https://github.com/tanzir71/beacon/releases/download/v0.1.0-preview.4/beacon_0.1.0-preview.4_linux_amd64.tar.gz",
+      "size": 16527690,
+      "sha256": "b59d5d9dae2d1476ecb2141adf6e1d288f2dbf3a8ba75804dcc10fdc89e7d905"
+    },
+    {
+      "os": "linux",
+      "arch": "arm64",
+      "kind": "deb",
+      "url": "https://github.com/tanzir71/beacon/releases/download/v0.1.0-preview.4/beacon_0.1.0-preview.4_linux_arm64.deb",
+      "size": 15183534,
+      "sha256": "2a7e80b23f2b54c90d0a10745c4e60430d98c47f625a0567abd73aa8f3a4350c"
+    },
+    {
+      "os": "linux",
+      "arch": "arm64",
+      "kind": "rpm",
+      "url": "https://github.com/tanzir71/beacon/releases/download/v0.1.0-preview.4/beacon_0.1.0-preview.4_linux_arm64.rpm",
+      "size": 15751708,
+      "sha256": "25e3b5308a14c52f4fa86c48e2a729eac4de12560e6a55a25f13807b1b7fe890"
+    },
+    {
+      "os": "linux",
+      "arch": "arm64",
+      "kind": "archive",
+      "url": "https://github.com/tanzir71/beacon/releases/download/v0.1.0-preview.4/beacon_0.1.0-preview.4_linux_arm64.tar.gz",
+      "size": 15200609,
+      "sha256": "8f8ebf0d0770b4eac699a31c4b343eee69f1af6aa64a838b41a7f107b3be8c7f"
+    },
+    {
+      "os": "windows",
+      "arch": "amd64",
+      "kind": "archive",
+      "url": "https://github.com/tanzir71/beacon/releases/download/v0.1.0-preview.4/beacon_0.1.0-preview.4_windows_amd64.zip",
+      "size": 35236158,
+      "sha256": "282961933abaa0bda29bb088471926f3c97b092266db8d2582c8a0ae3d700d65"
+    },
+    {
+      "os": "windows",
+      "arch": "arm64",
+      "kind": "archive",
+      "url": "https://github.com/tanzir71/beacon/releases/download/v0.1.0-preview.4/beacon_0.1.0-preview.4_windows_arm64.zip",
+      "size": 31961311,
+      "sha256": "cfc57d6b305db32f0239c62c91a8f08546d711e00730d27631be6fb8f3f143cb"
+    }
+  ]
+}
