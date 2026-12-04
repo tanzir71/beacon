@@ -1,4 +1,4 @@
-# Blackout Beacon 0.1.0-preview.1
+# Blackout Beacon 0.1.0-preview.2
 
 This is a development preview. The owner requested release and publication now,
 with testing and acceptance deferred. It does not certify U1/B0–B9 completion,
@@ -20,7 +20,7 @@ certificate; this does not establish public CA trust or SmartScreen reputation.
 Check the checksum before installing. Windows may show an unknown-publisher or
 SmartScreen warning; proceed only if you trust this preview and its provenance.
 
-The `beacon_0.1.0-preview.1_installers.beacon-shelf` asset contains the exact final
+The `beacon_0.1.0-preview.2_installers.beacon-shelf` asset contains the exact final
 platform installers for offline redistribution. Its SDK publisher public key is
 `36cc26fb4e8d70a61b8974310b8ad27cec8100c769b340d4e27d15b1d9a638fa`.
 Review that key explicitly when importing a shelf; the shelf signature does not

@@ -38,30 +38,30 @@ jobs:
           go-version: stable
           cache: true
       - uses: actions/setup-node@v6.4.0
-        if: github.ref_name != 'v0.1.0-preview.1'
+        if: github.ref_name != 'v0.1.0-preview.2'
         with:
           node-version: 24
           package-manager-cache: false
       - uses: actions/setup-python@v7.0.0
-        if: github.ref_name != 'v0.1.0-preview.1'
+        if: github.ref_name != 'v0.1.0-preview.2'
         with:
           python-version: '3.13'
       - uses: golangci/golangci-lint-action@v9.3.0
-        if: github.ref_name != 'v0.1.0-preview.1'
+        if: github.ref_name != 'v0.1.0-preview.2'
         with:
           version: latest
       - name: Install Make on Windows
-        if: runner.os == 'Windows' && github.ref_name != 'v0.1.0-preview.1'
+        if: runner.os == 'Windows' && github.ref_name != 'v0.1.0-preview.2'
         shell: pwsh
         run: choco install make --no-progress -y
       - name: Run the full gate
         # Owner explicitly deferred testing/acceptance for this preview only.
-        if: github.ref_name != 'v0.1.0-preview.1'
+        if: github.ref_name != 'v0.1.0-preview.2'
         run: make check
       - name: Record deferred preview acceptance
-        if: github.ref_name == 'v0.1.0-preview.1'
+        if: github.ref_name == 'v0.1.0-preview.2'
         shell: bash
-        run: echo 'Testing and acceptance are deferred by the owner for v0.1.0-preview.1; this is not a completed milestone.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'Testing and acceptance are deferred by the owner for v0.1.0-preview.2; this is not a completed milestone.' >> "$GITHUB_STEP_SUMMARY"
       - name: Normalize tag once for all builders
         id: plan
         shell: bash
@@ -239,13 +239,13 @@ jobs:
           $installer = $installers[0]
           ./scripts/release/sign-windows.ps1 -Pfx $pfx -Files $installer.FullName
       - name: Silent installer lifecycle
-        if: github.ref_name != 'v0.1.0-preview.1'
+        if: github.ref_name != 'v0.1.0-preview.2'
         shell: pwsh
         run: |
           $installer = Get-ChildItem -LiteralPath ./dist/installer -Filter '*-setup.exe' | Select-Object -First 1
           ./scripts/release/m10-installer.ps1 -Installer $installer.FullName
       - name: Fresh Windows VM and separate WSL2 network smoke
-        if: github.ref_name != 'v0.1.0-preview.1'
+        if: github.ref_name != 'v0.1.0-preview.2'
         shell: pwsh
         run: |
           $installer = Get-ChildItem -LiteralPath ./dist/installer -Filter '*-setup.exe' | Select-Object -First 1
