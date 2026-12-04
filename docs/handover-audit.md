@@ -10,7 +10,8 @@ and iteration-162 guarded circuit bulk transfers, followed by iteration-163
 disposable public-relay acceptance and retention observations, and iteration-164
 actual public offline recovery/current-source proof and draft relay proposal,
 then iteration-165 current unsigned artifacts/repaired installer payload SPDX and
-iteration-166 actual archive/package SPDX and producer integration.
+iteration-166 actual archive/package SPDX and producer integration, followed by
+iteration-167 compiled default handling and reviewed owner-signed relay editing.
 Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 
@@ -85,7 +86,9 @@ releases, publication and remote configuration remain in force.
    succeeded at 3,144/3,143 seconds. Approval remains open;
    history-disabled sources still cannot prove unknown older-set recovery.
    These are bounded research observations, not approved defaults.
-   The required three to five signed, editable endpoints and §13 approval remain
+   Iteration 167/ADR-165 implements compiled SDK-proof validation, owner-choice
+   preservation, visible expiry and confirmed owner-signed relay editing. The
+   required three to five actual signed endpoints and §13 approval remain
    missing. Empty development defaults are not completion of this criterion.
 4. **P/E — the NAT/route/field and platform scope is wider than current smokes.**
    `scripts/lab/README.md` explicitly distinguishes routed-subnet experiments
@@ -298,8 +301,9 @@ guards and fixed byte/connection caps remain mandatory. No default relay is adde
 
 Retain the shipped-source contract and outstanding physical whole-wire/
 native-keepalive traffic scope,
-continue ADR-161/162's resumable longer retention evidence and finalize the concrete
-three-relay proposal for §13 approval before actual signed default shipment.
+continue ADR-161/162's resumable longer retention evidence and obtain §13 approval
+of the concrete three-relay proposal before actual signed default shipment.
+Preserve ADR-165's startup choice, expiry and reviewed owner-replacement controls.
 Bitcoiner/Ditto have bounded real unknown-ID recovery; preserve history-disabled
 source limitations. Retain the exact transfer scopes.
 ADR-159 implements direct-native attachment/saved-site producing epochs, and

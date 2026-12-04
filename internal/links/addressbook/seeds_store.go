@@ -23,11 +23,14 @@ var ErrSeedFull = i18n.Errorf("seeds.errorFull")
 // Existing targets keep their history; list renewal cannot erase backoff.
 var ErrRetryFull = i18n.Errorf("seeds.errorRetryFull")
 
-// SeedSummary is private local approval and independently verified signer evidence.
+// SeedSummary combines independently verified signer evidence with local state.
+// Included material can remain uninstalled and grants no introduction authority.
 type SeedSummary struct {
 	SeedReview
 	Enabled    bool  `json:"enabled"`
 	ApprovedAt int64 `json:"approved_at"`
+	Included   bool  `json:"included,omitempty"`
+	Installed  bool  `json:"installed"`
 }
 type seedStored struct {
 	Bundle     SeedBundle `json:"bundle"`
@@ -144,7 +147,7 @@ func (b *Book) seedSummary(seed storedSeed, now time.Time) (SeedSummary, error) 
 	if err != nil {
 		return SeedSummary{}, ErrStore
 	}
-	return SeedSummary{SeedReview: review, Enabled: seed.state.Enabled, ApprovedAt: seed.state.ApprovedAt}, nil
+	return SeedSummary{SeedReview: review, Enabled: seed.state.Enabled, ApprovedAt: seed.state.ApprovedAt, Installed: true}, nil
 }
 
 func (b *Book) replaceSeedEpoch(key string, enabled bool) *seedEpoch {
@@ -198,6 +201,20 @@ func (b *Book) authorizeSeedReviewFor(ctx, lifetime context.Context, review Seed
 // ImportSeedBundle approves only the exact fully verified review. List identity
 // includes its signer set; a different signer cannot overwrite an approved list.
 func (b *Book) ImportSeedBundle(ctx context.Context, wire []byte, digest string, now time.Time) (SeedSummary, error) {
+	return b.importSeedBundle(ctx, wire, digest, "", "", nil, now)
+}
+
+// ReplaceInternetSeedBundle commits the reviewed owner edit and source revocation
+// in one transaction. fallback is compiled public material supplied by the root,
+// for a bundled list that was not installed. It never overrides a stored source.
+func (b *Book) ReplaceInternetSeedBundle(ctx context.Context, wire []byte, digest, sourceKey, sourceDigest string, fallback []byte, now time.Time) (SeedSummary, error) {
+	if len(sourceKey) != 64 || len(sourceDigest) != 64 {
+		return SeedSummary{}, ErrSeedApproval
+	}
+	return b.importSeedBundle(ctx, wire, digest, sourceKey, sourceDigest, fallback, now)
+}
+
+func (b *Book) importSeedBundle(ctx context.Context, wire []byte, digest, sourceKey, sourceDigest string, fallback []byte, now time.Time) (SeedSummary, error) {
 	bundle, review, err := decodeSeedBundle(wire, now)
 	if err != nil {
 		return SeedSummary{}, err
@@ -218,6 +235,24 @@ func (b *Book) ImportSeedBundle(ctx context.Context, wire []byte, digest string,
 		return SeedSummary{}, storeError(err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	var source storedSeed
+	var sourceExists bool
+	if sourceKey != "" {
+		source, sourceExists, err = b.loadSeed(ctx, tx, sourceKey)
+		if err != nil {
+			return SeedSummary{}, err
+		}
+		if !sourceExists {
+			source.state.Bundle, source.review, err = decodeSeedBundle(fallback, now)
+			if err != nil || source.review.Key != sourceKey {
+				return SeedSummary{}, ErrSeedApproval
+			}
+		}
+		owner := b.id.NostrPublicKey().Hex()
+		if source.review.Digest != sourceDigest || !internetOnly(source.state.Bundle, source.review) || !internetOnly(bundle, review) || len(review.Signers) != 1 || review.Signers[0].PublicKey != owner || review.ID != internetEditID(source.review, owner) || review.Name != source.review.Name {
+			return SeedSummary{}, ErrSeedApproval
+		}
+	}
 	previous, exists, err := b.loadSeed(ctx, tx, review.Key)
 	if err != nil {
 		return SeedSummary{}, err
@@ -244,6 +279,12 @@ func (b *Book) ImportSeedBundle(ctx context.Context, wire []byte, digest string,
 		}
 	}
 	state := seedStored{Bundle: bundle, Enabled: true, ApprovedAt: now.Unix()}
+	if sourceExists && sourceKey != review.Key {
+		source.state.Enabled = false
+		if err := b.saveSeed(ctx, tx, sourceKey, source.state); err != nil {
+			return SeedSummary{}, err
+		}
+	}
 	if err := b.saveSeed(ctx, tx, review.Key, state); err != nil {
 		return SeedSummary{}, err
 	}
@@ -251,7 +292,10 @@ func (b *Book) ImportSeedBundle(ctx context.Context, wire []byte, digest string,
 		return SeedSummary{}, storeError(err)
 	}
 	b.replaceSeedEpoch(review.Key, true)
-	return SeedSummary{SeedReview: review, Enabled: true, ApprovedAt: state.ApprovedAt}, nil
+	if sourceExists && sourceKey != review.Key {
+		b.replaceSeedEpoch(sourceKey, false)
+	}
+	return SeedSummary{SeedReview: review, Enabled: true, ApprovedAt: state.ApprovedAt, Installed: true}, nil
 }
 
 // SeedBundles returns approvals without network I/O. Expired lists remain visible.

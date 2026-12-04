@@ -7,6 +7,7 @@
   area.setAttribute('aria-labelledby', 'seeds-title'); document.querySelector('#network-paths').after(area);
   const nodes = {}, cards = new Map(), translations = new Map();
   let words, lists = [], review = null, reviewedText = '', reviewVersion = 0, renderedReview = '';
+  let editSource = null, replacement = null;
   let controller, timer, version = 0, busy = false, stateKey = 'loading', detail = '';
   const root = '/_beacon/api/network/seeds';
   const say = (key, ...args) => (words?.[key] || key).replace(/\{(\d+)\}/g, (match, index) => index < args.length ? String(args[index]) : match);
@@ -15,6 +16,12 @@
   function operator() { try { return /^[a-f0-9]{64}$/i.test(sessionStorage.getItem('beacon.operator') || ''); } catch { return false; } }
   add('h2', 'title').id = 'seeds-title'; add('p', 'explanation');
   const state = add('p', 'state'); state.id = 'seeds-state'; state.setAttribute('role', 'status');
+  const editor = add('section', 'editor'); editor.hidden = true; editor.setAttribute('aria-labelledby', 'seed-edit-title');
+  add('h3', 'editTitle', editor).id = 'seed-edit-title'; add('p', 'editHelp', editor);
+  const endpointsLabel = add('label', 'editEndpoints', editor); endpointsLabel.htmlFor = 'seed-endpoints';
+  const endpointsInput = add('textarea', 'endpointsInput', editor); endpointsInput.id = 'seed-endpoints'; endpointsInput.rows = 4; endpointsInput.maxLength = 32768; endpointsInput.spellcheck = false; endpointsInput.autocomplete = 'off';
+  const prepareEdit = add('button', 'prepareEdit', editor); prepareEdit.className = 'mini-button';
+  const cancelEdit = add('button', 'cancelEdit', editor); cancelEdit.className = 'mini-button';
   const fileLabel = add('label', 'fileLabel'); fileLabel.htmlFor = 'seed-file';
   const file = add('input', 'file'); file.id = 'seed-file'; file.type = 'file'; file.accept = '.json,application/json';
   const inputLabel = add('label', 'inputLabel'); inputLabel.htmlFor = 'seed-input';
@@ -110,7 +117,12 @@
     card.enabled.className = 'seed-enabled';
     card.summary = document.createElement('summary'); card.entryList = document.createElement('ul'); card.details.append(card.summary, card.entryList);
     const actions = document.createElement('div'); actions.className = 'seed-actions'; card.root.append(actions);
-    for (const name of ['toggle', 'export']) { card[name] = document.createElement('button'); card[name].className = 'mini-button'; card[name].dataset.seedAction = name; actions.append(card[name]); }
+    for (const name of ['toggle', 'export', 'edit']) { card[name] = document.createElement('button'); card[name].className = 'mini-button'; card[name].dataset.seedAction = name; actions.append(card[name]); }
+    card.edit.addEventListener('click', () => {
+      if (busy || !operator()) return;
+      editSource = { key, digest: card.value.digest, name: card.value.name };
+      endpointsInput.value = card.value.internet_endpoints.join('\n'); input.value = ''; invalidate(); endpointsInput.focus();
+    });
     card.toggle.addEventListener('click', () => perform('saving', async () => {
       const saved = await post('/enabled', { key, enabled: !card.value.enabled });
       if (!validReview(saved)) throw new Error(say('unavailable'));
@@ -129,6 +141,10 @@
     area.hidden = !words; if (!words) return;
     const authorized = operator();
     for (const key of ['title', 'explanation', 'fileLabel', 'inputLabel', 'reviewButton', 'confirmLabel', 'importButton', 'approvedTitle']) set(nodes[key], say(key));
+    editor.hidden = !authorized || !editSource;
+    set(nodes.editTitle, say('editTitle', editSource?.name || ''));
+    for (const key of ['editHelp', 'editEndpoints', 'prepareEdit', 'cancelEdit']) set(nodes[key], say(key));
+    endpointsInput.readOnly = busy || !authorized; prepareEdit.disabled = busy || !authorized || !endpointsInput.value.trim(); cancelEdit.disabled = busy;
     set(state, !authorized ? say('operatorOnly') : detail || (stateKey ? say(stateKey) : ''));
     file.disabled = busy || !authorized; input.readOnly = busy || !authorized;
     reviewButton.disabled = busy || !authorized || !input.value.trim();
@@ -140,9 +156,10 @@
       let card = cards.get(value.key); if (!card) { card = makeCard(value.key); cards.set(value.key, card); }
       card.value = value;
       if (list.children[index] !== card.root) list.insertBefore(card.root, list.children[index] || null);
-      set(card.title, value.name); set(card.enabled, `${value.enabled ? '●' : '○'} ${say(value.enabled ? 'enabled' : 'disabled')}`); set(card.dates, dates(value));
+      set(card.title, value.name); set(card.enabled, value.installed === false ? say('includedOnly') : `${value.enabled ? '●' : '○'} ${say(value.enabled ? 'enabled' : 'disabled')}`); set(card.dates, dates(value));
       set(card.toggle, say(value.enabled ? 'disable' : 'enable')); set(card.export, say('export'));
-      card.toggle.disabled = busy || !value.enabled && !value.valid; card.export.disabled = busy;
+      card.toggle.disabled = busy || value.installed === false || !value.enabled && !value.valid; card.export.disabled = busy;
+      set(card.edit, say('edit')); card.edit.hidden = !value.internet_endpoints?.length || value.entries.length > 0 || value.resources?.length > 0 || value.reach_from?.length > 0; card.edit.disabled = busy;
       if (card.evidence !== `${value.digest}:${language}:${value.valid}`) {
         card.evidence = `${value.digest}:${language}:${value.valid}`;
         set(card.signerTitle, say('signers')); signers(card.signers, value.signers); set(card.help, say(value.expired ? 'expired' : value.future ? 'future' : value.resources?.length ? 'resourcesHelp' : 'rolesHelp'));
@@ -151,8 +168,22 @@
     });
     renderReview();
   }
-  function invalidate() { reviewVersion++; review = null; reviewedText = ''; renderedReview = ''; confirm.checked = false; stateKey = ''; detail = ''; render(); }
+  function invalidate() { reviewVersion++; review = null; replacement = null; reviewedText = ''; renderedReview = ''; confirm.checked = false; stateKey = ''; detail = ''; render(); }
   input.addEventListener('input', invalidate);
+  endpointsInput.addEventListener('input', invalidate);
+  cancelEdit.addEventListener('click', () => { editSource = null; input.value = ''; invalidate(); });
+  prepareEdit.addEventListener('click', () => perform('preparingEdit', async () => {
+    if (!editSource) return;
+    const source = { ...editSource }, current = reviewVersion, text = endpointsInput.value;
+    const endpoints = text.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+    if (!endpoints.length || endpoints.length > 32) throw new Error(say('errorBundle'));
+    const bundle = await post('/edit', { key: source.key, digest: source.digest, endpoints });
+    const wire = JSON.stringify(bundle), value = await post('/review', {}, wire);
+    if (current !== reviewVersion || text !== endpointsInput.value) return;
+    if (!validReview(value)) throw new Error(say('unavailable'));
+    input.value = wire; review = value; reviewedText = wire; renderedReview = ''; confirm.checked = false;
+    replacement = { key: source.key, digest: source.digest, text: wire };
+  }, 'editPrepared'));
   confirm.addEventListener('change', render);
   file.addEventListener('change', async () => {
     invalidate(); const current = reviewVersion, selected = file.files[0]; if (!selected) return;
@@ -198,7 +229,9 @@
   importButton.addEventListener('click', () => {
     if (importButton.disabled || !review || reviewedText !== input.value) return;
     perform('importing', async () => {
-      await post('/import', { digest: review.digest, confirmed: confirm.checked }, reviewedText);
+      const source = replacement?.text === reviewedText ? { replaces: replacement.key, replaces_digest: replacement.digest } : {};
+      await post('/import', { digest: review.digest, confirmed: confirm.checked, ...source }, reviewedText);
+      replacement = null; editSource = null;
       review = null; confirm.checked = false; reviewedText = ''; renderedReview = '';
     }, 'imported');
   });
@@ -216,7 +249,7 @@
       if (operator()) {
         if (!busy) {
           const response = await apiFetch(root, { cache: 'no-store', signal: owned.signal }); if (!response.ok) throw new Error('unavailable');
-          const data = await response.json(); if (!Array.isArray(data.lists) || data.lists.length > 8 || !data.lists.every(value => validReview(value) && typeof value.enabled === 'boolean')) throw new Error('unavailable');
+          const data = await response.json(); if (!Array.isArray(data.lists) || data.lists.length > 9 || !data.lists.every(value => validReview(value) && typeof value.enabled === 'boolean')) throw new Error('unavailable');
           if (current !== version) return; lists = data.lists;
         }
       } else { lists = []; review = null; confirm.checked = false; }

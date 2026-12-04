@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 166, focused smoke checks only
+**Latest implementation checkpoint:** iteration 167, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -8166,6 +8166,31 @@ known failures are not promoted to complete by this policy change.
 - Signed distribution, attestations, shelves, native/field requirements and held
   publication remain unfinished. The full U1/B0–B9 goal stays active.
 
+## Iteration 167 — Compiled relay defaults and reviewed owner edits
+
+- ADR-165 implements a bounded compiled public document with pinned SDK proofs,
+  internet-only authority and three-to-five endpoint profile. The trusted root
+  supplies it to ContactsService.Run; construction and review grant no authority.
+  The actual document remains empty pending §13 approval of the existing proposal.
+- First startup preserves existing internet lists, including disabled/expired
+  owner choices. Newer matching publisher revisions preserve disabled state and
+  issuance high-water; a full store is not displaced. Expired/future included
+  material stays visible/exportable/editable without preventing local startup.
+- Network now prepares owner-signed endpoint replacements, displays full signature
+  and exact endpoints/dates, and requires explicit confirmation. Activation binds
+  the source digest and commits source disable/replacement import atomically,
+  revoking previous epochs immediately. Repeated owner edits retain one identity,
+  and shared endpoint retries survive editing. The eight-list/32-entry/30-day
+  bounds and normal transport admission remain unchanged.
+- Focused proof/startup/replacement smokes passed (0.167s; retained-backoff follow-up
+  0.105s), real ContactsService expired-default lifecycle (0.121s), actual operator
+  API/CSRF/confirmation flow (0.364s), locale parity (0.039s), source/shipped renderer
+  and shipped-source literal contract (1.118s). Generated module/demo are current.
+  No broad gate, stress/fuzz or browser/platform matrix ran.
+- No actual default curator key or signed default data, public probe, push,
+  Actions, product signing/tag/release or publication. S7, native/field acceptance,
+  held distribution and the full U1/B0–B9 handover remain unfinished.
+
 ## Next Target
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
@@ -8185,7 +8210,7 @@ external acceptance remain distinct. No broad milestone is complete.
    identities or republishing events. Bitcoiner/Ditto have actual unknown-ID
    encrypted-store recovery; NOS/Primal have later exact readback. The three-relay
    draft proposal is docs/s7-relay-proposal.md. Continue existing-event observations,
-   prepare the default-list implementation, and obtain §13 approval of that exact
+   preserve ADR-165's default-list/owner-edit implementation, and obtain §13 approval of that exact
    proposal before actual SDK-signed visible/editable default shipment.
    Keep history-disabled-source limitations explicit. Current
    empty development defaults are not S7 fulfillment; approval remains required

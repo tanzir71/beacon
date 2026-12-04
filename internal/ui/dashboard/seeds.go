@@ -18,6 +18,8 @@ type SeedActions struct {
 	Enabled func(context.Context, string, bool, time.Time) (addressbook.SeedSummary, error)
 	Export  func(context.Context, string) ([]byte, error)
 	Sign    func(context.Context, []byte, bool, time.Time) ([]byte, error)
+	Edit    func(context.Context, string, string, []string, time.Time) ([]byte, error)
+	Replace func(context.Context, []byte, string, string, string, time.Time) (addressbook.SeedSummary, error)
 }
 
 func (dashboard *handler) serveSeeds(response http.ResponseWriter, request *http.Request) {
@@ -71,7 +73,9 @@ func (dashboard *handler) serveSeeds(response http.ResponseWriter, request *http
 	case root + "/review", root + "/cosign":
 		fields = []string{"bundle"}
 	case root + "/import":
-		fields = []string{"bundle", "digest", "confirmed"}
+		fields = []string{"bundle", "digest", "confirmed", "replaces", "replaces_digest"}
+	case root + "/edit":
+		fields = []string{"key", "digest", "endpoints"}
 	case root + "/enabled":
 		fields = []string{"key", "enabled"}
 	case root + "/sign":
@@ -86,12 +90,15 @@ func (dashboard *handler) serveSeeds(response http.ResponseWriter, request *http
 		return
 	}
 	var payload struct {
-		Bundle    json.RawMessage `json:"bundle"`
-		Manifest  json.RawMessage `json:"manifest"`
-		Digest    string          `json:"digest"`
-		Confirmed bool            `json:"confirmed"`
-		Key       string          `json:"key"`
-		Enabled   *bool           `json:"enabled"`
+		Bundle         json.RawMessage `json:"bundle"`
+		Manifest       json.RawMessage `json:"manifest"`
+		Digest         string          `json:"digest"`
+		Confirmed      bool            `json:"confirmed"`
+		Key            string          `json:"key"`
+		Enabled        *bool           `json:"enabled"`
+		Endpoints      []string        `json:"endpoints"`
+		Replaces       string          `json:"replaces"`
+		ReplacesDigest string          `json:"replaces_digest"`
 	}
 	if !dashboard.decodeSeedMutation(response, request, &payload, fields) {
 		return
@@ -110,16 +117,37 @@ func (dashboard *handler) serveSeeds(response http.ResponseWriter, request *http
 			http.Error(response, localizedMessage(request, "seeds.confirmFirst"), http.StatusBadRequest)
 			return
 		}
-		if actions.Import == nil {
+		if (payload.Replaces == "") != (payload.ReplacesDigest == "") {
+			fail(addressbook.ErrSeedApproval)
+			return
+		}
+		if payload.Replaces != "" && actions.Replace == nil || payload.Replaces == "" && actions.Import == nil {
 			unavailable()
 			return
 		}
-		saved, err := actions.Import(request.Context(), payload.Bundle, payload.Digest, now)
+		var saved addressbook.SeedSummary
+		var err error
+		if payload.Replaces != "" {
+			saved, err = actions.Replace(request.Context(), payload.Bundle, payload.Digest, payload.Replaces, payload.ReplacesDigest, now)
+		} else {
+			saved, err = actions.Import(request.Context(), payload.Bundle, payload.Digest, now)
+		}
 		if err != nil {
 			fail(err)
 			return
 		}
 		dashboard.serveJSON(response, request, saved)
+	case root + "/edit":
+		if actions.Edit == nil {
+			unavailable()
+			return
+		}
+		wire, err := actions.Edit(request.Context(), payload.Key, payload.Digest, payload.Endpoints, now)
+		if err != nil {
+			fail(err)
+			return
+		}
+		dashboard.serveJSON(response, request, json.RawMessage(wire))
 	case root + "/enabled":
 		if payload.Enabled == nil {
 			fail(addressbook.ErrSeedApproval)

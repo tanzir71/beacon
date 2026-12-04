@@ -34,9 +34,17 @@ website was unavailable to the web research tool; actual guarded WSS observation
 are the evidence used here, not a fabricated operator retention policy.
 
 The explicit machine-readable [candidate document](measurements/s7-proposed-candidates-2026-12-04.json)
-is development research input. The app does not read it as defaults. After the
-retention decision and owner approval, produce and verify the real SDK-signed
-editable seed list through the existing default-list shipment path. Do not turn
+is development research input. The app does not read it as defaults.
+[ADR-165](adr/165-compiled-relay-defaults-and-owner-edits.md) now implements the
+compiled publisher document, startup preservation of owner choices, visible
+expiry and reviewed owner-signed address editing. The compiled document remains
+explicitly empty. After owner approval of these exact three addresses, produce
+and verify the real SDK-signed editable seed document with a dedicated curator
+identity, distinct from the disposable research and installation identities. Its
+publisher key, actual issuance/expiry and all three endpoints must be reviewable
+in the public document. Existing seed validity is limited to 30 days; the owner
+can explicitly renew an expired internet-only list using the new edit controls.
+Do not turn
 the research signer, public candidate JSON or an unsigned manifest into installed
 authority. The current empty development defaults remain an unfinished criterion.
 

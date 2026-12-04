@@ -113,6 +113,16 @@ without increasing product I/O deadlines or byte limits. Current snapshot status
 checks the original approval epoch immediately after source disable/replacement.
 Research results cannot change installed default lists.
 
+Compiled internet defaults require the exact owner-approved public document,
+pinned publisher keys and verified SDK seed proofs. The current document remains
+empty pending approval. Startup preserves disabled and pre-existing owner relay
+choices, and expired/future compiled material grants no routes. Network edits
+prepare an installation-signed replacement for explicit review; confirmed
+activation binds the original source digest and atomically disables the previous
+list. Old source epochs are revoked immediately and shared endpoint backoff is
+retained. The existing list count, proof, lifetime and transport limits still
+apply; see ADR-165.
+
 Release checksums, SBOMs, provenance, Sigstore bundles and Authenticode provide
 integrity evidence, not trust in arbitrary hosted code or SmartScreen reputation.
 No Beacon release is complete yet. Fixes are maintained on main during pre-1.0

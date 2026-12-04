@@ -492,6 +492,13 @@ func (a *hostAudit) checkAsset(source hostSource) error {
 		return nil
 	}
 	if strings.HasSuffix(source.path, ".json") {
+		if source.path == "internal/links/defaultseeds/internet.json" {
+			if _, _, err := addressbook.ReviewBundledInternetSeeds(source.wire, time.Now()); err != nil {
+				return fmt.Errorf("unverified compiled internet seeds: %s (%v)", source.path, err)
+			}
+			a.classified["compiled SDK seed document"]++
+			return nil
+		}
 		var value any
 		if err := json.Unmarshal(source.wire, &value); err != nil {
 			return err

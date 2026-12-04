@@ -1,6 +1,7 @@
 package links
 
 import (
+	"bytes"
 	"context"
 	"net/netip"
 	"slices"
@@ -48,6 +49,7 @@ type ContactsService struct {
 	internetChanges chan struct{}
 	resourceChanges chan struct{}
 	incoming        map[string]bool // explicit actions in this app session; never persisted
+	bundledDocument []byte
 }
 
 type contactsScope struct {
@@ -55,11 +57,26 @@ type contactsScope struct {
 	book     *addressbook.Book
 	slots    chan struct{}
 	requests sync.WaitGroup
+	bundled  []byte
+}
+
+// ContactsOption is configured by the trusted application root, never a request.
+type ContactsOption func(*ContactsService)
+
+// WithBundledInternetSeeds supplies compiled public data. Validation and storage
+// belong to Run; construction still has no I/O or introduction authority.
+func WithBundledInternetSeeds(document []byte) ContactsOption {
+	copy := bytes.Clone(document)
+	return func(s *ContactsService) { s.bundledDocument = bytes.Clone(copy) }
 }
 
 // NewContactsService performs no I/O. Run owns the trusted local state path.
-func NewContactsService(id *identity.Identity, path string) *ContactsService {
-	return &ContactsService{id: id, path: path, changes: make(chan struct{}, 1), seedChanges: make(chan struct{}, 1), internetChanges: make(chan struct{}, 1), resourceChanges: make(chan struct{}, 1)}
+func NewContactsService(id *identity.Identity, path string, options ...ContactsOption) *ContactsService {
+	s := &ContactsService{id: id, path: path, changes: make(chan struct{}, 1), seedChanges: make(chan struct{}, 1), internetChanges: make(chan struct{}, 1), resourceChanges: make(chan struct{}, 1)}
+	for _, option := range options {
+		option(s)
+	}
+	return s
 }
 
 // Ready reports whether the store accepts operations, independently of transport.
@@ -87,7 +104,17 @@ func (s *ContactsService) Run(ctx context.Context) (result error) {
 		}
 		return err
 	}
-	a := &contactsScope{ctx: ctx, book: book, slots: make(chan struct{}, 16)}
+	var bundled []byte
+	if s.bundledDocument != nil {
+		bundled, _, err = addressbook.ReviewBundledInternetSeeds(s.bundledDocument, time.Now())
+		if err == nil && bundled != nil {
+			err = book.InstallBundledInternetSeeds(ctx, bundled, time.Now())
+		}
+		if err != nil {
+			return i18n.Join(err, book.Close())
+		}
+	}
+	a := &contactsScope{ctx: ctx, book: book, slots: make(chan struct{}, 16), bundled: bundled}
 	s.mu.Lock()
 	s.active = a
 	s.mu.Unlock()

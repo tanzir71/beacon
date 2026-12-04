@@ -2,6 +2,7 @@ package links
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/tanzir71/beacon/internal/links/addressbook"
@@ -70,12 +71,60 @@ func (s *ContactsService) InternetRetryAt(ctx context.Context, route addressbook
 
 // SeedBundles lists local approvals without requiring an active transport.
 func (s *ContactsService) SeedBundles(ctx context.Context, now time.Time) ([]addressbook.SeedSummary, error) {
-	book, ctx, release, err := s.acquire(ctx)
+	a, ctx, release, err := s.acquireScope(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer release()
-	return book.SeedBundles(ctx, now)
+	lists, err := a.book.SeedBundles(ctx, now)
+	if err != nil || a.bundled == nil {
+		return lists, err
+	}
+	review, err := addressbook.ReviewSeedBundle(a.bundled, now)
+	if err != nil {
+		return nil, err
+	}
+	for index := range lists {
+		if lists[index].Key == review.Key {
+			lists[index].Included = true
+			return lists, nil
+		}
+	}
+	return append(lists, addressbook.SeedSummary{SeedReview: review, Included: true}), nil
+}
+
+// EditInternetSeedBundle prepares a signed, unapproved owner replacement bound to
+// the exact displayed source. Expired lists can be explicitly renewed this way.
+func (s *ContactsService) EditInternetSeedBundle(ctx context.Context, key, digest string, endpoints []string, now time.Time) ([]byte, error) {
+	a, ctx, release, err := s.acquireScope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	wire, err := exportSeedSource(ctx, a, key)
+	if err != nil {
+		return nil, err
+	}
+	review, err := addressbook.ReviewSeedBundle(wire, now)
+	if err != nil || review.Digest != digest {
+		return nil, addressbook.ErrSeedApproval
+	}
+	return addressbook.EditInternetSeedBundle(ctx, s.id, wire, endpoints, now)
+}
+
+// ReplaceInternetSeedBundle activates only the reviewed edit and atomically
+// disables its previous source. Retry history remains owned by the same book.
+func (s *ContactsService) ReplaceInternetSeedBundle(ctx context.Context, wire []byte, digest, sourceKey, sourceDigest string, now time.Time) (addressbook.SeedSummary, error) {
+	a, ctx, release, err := s.acquireScope(ctx)
+	if err != nil {
+		return addressbook.SeedSummary{}, err
+	}
+	defer release()
+	result, err := a.book.ReplaceInternetSeedBundle(ctx, wire, digest, sourceKey, sourceDigest, a.bundled, now)
+	if err == nil {
+		s.seedsChanged()
+	}
+	return result, err
 }
 
 // ImportSeedBundle approves only the exact review digest with every proof valid.
@@ -110,12 +159,24 @@ func (s *ContactsService) SetSeedEnabled(ctx context.Context, key string, enable
 
 // ExportSeedBundle returns signed public list bytes, never local approval state.
 func (s *ContactsService) ExportSeedBundle(ctx context.Context, key string) ([]byte, error) {
-	book, ctx, release, err := s.acquire(ctx)
+	a, ctx, release, err := s.acquireScope(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer release()
-	return book.ExportSeedBundle(ctx, key)
+	return exportSeedSource(ctx, a, key)
+}
+
+func exportSeedSource(ctx context.Context, a *contactsScope, key string) ([]byte, error) {
+	wire, err := a.book.ExportSeedBundle(ctx, key)
+	if !errors.Is(err, addressbook.ErrSeedApproval) || a.bundled == nil {
+		return wire, err
+	}
+	review, verifyErr := addressbook.ReviewSeedBundle(a.bundled, time.Now())
+	if verifyErr != nil || review.Key != key {
+		return nil, err
+	}
+	return append([]byte(nil), a.bundled...), nil
 }
 
 // SeedRoutes provides only currently enabled introductions for the owned router.

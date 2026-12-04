@@ -14,6 +14,7 @@ import (
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/identity"
 	peerlinks "github.com/tanzir71/beacon/internal/links"
+	"github.com/tanzir71/beacon/internal/links/defaultseeds"
 	"github.com/tanzir71/beacon/internal/links/internet"
 	"github.com/tanzir71/beacon/internal/links/lighthouse"
 	"github.com/tanzir71/beacon/internal/links/policy"
@@ -72,7 +73,7 @@ func newPeerRuntime(directory string, allowLAN bool, configuration func() config
 	if len(routerFactories) > 0 {
 		routerFactory = routerFactories[0]
 	}
-	runtime.contacts = peerlinks.NewContactsService(key, filepath.Join(directory, "contacts.db"))
+	runtime.contacts = peerlinks.NewContactsService(key, filepath.Join(directory, "contacts.db"), peerlinks.WithBundledInternetSeeds(defaultseeds.Document()))
 	runtime.activity = activity.NewMonitor()
 	runtime.resources = internet.New(runtime.contacts, runtime.connections, runtime.traffic, runtime.internetPathsAllowed, internet.Options{StateDirectory: directory})
 	peerAvailable := make(chan string, policy.MaxConnections)

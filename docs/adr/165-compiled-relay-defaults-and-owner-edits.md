@@ -1,0 +1,80 @@
+# ADR-165: Compiled Relay Defaults and Reviewed Owner Edits
+
+Date: 2026-12-04. Status: default-loading and owner-edit software implemented;
+actual publisher data awaits handover §13 approval. Scope: U1/B2/S7. The app still
+contains an explicit empty development document. This is not S7 completion.
+
+## Startup defaults and owner choices
+
+The application root supplies the compiled `internal/links/defaultseeds/internet.json`
+document to the existing ContactsService lifecycle. Construction performs no I/O.
+Run verifies a bounded version-one envelope, its pinned publisher signer set and
+every existing SDK seed proof before exposing the book. The actual bundle must be
+an internet-only version-two list, have the stable ID `beacon-default-internet`,
+and introduce three to five canonical WSS addresses. It cannot introduce peer
+roles, reach claims, update sources or runtime downloads. The shipped-host scanner
+recognizes this exact asset only after the same verifier accepts it.
+
+A valid compiled list can initialize an empty internet-source configuration.
+Existing internet lists suppress a new publisher introduction, including when
+the owner disabled them or they expired. Resource/lighthouse lists alone do not
+prevent bootstrap, but the existing eight-list storage bound still applies.
+Startup never displaces a record to make room. A newer revision of an already
+installed publisher list preserves its enabled/disabled choice; equal/older
+issuance does not replace its high-water. An accepted newer revision records the
+actual local acceptance time, which keeps the encrypted approval verifiable.
+
+Expired/future compiled material is not installed and creates no routes. Local
+contacts and LAN startup continue. Network shows that included public material
+as uninstalled, with verified signers and its actual dates, so it can still be
+exported or explicitly replaced. An included row is not an approval. The current
+empty placeholder supplies no row, endpoint or authority. There is no file,
+environment or remote override in the application root for compiled defaults.
+
+## Editable means a reviewed new signature
+
+An operator can edit an internet-only list's addresses in Network. Preparation
+uses the installation's existing SDK signer and grants no authority. It creates
+an owner-signed replacement valid for at most the existing 30-day lifetime, shows
+its exact addresses/signature/dates, and requires the ordinary explicit review
+confirmation. It does not attribute edited content to the original curator.
+Expired internet-only material can be renewed through this same explicit action.
+
+The first curator-to-owner edit derives a stable local list ID from the source
+identity; subsequent edits of that owner list retain its identity and issuance
+high-water. The current second must advance before changing that same identity's
+manifest. There are no fabricated future issuance times. Non-internet lists and
+invalid proofs cannot enter this edit path.
+
+Preparation and activation bind the source key and exact source digest. Activation
+also verifies the replacement's sole installation signer and expected list ID,
+name and profile. One book transaction disables a stored previous source and
+imports the reviewed replacement. A stale source or invalid replacement leaves
+both approvals unchanged. Existing source epochs are revoked synchronously after
+commit, and transport still must pass its normal policy, DNS, connection, byte and
+retry admission. Endpoint retry history is not deleted by editing or renewal.
+Disabled curator records continue to count toward the eight-list bound; edits
+cannot evade that bound. The initial fork needs a free slot.
+
+All new operator mutations use the existing capability/origin/CSRF and bounded,
+strict JSON boundary. EN and Banglish controls use existing Beacon styles. The
+editable source and shipped minified module were regenerated together, as was
+the local demo. The unchanged publication hold still applies.
+
+## Focused verification and remaining acceptance
+
+- Startup/proof/disabled-choice and atomic replacement smokes: 0.167s. The
+  replacement smoke additionally verified retained endpoint backoff (0.105s).
+- Real ContactsService expired-default preparation/import and shutdown: 0.121s.
+- Actual command-owned operator API edit/reviewed replacement, CSRF denial and
+  refusal without confirmation: 0.364s.
+- EN/Banglish key/argument parity: 0.039s. Source and shipped signed-source
+  render smoke passed. The shipped-source host-literal check passed (1.118s).
+
+These are focused local checks. No browser/platform matrix, full gate, stress or
+fuzz run occurred. Real public operator retention evidence remains ADR-161/162;
+no public event was sent by these checks. No actual default issuer key was
+created or used. The explicit empty document is retained pending approval of the
+[concrete three-relay proposal](../s7-relay-proposal.md). Actual approved SDK-signed
+data, final native/field acceptance and held distribution/publication are still
+required. No broad milestone or full handover completion is claimed.
