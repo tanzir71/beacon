@@ -36,8 +36,9 @@ is complete. A directory or test name is a locator, not a passing command.
 The owner's smoke-only direction supersedes running extensive gates, matrices,
 fuzz/soak loops or unchanged timing retries during ongoing work. It does not
 convert known failures or absent field/release evidence into successful results.
-The local-main/no-PR workflow and hold on pushes, Actions, tags, product signing,
-releases, publication and remote configuration remain in force.
+The local-main/no-PR workflow remains. On 2026-12-04 the owner authorized release
+and publication while deferring testing/acceptance. The preview is published;
+the full gate, installer lifecycle and field acceptance are not promoted to green.
 
 ## Findings that change the next work
 
@@ -112,14 +113,16 @@ releases, publication and remote configuration remain in force.
    off-link recovery, not physical operator/ISP/SIM results. The recorded Windows
    default-scheduling timing blocker remains open; historical isolated Linux
    gate results cannot close it.
-5. **E — release/publication acceptance remains unproved.** `docs/status.json`
-   has an empty shipped list; `docs/releases.json` is `null`. Those are honest
-   checked-in states. Read-only GitHub requests separately found remote main at
-   `4c52a11a4d4078711d4000349140873eb5a56bb0` and an empty release collection;
-   repository metadata reports Pages present, but its source configuration and
-   current live content were not verified. The [remote record](measurements/handover-remote-2026-12-04.json)
-   preserves those exact limits. Current local implementation is not that remote
-   commit. Current holds forbid creating missing external outcomes.
+5. **B/P/E — preview release/publication completed; acceptance is deferred.**
+   Source 7fd53b4 was tagged v0.1.0-preview.4 and published by the successful
+   tag-only workflow. Its 53 assets include eleven SPDX documents, twenty-six
+   Sigstore bundles, self-signed Windows payloads/setup, provenance and the
+   SDK-signed shelf of all eleven final platform downloads. The workflow wrote
+   exact metadata to main in ccd047c and proved its live Pages bytes. Pages now
+   uses main /docs. The [release record](measurements/release-publication-2026-12-04.json)
+   preserves this evidence; the earlier remote record remains historical.
+   Real application captures and preview feature labels replace the mock hero.
+   Broad native/field and milestone acceptance remain open.
 6. **Repaired — copy checks and security documentation had drifted.** The focused
    product-copy check failed on new compatibility literals, a duplicated snapshot
    manifest name, active ADR branding and installer smoke fixtures. Input names
@@ -183,8 +186,8 @@ releases, publication and remote configuration remain in force.
 | 7.3 | source layout and area/global command dispatch | B: required areas and commands are present; no second product shell. |
 | 8.1–8.3 | shared resources, lazy UI/catalogs, references/demo | B/P/E: bundled OFL fonts/tokens/Beam, words/shapes, themes, initial-load cap and scoped accessibility/browser evidence; whole current screen/keyboard/theme/language acceptance and Banglish read-aloud not certified here. |
 | 11 | gate/scripts/STATE/ADRs/local main history | B/P/E: changes committed on main without PR, source constraints retained; extensive fresh gate/fuzz work superseded by smoke-only policy and remote milestones held. |
-| 12 | tag-only workflow, release tooling, shelves, ADR-163/164 | B/P/E: actual unsigned archives/packages/installer, reviewed checksums and actual-input module/file SPDX exist; maintained producer integration passed locally. Signed/attested release artifacts, metadata and release shelves remain absent. |
-| 13 | human input | E: default relay list and SDK seed signing approved/implemented; initial different-network lighthouses/seed, two-SIM results, Banglish review, release signing secrets and any needed Pages configuration remain. |
+| 12 | tag-only workflow, release tooling, shelves, ADR-163/164/167 | B/P/E: public preview has signed/attested artifacts, eleven exact-input SPDX documents, checksums, workflow-produced metadata and an SDK-signed eleven-installer shelf; native/field acceptance remains deferred. |
+| 13 | human input | E: default relay signing, release secrets and main /docs publication are resolved; initial different-network lighthouses/seed, two-SIM results, Banglish review and native/field acceptance remain. |
 
 ## Spikes and landing
 
@@ -196,13 +199,13 @@ releases, publication and remote configuration remain in force.
 | S4 size/RSS | ADR-029, historical deltas, current artifact sizes and `runtime-smokes-2026-12-04.json` | B/P: historical full-profile evidence plus a 10.94s current Windows LAN startup smoke (53.36 MiB peak/final). Current five-minute/native-platform aggregate scope remains unproved. |
 | S5 ReverseProxy/WebSocket/large downloads | gateway/native HTTP owners, ADR-126/158/160 | B: real two-main delayed five-MiB download/form/WebSocket through both proxies/native stream, direct off-link TCP/QUIC byte/grant smokes, and three-node TCP circuit site/file/WebSocket/source-withdrawal smoke. Full B6 NAT/native/field qualification remains separate. |
 | S6 lookup | ADR-016 and landing language sources | B/P: recorded browser-origin CORS evidence; no current /docs publication verification here. |
-| S7 default public relays and retention | ADR-057/066/153/161/162/163/165; actual NIP-77 store recovery, original-event readbacks at 8,060/8,081/8,730 seconds, approved public document, compiled loader and real browser owner-edit flow | B/P/E: owner-approved SDK-signed Bitcoiner/Ditto/NOS defaults bootstrap in the actual root and preserve disable on restart; bounded retention evidence, wider native/field acceptance and held distribution remain distinct. |
+| S7 default public relays and retention | ADR-057/066/153/161/162/163/165; actual NIP-77 store recovery, original-event readbacks at 8,060/8,081/8,730 seconds, approved public document, compiled loader and real browser owner-edit flow | B/P/E: owner-approved SDK-signed Bitcoiner/Ditto/NOS defaults ship in the preview, bootstrap in the actual root and preserve disable on restart; bounded retention and wider native/field acceptance remain distinct. |
 | 9.1 order/copy/languages | scripts/landing, docs/index/en, authoritative companion copy | B: recorded generated-page/copy checks; no feature promoted in this audit. |
 | 9.2 precedence/privacy/lookup | landing generator/JS, ADR-016 | B/P: query/storage/country/fallback and no-lookup cases have recorded browser tests; live origin/publication scope remains separate. |
-| 9.3 OS/phone downloads/checksums | release generator, same-origin metadata, null releases | B/E: no-release buttons and phone sharing are implemented; real release download/SHA evidence absent. |
-| 9.4 truthful features | docs/status.json, landing status validator | B/E: all shipped IDs remain empty and Coming labels are required; actual shipping is held. |
-| 9.5 budget/themes/fonts/privacy/screenshots | landing size/resource/accessibility sources and records | B/P/E: recorded local budget/AA/320px checks; both current pages reference existing SVG/ICO favicons, with a root ICO fallback. Live favicon/cache and matching shipped screenshots depend on publication/release evidence. |
-| 9.6 labelled same-origin demo | scripts/demo and docs/demo | B/E: generated sample-data demo exists; required live publication still unverified. |
+| 9.3 OS/phone downloads/checksums | release generator and live same-origin metadata | B/P/E: workflow verified public bytes and SHA-256 for eleven platform downloads; native installation acceptance remains deferred. |
+| 9.4 truthful features | docs/status.json, landing status validator | B/P/E: included preview capabilities are listed with an explicit acceptance-pending notice; no broad milestone completion is advertised. |
+| 9.5 budget/themes/fonts/privacy/screenshots | landing resources, real captures and historical checks | B/P/E: real desktop/phone captures use unchanged application UI source; both languages/themes and SVG/ICO assets are included. Historical budget/AA checks remain distinct from deferred acceptance. |
+| 9.6 labelled same-origin demo | scripts/demo and docs/demo | B/P/E: generated sample-data demo is included in main /docs publication; broader acceptance remains deferred. |
 
 ## Milestone criteria index
 
@@ -229,7 +232,7 @@ Numbers below follow each bullet in handover section 10, preserving its scope.
 | B0.6 | Both locales/themes AA and 320px | B/P — historical matrix; whole current product not inferred from it. |
 | B0.7 | Empty-release links are not dead | B — null metadata/Coming behavior retained. |
 | B0.8 | ADR-015/016/017 | B — artifacts present. |
-| B0.9 | Manual live Pages 200 | E — new main /docs tree not verified; publication held. |
+| B0.9 | Manual live Pages 200 | P/E — workflow proves live main /docs metadata; manual acceptance remains deferred. |
 | B1.1 | S1/S4, footprint deltas | B/P — ADR-019/029; latest loaded footprint needs qualification. |
 | B1.2 | Owner-only unique/restart-stable key | B — identity tests and actual first-run owners. |
 | B1.3 | Simulated LAN discovery <5s | B/P — LAN tests/records, not physical all-platform proof. |
@@ -238,7 +241,7 @@ Numbers below follow each bullet in handover section 10, preserving its scope.
 | B1.6 | 60s empty-list zero WAN dials and no hidden hosts | B/P — historical idle checks and iteration-159 shipped-source host-literal contract; whole current wire scope pending. |
 | B1.7 | I9 includes Links | B — supervisor integration. |
 | B1.8 | Every string en/bn-Latn | B/P/E — catalog parity/scoped UI checks; human review/current full surface pending. |
-| B1.9 | Network group and live demo | B/E — local Home/demo; live publication absent. |
+| B1.9 | Network group and live demo | B/P/E — Home and labelled static demo are published; field/manual acceptance remains deferred. |
 | B2.1 | S2/S3 ADRs | B/P — ADR-021, exact qualification limits above. |
 | B2.2 | LAN queued/delivered/offline return <5s | B/P — actual runtime/delivery tests; whole requested scope remains bounded. |
 | B2.3 | Two-way partition converges stores | B/P — SDK/reconciliation and runtime records; current full scope unaccepted. |
@@ -283,18 +286,18 @@ Numbers below follow each bullet in handover section 10, preserving its scope.
 | B6.4 | Fresh ≤60s Home or labelled saved copies | B — current evidence/launcher/saved-provider owners. |
 | B6.5 | Actual site appears/opens/offlines in one interval | B/P — actual-root/browser evidence; field/platform scope pending. |
 | B7.1 | Tampered manifest/chunk refused, as-of label mandatory | B — snapshots, encrypted saved store, launchers; ADR-114/115/125. |
-| B7.2 | Own platform installers match release SHA, Join links | B/E — shelf/phone software with inert fixtures; real signed release shelf absent. |
+| B7.2 | Own platform installers match release SHA, Join links | B/P/E — published SDK-signed shelf binds all eleven final platform downloads; real native/phone installation acceptance remains deferred. |
 | B7.3 | Encrypted USB message/book merge, repeat no changes | B/P — owner jobs/CLI/application records, plus recipient-private files; physical USB scope pending. |
 | B7.4 | Drill enforces stated duration/dials, auto ends/report | B/P — drill/policy/runtime owners and recorded smokes; wider field scope pending. |
-| B7.5 | Full GP-7 | P/E — physical installation/transport/release pieces absent. |
+| B7.5 | Full GP-7 | P/E — release shelf exists; physical installation and transport acceptance remain absent. |
 | B8.1 | Typed wipe, no key/DB, honest limits | B/P — ADR-118 actual-main/browser managed deletion, not secure-erasure/OS-global cleanup. |
 | B8.2 | First-run code restores same identity | B — ADR-117 recovery; later setup changes retain focused recovery smoke. |
 | B8.3 | Square ≤3 hops/dedup/rate/mute | B/P — ADR-120/121 scoped backend/UI; whole network/platform scope bounded. |
 | B8.4 | Safety/provider page both languages | B/E — lazy Safety and catalog parity; human Banglish review pending. |
 | B9.1 | Four parsers fuzzed 60s each | P — some historical parser fuzz records exist; complete exact/current record not established; new broad runs excluded by owner policy. |
 | B9.2 | Vulnerability/static analysis, soak, idle/RSS budgets | B/P — historical gate records plus current short Windows working-set observation; current aggregate vulnerability/soak/whole-wire/native memory acceptance remains unproved. |
-| B9.3 | Signed release, metadata workflow, installer shelves | B/P/E — current unsigned archives/packages/setup, exact-input SPDX and twenty-two-file checksum ledger exist (iteration 172). Signed/attested distribution, release metadata and installer shelf shipment remain held/absent. |
-| B9.4 | Real matching screenshots and truthful feature blocks | B/E — empty shipped ledger remains truthful; shipped screenshot/release acceptance pending. |
+| B9.3 | Signed release, metadata workflow, installer shelves | B/P/E — v0.1.0-preview.4 publishes signed/attested artifacts, exact-input SPDX, checksums, verified metadata and SDK-signed installer shelf; acceptance remains deferred. |
+| B9.4 | Real matching screenshots and truthful feature blocks | B/P/E — real preview screenshots replace mock data; capability labels explicitly retain pending acceptance. |
 
 ## Next work and evidence policy
 
@@ -318,7 +321,7 @@ guards and fixed byte/connection caps remain mandatory. No default relay is adde
 Retain the shipped-source contract and outstanding physical whole-wire/
 native-keepalive traffic scope,
 preserve ADR-161/162's resumable retention evidence and the owner-approved
-SDK-signed three-relay source document; actual product shipment remains held.
+SDK-signed three-relay document included in the published preview.
 Preserve ADR-165's startup choice, expiry and reviewed owner-replacement controls.
 Bitcoiner/Ditto have bounded real unknown-ID recovery; preserve history-disabled
 source limitations. Retain the exact transfer scopes.

@@ -84,6 +84,13 @@ func generate(root string, check bool) error {
 					return []string{"M5 13.5a5.5 5.5 0 0 1 5.5 5.5", "M5 9.5A9.5 9.5 0 0 1 14.5 19", "M5 5.5A13.5 13.5 0 0 1 18.5 19", "M5 1.5A17.5 17.5 0 0 1 22.5 19"}[level-1]
 				},
 				"statusRows": func() []struct{ Key, State string } {
+					if len(status.Shipped) == len(status.Features) {
+						return []struct{ Key, State string }{
+							{"status.sites", "status.preview"}, {"status.interface", "status.preview"},
+							{"status.messages", "status.preview"}, {"status.internet", "status.preview"},
+							{"status.phones", "status.preview"}, {"status.offgrid", "status.preview"},
+						}
+					}
 					return []struct{ Key, State string }{
 						{"status.sites", "status.progress"}, {"status.interface", "status.progress"},
 						{"status.messages", "status.progress"}, {"status.internet", "status.planned"},

@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 175, focused smoke checks only
+**Latest implementation checkpoint:** iteration 176, preview published with acceptance deferred
 
 ## Current Verification Policy
 
@@ -8359,12 +8359,44 @@ known failures are not promoted to complete by this policy change.
   or remote configuration was performed. No additional test matrix or full gate
   ran. Wider native/field/human and held release acceptance remain open.
 
+## Iteration 176 — Published signed development preview
+
+- The owner authorized finishing release/publication with testing and acceptance
+  deferred. Published v0.1.0-preview.4 from clean source
+  7fd53b4efc7dff4c06381c76a4bae22e1053328e through the tag-only Actions workflow.
+  All five jobs succeeded. The 53 assets include six archives, four Linux
+  packages, the self-signed Windows installer, eleven SPDX documents, twenty-six
+  Sigstore bundles, provenance and an SDK-signed shelf of all eleven downloads.
+- Configured the existing project self-signed Windows certificate and a separate
+  SDK shelf publisher in encrypted GitHub secrets. No key/password was committed
+  or printed. Certificate thumbprint is
+  82BBBA49C806E8FB4288B6C178D1F79E6FF18F59; SDK shelf publisher is
+  36cc26fb4e8d70a61b8974310b8ad27cec8100c769b340d4e27d15b1d9a638fa.
+- Corrected actual GitHub draft behavior: resolve draft REST records by ID and
+  permit their opaque URLs only in output-free artifact preflight. Published
+  metadata still requires canonical tag URLs. Actual downloaded draft artifacts
+  pass the corrected preflight. Prior failed/abandoned drafts were never public.
+- The workflow wrote metadata in ccd047cfed79e7f0d0ea263b23f86f27d44f0b3a,
+  requested Pages and verified exact public download/metadata bytes. Pages now
+  uses main /docs. docs/measurements/release-publication-2026-12-04.json records
+  the actual run and inventory.
+- Landing sources now use real desktop/phone captures in both languages/themes,
+  without fabricated peers or delivery states. The application UI source is
+  unchanged between capture source ce45e71 and release source 7fd53b4. Preview
+  labels distinguish included code from deferred acceptance; the static demo
+  remains explicitly sample data. Final live UI byte confirmation follows deployment.
+- No full gate, native installer lifecycle, fresh-machine, soak, fuzz, platform
+  or browser acceptance matrix ran. CI, nightly fuzz, memory soak and accessibility
+  workflows remain manually disabled while acceptance is deferred. Native/field,
+  human language and broad U1/B0–B9 acceptance remain open, with known limits intact.
+
 ## Next Target
 
-The default-list approval and source-data step are complete. Preserve the signed
-document and existing owner choices; continue the full handover within smoke-only
-scope and the existing release/publication holds. Remaining external inputs and
-reviewable material are recorded in docs/owner-handover-inputs.md.
+The requested signed preview release and metadata publication are complete.
+Preserve the approved relay document, owner choices and published artifact hashes.
+Testing and acceptance are explicitly deferred by the owner; do not restart full
+gates, field checks or extensive workflows. Remaining acceptance and reviewable
+material are recorded in docs/owner-handover-inputs.md.
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
 inventory is docs/handover-audit.md; bounded implementation, missing software and
@@ -8385,7 +8417,7 @@ external acceptance remain distinct. No broad milestone is complete.
    approved document is docs/s7-relay-proposal.md. Preserve existing-event history,
    ADR-165's default-list/owner-edit implementation and the actual approved
    SDK-signed source document. Keep history-disabled-source limitations explicit;
-   actual product distribution remains held. ADR-126/158 implement the exact S5 spike and direct-native
+   the published preview carries the approved document. ADR-126/158 implement the exact S5 spike and direct-native
    site bulk behavior; iteration 161 adds attachment/snapshot/copy object credit
    and producing invocation ownership; iteration 162 adds finite guarded circuit
    forwarding and endpoint carrier ownership. Preserve ordinary/idle caps, source
@@ -8396,16 +8428,15 @@ external acceptance remain distinct. No broad milestone is complete.
    administrative trust and lifecycle scope, complete NAT/route/ISP/SIM and
    different-network GP-5/GP-8 acceptance, and broader fresh reach/site/interface
    evidence. Cross-builds and local-topology smokes cannot establish those results.
-4. Keep human lighthouses/first signed seed, two-SIM results, Banglish read-aloud,
-   signing secrets and publication configuration tracked under the full handover.
-   Prepare concrete reviewable artifacts before requesting any missing decision.
+4. Keep human lighthouses/first signed seed, two-SIM results and Banglish read-aloud
+   tracked under the full handover. Release secrets and main /docs configuration
+   are resolved for the published preview. Testing/acceptance remain deferred.
 5. ADR-163/164 now provide concrete unsigned review material and actual-input
    installer/archive/package SPDX for the observed profiles. Preserve final-byte
-   binding when signing changes files. Signed distribution, installer shelves,
-   release metadata/shipped feature
-   claims, main /docs and live-demo publication remain acceptance work. The
-   existing hold on pushes, Actions, product tags/signing, releases, publication
-   and remote configuration remains. Commit locally to main without a PR.
+   binding when signing changes files. ADR-167 completes the owner-authorized
+   signed preview, installer shelf and verified metadata publication. Keep the
+   published hashes and pending acceptance explicit. Commit directly to main
+   without a PR; do not rerun the completed release merely to consume goal turns.
 
 Use focused smoke checks only. Preserve existing assertions and known failures;
 do not restart gates, stress/fuzz/browser/platform matrices or unchanged timing

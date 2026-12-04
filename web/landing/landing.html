@@ -59,21 +59,15 @@
       <p class="footnote" data-release-help hidden>{{t "download.verify"}}</p>
     </div>
     <figure class="preview">
-      <div class="mock-desktop" aria-hidden="true">
+      <div class="mock-desktop">
         <div class="browser"><span>● ● ●</span><span>Blackout Beacon</span><span>01</span></div>
-        <div class="app-layout">
-          <aside><strong>Blackout Beacon</strong><span class="selected">{{t "preview.title"}}</span><span>{{t "preview.message"}}</span><span>{{t "preview.people"}}</span><span>{{t "preview.site"}}</span><span>{{t "preview.network"}}</span></aside>
-          <div class="mock-main"><h2>{{t "preview.title"}}</h2><div class="network-label"><span class="signal-dot"></span>{{t "preview.network"}}<span class="small">{{t "demo.label"}}</span></div>
-            <p class="label">{{t "preview.people"}}</p>
-            <div class="mock-row"><span class="avatar">N</span><span>Nadia Akter<small>{{t "preview.network"}}</small></span><span class="direct">{{t "preview.status"}}</span><span class="mini-button">{{t "preview.message"}}</span></div>
-            <div class="mock-row"><span class="avatar">R</span><span>Rafi Hasan<small>{{t "preview.network"}}</small></span><span class="direct">{{t "preview.status"}}</span><span class="mini-button">{{t "preview.message"}}</span></div>
-            <p class="label">{{t "preview.local"}}</p>
-            <div class="mock-row"><span class="avatar">01</span><span>{{t "preview.site"}}<small>HTML · 24 KB</small></span><span class="direct">{{t "preview.status"}}</span></div>
-            <div class="mock-row"><span class="avatar">02</span><span>{{t "preview.notice"}}<small>HTML · 12 KB</small></span><span class="direct">{{t "preview.status"}}</span></div>
-          </div>
-        </div>
+        <img class="release-shot release-shot-dark" src="{{.Base}}assets/screenshots/desktop-{{.Locale}}-dark.png" width="1440" height="960" alt="{{t "preview.desktop.alt"}}">
+        <img class="release-shot release-shot-light" src="{{.Base}}assets/screenshots/desktop-{{.Locale}}-light.png" width="1440" height="960" alt="{{t "preview.desktop.alt"}}">
       </div>
-      <div class="mock-phone" aria-hidden="true"><div class="phone-top">Blackout Beacon <span>09:41</span></div><strong>{{t "preview.title"}}</strong><p class="phone-network"><span class="signal-dot"></span>{{t "preview.network"}}</p><p class="label">{{t "preview.people"}}</p><div class="phone-row">Nadia Akter <span class="direct">{{t "preview.status"}}</span></div><div class="phone-row">Rafi Hasan <span class="direct">{{t "preview.status"}}</span></div><p class="label">{{t "preview.local"}}</p><div class="phone-row">{{t "preview.site"}}</div><div class="phone-row">{{t "preview.notice"}}</div><div class="phone-bottom">{{t "preview.phone"}}</div></div>
+      <div class="mock-phone">
+        <img class="release-shot release-shot-dark" src="{{.Base}}assets/screenshots/phone-{{.Locale}}-dark.png" width="390" height="844" alt="{{t "preview.phone.alt"}}">
+        <img class="release-shot release-shot-light" src="{{.Base}}assets/screenshots/phone-{{.Locale}}-light.png" width="390" height="844" alt="{{t "preview.phone.alt"}}">
+      </div>
       <figcaption>{{t "preview.caption"}}</figcaption>
     </figure>
   </section>

@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-04T10:41:28.288Z",
+  "release_tag": "v0.1.0-preview.4",
+  "release_url": "https://github.com/tanzir71/beacon/releases/tag/v0.1.0-preview.4",
+  "prerelease": true,
+  "source_commit": "7fd53b4efc7dff4c06381c76a4bae22e1053328e",
+  "workflow_url": "https://github.com/tanzir71/beacon/actions/runs/47315498887",
+  "workflow_conclusion": "success",
+  "metadata_commit": "ccd047cfed79e7f0d0ea263b23f86f27d44f0b3a",
+  "metadata_sha256": "358ad06bb4c392f15ec34c3c5bd158c3b1f428c03db576b392f776e0476e519d",
+  "platform_downloads": 11,
+  "release_assets": 53,
+  "spdx_documents": 11,
+  "sigstore_bundles": 26,
+  "windows_signing": {
+    "type": "Project self-signed Authenticode certificate; not public CA trust",
+    "thumbprint": "82BBBA49C806E8FB4288B6C178D1F79E6FF18F59"
+  },
+  "offline_shelf": {
+    "name": "beacon_0.1.0-preview.4_installers.beacon-shelf",
+    "url": "https://github.com/tanzir71/beacon/releases/download/v0.1.0-preview.4/beacon_0.1.0-preview.4_installers.beacon-shelf",
+    "bytes": 222468096,
+    "installers": 11,
+    "sdk_publisher": "36cc26fb4e8d70a61b8974310b8ad27cec8100c769b340d4e27d15b1d9a638fa"
+  },
+  "jobs": [
+    {
+      "name": "Validate source and release tag (ubuntu-latest)",
+      "conclusion": "success",
+      "started_at": "2026-12-04T10:23:43Z",
+      "completed_at": "2026-12-04T10:24:01Z",
+      "skipped_steps": [
+        "Run actions/setup-node@v6.4.0",
+        "Run actions/setup-python@v7.0.0",
+        "Run golangci/golangci-lint-action@v9.3.0",
+        "Install Make on Windows",
+        "Run the full gate"
+      ]
+    },
+    {
+      "name": "Validate source and release tag (windows-latest)",
+      "conclusion": "success",
+      "started_at": "2026-12-04T10:23:43Z",
+      "completed_at": "2026-12-04T10:24:20Z",
+      "skipped_steps": [
+        "Run actions/setup-node@v6.4.0",
+        "Run actions/setup-python@v7.0.0",
+        "Run golangci/golangci-lint-action@v9.3.0",
+        "Install Make on Windows",
+        "Run the full gate"
+      ]
+    },
+    {
+      "name": "Release archives",
+      "conclusion": "success",
+      "started_at": "2026-12-04T10:24:23Z",
+      "completed_at": "2026-12-04T10:32:22Z",
+      "skipped_steps": [
+        "Run goreleaser/goreleaser-action@v7.2.3"
+      ]
+    },
+    {
+      "name": "Signed Windows installer",
+      "conclusion": "success",
+      "started_at": "2026-12-04T10:32:24Z",
+      "completed_at": "2026-12-04T10:36:56Z",
+      "skipped_steps": [
+        "Silent installer lifecycle",
+        "Fresh Windows VM and separate WSL2 network smoke"
+      ]
+    },
+    {
+      "name": "Publish verified release and landing metadata",
+      "conclusion": "success",
+      "started_at": "2026-12-04T10:37:03Z",
+      "completed_at": "2026-12-04T10:38:14Z",
+      "skipped_steps": []
+    }
+  ],
+  "testing_and_acceptance_deferred": true,
+  "full_handover_complete": false
+}

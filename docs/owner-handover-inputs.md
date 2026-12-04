@@ -1,6 +1,6 @@
-# Remaining Owner Inputs and Held Work
+# Published Preview and Remaining Acceptance
 
-Reviewed 2026-12-04 after owner approval of the signed relay defaults. The objective remains
+Reviewed 2026-12-04 after publication of v0.1.0-preview.4. The objective remains
 the complete revision-1.2 U1/B0–B9 handover. This register identifies known
 external dependencies; it does not certify that the full handover is complete.
 The requirement/evidence boundaries remain in [the audit](handover-audit.md).
@@ -25,7 +25,8 @@ the actual SDK-signed bundle and dedicated public curator pin. The private key
 remains outside the repository. Issuance, expiry and the public document hash are
 in [the approved proposal](s7-relay-proposal.md). A fresh-root smoke installs the
 three endpoints and preserves an explicit disable across restart. This approval
-does not lift any product signing or publication hold. The clean-source 50fcbc2
+was followed by explicit authorization to finish release/publication while
+deferring testing and acceptance. The clean-source 50fcbc2
 unsigned artifacts now include this exact document in all eight binaries;
 earlier fd20de4 artifacts predate it.
 
@@ -37,8 +38,17 @@ earlier fd20de4 artifacts predate it.
 | Per-operator two-SIM and different-network NAT/route results | Explicit human duty; local routed topology does not prove ISP/carrier behavior | [Lab scope](../scripts/lab/README.md), GP-5/GP-8 and B5 in the audit |
 | A real Mac or actual native offline TLS/DNS result | Current environment is Windows; cross-built macOS binaries do not prove native trust behavior | [ADR-150](adr/150-macos-offline-wss-and-dns.md) |
 | Banglish read-aloud corrections | Handover §13 requires a human language review; catalog parity is already checked | Current EN/Banglish app and landing copy |
-| Release signing-secret availability and authorization for the held release steps | Unsigned review artifacts cannot supply an Authenticode/Sigstore release | [Approved-default artifact evidence](measurements/release-review-approved-defaults-2026-12-04.json), release workflow |
-| Authorization for source push / Actions / tags / publication / remote configuration when desired | The existing session hold remains active | Local main and generated main `/docs` tree |
+
+Release setup is complete for the preview: project self-signed Authenticode and
+SDK shelf publisher secrets are configured, main and the release tag are pushed,
+and Actions published the signed artifacts and verified download metadata.
+Pages now uses main `/docs`. The
+[public preview](https://github.com/tanzir71/beacon/releases/tag/v0.1.0-preview.4)
+contains 53 assets, eleven SPDX documents and twenty-six Sigstore bundles;
+its SDK-signed shelf holds all eleven final platform downloads. CI, nightly fuzz,
+memory soak and accessibility workflows remain manually disabled while testing
+and acceptance are deferred. The release workflow retains its normal checks for
+other tags; only this preview has the explicit acceptance exception.
 
 No further full gate, soak, fuzz, stress or platform/browser matrix is planned
 under the current smoke-only instruction. Known timing failures and wider
@@ -47,6 +57,12 @@ The Windows scheduling/descendant-join limits remain in
 [the native blocker](../BLOCKED-U1-native-package-parallel.md).
 
 ## Concrete material already available
+
+- Published preview source is 7fd53b4; the successful release workflow wrote
+  exact download metadata to main in ccd047c and verified its live Pages bytes.
+  [Release evidence](measurements/release-publication-2026-12-04.json) records
+  the actual run and artifact inventory. These are publication proofs, not
+  native installation or field acceptance.
 
 - Clean application source 50fcbc2: eight zero-CGO binaries, six archives, four
   Linux packages, one compiled unsigned Windows installer and eleven exact-input
@@ -60,11 +76,11 @@ The Windows scheduling/descendant-join limits remain in
   [approved-data smoke record](measurements/approved-defaults-smoke-2026-12-04.json)
   separately verifies current source bootstrap, restart choice, API/CLI and one
   actual browser edit flow.
-- The source favicon fix and generated landing/demo files are ready locally.
-  Live favicon/cache, download metadata, matching shipped screenshots and demo
-  publication still require the held publication steps.
-- `docs/releases.json` remains null and `docs/status.json` has an empty shipped
-  list. The site therefore makes no new release or shipped-feature claim.
+- The landing has real desktop/phone captures in English/Banglish and both
+  themes. Preview feature labels distinguish included code from pending
+  acceptance. The generated demo remains explicitly sample data.
+- `docs/releases.json` contains the workflow-produced preview metadata, and
+  `docs/status.json` identifies the capabilities included in the preview.
 
 Repository issue searches found no open or closed issues supplying additional
 field results at this review. Absence of issues is not completion evidence.

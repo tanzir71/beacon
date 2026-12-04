@@ -2,8 +2,8 @@
 
 Date: 2026-12-04. The owner approved Bitcoiner, Ditto and NOS as the default relays,
 including SDK signing of the seed list. The signed document is now compiled in
-source. Product distribution and publication remain held; retention limits below
-are unchanged.
+source and the published v0.1.0-preview.4 artifacts. Testing/acceptance remain
+deferred; retention limits below are unchanged.
 
 The approved list contains Bitcoiner.social, Ditto and NOS. Each accepted
 a probe-owned disposable NIP-17/NIP-59 event and returned that exact event on a
@@ -70,8 +70,11 @@ signer, candidate JSON or unsigned manifest supplies installed authority.
 
 The [clean-source unsigned review artifacts](measurements/release-review-approved-defaults-2026-12-04.json)
 from 50fcbc2 contain the exact public document in all eight binaries. The Windows
-installer uses those same reviewed payloads. Product signing/publication remain
-held; these local artifacts are not a public release.
+installer uses those same reviewed payloads. These older unsigned local artifacts
+remain historical. The later
+[published preview](https://github.com/tanzir71/beacon/releases/tag/v0.1.0-preview.4)
+includes this same SDK-signed document; see the
+[publication record](measurements/release-publication-2026-12-04.json).
 
 ## Compatibility and alternatives
 
@@ -97,5 +100,6 @@ No further compatibility or storage claims are inferred for those candidates.
 See [ADR-162](adr/162-public-offline-recovery-and-relay-proposal.md) for the
 real recovery owner, byte-admission diagnosis, immediate source-revocation fix,
 selected smokes and complete public evidence links. The approved compiled seed
-data and its SDK signature changed locally. No release, push, tag, product binary
-signing or remote configuration changed.
+data and its SDK signature were installed locally first. The subsequent
+owner-authorized preview separately completed release signing and publication;
+the research measurements themselves do not prove native/field acceptance.

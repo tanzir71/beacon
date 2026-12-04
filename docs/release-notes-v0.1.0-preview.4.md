@@ -21,6 +21,7 @@ The certificate thumbprint is `82BBBA49C806E8FB4288B6C178D1F79E6FF18F59`
 (`CN=Beacon Open Source Project`). It is distinct from the SDK shelf publisher.
 Check the checksum before installing. Windows may show an unknown-publisher or
 SmartScreen warning; proceed only if you trust this preview and its provenance.
+The macOS app archives are not Apple-notarized; native macOS acceptance is pending.
 
 The `beacon_0.1.0-preview.4_installers.beacon-shelf` asset contains the exact final
 platform installers for offline redistribution. Its SDK publisher public key is

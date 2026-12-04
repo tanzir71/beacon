@@ -15,14 +15,17 @@ that every feature below is implemented.
 
 ## Current Development Status
 
-**U1: application integration is in progress.** The executable now starts one
-supervisor for sites, links, encrypted events and the interface, with one
-configuration, installation identity and HTTP entry point. Development tests
-exercise authenticated LAN messages, recipient persistence before acknowledgment,
-offline retry and the Home/Sites/People/Messages shell. These capabilities are
-not released. Complete Internet/phone/lighthouse qualification, remote sites and
-the complete offline workflow remain unfinished. No Beacon milestone or binary
-release is complete. See [STATE.md](STATE.md) for verification and open criteria.
+**Development preview: [v0.1.0-preview.4](https://github.com/tanzir71/beacon/releases/tag/v0.1.0-preview.4).**
+Platform archives, Linux packages, a self-signed Windows installer, checksums,
+SPDX SBOMs, Sigstore bundles, provenance and an SDK-signed offline installer shelf
+are published. The [landing page](https://tanzir71.github.io/beacon/) provides
+downloads and their SHA-256 values, real screenshots and a labelled static demo.
+
+The owner deferred testing and acceptance for this preview. Native platform,
+carrier/NAT, physical traffic/battery and human field/language acceptance remain
+open; no U1/B0–B9 milestone or stable 1.0 completion is certified. Read the
+[release notes](docs/release-notes-v0.1.0-preview.4.md) before installing, and see
+[STATE.md](STATE.md) for the known limits and verification history.
 
 The application has four equal services: sites, links, events and interface.
 Home is Reachable now; a folder becoming a website is one feature, not the

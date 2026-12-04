@@ -1,0 +1,49 @@
+{
+  "purpose": "Publication screenshots from the actual native application; not acceptance testing",
+  "cli_sha256": "f4b69a4f99f7cb9e132ce568d16a699a1dd91c301a3fd1ac845294ff82d1cb59",
+  "files": [
+    {
+      "file": "desktop-en-dark.png",
+      "bytes": 72983,
+      "sha256": "e4cf8aedc18fbc808bbb6e04db3900beebe290ff3552bf36ea4a150bdf41ba1b"
+    },
+    {
+      "file": "phone-en-dark.png",
+      "bytes": 29734,
+      "sha256": "84aeead0a36e68f2dc10ae9262c81ed355f273f8ca68c44a87bb13943f1cd4ed"
+    },
+    {
+      "file": "desktop-en-light.png",
+      "bytes": 70826,
+      "sha256": "8a48eadbd29db8f14a0e5a103561bb59e9cc712036e0e1c7d8d95d4112848cb0"
+    },
+    {
+      "file": "phone-en-light.png",
+      "bytes": 29309,
+      "sha256": "d846c919351d9abaef1c4307a1827df0cabfc4d88c32e5d741f9bbf5b57977f1"
+    },
+    {
+      "file": "desktop-bn-dark.png",
+      "bytes": 71906,
+      "sha256": "0641c3397e07c88ee73f0499a90c54d05e54d3898182c797aeb68e509ede6365"
+    },
+    {
+      "file": "phone-bn-dark.png",
+      "bytes": 28190,
+      "sha256": "bbd426dfab12e860e290874096840770175f250a088b659ab90ae197dce20572"
+    },
+    {
+      "file": "desktop-bn-light.png",
+      "bytes": 70079,
+      "sha256": "57c91d7bf686fc77de5ca6cd98902c170f61052bfee5bf9fdf162fd9533e5a55"
+    },
+    {
+      "file": "phone-bn-light.png",
+      "bytes": 27721,
+      "sha256": "dec237c2d70ebdf6c588f449daa06fed30509af37858f20d98181aaa13f32e64"
+    }
+  ],
+  "application_source_commit": "ce45e71f9fc15b2676a2b5c26c630709533c85df",
+  "profile": "Isolated LAN-only preview computer, one actual static site, actual joined phone, no fabricated peers or delivery states",
+  "acceptance_performed": false
+}

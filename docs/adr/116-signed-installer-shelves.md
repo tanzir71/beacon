@@ -1,7 +1,9 @@
 # ADR-116: Signed Installer Shelves
 
 Date: 2026-12-03. Status: runtime/CLI/Join implemented with focused smoke checks.
-Release shelf production and real signed-installer field acceptance remain open.
+Release shelf production is complete in the published preview; real
+signed-installer field acceptance remains deferred. See ADR-167 and the
+[release record](../measurements/release-publication-2026-12-04.json).
 
 A shelf is an inert tar containing a canonical signed manifest followed by exact
 release artifact names. The existing SDK signs kind 30079 with the sole domain

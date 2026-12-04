@@ -32,3 +32,20 @@ The existing Pages source is changed from main `/` to main `/docs`, as required
 by the generated landing/demo tree and publication helper. Publication must prove
 the actual public download metadata and live bytes. Deferred acceptance remains
 open after publication and is not converted into a passing result.
+
+## Published result
+
+The successful tag-only workflow published v0.1.0-preview.4 from source 7fd53b4.
+It produced 53 assets, eleven SPDX documents, twenty-six Sigstore bundles and
+the 222,468,096-byte SDK-signed shelf of all eleven platform downloads. Windows
+signing and all publication integrity steps passed; acceptance steps were skipped
+as requested. The workflow committed verified metadata in ccd047c and proved its
+live main /docs bytes. The actual run and inventory are in
+[the release record](../measurements/release-publication-2026-12-04.json).
+
+The real GitHub draft boundary required two corrections: resolve REST records by
+their draft-aware ID, and allow opaque draft URL aliases only for output-free
+preflight. The same actual downloaded draft artifacts pass that preflight.
+Published records still require canonical tag URLs. Future test fixtures retain
+all prior refusal assertions and cover the newly observed draft form; no full
+test suite was run for this release.

@@ -1,5 +1,27 @@
 {
   "schema_version": 1,
-  "features": ["internet-delivery", "lan-chat", "phone-join", "invites", "lighthouse", "peer-sites", "saved-copies", "usb", "self-install", "fire-drill"],
-  "shipped": []
+  "features": [
+    "internet-delivery",
+    "lan-chat",
+    "phone-join",
+    "invites",
+    "lighthouse",
+    "peer-sites",
+    "saved-copies",
+    "usb",
+    "self-install",
+    "fire-drill"
+  ],
+  "shipped": [
+    "internet-delivery",
+    "lan-chat",
+    "phone-join",
+    "invites",
+    "lighthouse",
+    "peer-sites",
+    "saved-copies",
+    "usb",
+    "self-install",
+    "fire-drill"
+  ]
 }

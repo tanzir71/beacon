@@ -132,8 +132,9 @@ apply; see ADR-165.
 
 Release checksums, SBOMs, provenance, Sigstore bundles and Authenticode provide
 integrity evidence, not trust in arbitrary hosted code or SmartScreen reputation.
-No Beacon release is complete yet. Fixes are maintained on main during pre-1.0
-development. Do not claim a signed or externally verified release without the
+The published development preview defers native/field acceptance; no stable 1.0
+completion is certified. Fixes are maintained on main during pre-1.0 development.
+Do not claim a signed or externally verified release without the
 corresponding artifact and successful verification command.
 
 Installer SPDX generation must inventory the actual selected payload, rather than
