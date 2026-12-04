@@ -93,8 +93,24 @@ func run(arguments []string) error {
 	if err != nil {
 		return err
 	}
-	if record.Tag != *tag || record.Draft == nil || !matchesURL(record.HTMLURL, repo, repo.Path+"/releases/tag/"+*tag) {
+	if record.Tag != *tag || record.Draft == nil {
 		return errors.New("release record must prove this repository, tag and draft state")
+	}
+	urlTag := *tag
+	// GitHub assigns an opaque URL alias to drafts. It is valid only for
+	// output-free preflight; published metadata must retain the canonical tag.
+	if *preflight && *record.Draft && !matchesURL(record.HTMLURL, repo, repo.Path+"/releases/tag/"+urlTag) {
+		parsed, err := url.Parse(record.HTMLURL)
+		if err != nil {
+			return errors.New("invalid draft release URL")
+		}
+		urlTag = strings.TrimPrefix(parsed.Path, repo.Path+"/releases/tag/")
+		if !regexp.MustCompile(`^untagged-[a-f0-9]{20,64}$`).MatchString(urlTag) {
+			return errors.New("invalid draft release URL alias")
+		}
+	}
+	if !matchesURL(record.HTMLURL, repo, repo.Path+"/releases/tag/"+urlTag) {
+		return errors.New("release URL does not belong to this repository and tag")
 	}
 	if (*record.Draft && !*preflight) || (!*record.Draft && (record.PublishedAt == nil || record.PublishedAt.IsZero())) {
 		return errors.New("metadata requires a published release and date; drafts permit only preflight")
@@ -153,7 +169,7 @@ func run(arguments []string) error {
 			return errors.New("duplicate published artifact")
 		}
 		seen[asset.Name] = struct{}{}
-		if len(seen) > 32 || asset.State != "uploaded" || asset.Size <= 0 || asset.Size > 1<<53-1 || !matchesURL(asset.URL, repo, repo.Path+"/releases/download/"+*tag+"/"+asset.Name) {
+		if len(seen) > 32 || asset.State != "uploaded" || asset.Size <= 0 || asset.Size > 1<<53-1 || !matchesURL(asset.URL, repo, repo.Path+"/releases/download/"+urlTag+"/"+asset.Name) {
 			return fmt.Errorf("unproven published artifact %q", asset.Name)
 		}
 		hash, err := hashArtifact(root, asset.Name, asset.Size)

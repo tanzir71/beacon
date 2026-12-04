@@ -52,8 +52,10 @@ func TestPreflightVerifiesDraftWithoutProducingMetadata(t *testing.T) {
 	for _, tc := range []struct {
 		name                                                 string
 		badBytes, output, unknownDraft, publishedWithoutDate bool
+		draftAlias                                           bool
 	}{
 		{name: "valid draft"},
+		{name: "valid opaque draft alias", draftAlias: true},
 		{name: "changed bytes", badBytes: true},
 		{name: "output prohibited", output: true},
 		{name: "unknown draft", unknownDraft: true},
@@ -62,6 +64,13 @@ func TestPreflightVerifiesDraftWithoutProducingMetadata(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			fixture := newProducerFixture(t)
 			fixture.record["draft"], fixture.record["published_at"] = true, nil
+			if tc.draftAlias {
+				alias := "untagged-0123456789abcdef0123"
+				fixture.record["html_url"] = "https://github.com/tanzir71/beacon/releases/tag/" + alias
+				for _, asset := range fixture.assets {
+					asset["browser_download_url"] = strings.Replace(asset["browser_download_url"].(string), "/download/v0.1.0/", "/download/"+alias+"/", 1)
+				}
+			}
 			if tc.unknownDraft {
 				delete(fixture.record, "draft")
 			}
@@ -147,6 +156,9 @@ func TestProducerRefusesUnprovenReleaseWithoutChangingOutput(t *testing.T) {
 		{"unknown draft state", func(_ *testing.T, f producerFixture) { delete(f.record, "draft") }},
 		{"unpublished", func(_ *testing.T, f producerFixture) { f.record["published_at"] = nil }},
 		{"wrong tag", func(_ *testing.T, f producerFixture) { f.record["tag_name"] = "v9.0.0" }},
+		{"published opaque draft URL", func(_ *testing.T, f producerFixture) {
+			f.record["html_url"] = "https://github.com/tanzir71/beacon/releases/tag/untagged-0123456789abcdef0123"
+		}},
 		{"wrong release repository", func(_ *testing.T, f producerFixture) {
 			f.record["html_url"] = "https://github.com/other/project/releases/tag/v0.1.0"
 		}},
