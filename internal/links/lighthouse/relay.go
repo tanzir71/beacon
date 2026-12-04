@@ -64,6 +64,6 @@ func (s RelaySnapshot) Valid() bool {
 	return l.Reservations > 0 && l.Reservations <= policy.LighthouseConnections && s.Reservations <= l.Reservations &&
 		l.ReservationsIP > 0 && l.ReservationsIP <= 8 && l.ReservationsASN > 0 && l.ReservationsASN <= 32 &&
 		l.ReservationSecs > 0 && l.ReservationSecs <= 3600 && l.CircuitsPerPeer > 0 && l.CircuitsPerPeer <= 16 &&
-		l.CircuitSecs > 0 && l.CircuitSecs <= 120 && l.BytesPerDirection > 0 && l.BytesPerDirection <= 1<<17 &&
+		l.CircuitSecs > 0 && l.CircuitSecs <= policy.RelayTransfers().LifetimeMillis/1000 && l.BytesPerDirection > 0 && l.BytesPerDirection <= policy.RelayTransfers().BytesPerDirection &&
 		l.BufferBytes > 0 && l.BufferBytes <= 2048
 }

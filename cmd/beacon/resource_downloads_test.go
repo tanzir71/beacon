@@ -127,6 +127,9 @@ func TestReviewedResourceSelectionAndPolicySmoke(t *testing.T) {
 	if err != nil || paths.Traffic == nil || paths.Traffic.LimitBytes != 59000 || paths.ResourceLimits == nil || paths.ResourceLimits.ActiveTransfers != 4 || paths.SiteLimits == nil || paths.SiteLimits.ResponseBytes != 64<<20 || paths.SiteLimits.WireBytes != 256<<20 || paths.FileLimits == nil || paths.FileLimits.ResponseBytes != 256<<10 || paths.FileLimits.LifetimeMillis != 30000 || paths.FileLimits.ActiveOwners != paths.SiteLimits.ActiveOwners {
 		t.Fatal("live root omitted transfer facts", paths, err)
 	}
+	if paths.RelayLimits == nil || paths.RelayLimits.BytesPerDirection != 128<<20 || paths.RelayLimits.LifetimeMillis != 120000 || paths.RelayLimits.ActiveOwners != paths.SiteLimits.ActiveOwners {
+		t.Fatal("live root omitted finite forwarding limits", paths)
+	}
 	if snapshot := owner.traffic.Snapshot(); snapshot.PayloadBytes != 0 || snapshot.ActivePayloadBytes != 0 || snapshot.ActiveTransfers != 0 || owner.connections.Snapshot().Total != 0 {
 		t.Fatal("approval/selection performed network I/O", snapshot)
 	}

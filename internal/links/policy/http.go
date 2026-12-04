@@ -32,7 +32,22 @@ type SiteTransferLimits struct {
 
 func SiteTransfers() SiteTransferLimits {
 	limits := SiteHTTP()
-	return SiteTransferLimits{WireBytes: 4 * limits.TunnelBytes, ActiveOwners: 2*LighthouseConnections + MaxRequests, ResponseBytes: limits.ResponseBytes, TunnelBytes: limits.TunnelBytes, LifetimeMillis: limits.LifetimeMillis}
+	return SiteTransferLimits{WireBytes: 4 * limits.TunnelBytes, ActiveOwners: nativeTransferOwners, ResponseBytes: limits.ResponseBytes, TunnelBytes: limits.TunnelBytes, LifetimeMillis: limits.LifetimeMillis}
+}
+
+// Existing admitted relay streams join the live HTTP owners and at most one
+// draining raw read/write per physical connection. This is not new concurrency.
+const nativeTransferOwners = 2*LighthouseConnections + MaxRequests + MaxStreams
+
+type RelayTransferLimits struct {
+	BytesPerDirection int64 `json:"bytes_per_direction"`
+	LifetimeMillis    int64 `json:"lifetime_millis"`
+	OverheadBytes     int64 `json:"overhead_bytes"`
+	ActiveOwners      int   `json:"active_owners"`
+}
+
+func RelayTransfers() RelayTransferLimits {
+	return RelayTransferLimits{2 * SiteHTTP().TunnelBytes, 120000, 64 << 10, nativeTransferOwners}
 }
 
 // File objects use their authenticated manifest/chunk size, never a site-sized

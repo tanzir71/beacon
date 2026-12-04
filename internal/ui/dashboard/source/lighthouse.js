@@ -68,7 +68,7 @@
     const relay = value.relay, limits = relay?.limits;
     return relay && typeof relay.available === 'boolean' && ['reservations', 'circuits', 'refused', 'bytes'].every(key => integer(relay[key])) && relay.reservations <= 512 && relay.circuits <= 64 &&
       (!relay.available || limits && ['reservations', 'reservations_per_ip', 'reservations_per_asn', 'reservation_seconds', 'circuits_per_peer', 'circuit_seconds', 'bytes_per_direction', 'buffer_bytes'].every(key => integer(limits[key]) && limits[key] > 0) &&
-        limits.reservations <= 512 && relay.reservations <= limits.reservations && limits.reservations_per_ip <= 8 && limits.reservations_per_asn <= 32 && limits.reservation_seconds <= 3600 && limits.circuits_per_peer <= 16 && limits.circuit_seconds <= 120 && limits.bytes_per_direction <= 131072 && limits.buffer_bytes <= 2048);
+        limits.reservations <= 512 && relay.reservations <= limits.reservations && limits.reservations_per_ip <= 8 && limits.reservations_per_asn <= 32 && limits.reservation_seconds <= 3600 && limits.circuits_per_peer <= 16 && limits.circuit_seconds <= 120 && limits.bytes_per_direction <= 134217728 && limits.buffer_bytes <= 2048);
   }
   function displayAddress(value) {
     const parts = value.split('/'), host = parts[1] === 'ip6' ? '[' + parts[2] + ']' : parts[2];
@@ -107,7 +107,7 @@
     nodes.relayLimits.hidden = !own || !snapshot?.relay?.available;
     if (!nodes.relayLimits.hidden) {
       const relay = snapshot.relay;
-      set(nodes.relayLimits, say('relayLimits', number(relay.reservations), number(relay.limits.reservations), number(relay.circuits), number(relay.limits.circuit_seconds), number(relay.limits.bytes_per_direction / 1024)));
+      set(nodes.relayLimits, say('relayLimits', number(relay.reservations), number(relay.limits.reservations), number(relay.circuits), number(relay.limits.circuit_seconds), number(relay.limits.bytes_per_direction / 1048576)));
     }
     const evidence = own && snapshot?.observation?.available ? snapshot.observation : null;
     set(nodes.checkState, say('check' + (evidence?.state || 'unknown')[0].toUpperCase() + (evidence?.state || 'unknown').slice(1)));

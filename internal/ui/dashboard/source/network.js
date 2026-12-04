@@ -177,6 +177,7 @@
   node('p', 'transferLimits', dialing);
   node('p', 'siteTransferLimits', dialing);
   node('p', 'fileTransferLimits', dialing);
+  node('p', 'relayTransferLimits', dialing);
   const records = node('details', 'records', body);
   node('summary', 'recordsTitle', records);
   node('p', 'recordState', records).id = 'record-state';
@@ -199,11 +200,12 @@
   }
 
   function validTransfers(data) {
-    const traffic = data?.traffic, limits = data?.resource_limits, sites = data?.site_limits, files = data?.file_limits;
-    return traffic && limits && sites && files && ['PayloadBytes', 'PendingBytes', 'ActivePayloadBytes', 'ActivePendingBytes', 'ActiveTransfers', 'RuntimeTransfers', 'SiteTransfers', 'FileTransfers'].every(key => Number.isSafeInteger(traffic[key]) && traffic[key] >= 0) && Number.isSafeInteger(traffic.LimitBytes) && traffic.LimitBytes > 0 &&
+    const traffic = data?.traffic, limits = data?.resource_limits, sites = data?.site_limits, files = data?.file_limits, relays = data?.relay_limits;
+    return traffic && limits && sites && files && relays && ['PayloadBytes', 'PendingBytes', 'ActivePayloadBytes', 'ActivePendingBytes', 'ActiveTransfers', 'RuntimeTransfers', 'SiteTransfers', 'FileTransfers', 'RelayTransfers'].every(key => Number.isSafeInteger(traffic[key]) && traffic[key] >= 0) && Number.isSafeInteger(traffic.LimitBytes) && traffic.LimitBytes > 0 &&
       ['body_bytes', 'overhead_bytes', 'lifetime_millis', 'active_transfers', 'redirects'].every(key => Number.isSafeInteger(limits[key]) && limits[key] > 0) &&
       ['wire_bytes', 'active_owners', 'response_bytes', 'tunnel_bytes', 'lifetime_millis'].every(key => Number.isSafeInteger(sites[key]) && sites[key] > 0) &&
-      ['response_bytes', 'overhead_bytes', 'lifetime_millis', 'active_owners'].every(key => Number.isSafeInteger(files[key]) && files[key] > 0) && files.active_owners === sites.active_owners && traffic.RuntimeTransfers <= limits.active_transfers && traffic.SiteTransfers + traffic.FileTransfers <= sites.active_owners && traffic.ActiveTransfers === traffic.RuntimeTransfers + traffic.SiteTransfers + traffic.FileTransfers;
+      ['response_bytes', 'overhead_bytes', 'lifetime_millis', 'active_owners'].every(key => Number.isSafeInteger(files[key]) && files[key] > 0) &&
+      ['bytes_per_direction', 'lifetime_millis', 'overhead_bytes', 'active_owners'].every(key => Number.isSafeInteger(relays[key]) && relays[key] > 0) && files.active_owners === sites.active_owners && relays.active_owners === sites.active_owners && traffic.RuntimeTransfers <= limits.active_transfers && traffic.SiteTransfers + traffic.FileTransfers + traffic.RelayTransfers <= sites.active_owners && traffic.ActiveTransfers === traffic.RuntimeTransfers + traffic.SiteTransfers + traffic.FileTransfers + traffic.RelayTransfers;
   }
 
   function operator() {
@@ -248,11 +250,12 @@
     nodes.dialCounts.textContent = present && dial.available ? pText('dialCounts', dial.counts.signed_record, dial.counts.lan_discovery, dial.counts.explicit, dial.counts.unintroduced_refused) : pText('dialUnavailable');
     nodes.seedDialCounts.textContent = present && dial.available && Number.isSafeInteger(dial.counts.approved_seed) ? pText('seedDialCounts', dial.counts.approved_seed) : '';
     const transfers = validTransfers(snapshot);
-    nodes.transferCounts.hidden = nodes.transferLimits.hidden = nodes.siteTransferLimits.hidden = nodes.fileTransferLimits.hidden = !transfers;
+    nodes.transferCounts.hidden = nodes.transferLimits.hidden = nodes.siteTransferLimits.hidden = nodes.fileTransferLimits.hidden = nodes.relayTransferLimits.hidden = !transfers;
     nodes.transferCounts.textContent = transfers ? pText('transferCounts', snapshot.traffic.ActiveTransfers, snapshot.traffic.ActivePayloadBytes, snapshot.traffic.ActivePendingBytes, snapshot.traffic.PayloadBytes, snapshot.traffic.LimitBytes) : '';
     nodes.transferLimits.textContent = transfers ? pText('transferLimits', snapshot.resource_limits.active_transfers, snapshot.resource_limits.body_bytes / 1048576, snapshot.resource_limits.redirects, snapshot.resource_limits.lifetime_millis / 60000) : '';
     nodes.siteTransferLimits.textContent = transfers ? pText('siteTransferLimits', snapshot.site_limits.response_bytes / 1048576, snapshot.site_limits.tunnel_bytes / 1048576, snapshot.site_limits.lifetime_millis / 60000) : '';
     nodes.fileTransferLimits.textContent = transfers ? pText('fileTransferLimits', snapshot.file_limits.response_bytes / 1024, snapshot.file_limits.lifetime_millis / 1000) : '';
+    nodes.relayTransferLimits.textContent = transfers ? pText('relayTransferLimits', snapshot.relay_limits.bytes_per_direction / 1048576, snapshot.relay_limits.lifetime_millis / 60000) : '';
     nodes.recordsTitle.textContent = pText('recordsTitle');
     const record = dial?.records;
     const current = validRecords(record);

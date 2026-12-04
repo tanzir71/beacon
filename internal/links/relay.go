@@ -41,7 +41,8 @@ func (s *Service) prepareRelay(r *serviceScope) error {
 	resources.MaxCircuits = 4 // Leave room within the existing eight-stream peer cap.
 	resources.MaxReservationsPerIP, resources.MaxReservationsPerASN = 8, 32
 	resources.ReservationTTL, resources.BufferSize = time.Hour, 2048
-	resources.Limit = &relay.RelayLimit{Duration: 2 * time.Minute, Data: 1 << 17}
+	limits := policy.RelayTransfers()
+	resources.Limit = &relay.RelayLimit{Duration: time.Duration(limits.LifetimeMillis) * time.Millisecond, Data: limits.BytesPerDirection}
 	owner := &relayScope{r: r, resources: resources, streams: make(map[*relayStream]struct{})}
 	sdk, err := relay.New(&relayHost{Host: r.h, owner: owner}, relay.WithResources(resources), relay.WithACL(owner), relay.WithMetricsTracer(owner))
 	if err != nil {
@@ -73,7 +74,7 @@ func (s *relayScope) AllowConnect(src peer.ID, address ma.Multiaddr, dest peer.I
 	return false
 }
 
-func (s *relayScope) wrap(stream network.Stream) (*relayStream, error) {
+func (s *relayScope) wrap(stream network.Stream, hop bool) (*relayStream, error) {
 	if stream.Conn().IsClosed() || !s.accepts(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr()) {
 		_ = stream.Reset()
 		return nil, ErrNoIntroduction
@@ -86,7 +87,7 @@ func (s *relayScope) wrap(stream network.Stream) (*relayStream, error) {
 	}
 	s.r.wg.Add(1)
 	s.r.mu.Unlock()
-	wrapped := &relayStream{Stream: stream, owner: s, stop: watchStream(s.r.gater.publicContext, stream)}
+	wrapped := &relayStream{Stream: stream, owner: s, hop: hop, stop: watchStream(s.r.gater.publicContext, stream)}
 	s.mu.Lock()
 	if s.closed || len(s.streams) >= policy.MaxStreams {
 		s.mu.Unlock()
@@ -135,7 +136,7 @@ func (h *relayHost) SetStreamHandler(id protocol.ID, handler network.StreamHandl
 			return
 		}
 		defer h.owner.r.release()
-		wrapped, err := h.owner.wrap(stream)
+		wrapped, err := h.owner.wrap(stream, true)
 		if err != nil {
 			return
 		}
@@ -174,20 +175,79 @@ func (h *relayHost) NewStream(ctx context.Context, id peer.ID, ids ...protocol.I
 	if err != nil {
 		return nil, err
 	}
-	return h.owner.wrap(stream)
+	return h.owner.wrap(stream, false)
 }
 
 type relayStream struct {
 	network.Stream
-	owner *relayScope
-	stop  func()
-	once  sync.Once
-	err   error
+	owner           *relayScope
+	stop            func()
+	once            sync.Once
+	err             error
+	hop             bool
+	bulkMu          sync.Mutex
+	controlComplete bool
+	closed          bool
+	bulkContext     context.Context
+	bulkCancel      context.CancelFunc
+	bulkStop        func()
+	bulkRelease     func()
+}
+
+// The pinned SDK sets only the HOP read deadline during admission. After both
+// accepted handshakes it clears STOP's handshake deadline and installs the
+// absolute circuit deadline on both endpoints, immediately before forwarding.
+// This trusted boundary activates bulk credit without inspecting/re-encoding
+// protobuf or changing the SDK's wire protocol. Reservation control never does.
+func (s *relayStream) SetDeadline(at time.Time) error {
+	s.bulkMu.Lock()
+	if at.IsZero() {
+		if !s.hop {
+			s.controlComplete = true
+		}
+		s.bulkMu.Unlock()
+		return s.Stream.SetDeadline(at)
+	}
+	if s.closed {
+		s.bulkMu.Unlock()
+		return ErrNotRunning
+	}
+	if (s.hop || s.controlComplete) && s.bulkRelease == nil {
+		maximum := time.Now().Add(time.Duration(policy.RelayTransfers().LifetimeMillis) * time.Millisecond)
+		if at.After(maximum) {
+			at = maximum
+		}
+		ctx, cancel := context.WithDeadline(s.owner.r.gater.publicContext, at)
+		release, err := s.owner.r.gater.beginRelayTransfer(ctx, s.Conn(), s.owner.resources.Limit.Data)
+		if err != nil {
+			cancel()
+			s.bulkMu.Unlock()
+			_ = s.Reset() // The SDK ignores SetDeadline errors; close admission.
+			return err
+		}
+		s.bulkContext, s.bulkCancel, s.bulkRelease = ctx, cancel, release
+		s.bulkStop = watchStream(ctx, s.Stream)
+	}
+	s.bulkMu.Unlock()
+	return s.Stream.SetDeadline(at)
 }
 
 func (s *relayStream) finish(closeStream func() error) error {
 	s.once.Do(func() {
 		s.stop()
+		s.bulkMu.Lock()
+		s.closed = true
+		cancel, stop, release := s.bulkCancel, s.bulkStop, s.bulkRelease
+		s.bulkMu.Unlock()
+		if stop != nil {
+			stop()
+		}
+		if cancel != nil {
+			cancel()
+		}
+		if release != nil {
+			release()
+		}
 		s.err = closeStream()
 		s.owner.mu.Lock()
 		delete(s.owner.streams, s)
@@ -204,7 +264,10 @@ func (s *relayStream) ResetWithError(code network.StreamErrorCode) error {
 }
 
 func (s *relayStream) allowed() bool {
-	return !s.Conn().IsClosed() && s.owner.accepts(s.Conn().RemotePeer(), s.Conn().RemoteMultiaddr())
+	s.bulkMu.Lock()
+	active := s.bulkContext == nil || s.bulkContext.Err() == nil
+	s.bulkMu.Unlock()
+	return active && !s.Conn().IsClosed() && s.owner.accepts(s.Conn().RemotePeer(), s.Conn().RemoteMultiaddr())
 }
 
 func (s *relayStream) Read(data []byte) (int, error) {

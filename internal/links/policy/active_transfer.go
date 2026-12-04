@@ -11,7 +11,7 @@ type activeTrafficSecond struct {
 }
 
 // ActiveTransfer is a finite raw-I/O capability for an explicit runtime download
-// or granted site/file exchange. It is not a keepalive allowance or destination grant.
+// or granted site/file/relay exchange. It is not a destination grant.
 // Its owner must close it on every terminal path and settle all outstanding I/O.
 type ActiveTransfer struct {
 	budget    *TrafficBudget
@@ -21,6 +21,7 @@ type ActiveTransfer struct {
 	released  bool
 	native    bool
 	file      bool
+	relay     bool
 }
 
 func (b *TrafficBudget) NewActiveTransfer(bodyBytes int64) (*ActiveTransfer, bool) {
@@ -48,7 +49,7 @@ func (b *TrafficBudget) NewSiteTransfer() (*ActiveTransfer, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	limits := SiteTransfers()
-	if b.siteTransfers+b.fileTransfers >= limits.ActiveOwners {
+	if b.siteTransfers+b.fileTransfers+b.relayTransfers >= limits.ActiveOwners {
 		return nil, false
 	}
 	b.siteTransfers++
@@ -62,11 +63,27 @@ func (b *TrafficBudget) NewFileTransfer(bodyBytes int64) (*ActiveTransfer, bool)
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.siteTransfers+b.fileTransfers >= limits.ActiveOwners {
+	if b.siteTransfers+b.fileTransfers+b.relayTransfers >= limits.ActiveOwners {
 		return nil, false
 	}
 	b.fileTransfers++
 	return &ActiveTransfer{budget: b, remaining: 4*bodyBytes + limits.OverheadBytes, native: true, file: true}, true
+}
+
+// NewRelayTransfer is for one already-admitted SDK forwarding endpoint, bounded
+// by the standard circuit's advertised data and absolute lifetime.
+func (b *TrafficBudget) NewRelayTransfer(directionBytes int64) (*ActiveTransfer, bool) {
+	limits := RelayTransfers()
+	if b == nil || directionBytes <= 0 || directionBytes > limits.BytesPerDirection {
+		return nil, false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.siteTransfers+b.fileTransfers+b.relayTransfers >= limits.ActiveOwners {
+		return nil, false
+	}
+	b.relayTransfers++
+	return &ActiveTransfer{budget: b, remaining: 4*directionBytes + limits.OverheadBytes, native: true, relay: true}, true
 }
 
 func (t *ActiveTransfer) Take(size int) (func(int), bool) {
@@ -131,7 +148,9 @@ func (t *ActiveTransfer) Close() {
 func (t *ActiveTransfer) releaseLocked() {
 	if t.closed && t.pending == 0 && !t.released {
 		t.released = true
-		if t.file {
+		if t.relay {
+			t.budget.relayTransfers--
+		} else if t.file {
 			t.budget.fileTransfers--
 		} else if t.native {
 			t.budget.siteTransfers--

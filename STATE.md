@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 161, focused smoke checks only
+**Latest implementation checkpoint:** iteration 162, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -8028,6 +8028,32 @@ known failures are not promoted to complete by this policy change.
   limit and ordinary raw credit. No broad gate/matrix, unchanged timing retry,
   remote write or publication. Full U1/B0–B9 goal and owner holds remain active.
 
+### 162: Finite Active Guarded Circuits (smoke checked)
+
+- Standard SDK circuits now advertise 128 MiB per direction, retaining two-minute
+  lifetime, four circuits per peer, 2-KiB buffers and existing reservation/stream/
+  request/connection caps. Specific current-session relay consent is still needed.
+  Policy and live Network/lighthouse output expose the limits in both languages.
+- Accepted SDK forwarding activates exact physical-source owners only after both
+  successful handshakes; reservations/controls remain ordinary. Owners are finite,
+  source/consent/deadline-bound and cannot borrow idle credit after exhaustion.
+  Endpoint site/file operations fund their actual carrier and retain the original
+  destination circuit epoch, so destination withdrawal cancels held old work.
+- Real three-node off-link TCP circuit carried a 5,760,000-byte site response,
+  192-KiB file and WebSocket echo with no direct fallback. Counters prove both
+  forwarding endpoints/ordinary bounds, destination replacement retires the held
+  operation while its carrier stays live, and role/shutdown joins all ownership
+  (1.885s). Fixture fixes use actual published authority and actual-time receipts,
+  rather than retrying unchanged failures. ADR-160 records scope and SDK boundary.
+- Existing standard forwarding/voucher and guarded source-withdrawal/fallback
+  smokes passed (9.799s); finite relay exhaustion/pending settlement and root
+  Network facts passed (0.044s/0.122s). Source/compiled Network validation and
+  selected source/name/copy/catalog/demo/dashboard checks passed
+  (1.602s/0.049s/0.069s/0.062s). Local demo is regenerated.
+- These are local software observations, not a QUIC-circuit/NAT/platform/field or
+  physical whole-wire acceptance record. No broad gate/matrix, unchanged timing
+  retry, remote write or publication. Full handover and owner holds remain active.
+
 ## Next Target
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
@@ -8049,9 +8075,10 @@ external acceptance remain distinct. No broad milestone is complete.
    empty development defaults are not S7 fulfillment; approval remains required
    before changing them. ADR-126/158 implement the exact S5 spike and direct-native
    site bulk behavior; iteration 161 adds attachment/snapshot/copy object credit
-   and producing invocation ownership. Extend finite active ownership and usable
-   large-transfer limits to circuit forwarding, preserving ordinary/idle caps,
-   source admission, relay consent, cancellation and standard SDK wire behavior.
+   and producing invocation ownership; iteration 162 adds finite guarded circuit
+   forwarding and endpoint carrier ownership. Preserve ordinary/idle caps, source
+   admission, relay consent/cancellation and standard SDK wire behavior. Keep
+   broader native/field evidence separate from the completed bounded software.
 3. Preserve the outstanding native/platform/field requirements: real Mac offline
    trust execution, Windows default-scheduling blocker exit evidence, desktop/
    administrative trust and lifecycle scope, complete NAT/route/ISP/SIM and

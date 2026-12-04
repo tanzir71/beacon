@@ -2,6 +2,41 @@ package policy
 
 import "testing"
 
+func TestRelayTransferIsFiniteAndRetainsActualPendingIOSmoke(t *testing.T) {
+	budget := NewTrafficBudget()
+	for _, size := range []int64{0, RelayTransfers().BytesPerDirection + 1} {
+		if _, ok := budget.NewRelayTransfer(size); ok {
+			t.Fatal("invalid circuit cap admitted", size)
+		}
+	}
+	owner, ok := budget.NewRelayTransfer(1)
+	if !ok {
+		t.Fatal("admitted endpoint not funded")
+	}
+	defer owner.Close()
+	finish, ok := owner.TakeNative(65535)
+	if !ok {
+		t.Fatal("finite circuit overhead missing")
+	}
+	finish(0)
+	last, ok := owner.TakeNative(5)
+	if !ok {
+		t.Fatal("exact final forwarding bytes missing")
+	}
+	if _, ok := owner.TakeNative(1); ok {
+		t.Fatal("circuit borrowed ordinary bytes after exhaustion")
+	}
+	owner.Close()
+	if state := budget.Snapshot(); state.RelayTransfers != 1 || state.ActivePendingBytes != 5 || state.SiteTransfers != 0 || state.FileTransfers != 0 || state.RuntimeTransfers != 0 || state.PayloadBytes != 0 {
+		t.Fatal("closed circuit lost its pending owner", state)
+	}
+	last(0)
+	last(0)
+	if state := budget.Snapshot(); state.ActiveTransfers != 0 || state.ActivePendingBytes != 0 || state.ActivePayloadBytes != 65540 {
+		t.Fatal("forwarding settlement leaked/doubled", state)
+	}
+}
+
 func TestFileTransferUsesExactFiniteObjectBoundSmoke(t *testing.T) {
 	budget := NewTrafficBudget()
 	for _, size := range []int64{-1, 0, FileTransfers().ResponseBytes + 1} {

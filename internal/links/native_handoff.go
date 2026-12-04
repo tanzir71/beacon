@@ -43,13 +43,29 @@ func (g *lanGater) handoffPersonalSource(source *peerSocketSource) {
 // application callback and its stream; a later grant cannot rescue old work.
 func (g *lanGater) privateOperation(parent context.Context, conn network.Conn) (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(parent)
+	var dependencies []context.Context
 	source := g.establishedNativeSource(conn.RemoteMultiaddr(), conn.LocalMultiaddr())
-	if source == nil {
-		return ctx, cancel
+	circuit := conn.Stat().Limited
+	if circuit {
+		owner := g.relayClient.Load()
+		if owner == nil {
+			cancel()
+			return ctx, cancel
+		}
+		session := owner.circuit(conn.RemotePeer(), conn.RemoteMultiaddr())
+		if session == nil {
+			cancel()
+			return ctx, cancel
+		}
+		dependencies = append(dependencies, session.ctx)
+		carrier := session.source.conn
+		source = g.establishedNativeSource(carrier.RemoteMultiaddr(), carrier.LocalMultiaddr())
 	}
-	dependencies := []context.Context{source.ctx}
-	if ingress := source.personalSource(); ingress != nil {
-		dependencies = append(dependencies, ingress.ctx)
+	if source != nil {
+		dependencies = append(dependencies, source.ctx)
+		if ingress := source.personalSource(); ingress != nil && !circuit {
+			dependencies = append(dependencies, ingress.ctx)
+		}
 	}
 	stops := make([]func() bool, 0, len(dependencies))
 	for _, dependency := range dependencies {

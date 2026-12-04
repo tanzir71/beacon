@@ -10,10 +10,10 @@ import (
 
 // Multiplexed encrypted bytes cannot be attributed to individual streams at
 // the raw socket. Only this exact source may spend the finite aggregate of its
-// current site/file owners, including framing/control on that connection.
+// current site/file/forwarding owners, including framing/control on that connection.
 type nativeSiteTraffic struct {
 	mu      sync.Mutex
-	owners  [policy.MaxRequests]*policy.ActiveTransfer
+	owners  [policy.MaxRequests + policy.MaxStreams]*policy.ActiveTransfer
 	changed chan struct{}
 }
 
@@ -43,6 +43,22 @@ func (t *nativeSiteTraffic) take(size int) (func(int), bool, <-chan struct{}) {
 }
 
 func (t *nativeSiteTraffic) begin(ctx context.Context, budget *policy.TrafficBudget, fileBytes ...int64) (func(), error) {
+	return t.register(ctx, func() (*policy.ActiveTransfer, bool) {
+		if len(fileBytes) == 1 {
+			return budget.NewFileTransfer(fileBytes[0])
+		}
+		if len(fileBytes) == 0 {
+			return budget.NewSiteTransfer()
+		}
+		return nil, false
+	})
+}
+
+func (t *nativeSiteTraffic) beginRelay(ctx context.Context, budget *policy.TrafficBudget, directionBytes int64) (func(), error) {
+	return t.register(ctx, func() (*policy.ActiveTransfer, bool) { return budget.NewRelayTransfer(directionBytes) })
+}
+
+func (t *nativeSiteTraffic) register(ctx context.Context, newOwner func() (*policy.ActiveTransfer, bool)) (func(), error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if ctx.Err() != nil {
@@ -52,13 +68,7 @@ func (t *nativeSiteTraffic) begin(ctx context.Context, budget *policy.TrafficBud
 		if value != nil {
 			continue
 		}
-		var owner *policy.ActiveTransfer
-		var ok bool
-		if len(fileBytes) == 1 {
-			owner, ok = budget.NewFileTransfer(fileBytes[0])
-		} else if len(fileBytes) == 0 {
-			owner, ok = budget.NewSiteTransfer()
-		}
+		owner, ok := newOwner()
 		if !ok {
 			return nil, ErrBusy
 		}
@@ -91,19 +101,60 @@ func (g *lanGater) beginSiteTransfer(ctx context.Context, conn network.Conn, fil
 	if ctx.Err() != nil || !g.privateConnectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 		return nil, ErrPeerUnavailable
 	}
+	if conn.Stat().Limited {
+		owner := g.relayClient.Load()
+		if owner == nil {
+			return nil, ErrPeerUnavailable
+		}
+		session := owner.circuit(conn.RemotePeer(), conn.RemoteMultiaddr())
+		if session == nil {
+			return nil, ErrPeerUnavailable
+		}
+		conn = session.source.conn // Fund only the independently admitted carrier.
+	}
+	source, err := g.transferSource(conn)
+	if err != nil {
+		return nil, err
+	}
+	if source == nil {
+		return func() {}, nil
+	}
+	return source.siteTraffic.begin(ctx, g.traffic, fileBytes...)
+}
+
+func (g *lanGater) transferSource(conn network.Conn) (*peerSocketSource, error) {
 	if g.permits(conn.RemoteMultiaddr()) {
-		return func() {}, nil // LAN has no WAN byte owner.
+		return nil, nil // LAN has no WAN byte owner.
 	}
 	source := g.establishedNativeSource(conn.RemoteMultiaddr(), conn.LocalMultiaddr())
 	if source == nil {
-		if conn.Stat().Limited {
-			return func() {}, nil // Circuit forwarding keeps its own relay budget.
-		}
 		return nil, ErrPeerUnavailable
 	}
 	native := source.native.Load()
 	if source.ctx.Err() != nil || native == nil || native.id != conn.RemotePeer() || native.conn.IsClosed() {
 		return nil, ErrPeerUnavailable
 	}
-	return source.siteTraffic.begin(ctx, g.traffic, fileBytes...)
+	return source, nil
+}
+
+func (g *lanGater) beginRelayTransfer(ctx context.Context, conn network.Conn, directionBytes int64) (func(), error) {
+	if ctx.Err() != nil || !g.publicRelay() || !g.connectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) || !g.permitsRoute(conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
+		return nil, ErrPeerUnavailable
+	}
+	source, err := g.transferSource(conn)
+	if err != nil {
+		return nil, err
+	}
+	if source == nil {
+		return func() {}, nil
+	}
+	owned, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(source.ctx, cancel)
+	release, err := source.siteTraffic.beginRelay(owned, g.traffic, directionBytes)
+	if err != nil {
+		stop()
+		cancel()
+		return nil, err
+	}
+	return func() { stop(); cancel(); release() }, nil
 }

@@ -5,7 +5,8 @@ iteration-152 macOS adapter, iteration-153/154 delivery/traffic contracts and
 iteration-155 public-relay compatibility repair and iteration-156 signed resource
 authority/review, iteration-157 guarded resource HTTP and iteration-158 root
 update/runtime migration, iteration-159 shipped-source host-literal contract and
-iteration-160 finite direct-native site transfers and iteration-161 object transfers.
+iteration-160 finite direct-native site transfers, iteration-161 object transfers
+and iteration-162 guarded circuit bulk transfers.
 Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 
@@ -137,10 +138,10 @@ releases, publication and remote configuration remain in force.
 | 6.1 | app supervisor and root runtime | B: four equal invocation-owned services, common identity/config/state/HTTP ownership and backoff/containment. |
 | 6.2 | `internal/identity`, first run, hosted owners | B: one installation key, protected storage, QR/safety-number verification and SDK recovery; phone identities are separately held keys. |
 | 6.3 | LAN, address book, signed records/seeds, exchange, lighthouse, invite owners | B/P/E: signed/name-private broadcast, legacy read-only listener, 6h/expiry publication, authenticated bounded exchange, optional private-subnet scanner and four lighthouse roles exist; physical/default-seed acceptance pending. |
-| 6.4 | native links, provenance/policy, router owner | B/P: LAN/IPv6/QUIC/TCP-Noise/relay/AutoNAT/DCUtR paths and explicit mapping; requested NAT matrix absent. |
+| 6.4 | native links, provenance/policy, router owner | B/P: LAN/IPv6/QUIC/TCP-Noise/relay/AutoNAT/DCUtR paths and explicit mapping; ADR-160 carries large site/file/WebSocket traffic through a guarded native TCP circuit with source/destination cancellation. Requested NAT/native/field scope remains open. |
 | 6.5 | `internal/links/policy`, transport credit, activity owner, Network view | B/P: 20/60/hour, 200/day, 32/512 connections, jitter/retries, signed broadcast and shared byte guards have scoped tests. Whole-wire idle and adversarial-system budgets remain unproven. |
 | 6.6 | Events SDK/store/relay/reconciliation/receipts/mailbox/files | B/P: pure-Go encrypted SQLite, signed SDK events, negentropy, message/device evidence, 50 MiB/14-day mailbox policy and resumable BLAKE3 file chunks; ADR-159 adds exact-size direct-native file allowance and store-epoch ownership. S7/native macOS WSS/full I10–I12 acceptance pending. Optional Read is not claimed. |
-| 6.7 | native HTTP, Sites gateways, saved/distribution owners | B/P: distinct ports, credential stripping, sandbox, worker/size guards, launchers, visibility consent, signed BLAKE3 copies and redistribution; ADR-126/158 implement the S5 spike and direct-native site transfers. ADR-159 adds bounded snapshot/copy objects and retains Sites epochs through framing. Larger circuit transfers and native/platform/field scope remain open. |
+| 6.7 | native HTTP, Sites gateways, saved/distribution owners | B/P: distinct ports, credential stripping, sandbox, worker/size guards, launchers, visibility consent, signed BLAKE3 copies and redistribution; ADR-126/158 implement the S5 spike, ADR-159 bounded objects/producing epochs, and ADR-160 larger guarded TCP circuit transfers. Broader NAT/native/platform/field scope remains open. |
 | 6.8 | evidence-based reach and root topology | B/P: all labels and exact current facts, no public ping target; real ISP/country/filtered-route acceptance pending. |
 | 6.9 | Safety, access/PIN, delivery policy, identity, wipe owner | B/P: backup, typed/quiesced managed deletion, cautious mailbox policy and disclosures. OS trust/administrative and field scope pending. |
 | 6.10 | Events phone keys/sessions, LAN phone UI/API | B: one-use 10-minute invitations, own identity/CSRF, no worker/install prompt, host disclosure, text/files/offline operations; plain HTTP is explicitly limited. |
@@ -162,7 +163,7 @@ releases, publication and remote configuration remain in force.
 | S2 embedded zero-CGO relay | ADR-018/021 and encrypted store | B/P: native/isolated evidence exists; current macOS native scope is not inferred from cross-builds. |
 | S3 negentropy | ADR-021 and Events reconciliation | B/P: bounded SDK/stream spike and later production paths; complete partition/current-platform scope not recertified here. |
 | S4 size/RSS | ADR-029, `docs/measurements/s4-2026-11-25.json` | B/P: measured historical cost/deltas; not a measurement of every later loaded current build. |
-| S5 ReverseProxy/WebSocket/large downloads | gateway/native HTTP owners, ADR-126/158 | B: real two-main delayed five-MiB download, form and WebSocket through both proxies/native stream; iteration-160 off-link TCP/QUIC active-byte and grant-revocation smoke. Broader B6 circuit/native/field qualification remains separate. |
+| S5 ReverseProxy/WebSocket/large downloads | gateway/native HTTP owners, ADR-126/158/160 | B: real two-main delayed five-MiB download/form/WebSocket through both proxies/native stream, direct off-link TCP/QUIC byte/grant smokes, and three-node TCP circuit site/file/WebSocket/source-withdrawal smoke. Full B6 NAT/native/field qualification remains separate. |
 | S6 lookup | ADR-016 and landing language sources | B/P: recorded browser-origin CORS evidence; no current /docs publication verification here. |
 | S7 default public relays and retention | ADR-057/066/153; actual fresh-key read-only readers; empty development defaults | B/M/E: live readers observed, complete-history unavailable; new-key publish/readback/retention, qualified proposal, approval and shipped list absent. |
 | 9.1 order/copy/languages | scripts/landing, docs/index/en, authoritative companion copy | B: recorded generated-page/copy checks; no feature promoted in this audit. |
@@ -285,10 +286,10 @@ guards and fixed byte/connection caps remain mandatory. No default relay is adde
 
 Retain the shipped-source contract and outstanding physical whole-wire/
 native-keepalive traffic scope,
-prepare the S7 proposal/retention evidence, and extend active bulk ownership to
-remaining circuit paths. ADR-159 implements direct-native attachment and saved-site
-objects, including producing epoch ownership; other transfer paths must retain
-their actual scope. ADR-126/158 resolve the exact S5 spike
+prepare the S7 proposal/retention evidence, and retain the exact transfer scopes.
+ADR-159 implements direct-native attachment/saved-site producing epochs, and
+ADR-160 finite guarded circuit transfers. Broader transfer/native/field acceptance
+still needs its actual evidence. ADR-126/158 resolve the exact S5 spike
 without claiming every B6 path qualified. Request human items only with concrete
 reviewable material. Do not
 restart extensive qualification loops, relabel isolated tests as field results,

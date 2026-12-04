@@ -64,14 +64,22 @@ lifetime limits. Raw encrypted traffic on that exact multiplexed connection
 shares the finite allowance while the operation lives, including queued output
 until the reader closes. Closing permission prevents new reservations; pending
 I/O remains counted until completion. This does not authorize another source,
-increase the idle cap, or extend an allowance to relay circuits.
+increase the idle cap, or grant a new route.
 
 Attachment and saved-site object reads use separate, size-bound active owners
 after their current recipient/site/copy permission checks. The receiver caps each
 response independently; file mode cannot authorize mutations or upgrades. Store
 and Sites invocation leases survive queued output until transport cleanup, and
 their withdrawal cancels the response. Background discovery, listings and status
-controls keep ordinary credit. Larger circuit-backed transfers remain unfinished.
+controls keep ordinary credit.
+
+Guarded circuits retain standard SDK handshakes, vouchers, byte-limited forwarding
+and existing consent/admission. They now allow 128 MiB each way for at most two
+minutes. Accepted forwarding endpoints have finite source-bound active allowances;
+reservation controls stay ordinary. Active endpoint operations separately retain
+the destination circuit and physical carrier epochs. Record/role withdrawal closes
+old work; no new dial, peer authority or recipient-commit evidence follows from
+forwarding. Whole-wire idle and broad network/platform qualification remain open.
 
 ## Hosting And Exposure Boundaries
 

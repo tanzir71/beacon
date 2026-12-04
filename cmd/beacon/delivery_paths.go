@@ -173,13 +173,14 @@ func (runtime *peerRuntime) deliveryPaths(ctx context.Context) (dashboard.Delive
 	resourceLimits := policy.ResourceHTTP()
 	siteLimits := policy.SiteTransfers()
 	fileLimits := policy.FileTransfers()
+	relayLimits := policy.RelayTransfers()
 	return dashboard.DeliveryPaths{
 		Policy: viewPolicy,
 		LAN: dashboard.PathState{Supported: true, Allowed: runtime.allowLAN && viewPolicy.Allows("beacon", false),
 			Running: dialing.Available && runtime.peerPathsAllowed(), Connections: dialing.LANPeers},
 		Internet: dashboard.PathState{Supported: internet.Supported || runtime.allowLAN, Allowed: viewPolicy.Allows("internet", false), Running: internet.Ready+dialing.InternetPeers > 0, Connections: internet.Ready + dialing.InternetPeers},
 		Dialing:  &dialing,
-		Traffic:  &traffic, ResourceLimits: &resourceLimits, SiteLimits: &siteLimits, FileLimits: &fileLimits,
+		Traffic:  &traffic, ResourceLimits: &resourceLimits, SiteLimits: &siteLimits, FileLimits: &fileLimits, RelayLimits: &relayLimits,
 	}, nil
 }
 

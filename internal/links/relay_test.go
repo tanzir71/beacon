@@ -23,6 +23,7 @@ import (
 	ma "github.com/multiformats/go-multiaddr"
 	"github.com/tanzir71/beacon/internal/links/addressbook"
 	"github.com/tanzir71/beacon/internal/links/lighthouse"
+	"github.com/tanzir71/beacon/internal/links/policy"
 )
 
 func TestSessionRelayForwardingSmoke(t *testing.T) {
@@ -84,7 +85,7 @@ func TestSessionRelayForwardingSmoke(t *testing.T) {
 	defer cancel()
 	info := peer.AddrInfo{ID: server.scope.h.ID(), Addrs: server.scope.h.Addrs()}
 	reservation, err := client.Reserve(ctx, c, info)
-	if err != nil || reservation.Voucher == nil || reservation.LimitDuration != 2*time.Minute || reservation.LimitData != 1<<17 {
+	if err != nil || reservation.Voucher == nil || reservation.LimitDuration != time.Duration(policy.RelayTransfers().LifetimeMillis)*time.Millisecond || reservation.LimitData != uint64(policy.RelayTransfers().BytesPerDirection) {
 		t.Fatal("standard reservation/voucher/limits missing", reservation, err)
 	}
 	const echo protocol.ID = "/beacon/relay-smoke/1.0.0"

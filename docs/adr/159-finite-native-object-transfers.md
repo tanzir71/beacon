@@ -83,3 +83,7 @@ idle, current native/platform/field and full U1/B0–B9 acceptance remain open.
 No full gate, race/fuzz/stress/browser/platform matrix, public download, PR, push,
 Actions, product signing/tag, release, publication or remote configuration was
 performed. Commit locally to main; the full goal and existing holds remain active.
+
+Follow-up: ADR-160 adds finite accepted-forwarding owners and active endpoint
+carrier ownership with larger standard circuit limits. Its local native circuit
+smoke does not establish broad NAT/platform/field qualification.
