@@ -19,22 +19,41 @@ type siteResponse struct {
 	request           *http.Request
 	reader            *bufio.Reader
 	start             func() error
+	startFile         func(int64) error
 	stop              func()
 	enabled, hijacked bool
 	rejected          bool
 	written, length   int64
 	chunk             io.WriteCloser
+	responseBytes     int64
+	file              bool
 }
 
 // NewNativeResponse retains buffered control semantics until the publisher
 // explicitly enables this response under an exact captured site grant.
-func NewNativeResponse(conn net.Conn, request *http.Request, reader *bufio.Reader, start func() error) *Response {
+func NewNativeResponse(conn net.Conn, request *http.Request, reader *bufio.Reader, start func() error, fileStart ...func(int64) error) *Response {
 	r := NewResponse()
-	r.native = &siteResponse{conn: conn, request: request, reader: reader, start: start, length: -1}
+	r.native = &siteResponse{conn: conn, request: request, reader: reader, start: start, length: -1, responseBytes: policy.SiteHTTP().ResponseBytes}
+	if len(fileStart) == 1 {
+		r.native.startFile = fileStart[0]
+	}
 	return r
 }
 
 func (r *Response) EnableSite(owner context.Context) error {
+	return r.enableTransfer(owner, policy.SiteHTTP().ResponseBytes, false)
+}
+
+// EnableFile is called by the authenticated object publisher after verifying
+// the stored message, recipient and exact chunk/manifest. No request opts in.
+func (r *Response) EnableFile(owner context.Context, responseBytes int64) error {
+	if responseBytes <= 0 || responseBytes > policy.FileTransfers().ResponseBytes {
+		return ErrHTTP
+	}
+	return r.enableTransfer(owner, responseBytes, true)
+}
+
+func (r *Response) enableTransfer(owner context.Context, responseBytes int64, file bool) error {
 	previous := r.Owner
 	r.Owner = owner
 	if owner == nil || owner.Err() != nil {
@@ -47,7 +66,11 @@ func (r *Response) EnableSite(owner context.Context) error {
 	if n.enabled || r.status != 0 || r.body.Len() != 0 {
 		return ErrHTTP
 	}
-	if n.start != nil {
+	if file && n.startFile != nil {
+		if err := n.startFile(responseBytes); err != nil {
+			return err
+		}
+	} else if !file && n.start != nil {
 		if err := n.start(); err != nil {
 			return err
 		}
@@ -71,6 +94,7 @@ func (r *Response) EnableSite(owner context.Context) error {
 		}
 	}
 	n.enabled = true
+	n.responseBytes, n.file = responseBytes, file
 	return nil
 }
 
@@ -95,7 +119,7 @@ func (n *siteResponse) writeHeader(r *Response, code int) {
 			r.failed = true
 			return
 		}
-		if length > policy.SiteHTTP().ResponseBytes {
+		if length > n.responseBytes {
 			// A refused resource is not a broken transport path. Send a bounded
 			// terminal refusal before any source bytes, then abort upstream copy.
 			r.header = make(http.Header)
@@ -130,7 +154,7 @@ func (n *siteResponse) write(r *Response, b []byte) (int, error) {
 	if n.rejected {
 		return 0, ErrHTTP
 	}
-	if r.failed || n.hijacked || r.Owner.Err() != nil || n.written+int64(len(b)) > policy.SiteHTTP().ResponseBytes {
+	if r.failed || n.hijacked || r.Owner.Err() != nil || n.written+int64(len(b)) > n.responseBytes {
 		r.failed = true
 		return 0, ErrHTTP
 	}
@@ -203,7 +227,7 @@ func (r *Response) Flush() {
 
 func (r *Response) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	n := r.native
-	if n == nil || !n.enabled || n.hijacked || r.status != 0 || r.failed || r.Owner.Err() != nil || !WebSocketRequest(n.request) {
+	if n == nil || !n.enabled || n.file || n.hijacked || r.status != 0 || r.failed || r.Owner.Err() != nil || !WebSocketRequest(n.request) {
 		return nil, nil, http.ErrNotSupported
 	}
 	n.hijacked = true
@@ -300,6 +324,11 @@ func (b *upgradedBody) Write(p []byte) (int, error) {
 // ReadSiteResponse returns bounded streaming ownership to the caller. The
 // connection must release its native request/memory/context leases on Close.
 func ReadSiteResponse(conn net.Conn, request *http.Request) (*http.Response, error) {
+	limit := policy.SiteHTTP().ResponseBytes
+	fileLimit, file := FileResponseLimit(request.Context())
+	if file {
+		limit = fileLimit
+	}
 	r, err := headerReader(bufio.NewReader(conn))
 	if err != nil {
 		return nil, err
@@ -313,15 +342,15 @@ func ReadSiteResponse(conn net.Conn, request *http.Request) (*http.Response, err
 		return nil, ErrHTTP
 	}
 	if response.StatusCode == http.StatusSwitchingProtocols {
-		if !validWebSocketResponse(response, request) {
+		if file || !validWebSocketResponse(response, request) {
 			return nil, ErrHTTP
 		}
 		response.Body = &upgradedBody{&streamBody{reader, conn, policy.SiteHTTP().TunnelBytes}, policy.SiteHTTP().TunnelBytes}
 	} else {
-		if response.StatusCode < 200 || response.ContentLength > policy.SiteHTTP().ResponseBytes || len(response.Trailer) != 0 {
+		if response.StatusCode < 200 || response.ContentLength > limit || len(response.Trailer) != 0 {
 			return nil, ErrHTTP
 		}
-		response.Body = &streamBody{response.Body, conn, policy.SiteHTTP().ResponseBytes}
+		response.Body = &streamBody{response.Body, conn, limit}
 	}
 	ProtectResponse(response)
 	return response, nil

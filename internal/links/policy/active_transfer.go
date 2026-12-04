@@ -11,7 +11,7 @@ type activeTrafficSecond struct {
 }
 
 // ActiveTransfer is a finite raw-I/O capability for an explicit runtime download
-// or granted site exchange. It is not a keepalive allowance or destination grant.
+// or granted site/file exchange. It is not a keepalive allowance or destination grant.
 // Its owner must close it on every terminal path and settle all outstanding I/O.
 type ActiveTransfer struct {
 	budget    *TrafficBudget
@@ -20,6 +20,7 @@ type ActiveTransfer struct {
 	closed    bool
 	released  bool
 	native    bool
+	file      bool
 }
 
 func (b *TrafficBudget) NewActiveTransfer(bodyBytes int64) (*ActiveTransfer, bool) {
@@ -47,11 +48,25 @@ func (b *TrafficBudget) NewSiteTransfer() (*ActiveTransfer, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	limits := SiteTransfers()
-	if b.siteTransfers >= limits.ActiveOwners {
+	if b.siteTransfers+b.fileTransfers >= limits.ActiveOwners {
 		return nil, false
 	}
 	b.siteTransfers++
 	return &ActiveTransfer{budget: b, remaining: limits.WireBytes, native: true}, true
+}
+
+func (b *TrafficBudget) NewFileTransfer(bodyBytes int64) (*ActiveTransfer, bool) {
+	limits := FileTransfers()
+	if b == nil || bodyBytes <= 0 || bodyBytes > limits.ResponseBytes {
+		return nil, false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.siteTransfers+b.fileTransfers >= limits.ActiveOwners {
+		return nil, false
+	}
+	b.fileTransfers++
+	return &ActiveTransfer{budget: b, remaining: 4*bodyBytes + limits.OverheadBytes, native: true, file: true}, true
 }
 
 func (t *ActiveTransfer) Take(size int) (func(int), bool) {
@@ -116,7 +131,9 @@ func (t *ActiveTransfer) Close() {
 func (t *ActiveTransfer) releaseLocked() {
 	if t.closed && t.pending == 0 && !t.released {
 		t.released = true
-		if t.native {
+		if t.file {
+			t.budget.fileTransfers--
+		} else if t.native {
 			t.budget.siteTransfers--
 		} else {
 			t.budget.activeTransfers--

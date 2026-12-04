@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/tanzir71/beacon/internal/i18n"
 	"github.com/tanzir71/beacon/internal/links/peerhttp"
@@ -90,10 +91,22 @@ func (r *Runtime) PeerSiteHTTP(w http.ResponseWriter, request *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}
-	defer a.requests.Done()
 	ctx, cancel := context.WithCancel(request.Context())
 	stop := context.AfterFunc(a.ctx, cancel)
-	defer func() { stop(); cancel() }()
+	release := sync.OnceFunc(func() { stop(); cancel(); a.requests.Done() })
+	if response, ok := w.(*peerhttp.Response); ok {
+		// The native writer may still own a queued response after this callback
+		// returns. Keep the exact invocation and its context until wire cleanup.
+		previous := response.Release
+		response.Release = func() {
+			release()
+			if previous != nil {
+				previous()
+			}
+		}
+	} else {
+		defer release()
+	}
 	if strings.HasPrefix(request.URL.Path, squares.CopyFindPrefix) {
 		a.copies.ServeFindSquareHTTP(w, request.WithContext(ctx))
 		return

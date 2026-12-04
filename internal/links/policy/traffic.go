@@ -26,6 +26,7 @@ type TrafficBudget struct {
 	activePending   int64
 	activeTransfers int
 	siteTransfers   int
+	fileTransfers   int
 }
 
 // NewTrafficBudget performs no I/O or clock read.
@@ -38,7 +39,7 @@ type TrafficSnapshot struct {
 	PayloadBytes, PendingBytes, LimitBytes, WaitingExchanges, StartingConnections int
 	ActivePayloadBytes, ActivePendingBytes                                        int64
 	ActiveTransfers                                                               int
-	RuntimeTransfers, SiteTransfers                                               int
+	RuntimeTransfers, SiteTransfers, FileTransfers                                int
 }
 
 // Snapshot returns aggregate current-window usage without addresses or names.
@@ -55,7 +56,7 @@ func (b *TrafficBudget) Snapshot() TrafficSnapshot {
 		}
 	}
 	idle := b.advance(time.Now().Unix())
-	return TrafficSnapshot{PayloadBytes: idle, PendingBytes: b.pending, LimitBytes: Internet().SocketBytesMinute, WaitingExchanges: waiting, StartingConnections: b.starting, ActivePayloadBytes: b.activePayloadLocked(), ActivePendingBytes: b.activePending, ActiveTransfers: b.activeTransfers + b.siteTransfers, RuntimeTransfers: b.activeTransfers, SiteTransfers: b.siteTransfers}
+	return TrafficSnapshot{PayloadBytes: idle, PendingBytes: b.pending, LimitBytes: Internet().SocketBytesMinute, WaitingExchanges: waiting, StartingConnections: b.starting, ActivePayloadBytes: b.activePayloadLocked(), ActivePendingBytes: b.activePending, ActiveTransfers: b.activeTransfers + b.siteTransfers + b.fileTransfers, RuntimeTransfers: b.activeTransfers, SiteTransfers: b.siteTransfers, FileTransfers: b.fileTransfers}
 }
 
 // Reserve fails closed rather than queueing unbounded network work. The caller

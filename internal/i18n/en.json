@@ -1630,6 +1630,7 @@
   "paths.dialRetries": "Saved addresses retry after {0}, {1}, {2}, then {3} seconds, with up to {4} percent variation. The schedule survives restarts.",
   "paths.transferCounts": "Data transfers: {0} active, {1} bytes this minute and {2} bytes reserved. Background data this minute: {3} of {4} bytes.",
   "paths.siteTransferLimits": "Live sites: {0} MiB per response, {1} MiB each way per browser connection and up to {2} minutes per request.",
+  "paths.fileTransferLimits": "Files are checked and saved in small parts. Each transfer request allows up to {0} KiB and {1} seconds.",
   "paths.transferLimits": "Signed downloads: up to {0} at once, {1} MiB each, {2} reviewed redirects and {3} minutes per request.",
   "paths.dialCounts": "This transport run: {0} attempts from signed records, {1} from LAN discovery, {2} from explicit introductions; {3} refused without a source.",
   "paths.dialUnavailable": "Current connection attempt counters are unavailable.",

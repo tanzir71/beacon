@@ -64,7 +64,14 @@ lifetime limits. Raw encrypted traffic on that exact multiplexed connection
 shares the finite allowance while the operation lives, including queued output
 until the reader closes. Closing permission prevents new reservations; pending
 I/O remains counted until completion. This does not authorize another source,
-increase the idle cap, or extend an allowance to circuit/file protocols.
+increase the idle cap, or extend an allowance to relay circuits.
+
+Attachment and saved-site object reads use separate, size-bound active owners
+after their current recipient/site/copy permission checks. The receiver caps each
+response independently; file mode cannot authorize mutations or upgrades. Store
+and Sites invocation leases survive queued output until transport cleanup, and
+their withdrawal cancels the response. Background discovery, listings and status
+controls keep ordinary credit. Larger circuit-backed transfers remain unfinished.
 
 ## Hosting And Exposure Boundaries
 

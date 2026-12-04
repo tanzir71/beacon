@@ -35,6 +35,19 @@ func SiteTransfers() SiteTransferLimits {
 	return SiteTransferLimits{WireBytes: 4 * limits.TunnelBytes, ActiveOwners: 2*LighthouseConnections + MaxRequests, ResponseBytes: limits.ResponseBytes, TunnelBytes: limits.TunnelBytes, LifetimeMillis: limits.LifetimeMillis}
 }
 
+// File objects use their authenticated manifest/chunk size, never a site-sized
+// allowance. The native owner ceiling is shared with site operations.
+type FileTransferLimits struct {
+	ResponseBytes  int64 `json:"response_bytes"`
+	OverheadBytes  int64 `json:"overhead_bytes"`
+	LifetimeMillis int64 `json:"lifetime_millis"`
+	ActiveOwners   int   `json:"active_owners"`
+}
+
+func FileTransfers() FileTransferLimits {
+	return FileTransferLimits{int64(PeerHTTP().ResponseBytes), 64 << 10, 30000, SiteTransfers().ActiveOwners}
+}
+
 const MaxResourceBodyBytes int64 = 1 << 30
 
 // Resource transfers require an explicit runtime action and an exact signed

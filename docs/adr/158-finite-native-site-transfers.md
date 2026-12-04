@@ -81,3 +81,7 @@ specified spike behavior is implemented, while broader B6 qualification remains
 open. No full gate, fuzz/race/stress matrix, unchanged timing retry, public
 download, push, PR, Actions, product signing/tag, release, publication or remote
 configuration was performed. The full handover goal stays active.
+
+Follow-up: ADR-159 adds separate exact-size native file owners for attachment
+and saved-site/copy objects, preserving producing invocation leases through
+transport cleanup. Circuit forwarding remains separate unfinished work.

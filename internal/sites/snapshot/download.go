@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/tanzir71/beacon/internal/links/peerhttp"
 	"github.com/tanzir71/beacon/internal/sites/scanner"
 	"github.com/tanzir71/beacon/internal/squares"
 )
@@ -66,8 +67,12 @@ func (s *Store) download(ctx context.Context, provider, peer, slug, root string,
 			progress(p)
 		}
 	}
-	request := func(method, path string, limit int) (*http.Response, []byte, error) {
-		r, err := http.NewRequestWithContext(ctx, method, "http://"+provider+path, nil)
+	request := func(method, path string, limit int, object bool) (*http.Response, []byte, error) {
+		requestContext := ctx
+		if object {
+			requestContext = peerhttp.FileContext(ctx, int64(limit))
+		}
+		r, err := http.NewRequestWithContext(requestContext, method, "http://"+provider+path, nil)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -92,7 +97,7 @@ func (s *Store) download(ctx context.Context, provider, peer, slug, root string,
 		return response, data, nil
 	}
 	report(Progress{Phase: "capture"})
-	_, wire, err := request(http.MethodPost, root, 4096)
+	_, wire, err := request(http.MethodPost, root, 4096, false)
 	if err != nil {
 		return SavedSite{}, err
 	}
@@ -119,7 +124,7 @@ func (s *Store) download(ctx context.Context, provider, peer, slug, root string,
 			return SavedSite{}, ctx.Err()
 		case <-timer.C:
 		}
-		_, wire, err = request(http.MethodGet, root+"/"+job, 4096)
+		_, wire, err = request(http.MethodGet, root+"/"+job, 4096, false)
 		if err != nil {
 			return SavedSite{}, err
 		}
@@ -149,7 +154,7 @@ func (s *Store) download(ctx context.Context, provider, peer, slug, root string,
 		for len(staged.Data) < staged.Total {
 			report(Progress{"manifest", publication.ID, int64(len(staged.Data)), int64(staged.Total)})
 			size := min(ChunkBytes, staged.Total-len(staged.Data))
-			response, data, err := request(http.MethodGet, root+"/"+job+"/manifest?offset="+strconv.Itoa(len(staged.Data))+"&size="+strconv.Itoa(size), size)
+			response, data, err := request(http.MethodGet, root+"/"+job+"/manifest?offset="+strconv.Itoa(len(staged.Data))+"&size="+strconv.Itoa(size), size, true)
 			if err != nil {
 				return SavedSite{}, err
 			}
@@ -201,7 +206,7 @@ func (s *Store) download(ctx context.Context, provider, peer, slug, root string,
 	}
 	for _, hash := range missing {
 		report(Progress{"files", copy.ID, done, total})
-		_, data, err := request(http.MethodGet, root+"/"+job+"/chunk?hash="+hash, proof.Chunks[hash])
+		_, data, err := request(http.MethodGet, root+"/"+job+"/chunk?hash="+hash, proof.Chunks[hash], true)
 		if err != nil {
 			return SavedSite{}, err
 		}

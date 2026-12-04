@@ -1630,6 +1630,7 @@
   "paths.dialRetries": "Save kora address-e {0}, {1}, {2}, tarpor {3} second pore abar cheshta hoy; shomoy {4} percent porjonto kom-beshi hote pare. Restart-er poreo ei shomoy thake.",
   "paths.transferCounts": "Data pathano-newa: {0}-ti cholche, ei minute {1} byte ar reserve {2} byte. Ei minute background data: {4} byte-er moddhe {3} byte.",
   "paths.siteTransferLimits": "Live site: proti response-e {0} MiB, proti browser connection-e duidike {1} MiB kore ar proti request-e shorbochcho {2} minute.",
+  "paths.fileTransferLimits": "File chhoto chhoto angsho miliye dekhe save hoy. Proti transfer request-e shorbochcho {0} KiB ar {1} second.",
   "paths.transferLimits": "Soi kora download: ekshonge {0}-ti, protita {1} MiB, {2}-ti dekhe neya redirect ar proti request-e {3} minute.",
   "paths.dialCounts": "Ei transport chalu howar por: signed record theke {0}, LAN-e khoja theke {1}, nijer dewa porichoy theke {2} bar cheshta; utsho na thakay {3} bar thamano hoyeche.",
   "paths.dialUnavailable": "Connection-er cheshtar bortoman hisheb pawa jacche na.",

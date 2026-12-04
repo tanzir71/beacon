@@ -10,7 +10,7 @@ import (
 
 // Multiplexed encrypted bytes cannot be attributed to individual streams at
 // the raw socket. Only this exact source may spend the finite aggregate of its
-// current site owners, including framing/control bytes on that connection.
+// current site/file owners, including framing/control on that connection.
 type nativeSiteTraffic struct {
 	mu      sync.Mutex
 	owners  [policy.MaxRequests]*policy.ActiveTransfer
@@ -42,7 +42,7 @@ func (t *nativeSiteTraffic) take(size int) (func(int), bool, <-chan struct{}) {
 	return nil, owned, t.changed
 }
 
-func (t *nativeSiteTraffic) begin(ctx context.Context, budget *policy.TrafficBudget) (func(), error) {
+func (t *nativeSiteTraffic) begin(ctx context.Context, budget *policy.TrafficBudget, fileBytes ...int64) (func(), error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if ctx.Err() != nil {
@@ -52,7 +52,13 @@ func (t *nativeSiteTraffic) begin(ctx context.Context, budget *policy.TrafficBud
 		if value != nil {
 			continue
 		}
-		owner, ok := budget.NewSiteTransfer()
+		var owner *policy.ActiveTransfer
+		var ok bool
+		if len(fileBytes) == 1 {
+			owner, ok = budget.NewFileTransfer(fileBytes[0])
+		} else if len(fileBytes) == 0 {
+			owner, ok = budget.NewSiteTransfer()
+		}
 		if !ok {
 			return nil, ErrBusy
 		}
@@ -78,7 +84,10 @@ func (s *peerSocketSource) reserveTraffic(budget *policy.TrafficBudget, size int
 	return budget.Reserve(size)
 }
 
-func (g *lanGater) beginSiteTransfer(ctx context.Context, conn network.Conn) (func(), error) {
+func (g *lanGater) beginSiteTransfer(ctx context.Context, conn network.Conn, fileBytes ...int64) (func(), error) {
+	if len(fileBytes) > 1 || len(fileBytes) == 1 && (fileBytes[0] <= 0 || fileBytes[0] > policy.FileTransfers().ResponseBytes) {
+		return nil, ErrRejected
+	}
 	if ctx.Err() != nil || !g.privateConnectionAllowed(conn.RemotePeer(), conn.RemoteMultiaddr(), conn.LocalMultiaddr()) {
 		return nil, ErrPeerUnavailable
 	}
@@ -96,5 +105,5 @@ func (g *lanGater) beginSiteTransfer(ctx context.Context, conn network.Conn) (fu
 	if source.ctx.Err() != nil || native == nil || native.id != conn.RemotePeer() || native.conn.IsClosed() {
 		return nil, ErrPeerUnavailable
 	}
-	return source.siteTraffic.begin(ctx, g.traffic)
+	return source.siteTraffic.begin(ctx, g.traffic, fileBytes...)
 }

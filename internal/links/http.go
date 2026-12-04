@@ -57,9 +57,21 @@ func (s *Service) peerHTTPHandler(r *serviceScope) network.StreamHandler {
 			_ = stream.Reset()
 			return
 		}
+		var fileBytes int64
+		var fileTimer *time.Timer
+		defer func() {
+			if fileTimer != nil {
+				fileTimer.Stop()
+			}
+		}()
 		conn := &siteHTTPConn{Stream: stream, ctx: ctx, allowed: func() bool {
 			return r.gater.privateReceptionAllowed(stream.Conn().RemotePeer(), stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr())
-		}, beginTransfer: func() (func(), error) { return r.gater.beginSiteTransfer(ctx, stream.Conn()) }}
+		}, beginTransfer: func() (func(), error) {
+			if fileBytes > 0 {
+				return r.gater.beginSiteTransfer(ctx, stream.Conn(), fileBytes)
+			}
+			return r.gater.beginSiteTransfer(ctx, stream.Conn())
+		}}
 		defer conn.releaseTransfer()
 		request, reader, err := peerhttp.ReadStreamRequest(conn)
 		if err != nil {
@@ -68,11 +80,16 @@ func (s *Service) peerHTTPHandler(r *serviceScope) network.StreamHandler {
 		}
 		request = request.WithContext(ctx)
 		request.RemoteAddr = "peer:" + secured
-		response := peerhttp.NewNativeResponse(conn, request, reader, func() error {
+		startTransfer := func() error {
 			if !headerTimer.Stop() || ctx.Err() != nil {
 				return ErrPeerUnavailable
 			}
 			return conn.enable()
+		}
+		response := peerhttp.NewNativeResponse(conn, request, reader, startTransfer, func(size int64) error {
+			fileBytes = size
+			fileTimer = time.AfterFunc(time.Duration(policy.FileTransfers().LifetimeMillis)*time.Millisecond, cancel)
+			return startTransfer()
 		})
 		defer response.Close()
 		served := s.callPeerHTTP(ctx, secured, response, request)
@@ -136,7 +153,11 @@ func (s *Service) roundTripPeerHTTP(ctx context.Context, family, public string, 
 	if request.Header.Get("Upgrade") != "" && (!automatic || !peerhttp.IsSiteContext(request.Context()) || !peerhttp.WebSocketRequest(request)) {
 		return nil, ErrRejected
 	}
-	if automatic && peerhttp.IsSiteContext(request.Context()) {
+	_, file := peerhttp.FileResponseLimit(request.Context())
+	if file && (request.Method != http.MethodGet && request.Method != http.MethodHead || request.Body != nil && request.Body != http.NoBody || request.ContentLength != 0 || request.Header.Get("Upgrade") != "") {
+		return nil, ErrRejected
+	}
+	if automatic && (peerhttp.IsSiteContext(request.Context()) || file) {
 		return s.roundTripSiteStream(ctx, public, request)
 	}
 	s.mu.Lock()

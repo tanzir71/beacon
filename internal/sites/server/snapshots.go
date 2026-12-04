@@ -262,6 +262,14 @@ func (s *Server) serveSnapshot(w http.ResponseWriter, r *http.Request, grant *pe
 		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
+	if response, ok := w.(*peerhttp.Response); ok {
+		// Preserve both the captured grant (previous Owner) and the request's
+		// private/Square epoch through native framing and reader completion.
+		if err := response.EnableFile(r.Context(), int64(len(data))); err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+	}
 	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(data)

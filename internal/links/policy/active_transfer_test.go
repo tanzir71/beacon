@@ -2,6 +2,41 @@ package policy
 
 import "testing"
 
+func TestFileTransferUsesExactFiniteObjectBoundSmoke(t *testing.T) {
+	budget := NewTrafficBudget()
+	for _, size := range []int64{-1, 0, FileTransfers().ResponseBytes + 1} {
+		if _, ok := budget.NewFileTransfer(size); ok {
+			t.Fatal("invalid file size funded", size)
+		}
+	}
+	file, ok := budget.NewFileTransfer(1)
+	if !ok {
+		t.Fatal("explicit object not funded")
+	}
+	defer file.Close()
+	finish, ok := file.TakeNative(65535)
+	if !ok {
+		t.Fatal("bounded raw overhead unavailable")
+	}
+	finish(0)
+	last, ok := file.TakeNative(5)
+	if !ok {
+		t.Fatal("exact final wire bytes unavailable")
+	}
+	if _, ok := file.TakeNative(1); ok {
+		t.Fatal("file cap borrowed site/idle bytes")
+	}
+	file.Close()
+	if snapshot := budget.Snapshot(); snapshot.FileTransfers != 1 || snapshot.ActivePendingBytes != 5 || snapshot.PayloadBytes != 0 || snapshot.SiteTransfers != 0 {
+		t.Fatal("closed file lost pending owner", snapshot)
+	}
+	last(0)
+	last(0)
+	if snapshot := budget.Snapshot(); snapshot.ActiveTransfers != 0 || snapshot.ActivePendingBytes != 0 || snapshot.ActivePayloadBytes != 65540 {
+		t.Fatal("file settlement leaked or doubled", snapshot)
+	}
+}
+
 func TestSiteTransferRetainsPendingWithoutTakingRuntimeSlotsSmoke(t *testing.T) {
 	budget := NewTrafficBudget()
 	var resources []*ActiveTransfer

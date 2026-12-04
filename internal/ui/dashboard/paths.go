@@ -27,6 +27,7 @@ type DeliveryPaths struct {
 	Traffic        *policy.TrafficSnapshot    `json:"traffic,omitempty"`
 	ResourceLimits *policy.ResourceHTTPLimits `json:"resource_limits,omitempty"`
 	SiteLimits     *policy.SiteTransferLimits `json:"site_limits,omitempty"`
+	FileLimits     *policy.FileTransferLimits `json:"file_limits,omitempty"`
 }
 
 func (dashboard *handler) serveDeliveryPaths(response http.ResponseWriter, request *http.Request) {

@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 160, focused smoke checks only
+**Latest implementation checkpoint:** iteration 161, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -8001,6 +8001,33 @@ known failures are not promoted to complete by this policy change.
   field qualification and active circuit/file/chunk byte ownership remain open.
   No broad gate, matrix, unchanged timing retry, remote write or publication.
 
+### 161: Finite Direct-Native Attachment and Saved-Site Objects (smoke checked)
+
+- Added local exact-size FileContext and publisher EnableFile after the existing
+  stored-recipient/hosted-proof or current site/copy grant checks. Attachments
+  and saved-site/copy chunks now use finite active native credit; controls stay
+  ordinary. Request cloning preserves the local ceiling. File mode refuses
+  mutation/upgrade and independently caps both publication and receipt.
+- Each object has its selected byte ceiling (at most 256 KiB), 30-second lifetime,
+  original header deadline and raw cap of four times the object plus 64 KiB.
+  Sites/files share bounded native admission; runtime slots and idle credit stay
+  unchanged. Captured producing stores and Sites invocations remain held through
+  native queued output and response cleanup. Network/demo show validated facts.
+- Real signed off-link TCP + encrypted Events stores fetched and verified a
+  256-KiB attachment with distinct chunks, refused a hostile larger object,
+  joined store withdrawal with Body held and retired native ownership (0.493s).
+  Exact finite object/pending check passed (0.024s). Existing encrypted resume/
+  tamper, native framing and hosted-phone/native attachment smokes passed
+  (0.198s/0.032s/0.522s). Earlier site/file integration passed (1.008s).
+- Contact-copy smoke exposed and then passed after fixing premature Sites lease
+  release (1.506s). Public-Square copy and root source/Network facts passed
+  (13.465s); invalid-manifest recovery passed (0.123s). Source/compiled Network
+  validation and selected source/name/copy/catalog/demo/dashboard checks passed
+  (1.496s/0.048s/0.059s/0.042s). ADR-159 records the exact evidence and limits.
+- Larger relay circuits still have the existing 128-KiB-per-direction/two-minute
+  limit and ordinary raw credit. No broad gate/matrix, unchanged timing retry,
+  remote write or publication. Full U1/B0–B9 goal and owner holds remain active.
+
 ## Next Target
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
@@ -8021,8 +8048,10 @@ external acceptance remain distinct. No broad milestone is complete.
    for the required three to five signed, visible, editable endpoints. Current
    empty development defaults are not S7 fulfillment; approval remains required
    before changing them. ADR-126/158 implement the exact S5 spike and direct-native
-   site bulk behavior; extend finite active ownership to circuit forwarding and
-   file/chunk operations without changing ordinary/idle caps or source admission.
+   site bulk behavior; iteration 161 adds attachment/snapshot/copy object credit
+   and producing invocation ownership. Extend finite active ownership and usable
+   large-transfer limits to circuit forwarding, preserving ordinary/idle caps,
+   source admission, relay consent, cancellation and standard SDK wire behavior.
 3. Preserve the outstanding native/platform/field requirements: real Mac offline
    trust execution, Windows default-scheduling blocker exit evidence, desktop/
    administrative trust and lifecycle scope, complete NAT/route/ISP/SIM and

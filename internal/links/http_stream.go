@@ -126,7 +126,12 @@ func (s *Service) roundTripSiteStream(ctx context.Context, public string, reques
 		return nil, ErrBusy
 	}
 	s.mu.Unlock()
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(policy.SiteHTTP().LifetimeMillis)*time.Millisecond)
+	lifetime := policy.SiteHTTP().LifetimeMillis
+	if limit, file := peerhttp.FileResponseLimit(request.Context()); file {
+		lifetime = policy.FileTransfers().LifetimeMillis
+		ctx = peerhttp.FileContext(ctx, limit) // Preserve the ceiling through request.Clone.
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(lifetime)*time.Millisecond)
 	stopRun := context.AfterFunc(r.ctx, cancel)
 	cleanup := sync.OnceFunc(func() { stopRun(); cancel(); r.release() })
 	handed := false
@@ -196,7 +201,12 @@ func (r *serviceScope) exchangeSiteStream(ctx context.Context, stream network.St
 	stop := watchStream(ctx, stream)
 	conn := &siteHTTPConn{Stream: stream, ctx: ctx, allowed: func() bool {
 		return r.gater.privateConnectionAllowed(id, stream.Conn().RemoteMultiaddr(), stream.Conn().LocalMultiaddr())
-	}, beginTransfer: func() (func(), error) { return r.gater.beginSiteTransfer(ctx, stream.Conn()) }}
+	}, beginTransfer: func() (func(), error) {
+		if limit, file := peerhttp.FileResponseLimit(request.Context()); file {
+			return r.gater.beginSiteTransfer(ctx, stream.Conn(), limit)
+		}
+		return r.gater.beginSiteTransfer(ctx, stream.Conn())
+	}}
 	defer func() {
 		if !success {
 			_ = stream.Reset()

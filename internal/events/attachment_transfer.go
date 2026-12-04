@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/tanzir71/beacon/internal/links/peerhttp"
 )
 
 func acquireAttachment(ctx context.Context, a *invocation) (func(), error) {
@@ -71,7 +73,11 @@ func (s *Service) ServeAttachment(ctx context.Context, secured string, w http.Re
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}
-	defer release()
+	defer func() {
+		if release != nil {
+			release()
+		}
+	}()
 	key, err := s.heldPhone(ctx, a.db, parts[0])
 	if err != nil {
 		w.WriteHeader(http.StatusNotFound)
@@ -115,6 +121,20 @@ func (s *Service) ServeAttachment(ctx context.Context, secured string, w http.Re
 		}
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
+	if response, ok := w.(*peerhttp.Response); ok {
+		if err := response.EnableFile(ctx, int64(len(data))); err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		previous, held := response.Release, release
+		response.Release = func() {
+			if previous != nil {
+				previous()
+			}
+			held()
+		}
+		release = nil // Transport completion retains the captured store epoch.
+	}
 	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 	w.WriteHeader(http.StatusOK)
 	if request.Method != http.MethodHead {
@@ -160,6 +180,7 @@ func (s *Service) requestAttachment(ctx context.Context, message Message, ref At
 	}
 	// The signed historical host is a non-dialing hint. The callback must still
 	// use only an independently current admitted private native connection.
+	request = request.WithContext(peerhttp.FileContext(ctx, int64(limit)))
 	response, err := root.options.AttachmentRoundTrip(ctx, route.Host, request)
 	if err != nil {
 		if response != nil && response.Body != nil {
