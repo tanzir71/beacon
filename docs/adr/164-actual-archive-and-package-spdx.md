@@ -1,5 +1,33 @@
 # ADR-164: Bind Archive and Package SPDX to Actual Payloads
 
+Current-source follow-up, 2026-12-04 / iteration 172: the maintained local snapshot
+was rebuilt from clean application source `fd20de4328b83a712cda947f26e5e5c13f1ba028`
+as `0.0.0-review.fd20de4`, including ADR-165 relay controls, ADR-166 shutdown
+reservation ownership and ADR-167 installer cleanup. The final snapshot took
+118.84 seconds and produced eight zero-CGO binaries, six archives, four Linux
+packages and ten actual-input SPDX documents. Independent reads verified all
+twenty checksum entries, twelve packaged executable hashes, every executable's
+embedded dependency names in its document, and all eight clean VCS revisions /
+OS / architecture / CGO settings. The Windows CLI version smoke matched exactly.
+
+The real unsigned Inno installer compiled from these actual Windows payloads in
+30.54 seconds (25,891,607 bytes); the actual packaged maintenance entry also
+passed. Its document contains 283 packages and five exact hashed inputs, with
+both executable hashes matching the reviewed archive binaries. The combined
+local ledger has twenty-two verified entries and eleven SPDX documents. The
+[current public measurement](../measurements/release-review-current-2026-12-04.json)
+records all hashes, build/source facts and explicit limits. Local output is
+`bin/review-fd20de4-current/`; it is not published. The earlier 6b748b3 local
+snapshot preceded the installer correction and is not the current review.
+
+Signing/publication/announcement and pre-build test hooks were skipped. No
+installer was executed, and no signing step, OS policy change, attestation,
+tag, workflow execution or remote publication occurred. Other-target builds do
+not establish native execution. The compiled relay document remains the empty
+development placeholder pending §13 approval. Neither artifact sizes nor these
+focused checks establish RSS, battery/physical-wire, native/field or full handover
+acceptance.
+
 Date: 2026-12-04. Status: shared producer, release integration and local artifact
 checks implemented. Signing, attestation, release shelves, publication and broader
 native/field requirements remain open. Scope: U1/B0/B9, focused smokes only.

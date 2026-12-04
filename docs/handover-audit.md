@@ -20,6 +20,8 @@ Iteration 170 adds exact-endpoint research selection and authenticated original
 event readback after 8,060/8,081/8,730 seconds on the three proposed relays.
 Iteration 171 scopes installer process termination and firewall deletion to the
 installation's executable paths, with a real native process-isolation smoke.
+Iteration 172 rebuilds current unsigned distribution artifacts from clean source
+fd20de4, with verified binary/source/module bindings and a real compiled installer.
 Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 
@@ -285,7 +287,7 @@ Numbers below follow each bullet in handover section 10, preserving its scope.
 | B8.4 | Safety/provider page both languages | B/E — lazy Safety and catalog parity; human Banglish review pending. |
 | B9.1 | Four parsers fuzzed 60s each | P — some historical parser fuzz records exist; complete exact/current record not established; new broad runs excluded by owner policy. |
 | B9.2 | Vulnerability/static analysis, soak, idle/RSS budgets | P — historical gate/footprint records; current aggregate scope not established. |
-| B9.3 | Signed release, metadata workflow, installer shelves | E — held; actual artifacts absent. |
+| B9.3 | Signed release, metadata workflow, installer shelves | B/P/E — current unsigned archives/packages/setup, exact-input SPDX and twenty-two-file checksum ledger exist (iteration 172). Signed/attested distribution, release metadata and installer shelf shipment remain held/absent. |
 | B9.4 | Real matching screenshots and truthful feature blocks | B/E — empty shipped ledger remains truthful; shipped screenshot/release acceptance pending. |
 
 ## Next work and evidence policy

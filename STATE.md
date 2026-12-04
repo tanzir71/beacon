@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 171, focused smoke checks only
+**Latest implementation checkpoint:** iteration 172, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -8260,6 +8260,30 @@ known failures are not promoted to complete by this policy change.
 - Actual compiled installer review follows. Administrative/all-user installation,
   complete descendant joining, broader native/field acceptance, §13 default relay
   approval and held signing/publication remain unfinished. Full goal stays active.
+
+## Iteration 172 — Current unsigned distribution review
+
+- The maintained local snapshot built from clean application source fd20de4 as
+  0.0.0-review.fd20de4, including the latest relay controls, shutdown ownership
+  and installer helper. It produced eight zero-CGO binaries, six archives, four
+  Linux packages and ten actual-input SPDX documents in 118.84s.
+- Independent inspection verified all eight embedded VCS revisions were fd20de4
+  and unmodified, their declared OS/architecture/CGO, all twenty archive/package
+  and SPDX checksums, twelve packaged executable bindings and the embedded module
+  names in each matching document. The native Windows CLI version smoke matched.
+- Real Inno compilation with the actual GUI/CLI payloads succeeded in 30.54s;
+  the unsigned installer is 25,891,607 bytes. The real packaged maintenance entry
+  passed. Installer SPDX has 283 packages/five exact hashed inputs matching the
+  reviewed payloads. The combined twenty-two-file ledger verifies successfully.
+- Public measurement release-review-current-2026-12-04.json records source,
+  names/sizes/hashes and limits. Local outputs are bin/review-fd20de4-current.
+  Pre-build test hooks, signing, publication and announcement were skipped. No
+  installer execution, OS policy change, signing step, attestation, tag or remote
+  workflow. No broad gate or platform/native matrix ran.
+- These are unsigned review artifacts, with explicit empty compiled relay data
+  pending §13 approval. They do not establish current loaded RSS, whole-wire/
+  battery, native/field acceptance or signed release/shelf/publication. Full
+  U1/B0–B9 completion remains unproved and the goal stays active.
 
 ## Next Target
 

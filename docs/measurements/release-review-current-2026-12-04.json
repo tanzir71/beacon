@@ -1,0 +1,517 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-04T06:08:12.753Z",
+  "version": "0.0.0-review.fd20de4",
+  "application_source_commit": "fd20de4328b83a712cda947f26e5e5c13f1ba028",
+  "source_clean_at_start": true,
+  "local_review_directory": "bin/review-fd20de4-current",
+  "packaging_seconds": 118.842121,
+  "packaging_parallelism": 2,
+  "skipped_stages": [
+    "before",
+    "publish",
+    "sign",
+    "announce"
+  ],
+  "product_signing_performed": false,
+  "product_publication_performed": false,
+  "provenance_attestations_created": false,
+  "native_version_smoke": "beacon 0.0.0-review.fd20de4 (fd20de4328b83a712cda947f26e5e5c13f1ba028)",
+  "archives": 6,
+  "linux_packages": 4,
+  "spdx_documents": 11,
+  "checksum_entries": 22,
+  "binaries": [
+    {
+      "builder": "beacon-linux",
+      "os": "linux",
+      "arch": "arm64",
+      "name": "beacon",
+      "bytes": 39452832,
+      "sha256": "aec4c41a5ec587b5225b0a0d84a4baf4cbedd0a37aa0e95fd369ca54c180d112",
+      "go_version": "go1.27.4",
+      "source_commit": "fd20de4328b83a712cda947f26e5e5c13f1ba028",
+      "source_modified": false,
+      "cgo_enabled": false,
+      "embedded_module_count": 134
+    },
+    {
+      "builder": "beacon-linux",
+      "os": "linux",
+      "arch": "amd64",
+      "name": "beacon",
+      "bytes": 42610848,
+      "sha256": "a6c845b249f2914cad412380bf3a3d2532c8d2aa97a1e95bb9c489dfaa2a0b98",
+      "go_version": "go1.27.4",
+      "source_commit": "fd20de4328b83a712cda947f26e5e5c13f1ba028",
+      "source_modified": false,
+      "cgo_enabled": false,
+      "embedded_module_count": 135
+    },
+    {
+      "builder": "beacon-macos",
+      "os": "darwin",
+      "arch": "amd64",
+      "name": "Beacon.app/Contents/MacOS/beacon",
+      "bytes": 43756608,
+      "sha256": "9af1236895872fad4cfc784b6967643d47daee008258eaeffdfbb1675cee6942",
+      "go_version": "go1.27.4",
+      "source_commit": "fd20de4328b83a712cda947f26e5e5c13f1ba028",
+      "source_modified": false,
+      "cgo_enabled": false,
+      "embedded_module_count": 137
+    },
+    {
+      "builder": "beacon-macos",
+      "os": "darwin",
+      "arch": "arm64",
+      "name": "Beacon.app/Contents/MacOS/beacon",
+      "bytes": 40860466,
+      "sha256": "52d6495ce6bdeff7a2504a43fc73f818d32c0fb82bad05ce6392856b1d6b1c34",
+      "go_version": "go1.27.4",
+      "source_commit": "fd20de4328b83a712cda947f26e5e5c13f1ba028",
+      "source_modified": false,
+      "cgo_enabled": false,
+      "embedded_module_count": 136
+    },
+    {
+      "builder": "beacon-windows",
+      "os": "windows",
+      "arch": "amd64",
+      "name": "beacon.exe",
+      "bytes": 43547136,
+      "sha256": "b5295a2a7fe60604b9234c230d8324c0d68b6e6ba8dc90548123a156ae74f01b",
+      "go_version": "go1.27.4",
+      "source_commit": "fd20de4328b83a712cda947f26e5e5c13f1ba028",
+      "source_modified": false,
+      "cgo_enabled": false,
+      "embedded_module_count": 142
+    },
+    {
+      "builder": "beacon-windows",
+      "os": "windows",
+      "arch": "arm64",
+      "name": "beacon.exe",
+      "bytes": 39826944,
+      "sha256": "847f910aa84f63178eaa63d705c55799167932436e2ab89acb996a87add4d03b",
+      "go_version": "go1.27.4",
+      "source_commit": "fd20de4328b83a712cda947f26e5e5c13f1ba028",
+      "source_modified": false,
+      "cgo_enabled": false,
+      "embedded_module_count": 141
+    },
+    {
+      "builder": "beacon-cli-windows",
+      "os": "windows",
+      "arch": "amd64",
+      "name": "beacon-cli.exe",
+      "bytes": 43366400,
+      "sha256": "1029a0b3986c49b7dbcb8798e28a018573d1eb7479df1b0415f7f7478f8a215f",
+      "go_version": "go1.27.4",
+      "source_commit": "fd20de4328b83a712cda947f26e5e5c13f1ba028",
+      "source_modified": false,
+      "cgo_enabled": false,
+      "embedded_module_count": 133
+    },
+    {
+      "builder": "beacon-cli-windows",
+      "os": "windows",
+      "arch": "arm64",
+      "name": "beacon-cli.exe",
+      "bytes": 39656960,
+      "sha256": "a84573295c2f78dc7db77b20534ecdcf2d6946f8fb741f38612d58ad91f5e8ec",
+      "go_version": "go1.27.4",
+      "source_commit": "fd20de4328b83a712cda947f26e5e5c13f1ba028",
+      "source_modified": false,
+      "cgo_enabled": false,
+      "embedded_module_count": 132
+    }
+  ],
+  "sboms": [
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_arm64.deb.sbom.json",
+      "subject": "beacon_0.0.0-review.fd20de4_linux_arm64.deb",
+      "packages": 137,
+      "hashed_files": 7,
+      "sha256": "fd90ba18f23a423e79537926929ce6550f3d38f6378d325a95dacae21398ec28",
+      "payload_bindings": [
+        {
+          "name": "beacon",
+          "sha256": "aec4c41a5ec587b5225b0a0d84a4baf4cbedd0a37aa0e95fd369ca54c180d112",
+          "embedded_modules_verified": 134
+        }
+      ]
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_arm64.tar.gz.sbom.json",
+      "subject": "beacon_0.0.0-review.fd20de4_linux_arm64.tar.gz",
+      "packages": 137,
+      "hashed_files": 4,
+      "sha256": "2c3f2b74d7fc196496619554756ca618c61553fbe490a68967b61c74b9266bf1",
+      "payload_bindings": [
+        {
+          "name": "beacon",
+          "sha256": "aec4c41a5ec587b5225b0a0d84a4baf4cbedd0a37aa0e95fd369ca54c180d112",
+          "embedded_modules_verified": 134
+        }
+      ]
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_amd64.tar.gz.sbom.json",
+      "subject": "beacon_0.0.0-review.fd20de4_linux_amd64.tar.gz",
+      "packages": 138,
+      "hashed_files": 4,
+      "sha256": "778b04285c30b0171088e5f8e389393fa62a2be1953d72233517c4d485857dee",
+      "payload_bindings": [
+        {
+          "name": "beacon",
+          "sha256": "a6c845b249f2914cad412380bf3a3d2532c8d2aa97a1e95bb9c489dfaa2a0b98",
+          "embedded_modules_verified": 135
+        }
+      ]
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_amd64.deb.sbom.json",
+      "subject": "beacon_0.0.0-review.fd20de4_linux_amd64.deb",
+      "packages": 138,
+      "hashed_files": 7,
+      "sha256": "ceedd11d4f415a951b1d1b678f77a51df90780031d8dc22ef0e0823fbfa99473",
+      "payload_bindings": [
+        {
+          "name": "beacon",
+          "sha256": "a6c845b249f2914cad412380bf3a3d2532c8d2aa97a1e95bb9c489dfaa2a0b98",
+          "embedded_modules_verified": 135
+        }
+      ]
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_arm64.rpm.sbom.json",
+      "subject": "beacon_0.0.0-review.fd20de4_linux_arm64.rpm",
+      "packages": 137,
+      "hashed_files": 4,
+      "sha256": "99c6673c13626f09e8c9e96dfb361e1e1ff4cc9e57283533da311d8cbdefde4a",
+      "payload_bindings": [
+        {
+          "name": "beacon",
+          "sha256": "aec4c41a5ec587b5225b0a0d84a4baf4cbedd0a37aa0e95fd369ca54c180d112",
+          "embedded_modules_verified": 134
+        }
+      ]
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_darwin_arm64.tar.gz.sbom.json",
+      "subject": "beacon_0.0.0-review.fd20de4_darwin_arm64.tar.gz",
+      "packages": 140,
+      "hashed_files": 6,
+      "sha256": "a94f8a73fd94037bb0e0df95c41947813f238f69c35a177691fff0cecc1b4e85",
+      "payload_bindings": [
+        {
+          "name": "Beacon.app/Contents/MacOS/beacon",
+          "sha256": "52d6495ce6bdeff7a2504a43fc73f818d32c0fb82bad05ce6392856b1d6b1c34",
+          "embedded_modules_verified": 136
+        }
+      ]
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_amd64.rpm.sbom.json",
+      "subject": "beacon_0.0.0-review.fd20de4_linux_amd64.rpm",
+      "packages": 138,
+      "hashed_files": 4,
+      "sha256": "669fab12ce7c8a0e2b1e844f519240781c0689278e8639aab03a5e4f3c60b1ee",
+      "payload_bindings": [
+        {
+          "name": "beacon",
+          "sha256": "a6c845b249f2914cad412380bf3a3d2532c8d2aa97a1e95bb9c489dfaa2a0b98",
+          "embedded_modules_verified": 135
+        }
+      ]
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_darwin_amd64.tar.gz.sbom.json",
+      "subject": "beacon_0.0.0-review.fd20de4_darwin_amd64.tar.gz",
+      "packages": 141,
+      "hashed_files": 6,
+      "sha256": "c1dd40c8dea47651cbb64246e9883d35db7bd847b65438229a43faca6227f115",
+      "payload_bindings": [
+        {
+          "name": "Beacon.app/Contents/MacOS/beacon",
+          "sha256": "9af1236895872fad4cfc784b6967643d47daee008258eaeffdfbb1675cee6942",
+          "embedded_modules_verified": 137
+        }
+      ]
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_windows_arm64.zip.sbom.json",
+      "subject": "beacon_0.0.0-review.fd20de4_windows_arm64.zip",
+      "packages": 280,
+      "hashed_files": 5,
+      "sha256": "aac9690389b55e328547e62003c211823298607458d19008bf5b5332ca3bb47d",
+      "payload_bindings": [
+        {
+          "name": "beacon.exe",
+          "sha256": "847f910aa84f63178eaa63d705c55799167932436e2ab89acb996a87add4d03b",
+          "embedded_modules_verified": 141
+        },
+        {
+          "name": "beacon-cli.exe",
+          "sha256": "a84573295c2f78dc7db77b20534ecdcf2d6946f8fb741f38612d58ad91f5e8ec",
+          "embedded_modules_verified": 132
+        }
+      ]
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_windows_amd64.zip.sbom.json",
+      "subject": "beacon_0.0.0-review.fd20de4_windows_amd64.zip",
+      "packages": 282,
+      "hashed_files": 5,
+      "sha256": "df283ba0e674f5304f3737bba3c6604e0138a64dc98dcb3ad1710799912af3e0",
+      "payload_bindings": [
+        {
+          "name": "beacon.exe",
+          "sha256": "b5295a2a7fe60604b9234c230d8324c0d68b6e6ba8dc90548123a156ae74f01b",
+          "embedded_modules_verified": 142
+        },
+        {
+          "name": "beacon-cli.exe",
+          "sha256": "1029a0b3986c49b7dbcb8798e28a018573d1eb7479df1b0415f7f7478f8a215f",
+          "embedded_modules_verified": 133
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "beacon_0.0.0-review.fd20de4_darwin_amd64.tar.gz",
+      "bytes": 17006355,
+      "sha256": "aa229c79dce034e51e95f77b31af0a37521c30b069c465fdb2c452fab7824232"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_darwin_amd64.tar.gz.sbom.json",
+      "bytes": 296749,
+      "sha256": "c1dd40c8dea47651cbb64246e9883d35db7bd847b65438229a43faca6227f115"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_darwin_arm64.tar.gz",
+      "bytes": 15979237,
+      "sha256": "554e0876b28546292c3520bae00a92fc4b13d919055c99cece0f3b320ec8fbf4"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_darwin_arm64.tar.gz.sbom.json",
+      "bytes": 294737,
+      "sha256": "a94f8a73fd94037bb0e0df95c41947813f238f69c35a177691fff0cecc1b4e85"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_amd64.deb",
+      "bytes": 16513604,
+      "sha256": "a60a9907c60d9e61e23d7bd4c6cdf06ebcda52cdc017c09a90051deca635e0c5"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_amd64.deb.sbom.json",
+      "bytes": 274020,
+      "sha256": "ceedd11d4f415a951b1d1b678f77a51df90780031d8dc22ef0e0823fbfa99473"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_amd64.rpm",
+      "bytes": 17130620,
+      "sha256": "6b63ca9c83ff83bae6b85f2fb48d73416efd31d02da51859b8f248b7528f5a8c"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_amd64.rpm.sbom.json",
+      "bytes": 272581,
+      "sha256": "669fab12ce7c8a0e2b1e844f519240781c0689278e8639aab03a5e4f3c60b1ee"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_amd64.tar.gz",
+      "bytes": 16525225,
+      "sha256": "4dd5b154500a40bd1161b5f166f0f4d0a05cd13170e0a0e9e83604496cae0408"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_amd64.tar.gz.sbom.json",
+      "bytes": 281704,
+      "sha256": "778b04285c30b0171088e5f8e389393fa62a2be1953d72233517c4d485857dee"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_arm64.deb",
+      "bytes": 15184350,
+      "sha256": "44f4819ac65a43242149175dbdf240998e3d16cb85a66fd45b2a32c0949865c8"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_arm64.deb.sbom.json",
+      "bytes": 272132,
+      "sha256": "fd90ba18f23a423e79537926929ce6550f3d38f6378d325a95dacae21398ec28"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_arm64.rpm",
+      "bytes": 15739832,
+      "sha256": "c6b3eb4a1cbcc421c072ecf45c1d7a57946468cc4ec3540e6ca95f55ea34784c"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_arm64.rpm.sbom.json",
+      "bytes": 270693,
+      "sha256": "99c6673c13626f09e8c9e96dfb361e1e1ff4cc9e57283533da311d8cbdefde4a"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_arm64.tar.gz",
+      "bytes": 15199935,
+      "sha256": "0183084006fbf2f182bc54154cc279495609acc73428006b80fce4154167167c"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_linux_arm64.tar.gz.sbom.json",
+      "bytes": 279750,
+      "sha256": "2c3f2b74d7fc196496619554756ca618c61553fbe490a68967b61c74b9266bf1"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_windows_amd64.zip",
+      "bytes": 33729049,
+      "sha256": "d033f6cb0a0d724caa8742ec5d47d483274cc0c1cb389760409749867d133769"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_windows_amd64.zip.sbom.json",
+      "bytes": 577332,
+      "sha256": "df283ba0e674f5304f3737bba3c6604e0138a64dc98dcb3ad1710799912af3e0"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_windows_arm64.zip",
+      "bytes": 30557962,
+      "sha256": "daa51b5212e6e494f4146034f5ece910ad7534292f90a7994e055dec5a8c24b6"
+    },
+    {
+      "name": "beacon_0.0.0-review.fd20de4_windows_arm64.zip.sbom.json",
+      "bytes": 573394,
+      "sha256": "aac9690389b55e328547e62003c211823298607458d19008bf5b5332ca3bb47d"
+    }
+  ],
+  "unsigned_windows_installers": 1,
+  "installer": {
+    "product_signed": false,
+    "installer_name": "beacon-0.0.0-review.fd20de4-windows-amd64-setup.exe",
+    "installer_executed": false,
+    "compiled_installer_seconds": 30.5428414,
+    "maintenance_entry_smoke": "passed",
+    "installer_bytes": 25891607,
+    "installer_sha256": "76d042641765daac6ed734b2289396994dad12b57e25dab3a4a73d82be93e3e8",
+    "sbom_packages": 283,
+    "sbom_hashed_files": 5,
+    "sbom_sha256": "218b9ba487fe70d5debaed6a9b9b1ce62d71d816b74dbca7cbc9920510e0b87f",
+    "payload_matches_reviewed_windows_binaries": true
+  },
+  "all_files": [
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_darwin_amd64.tar.gz",
+      "bytes": 17006355,
+      "sha256": "aa229c79dce034e51e95f77b31af0a37521c30b069c465fdb2c452fab7824232"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_darwin_amd64.tar.gz.sbom.json",
+      "bytes": 296749,
+      "sha256": "c1dd40c8dea47651cbb64246e9883d35db7bd847b65438229a43faca6227f115"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_darwin_arm64.tar.gz",
+      "bytes": 15979237,
+      "sha256": "554e0876b28546292c3520bae00a92fc4b13d919055c99cece0f3b320ec8fbf4"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_darwin_arm64.tar.gz.sbom.json",
+      "bytes": 294737,
+      "sha256": "a94f8a73fd94037bb0e0df95c41947813f238f69c35a177691fff0cecc1b4e85"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_linux_amd64.deb",
+      "bytes": 16513604,
+      "sha256": "a60a9907c60d9e61e23d7bd4c6cdf06ebcda52cdc017c09a90051deca635e0c5"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_linux_amd64.deb.sbom.json",
+      "bytes": 274020,
+      "sha256": "ceedd11d4f415a951b1d1b678f77a51df90780031d8dc22ef0e0823fbfa99473"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_linux_amd64.rpm",
+      "bytes": 17130620,
+      "sha256": "6b63ca9c83ff83bae6b85f2fb48d73416efd31d02da51859b8f248b7528f5a8c"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_linux_amd64.rpm.sbom.json",
+      "bytes": 272581,
+      "sha256": "669fab12ce7c8a0e2b1e844f519240781c0689278e8639aab03a5e4f3c60b1ee"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_linux_amd64.tar.gz",
+      "bytes": 16525225,
+      "sha256": "4dd5b154500a40bd1161b5f166f0f4d0a05cd13170e0a0e9e83604496cae0408"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_linux_amd64.tar.gz.sbom.json",
+      "bytes": 281704,
+      "sha256": "778b04285c30b0171088e5f8e389393fa62a2be1953d72233517c4d485857dee"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_linux_arm64.deb",
+      "bytes": 15184350,
+      "sha256": "44f4819ac65a43242149175dbdf240998e3d16cb85a66fd45b2a32c0949865c8"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_linux_arm64.deb.sbom.json",
+      "bytes": 272132,
+      "sha256": "fd90ba18f23a423e79537926929ce6550f3d38f6378d325a95dacae21398ec28"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_linux_arm64.rpm",
+      "bytes": 15739832,
+      "sha256": "c6b3eb4a1cbcc421c072ecf45c1d7a57946468cc4ec3540e6ca95f55ea34784c"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_linux_arm64.rpm.sbom.json",
+      "bytes": 270693,
+      "sha256": "99c6673c13626f09e8c9e96dfb361e1e1ff4cc9e57283533da311d8cbdefde4a"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_linux_arm64.tar.gz",
+      "bytes": 15199935,
+      "sha256": "0183084006fbf2f182bc54154cc279495609acc73428006b80fce4154167167c"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_linux_arm64.tar.gz.sbom.json",
+      "bytes": 279750,
+      "sha256": "2c3f2b74d7fc196496619554756ca618c61553fbe490a68967b61c74b9266bf1"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_windows_amd64.zip",
+      "bytes": 33729049,
+      "sha256": "d033f6cb0a0d724caa8742ec5d47d483274cc0c1cb389760409749867d133769"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_windows_amd64.zip.sbom.json",
+      "bytes": 577332,
+      "sha256": "df283ba0e674f5304f3737bba3c6604e0138a64dc98dcb3ad1710799912af3e0"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_windows_arm64.zip",
+      "bytes": 30557962,
+      "sha256": "daa51b5212e6e494f4146034f5ece910ad7534292f90a7994e055dec5a8c24b6"
+    },
+    {
+      "name": "artifacts/beacon_0.0.0-review.fd20de4_windows_arm64.zip.sbom.json",
+      "bytes": 573394,
+      "sha256": "aac9690389b55e328547e62003c211823298607458d19008bf5b5332ca3bb47d"
+    },
+    {
+      "name": "installer/beacon-0.0.0-review.fd20de4-windows-amd64-setup.exe",
+      "bytes": 25891607,
+      "sha256": "76d042641765daac6ed734b2289396994dad12b57e25dab3a4a73d82be93e3e8"
+    },
+    {
+      "name": "installer/beacon-0.0.0-review.fd20de4-windows-amd64-setup.exe.sbom.json",
+      "bytes": 551119,
+      "sha256": "218b9ba487fe70d5debaed6a9b9b1ce62d71d816b74dbca7cbc9920510e0b87f"
+    }
+  ],
+  "review_scope": [
+    "Unsigned local artifacts from a clean source commit; not a signed, attested or published release.",
+    "Only native Windows CLI/maintenance entry smokes executed; other target builds are not native execution proof.",
+    "Compiled internet defaults remain the explicit empty development document pending section 13 approval.",
+    "Installer was compiled but not installed; administrative/all-user uninstall, native and field acceptance remain separate.",
+    "S4 process RSS/whole-wire idle and physical battery scope are not established by artifact sizes."
+  ]
+}

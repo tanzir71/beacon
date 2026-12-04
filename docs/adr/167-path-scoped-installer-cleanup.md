@@ -59,3 +59,12 @@ Generated demo output is current. No full gate, platform/browser matrix or
 unchanged timing retry ran. Actual compiled installer review follows this code
 checkpoint; installation/UAC/firewall mutations, signing and publication remain
 separate held or unverified acceptance work.
+
+Iteration 172 compiled the actual maintained Inno script with the clean-source
+fd20de4 Windows binaries and ran the real packaged diagnostics maintenance entry
+successfully. The unsigned setup is 25,891,607 bytes; compilation took 30.54s.
+Its SPDX document binds the actual setup, both payload executables, README and
+license (283 packages/five hashed inputs). The [current review evidence](../measurements/release-review-current-2026-12-04.json)
+also verifies the eight binary revisions and all archive/package hashes. This
+is compilation and local maintenance-entry evidence; the installer was not run,
+and administrative/all-user installation and OS mutation acceptance remain open.
