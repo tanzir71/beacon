@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 162, focused smoke checks only
+**Latest implementation checkpoint:** iteration 163, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -8054,6 +8054,31 @@ known failures are not promoted to complete by this policy change.
   physical whole-wire acceptance record. No broad gate/matrix, unchanged timing
   retry, remote write or publication. Full handover and owner holds remain active.
 
+## Iteration 163 — Disposable public-relay acceptance and retention observations
+
+- Added a separate bounded `scripts/relayretention` development CLI. Publish
+  requires new state and uses two probe-owned disposable SDK identities; recheck
+  cannot publish an EVENT, create fresh source approvals or bypass durable retry.
+  Protected identities stay local. Public reports contain event/rumor IDs, body
+  hashes and timestamps, with no keys or plaintext. `relayreview` stays read-only.
+- All actual public I/O uses the existing guarded DNS/offline TLS/WSS source,
+  connection and raw-traffic owners. Each of at most five explicit candidates has
+  a 15-second bound; one socket is active at a time. Exact recipient-bound readback
+  verifies outer signature, SDK seal/rumor decryption, sender and expected hash.
+- NOS, Damus and Primal accepted one gift wrap each. Fresh later connections
+  authenticated/decrypted the exact NOS and Primal events at a latest recorded
+  age of 107 seconds. Damus first had a guarded connection failure; a later
+  completed exact query returned no event. Acceptance is not retention. The
+  public publication/readback reports retain those different outcomes (ADR-161).
+- The two selected SDK protocol/input/state smokes passed in 0.070s. Publication
+  used 27,282 guarded socket bytes and the later revisit 25,563; all observed
+  runs joined with zero connections/pending bytes/waiting exchanges. These are
+  not physical whole-wire measurements or end-to-end Events recovery evidence.
+- Longer retention, a suitable third candidate, bounded recovery of unknown older
+  events on history-disabled relays, a qualified proposal and §13 approval remain
+  open. No default endpoint changed. Only disposable research test events were
+  sent; no product release/push/publication or remote configuration changed.
+
 ## Next Target
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
@@ -8069,8 +8094,11 @@ external acceptance remain distinct. No broad milestone is complete.
    live Network counts. Iteration 159 adds shipped-Go/embedded-asset inspection
    and fixes a route-probe finding. Do not exempt entire code areas or obscure
    host strings. Approval alone admits no download.
-2. Extend iteration 155's read-only S7 evidence to new-key publish/readback and
-   measured retention, and prepare a qualified default-relay proposal
+2. Continue iteration 163/ADR-161's resumable S7 retention evidence without
+   regenerating test identities or republishing events. NOS/Primal have bounded
+   exact readback; Damus has acceptance but no confirmed retention. Find a suitable
+   third candidate and resolve unknown older-event recovery on relays that disable
+   complete-history reconciliation. Prepare a qualified proposal
    for the required three to five signed, visible, editable endpoints. Current
    empty development defaults are not S7 fulfillment; approval remains required
    before changing them. ADR-126/158 implement the exact S5 spike and direct-native

@@ -4,6 +4,10 @@ Date: 2026-12-04. Status: implemented with focused smokes and read-only public
 observations. S7 publish acceptance, retention and default approval remain open.
 Scope: B2, I8/I10/I11 and S7; no new default endpoint or network permission.
 
+Follow-up: ADR-161 records subsequent disposable public EVENT acceptance and
+bounded independent exact readback. Longer retention, unknown older-event
+recovery, three-to-five qualified defaults and approval remain open.
+
 ## Observed failure and resulting behavior
 
 A fresh-key private-reader probe against NOS received EOSE, followed by the

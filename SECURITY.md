@@ -100,6 +100,14 @@ does not change the source installation or site content.
 
 ## Distribution
 
+Development-only S7 retention research uses explicitly selected public candidates
+and disposable sender/recipient identities owned by the probe. It must retain the
+same signed-source, DNS/offline TLS, retry and socket-budget guards. Recheck may
+authenticate but cannot publish an EVENT or approve a new endpoint. Never commit
+research keys, source books or plaintext. Relay acceptance and observed exact
+readback do not establish device delivery, complete offline recovery or guaranteed
+retention; see ADR-161. Research results cannot change installed default lists.
+
 Release checksums, SBOMs, provenance, Sigstore bundles and Authenticode provide
 integrity evidence, not trust in arbitrary hosted code or SmartScreen reputation.
 No Beacon release is complete yet. Fixes are maintained on main during pre-1.0

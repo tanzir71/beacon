@@ -1,0 +1,59 @@
+{
+  "observation": {
+    "version": 1,
+    "created_at": "2026-12-04T03:09:36.2062034Z",
+    "disposable_sender": "c24ce60c424b08f3bda7ce9ee257e4184fd7cc8fea12bddfa10bfbcb9aadfb29",
+    "disposable_recipient": "b30f3d1f4052a62bc75edca6bc07c7c5ac263d1dc3665c4a92caff605b51f8cd",
+    "samples": [
+      {
+        "endpoint": "wss://nos.lol",
+        "event_id": "e03c99fe31d199fea7fc608949914cdad63c2badfd4a295c1a453069b6870818",
+        "rumor_id": "7aeadbf68fe866c35d4ab92bef819106c2683bc938661dc5ad975c536e4d2591",
+        "body_sha256": "ec23ee8022da54cc5659bbdc43c8a734936d5e915b3ae85598ac87f74346fa06",
+        "randomized_event_created_at": 1796334276,
+        "publish_attempted_at": "2026-12-04T03:09:36.241583Z",
+        "positive_ok_at": "2026-12-04T03:09:37.2922812Z",
+        "observations": []
+      },
+      {
+        "endpoint": "wss://relay.damus.io",
+        "event_id": "37f3b5f221399d0e0438632a9c8cab64f8ee595bf29728692ade3515c06458ef",
+        "rumor_id": "d3a0b91e0c1e684d7e0e654d39725f3cddfe1fa665cf5b550f07ce4151b7c9fc",
+        "body_sha256": "d2ef47aefcb6f12a540c803e93fb91e2c4a002473804053230cb54b3cbee0afa",
+        "randomized_event_created_at": 1796320356,
+        "publish_attempted_at": "2026-12-04T03:09:37.2940785Z",
+        "positive_ok_at": "2026-12-04T03:09:38.353743Z",
+        "observations": []
+      },
+      {
+        "endpoint": "wss://relay.primal.net",
+        "event_id": "d99cd960d499c9bcf528f5bb3082c749995185ba082cc8c8c26c8cc470122ec1",
+        "rumor_id": "b70ac5d6b142b8aae77d4f6521e3baf40bdce72dde985f5cb221ace98c87a8c8",
+        "body_sha256": "56cc22202f51fe9178597d6340fdee0317319dca9addce97c6659f902fbf9407",
+        "randomized_event_created_at": 1796347476,
+        "publish_attempted_at": "2026-12-04T03:09:38.3553144Z",
+        "positive_ok_at": "2026-12-04T03:09:39.3865465Z",
+        "observations": []
+      }
+    ]
+  },
+  "connections_after_join": {
+    "Total": 0,
+    "Internet": 0,
+    "PeerInternet": 0
+  },
+  "traffic_after_join": {
+    "PayloadBytes": 27282,
+    "PendingBytes": 0,
+    "LimitBytes": 59000,
+    "WaitingExchanges": 0,
+    "StartingConnections": 0,
+    "ActivePayloadBytes": 0,
+    "ActivePendingBytes": 0,
+    "ActiveTransfers": 0,
+    "RuntimeTransfers": 0,
+    "SiteTransfers": 0,
+    "FileTransfers": 0,
+    "RelayTransfers": 0
+  }
+}
