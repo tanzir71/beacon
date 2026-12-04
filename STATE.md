@@ -4,7 +4,7 @@
 **Last updated:** 2026-12-04
 **Gate status:** iteration 87 complete isolated gate green; iteration 88 gate stopped at owner's request; smoke checks only going forward
 **Iterations completed:** 87
-**Latest implementation checkpoint:** iteration 164, focused smoke checks only
+**Latest implementation checkpoint:** iteration 165, focused smoke checks only
 
 ## Current Verification Policy
 
@@ -8110,6 +8110,34 @@ known failures are not promoted to complete by this policy change.
   §13 approval and actual SDK-signed editable default shipment remain unfinished.
   No installed default, product signing/release/push or remote configuration changed.
 
+## Iteration 165 — Current unsigned review artifacts and installer payload SPDX
+
+- Assembled actual source-94cad4d review binaries for all eight release targets,
+  six archives, four Linux packages and the real unsigned Windows amd64 installer.
+  Go build information proves zero CGO/target/revision, and the native CLI version
+  smoke passed. All twenty initial checksums and the two added installer/BOM files
+  were verified in a 22-file local review ledger (ADR-163). No installation ran.
+- The first Linux arm64 build exposed missing standard-library files in the local
+  SDK. An isolated, checksum-verified complete Go 1.27.4 SDK of the same version
+  fixed that environment problem; real snapshot packaging succeeded in 1m34s.
+  Existing SDK, application/module sources and the independent native scheduling
+  acceptance blocker remain unchanged. No unchanged build retry was performed.
+- The workflow's installer-only Syft command produced no embedded Go dependency
+  inventory. Added a bounded exact-payload producer that requires every embedded
+  module from both actual Beacon executables, includes installer/README/license,
+  strips owned staging paths and binds exactly five inputs to real SHA-1/SHA-256
+  digests. The actual repaired installer BOM has 283 packages. Workflow wiring now
+  uses it before existing final checksums/signatures. No product signing ran.
+- Selected BOM and workflow signing-inventory smokes passed (0.020s/0.033s), along
+  with actual producer/file-hash checks. No broad gate or native platform matrix.
+  Original archive/package SBOM file-digest/coverage limitations are explicit;
+  normalize those remaining final-release documents before full integrity claims.
+- Existing Bitcoiner/Ditto events were retrievable at 3,144/3,143 seconds without
+  republishing; the 18,848-byte revisit joined all owners. The default proposal is
+  ready for owner review with measured limits, not an installed signed list.
+- Unsigned local review data does not close signed artifacts, attestations,
+  shelves, native/field acceptance or held publication. Full handover stays active.
+
 ## Next Target
 
 Continue the full U1/B0-B9 revision-1.2 handover. The authoritative requirement
@@ -8128,8 +8156,9 @@ external acceptance remain distinct. No broad milestone is complete.
 2. Continue ADR-161/162's resumable S7 retention evidence without regenerating test
    identities or republishing events. Bitcoiner/Ditto have actual unknown-ID
    encrypted-store recovery; NOS/Primal have later exact readback. The three-relay
-   draft proposal is docs/s7-relay-proposal.md. Obtain longer retention observations
-   and §13 approval before actual SDK-signed visible/editable default shipment.
+   draft proposal is docs/s7-relay-proposal.md. Continue existing-event observations,
+   prepare the default-list implementation, and obtain §13 approval of that exact
+   proposal before actual SDK-signed visible/editable default shipment.
    Keep history-disabled-source limitations explicit. Current
    empty development defaults are not S7 fulfillment; approval remains required
    before changing them. ADR-126/158 implement the exact S5 spike and direct-native
@@ -8146,7 +8175,9 @@ external acceptance remain distinct. No broad milestone is complete.
 4. Keep human lighthouses/first signed seed, two-SIM results, Banglish read-aloud,
    signing secrets and publication configuration tracked under the full handover.
    Prepare concrete reviewable artifacts before requesting any missing decision.
-5. Signed distribution, installer shelves, release metadata/shipped feature
+5. Continue ADR-163's concrete unsigned review material: finish archive/package
+   SBOM file-digest/input coverage without placeholders or private temporary paths.
+   Signed distribution, installer shelves, release metadata/shipped feature
    claims, main /docs and live-demo publication remain acceptance work. The
    existing hold on pushes, Actions, product tags/signing, releases, publication
    and remote configuration remains. Commit locally to main without a PR.

@@ -1,7 +1,7 @@
 # Proposed Public Relay Defaults
 
-Date: 2026-12-04. Draft research proposal, pending longer retention observations
-and handover §13 approval. This is not an installed or signed default list.
+Date: 2026-12-04. Draft for handover §13 owner review, with measured retention
+limits below. This is not an installed or signed default list.
 
 Propose Bitcoiner.social, Ditto and NOS for continued qualification. Each accepted
 a probe-owned disposable NIP-17/NIP-59 event and returned that exact event on a
@@ -14,8 +14,8 @@ are not established by these observations.
 
 | Exact candidate | Latest observed retrievability age | Fresh encrypted-store recovery | Guaranteed future retention |
 | --- | --- | --- | --- |
-| `wss://nostr.bitcoiner.social` | At least 314 seconds | Expected unknown event discovered, fetched, authenticated and committed; retained-set exchange complete | Unknown |
-| `wss://relay.ditto.pub` | At least 314 seconds | Same real product recovery; shared byte-admission wait observed | Unknown |
+| `wss://nostr.bitcoiner.social` | At least 3,144 seconds | Expected unknown event discovered, fetched, authenticated and committed; retained-set exchange complete | Unknown |
+| `wss://relay.ditto.pub` | At least 3,143 seconds | Same real product recovery; shared byte-admission wait observed | Unknown |
 | `wss://nos.lol` | At least 1,187 seconds | Complete-history explicitly disabled; live delivery/known-ID retrieval only | Unknown |
 
 These ages are conservative lower bounds at the start of each successful revisit,
@@ -23,6 +23,10 @@ measured from positive publication OKs. They do not prove uninterrupted retentio
 or a future duration. No day-scale retention measurement exists yet. Keep the
 existing disposable keys and events, revisit at longer ages while other work
 continues, and record negative queries and unavailable connections separately.
+The [later observation history](measurements/s7-compatible-retention-later-2026-12-04.json)
+preserves the longer exact readbacks, earlier complete-store recoveries and initial
+cutoff failure. The handover sets no minimum day-scale measurement; these
+observations support review of the concrete list with its actual limits.
 The public [Bitcoiner operator page](https://nostr.bitcoiner.social/) advertises
 NIP-77 and backups; neither claim is treated as a guaranteed retention duration.
 The [NOS operator page](https://nos.lol/) likewise does not establish one. Ditto's

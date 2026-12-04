@@ -228,8 +228,8 @@ jobs:
         run: |
           $installer = Get-ChildItem -LiteralPath ./dist/installer -Filter '*-setup.exe' | Select-Object -First 1
           $sbom = "$($installer.FullName).sbom.json"
-          & '${{ steps.syft-installer.outputs.cmd }}' $installer.FullName --output "spdx-json=$sbom"
-          if ($LASTEXITCODE -ne 0) { throw "syft exited $LASTEXITCODE" }
+          go run ./scripts/installerbom --installer $installer.FullName --payload ./dist/windows/bin --output $sbom --version $env:BEACON_RELEASE_VERSION --syft '${{ steps.syft-installer.outputs.cmd }}'
+          if ($LASTEXITCODE -ne 0) { throw 'installer payload SBOM verification failed' }
           $hashes = [System.Collections.Generic.Dictionary[string,string]]::new([System.StringComparer]::Ordinal)
           foreach ($line in [System.IO.File]::ReadAllLines((Resolve-Path ./dist/windows/checksums.txt).Path)) {
             if ($line -notmatch '^([0-9a-f]{64})  ([A-Za-z0-9][A-Za-z0-9._+-]*)$') { throw 'invalid finalized archive checksum line' }

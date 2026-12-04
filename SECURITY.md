@@ -118,3 +118,11 @@ integrity evidence, not trust in arbitrary hosted code or SmartScreen reputation
 No Beacon release is complete yet. Fixes are maintained on main during pre-1.0
 development. Do not claim a signed or externally verified release without the
 corresponding artifact and successful verification command.
+
+Installer SPDX generation must inventory the actual selected payload, rather than
+only its executable wrapper. The development producer checks both Beacon binaries'
+embedded dependency names, binds all five selected inputs to actual SHA-256 (plus
+SPDX-compatible SHA-1) values, removes owned private staging paths, refuses unknown
+files and emits no placeholder digests. It reads no signing credentials. ADR-163
+records the real unsigned review artifacts and the remaining archive/package SBOM
+limitations; those previews are not signed or published release evidence.

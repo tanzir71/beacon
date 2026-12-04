@@ -8,7 +8,8 @@ update/runtime migration, iteration-159 shipped-source host-literal contract and
 iteration-160 finite direct-native site transfers, iteration-161 object transfers
 and iteration-162 guarded circuit bulk transfers, followed by iteration-163
 disposable public-relay acceptance and retention observations, and iteration-164
-actual public offline recovery/current-source proof and draft relay proposal.
+actual public offline recovery/current-source proof and draft relay proposal,
+then iteration-165 current unsigned artifacts and repaired installer payload SPDX.
 Scope: the full revision 1.2 handover, including revisions, invariants,
 golden paths, architecture, spikes, interface, landing, ladder and distribution.
 
@@ -79,7 +80,8 @@ releases, publication and remote configuration remain in force.
    an empty exact query and had guarded connection failures. Iteration 164/ADR-162
    records actual unknown-ID recovery into fresh encrypted Events stores on
    Bitcoiner and Ditto at a latest conservative age of 314 seconds. A draft
-   Bitcoiner/Ditto/NOS proposal exists. Longer retention and approval remain open;
+   Bitcoiner/Ditto/NOS proposal exists; iteration 165's later exact readbacks
+   succeeded at 3,144/3,143 seconds. Approval remains open;
    history-disabled sources still cannot prove unknown older-set recovery.
    These are bounded research observations, not approved defaults.
    The required three to five signed, editable endpoints and §13 approval remain
@@ -161,7 +163,7 @@ releases, publication and remote configuration remain in force.
 | 7.3 | source layout and area/global command dispatch | B: required areas and commands are present; no second product shell. |
 | 8.1–8.3 | shared resources, lazy UI/catalogs, references/demo | B/P/E: bundled OFL fonts/tokens/Beam, words/shapes, themes, initial-load cap and scoped accessibility/browser evidence; whole current screen/keyboard/theme/language acceptance and Banglish read-aloud not certified here. |
 | 11 | gate/scripts/STATE/ADRs/local main history | B/P/E: changes committed on main without PR, source constraints retained; extensive fresh gate/fuzz work superseded by smoke-only policy and remote milestones held. |
-| 12 | tag-only workflow, release tooling, shelves | P/E: workflow/artifact contracts exist, but actual signed/attested archives, installers, SBOMs, metadata update and shelves for a release do not. |
+| 12 | tag-only workflow, release tooling, shelves, ADR-163 | B/P/E: actual current unsigned archives/packages/installer and 22-file review ledger exist; installer SPDX covers actual inputs/modules. Other SBOM file-level limitations remain explicit. Signed/attested release artifacts, metadata and release shelves remain absent. |
 | 13 | human input | E: initial different-network lighthouses/seed, two-SIM results, Banglish review, default relay approval, signing secrets and any needed Pages configuration. |
 
 ## Spikes and landing
@@ -174,7 +176,7 @@ releases, publication and remote configuration remain in force.
 | S4 size/RSS | ADR-029, `docs/measurements/s4-2026-11-25.json` | B/P: measured historical cost/deltas; not a measurement of every later loaded current build. |
 | S5 ReverseProxy/WebSocket/large downloads | gateway/native HTTP owners, ADR-126/158/160 | B: real two-main delayed five-MiB download/form/WebSocket through both proxies/native stream, direct off-link TCP/QUIC byte/grant smokes, and three-node TCP circuit site/file/WebSocket/source-withdrawal smoke. Full B6 NAT/native/field qualification remains separate. |
 | S6 lookup | ADR-016 and landing language sources | B/P: recorded browser-origin CORS evidence; no current /docs publication verification here. |
-| S7 default public relays and retention | ADR-057/066/153/161/162; real public encrypted-store NIP-77 recovery on Bitcoiner/Ditto, later NOS/Primal readback, draft three-relay proposal | B/M/E: longer retention, final qualification, §13 approval and installed signed defaults remain absent; empty development defaults are unfinished. |
+| S7 default public relays and retention | ADR-057/066/153/161/162/163; real encrypted-store NIP-77 recovery, Bitcoiner/Ditto later retrievable at 3,144/3,143 seconds, concrete three-relay proposal | B/M/E: bounded measured retention is explicit; §13 approval and installed signed defaults remain absent; empty development defaults are unfinished. |
 | 9.1 order/copy/languages | scripts/landing, docs/index/en, authoritative companion copy | B: recorded generated-page/copy checks; no feature promoted in this audit. |
 | 9.2 precedence/privacy/lookup | landing generator/JS, ADR-016 | B/P: query/storage/country/fallback and no-lookup cases have recorded browser tests; live origin/publication scope remains separate. |
 | 9.3 OS/phone downloads/checksums | release generator, same-origin metadata, null releases | B/E: no-release buttons and phone sharing are implemented; real release download/SHA evidence absent. |
